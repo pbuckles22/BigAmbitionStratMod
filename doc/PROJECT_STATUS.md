@@ -8,7 +8,7 @@
 
 ## Summary
 
-**BigAmbitionStratMod** — Version **1.20.1** (telemetry forensics **15.12** landed). Daily anomaly roll-up and a scoped forensics progress report. Next is the soak gate for **15.7** / **15.8**, then **16.4**. **16.4** WIP stays stashed. **14.21** waits. **10.4** code stays stashed. Rules: [requirements/strategy.md](requirements/strategy.md).
+**BigAmbitionStratMod** — Version **1.20.1**. Day-20 past-fit-out soak: no **15.7** stutter, no **15.8** silent path. Next **16.4** (remote shelf + open-store sell/staff harvest). **16.4** stash may pop. **14.21** waits. **10.4** code stays stashed. Rules: [requirements/strategy.md](requirements/strategy.md).
 
 ---
 
