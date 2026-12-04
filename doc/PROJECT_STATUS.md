@@ -16,7 +16,7 @@
 
 | Branch | Role |
 |--------|------|
-| **`main`** | Integration branch. Version 1.20.1. Telemetry forensics **15.12**. Land after CMPH. |
+| **`main`** | Integration branch. Version 1.20.1. Telemetry forensics **15.12**. Land `7efb04b`. |
 | **`feature/15.12-telemetry-rollup`** | Telemetry schema and anomaly roll-up. Version 1.20.1. Human PASS 2026-12-04. Kept after CMPH. |
 | **`feature/16.3-remote-cashier`** | Remote cashier. Version 1.19.3.1. Human PASS 2026-11-21. Kept after CMPH. |
 | **`feature/16.2-remote-ops`** | Remote ops. Version 1.19.2.2. Human PASS 2026-11-21. Kept after CMPH. |

@@ -139,7 +139,7 @@ When shipping: update **PM_PLAN**, **doc/PROJECT_STATUS.md**, and **Current stat
 ## Current state
 
 - **Product:** Version **1.20.1** (telemetry forensics **15.12** landed). Daily `telemetry.csv` rows roll up anomaly counts, and `progress.md` shows a `## Forensics` section scoped to the active save day. Epic 15 stays open for soak-gated **15.7** / **15.8**. Epic 16 stays open. Ladder: [PM_PLAN.md](PM_PLAN.md). Handoff: [doc/handoff/0138-HANDOFF-2026-12-04_1507.md](doc/handoff/0138-HANDOFF-2026-12-04_1507.md).
-- **On:** `origin/main` after **15.12** CMPH. Feature branch `feature/15.12-telemetry-rollup` kept. **16.4** WIP stays stashed (`WIP 16.4 remote shelf before epic 15 forensics`). **10.4** code stays stashed. The price-floor WIP is in `git stash`. https://github.com/pbuckles22/BigAmbitionStratMod
+- **On:** `origin/main @ 7efb04b`. Feature branch `feature/15.12-telemetry-rollup` kept. **16.4** WIP stays stashed (`WIP 16.4 remote shelf before epic 15 forensics`). **10.4** code stays stashed. The price-floor WIP is in `git stash`. https://github.com/pbuckles22/BigAmbitionStratMod
 - **Next:** Soak gate for **15.7** / **15.8** when asked. Then finish those forensics stories before **16.4**. **14.21** waits. **14.9.7** waits for Stage 2. No `$100M` soak until **10.7**.
 - **Blockers:** Do not pop the **16.4** stash until Epic 15 forensics finish. Do not pop the **10.4** stash. Do not pop the old staff-hold stash. Do not pop the old **14.12** stash. **7.9** blocks **14.10**. Do not clip paper to register free space or drop RegisterCap to 200. Turn `StaffHold.Enabled` off before tuning HR. Empty `doc/gemini/dropzone` breaks the pytest save gate until a ledger `.hsg` is restored.
 
