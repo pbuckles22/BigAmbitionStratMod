@@ -21,7 +21,7 @@ public class TelemetryTests
         var cells = lines[1].Split(',');
 
         Assert.Equal(
-            "day,cash,netWorth,profit,stage,unconnected,emptySlots,dry,mixed,unstaffed,missingPlans,cashBelowReserve,pinMismatch,healed,actions",
+            "day,cash,netWorth,profit,stage,unconnected,emptySlots,dry,mixed,unstaffed,missingPlans,cashBelowReserve,pinMismatch,healed,actions,spendBlocked,namedBlocks,repeatedBlocks,silentNoops,partialMutations,crashes,breakerTrips,rollbackPaths,cashGapAlerts,forensicAnomalies",
             lines[0]);
         Assert.Equal(2, lines.Length);
         Assert.Equal("1016", cells[0]);
@@ -39,6 +39,16 @@ public class TelemetryTests
         Assert.Equal("0", cells[12]);
         Assert.Equal("1", cells[13]);
         Assert.Equal("connect", cells[14]);
+        Assert.Equal("0", cells[15]);
+        Assert.Equal("0", cells[16]);
+        Assert.Equal("0", cells[17]);
+        Assert.Equal("0", cells[18]);
+        Assert.Equal("0", cells[19]);
+        Assert.Equal("0", cells[20]);
+        Assert.Equal("0", cells[21]);
+        Assert.Equal("0", cells[22]);
+        Assert.Equal("0", cells[23]);
+        Assert.Equal("0", cells[24]);
         Assert.DoesNotContain("+", cells[3]);
         Assert.Contains("telemetry.written version=" + LoadLog.Version + " day=1016 rows=1 autopilot=on dry=off actions=connect", first);
         Assert.Equal("", second);
@@ -73,11 +83,13 @@ public class TelemetryTests
         Assert.Contains("Profit -41", bar);
         Assert.Equal("-41", loss[3]);
         Assert.Equal("connect|slot", loss[14]);
+        Assert.Equal("0", loss[24]);
         Assert.DoesNotContain("+", loss[3]);
         Assert.Equal("1017", added[0]);
         Assert.Equal("11", added[1]);
         Assert.Equal("4", added[3]);
         Assert.Equal("", added[14]);
+        Assert.Equal("0", added[24]);
         Assert.Equal(3, lines.Length);
         Assert.Contains("actions=connect|slot", first);
         Assert.Contains("dry=on", first);
@@ -99,9 +111,70 @@ public class TelemetryTests
         Assert.Equal("0", cells[7]);
         Assert.Equal("0", cells[12]);
         Assert.Equal("", cells[14]);
+        Assert.Equal("0", cells[24]);
         Assert.Contains("autopilot=off", written);
         Assert.Contains("dry=off", written);
         Assert.EndsWith("actions=", written);
+    }
+
+    [Fact]
+    public void Telemetry_rolls_up_forensic_anomalies_from_the_daily_log()
+    {
+        using var dir = new TempTelemetry();
+        Seed(
+            dir.Path,
+            "audit.summary version=x day=1016 unconnected=1 emptySlots=2 dry=0 mixed=0 unstaffed=0 missingPlans=0 cashBelowReserve=0 pinMismatch=0 bareLeases=0 healed=0\n"
+                + "spend.blocked version=x day=1016 reason=no_summary\n"
+                + "block.named version=x day=1016 where=layout slug=waiting street=ba:street_seventhavenue number=15\n"
+                + "block.named version=x day=1016 where=layout slug=waiting street=ba:street_seventhavenue number=15\n"
+                + "SILENT_NOOP version=x day=1016 where=layout expected=ba:businesstype_giftshop actual= street=ba:street_seventhavenue number=15\n"
+                + "PARTIAL_MUTATION version=x day=1016 where=shelf expected=cash actual=cargo street=ba:street_seventhavenue number=15\n"
+                + "crash.caught version=x day=1016 where=Shelf type=NullReferenceException slug=UNHANDLED mutation=rolled_back\n"
+                + "breaker.tripped version=x day=1016 slug=bare-open street=ba:street_ninthavenue number=15\n"
+                + "spend.cash version=x day=1016 open=100 close=90 delta=-10 moves=0 gap=-10\n");
+        var bar = TopBar.Line(1016, 90m, 20m, -10m, 1, true, 0);
+        var health = "Stores supplied unconnected=1  Slots filled emptySlots=2  Plans present missingPlans=0  Last heal healed=0 none";
+
+        Telemetry.Record(dir.Path, bar, health, Controls.Row(autopilot: true, dryRun: false));
+        var cells = File.ReadAllLines(Telemetry.CsvPath(dir.Path))[1].Split(',');
+
+        Assert.Equal("1", cells[15]);
+        Assert.Equal("2", cells[16]);
+        Assert.Equal("1", cells[17]);
+        Assert.Equal("1", cells[18]);
+        Assert.Equal("1", cells[19]);
+        Assert.Equal("1", cells[20]);
+        Assert.Equal("1", cells[21]);
+        Assert.Equal("1", cells[22]);
+        Assert.Equal("1", cells[23]);
+        Assert.Equal("10", cells[24]);
+    }
+
+    [Fact]
+    public void Telemetry_migrates_an_old_header_and_keeps_rows_sorted_by_day()
+    {
+        using var dir = new TempTelemetry();
+        Directory.CreateDirectory(Path.GetDirectoryName(Telemetry.CsvPath(dir.Path))!);
+        File.WriteAllText(
+            Telemetry.CsvPath(dir.Path),
+            "day,cash,netWorth,profit,stage,unconnected,emptySlots,dry,mixed,unstaffed,missingPlans,cashBelowReserve,pinMismatch,healed,actions\n"
+                + "1017,11,21,4,2,0,0,0,0,0,0,0,0,0,\n"
+                + "1015,10,20,7,1,0,0,0,0,0,0,0,0,0,connect\n");
+        Seed(dir.Path, "audit.summary version=x day=1016 unconnected=0 emptySlots=0 dry=0 mixed=0 unstaffed=0 missingPlans=0 cashBelowReserve=0 pinMismatch=0 bareLeases=0 healed=0\n");
+
+        Telemetry.Record(
+            dir.Path,
+            TopBar.Line(1016, 12m, 22m, 3m, 2, true, 0),
+            "Stores supplied unconnected=0  Slots filled emptySlots=0  Plans present missingPlans=0  Last heal healed=0 none",
+            Controls.Row(autopilot: false, dryRun: false));
+        var lines = File.ReadAllLines(Telemetry.CsvPath(dir.Path));
+
+        Assert.Equal(Telemetry.Header, lines[0]);
+        Assert.StartsWith("1015,", lines[1]);
+        Assert.StartsWith("1016,", lines[2]);
+        Assert.StartsWith("1017,", lines[3]);
+        Assert.EndsWith(",0,0,0,0,0,0,0,0,0,0", lines[1]);
+        Assert.EndsWith(",0,0,0,0,0,0,0,0,0,0", lines[3]);
     }
 
     private static void Seed(string localAppData, string body)

@@ -1522,3 +1522,18 @@ Human check. Gift shop at 22 7th Avenue, the save from the 1.17.11 fail. This ch
 **Human FAIL 2026-11-13** on 1.17.11 at 22 7th Avenue. Day 1600 `keep=2 placed=2`. Day 1601 `spareSeats=false keep=1 placed=2`, then `shelf.sold where=placed amount=1`. The empty +1 was sold. Day 1602 `placed=1`.
 
 Not in this slice: overhire, empty displays, the second register.
+
+## Story 15.12 - telemetry schema and anomaly roll-up
+
+Tier 1: `TelemetryTests` and `tests/test_progress.py`. Unit: one telemetry row still upserts by day, losses keep the minus sign, and the row now rolls up `spend.blocked`, `block.named`, repeated blocks, `SILENT_NOOP`, `PARTIAL_MUTATION`, `crash.caught`, `breaker.tripped`, rollback-path markers, and non-zero `spend.cash gap` into stable daily columns. The report shows the latest-day health plus the latest-day forensic totals. Chain: `action event -> daily roll-up -> anomaly report`. Command: `python -m pytest tests/test_progress.py`, the Tier 1 `dotnet test` suite, and the Release build in `AGENT_HANDOFF.md`.
+
+Human check. City save with recent forensic lines in `%LocalAppData%\ChaoticCEO\ceo.log`. This slice checks the daily roll-up and report shape, not the shelf bug fix.
+
+1. Restart Big Ambitions so version `1.20.1` loads. Stay on the city save. Confirm `%LocalAppData%\ChaoticCEO\ceo.log` starts with `mod.loaded version=1.20.1 build=3682`.
+2. Let one day roll, then from the repo root run `python script/Report-Progress.py`.
+3. Open `%LocalAppData%\ChaoticCEO\telemetry.csv`, `%LocalAppData%\ChaoticCEO\progress.md`, and `%LocalAppData%\ChaoticCEO\ceo.log`.
+4. **PASS if** the latest telemetry row includes the new forensic columns (`spendBlocked`, `namedBlocks`, `repeatedBlocks`, `silentNoops`, `partialMutations`, `crashes`, `breakerTrips`, `rollbackPaths`, `cashGapAlerts`, `forensicAnomalies`), `progress.md` has a `## Forensics` section with those latest-day totals, and any non-zero `spend.cash ... gap=` or forensic event in `ceo.log` is reflected in that day’s row. **FAIL if** the row still ends at `actions`, the report has no forensic section, or the latest-day forensic counts disagree with the log.
+5. Evidence: `telemetry.written` (`day`, `rows`, `actions`), `progress.written` (`days`, `latest`, `profit`), the latest `telemetry.csv` row, and the matching latest-day `spend.blocked`, `block.named`, `SILENT_NOOP`, `PARTIAL_MUTATION`, `crash.caught`, `breaker.tripped`, or `spend.cash` lines when present.
+6. Version marker: public `1.20.1`.
+
+Human PASS 2026-12-04 on 1.20.1. `mod.loaded version=1.20.1`. Day 10 `telemetry.csv` row has forensic columns with `namedBlocks=3` and `forensicAnomalies=3`. `progress.md` latest day 10 with matching `## Forensics`. `progress.written days=10 latest=10 profit=0`. Upsert of an existing day still omits a new `telemetry.written` line.

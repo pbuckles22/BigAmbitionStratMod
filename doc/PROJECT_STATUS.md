@@ -2,13 +2,13 @@
 
 **Human-readable current state.** Keep in sync with [AGENT_HANDOFF.md](../AGENT_HANDOFF.md) → *Current state* when milestones ship.
 
-**Last updated:** 2026-11-21
+**Last updated:** 2026-12-04
 
 ---
 
 ## Summary
 
-**BigAmbitionStratMod** — Version **1.19.3.1** (remote cashier **16.3** landed). A store with no cashier gets one while the player stays outside. Next is **16.4** remote shelf. **15.7** and **15.8** wait for a soak. **14.21** waits. **10.4** code stays stashed. Rules: [requirements/strategy.md](requirements/strategy.md).
+**BigAmbitionStratMod** — Version **1.20.1** (telemetry forensics **15.12** landed). Daily anomaly roll-up and a scoped forensics progress report. Next is the soak gate for **15.7** / **15.8**, then **16.4**. **16.4** WIP stays stashed. **14.21** waits. **10.4** code stays stashed. Rules: [requirements/strategy.md](requirements/strategy.md).
 
 ---
 
@@ -16,7 +16,8 @@
 
 | Branch | Role |
 |--------|------|
-| **`main`** | Integration branch. Version 1.19.3.1. Remote cashier **16.3**. Land `7970c3d`. |
+| **`main`** | Integration branch. Version 1.20.1. Telemetry forensics **15.12**. Land after CMPH. |
+| **`feature/15.12-telemetry-rollup`** | Telemetry schema and anomaly roll-up. Version 1.20.1. Human PASS 2026-12-04. Kept after CMPH. |
 | **`feature/16.3-remote-cashier`** | Remote cashier. Version 1.19.3.1. Human PASS 2026-11-21. Kept after CMPH. |
 | **`feature/16.2-remote-ops`** | Remote ops. Version 1.19.2.2. Human PASS 2026-11-21. Kept after CMPH. |
 | **`feature/16.1-remote-layout`** | Remote layout. Version 1.19.1.1. Human PASS 2026-11-21. Kept after CMPH. |

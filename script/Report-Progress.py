@@ -8,15 +8,32 @@ import os
 import sys
 from pathlib import Path
 
-VERSION = "1.12.4"
+VERSION = "1.20.1"
 
 
 def read_telemetry_text(text: str) -> list[dict[str, str]]:
-    return list(csv.DictReader(io.StringIO(text)))
+    rows = list(csv.DictReader(io.StringIO(text)))
+    rows.sort(key=lambda row: int(row.get("day", "0") or 0))
+    return rows
 
 
 def read_telemetry(path: Path) -> list[dict[str, str]]:
     return read_telemetry_text(path.read_text(encoding="utf-8-sig"))
+
+
+def read_current_day(log_text: str) -> int:
+    for raw in reversed(log_text.splitlines()):
+        day = _field_int(raw, "day")
+        if day is not None:
+            return day
+    return 0
+
+
+def rows_for_current_day(rows: list[dict[str, str]], current_day: int) -> list[dict[str, str]]:
+    if current_day <= 0:
+        return rows
+    current = [row for row in rows if int(row.get("day", "0") or 0) <= current_day]
+    return current or rows
 
 
 def render_progress(rows: list[dict[str, str]]) -> str:
@@ -69,6 +86,21 @@ def render_progress(rows: list[dict[str, str]]) -> str:
                 f"healed {latest.get('healed', '')}."
             ),
             "",
+            "## Forensics",
+            "",
+            (
+                f"blocked {latest.get('spendBlocked', '')}. "
+                f"named blocks {latest.get('namedBlocks', '')}. "
+                f"repeated blocks {latest.get('repeatedBlocks', '')}. "
+                f"silent noops {latest.get('silentNoops', '')}. "
+                f"partial mutations {latest.get('partialMutations', '')}. "
+                f"crashes {latest.get('crashes', '')}. "
+                f"breaker trips {latest.get('breakerTrips', '')}. "
+                f"rollback paths {latest.get('rollbackPaths', '')}. "
+                f"cash gap alerts {latest.get('cashGapAlerts', '')}. "
+                f"forensic anomalies {latest.get('forensicAnomalies', '')}."
+            ),
+            "",
         ]
     )
     return "\n".join(lines)
@@ -76,6 +108,8 @@ def render_progress(rows: list[dict[str, str]]) -> str:
 
 def write_progress(csv_path: Path, report_path: Path, log_path: Path) -> int:
     rows = read_telemetry(csv_path)
+    log_text = log_path.read_text(encoding="utf-8") if log_path.exists() else ""
+    rows = rows_for_current_day(rows, read_current_day(log_text))
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(render_progress(rows), encoding="utf-8")
     latest = rows[-1] if rows else {}
@@ -87,6 +121,16 @@ def write_progress(csv_path: Path, report_path: Path, log_path: Path) -> int:
     with log_path.open("a", encoding="utf-8") as handle:
         handle.write(line)
     return len(rows)
+
+
+def _field_int(line: str, name: str) -> int | None:
+    token = f"{name}="
+    try:
+        rest = line.split(token, 1)[1]
+    except IndexError:
+        return None
+    value = rest.split(" ", 1)[0]
+    return int(value) if value.isdigit() else None
 
 
 def main(argv: list[str] | None = None) -> int:

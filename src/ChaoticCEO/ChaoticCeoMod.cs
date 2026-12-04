@@ -149,6 +149,8 @@ namespace ChaoticCEO
                 {
                     CrashTrace.Guard("RunAutopilot", pulse, () => LiveDump.RunAutopilot(_localAppData));
                 }
+
+                CrashTrace.Guard("Telemetry", pulse, () => LiveDump.WriteTelemetry(_localAppData));
             }
         }
 
