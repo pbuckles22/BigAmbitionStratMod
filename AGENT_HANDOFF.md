@@ -139,7 +139,7 @@ When shipping: update **PM_PLAN**, **doc/PROJECT_STATUS.md**, and **Current stat
 ## Current state
 
 - **Product:** Version **1.20.1**. Epic 15 soak gates: g2 day-20 past-fit-out found no **15.7** stutter and no **15.8** silent path. Epic 16 next is **16.4** (shelf + open-store sell harvest). Ladder: [PM_PLAN.md](PM_PLAN.md). Handoff: [doc/handoff/0139-HANDOFF-2026-12-04_1544.md](doc/handoff/0139-HANDOFF-2026-12-04_1544.md).
-- **On:** `origin/main @ 3eee1bb` (after this docs CMPH). Feature branch `feature/15-soak-park-16.4-next` kept. **16.4** WIP may be popped (`stash@{0}`). **10.4** code stays stashed. The price-floor WIP is in `git stash`. https://github.com/pbuckles22/BigAmbitionStratMod
+- **On:** `origin/main @ acc608e`. Feature branch `feature/15-soak-park-16.4-next` kept. **16.4** WIP may be popped (`stash@{0}`). **10.4** code stays stashed. The price-floor WIP is in `git stash`. https://github.com/pbuckles22/BigAmbitionStratMod
 - **Next:** **16.4** remote shelf when asked. **15.7** / **15.8** wait for a real soak trigger. **14.21** waits. **14.9.7** waits for Stage 2. No `$100M` soak until **10.7**.
 - **Blockers:** Do not pop the **10.4** stash. Do not pop the old staff-hold stash. Do not pop the old **14.12** stash. **7.9** blocks **14.10**. Do not clip paper to register free space or drop RegisterCap to 200. Turn `StaffHold.Enabled` off before tuning HR. Empty `doc/gemini/dropzone` breaks the pytest save gate until a ledger `.hsg` is restored.
 
