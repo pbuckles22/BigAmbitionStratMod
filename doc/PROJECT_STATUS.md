@@ -16,7 +16,7 @@
 
 | Branch | Role |
 |--------|------|
-| **`main`** | Integration branch. Version 1.20.1. Soak park docs. Land `acc608e`. |
+| **`main`** | Integration branch. Version 1.20.1. Soak park docs. Land `6d620f1`. |
 | **`feature/15-soak-park-16.4-next`** | Park 15.7/15.8 after clean day-20 soak; Next **16.4**. Docs. Kept after CMPH. |
 | **`feature/15.12-telemetry-rollup`** | Telemetry schema and anomaly roll-up. Version 1.20.1. Human PASS 2026-12-04. Kept after CMPH. |
 | **`feature/16.3-remote-cashier`** | Remote cashier. Version 1.19.3.1. Human PASS 2026-11-21. Kept after CMPH. |
