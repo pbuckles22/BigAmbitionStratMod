@@ -8,9 +8,28 @@ alwaysApply: true
 
 `doc/gemini/` is a **transient scratch drop** for handing files to an external LLM and bringing output back. It is **not canonical**. Live source and tracked docs are the source of truth. Working files are disposable. Keep `README.md` tracked.
 
+## Hard trigger: **gemini this**
+
+When the user says **gemini this** (alone or in a sentence), this is an **order**, not a suggestion. Do it in the same turn. No asking whether to. No skipping because the pack is conceptual, troubleshooting, or incomplete.
+
+1. Resolve the **current chat** transcript `.jsonl` under the project `agent-transcripts` folder (this conversation’s uuid folder; if unclear, the newest matching transcript for this project).
+2. Run from the repo root (create `CONTEXT.md` first if this pack needs one and it does not exist yet):
+
+```bash
+python script/Export-ChatTranscript.py --src "<transcript.jsonl>" --out doc/gemini/CHAT-verbatim.md --append-context doc/gemini/CONTEXT.md
+```
+
+3. The script **must** write `doc/gemini/CHAT-verbatim.md` and **append** the full verbatim extract to the **end** of `doc/gemini/CONTEXT.md` under `## Verbatim chat (auto-appended by gemini this)`.
+4. Then continue the gemini pack (conceptual / troubleshooting / repo-to-text / etc.) as usual.
+5. **Forbidden:** packing or telling them to upload without this export+append. **Forbidden:** summarizing the chat instead of running the script. **Forbidden:** putting the transcript only in `doc/handoff/` and skipping `CONTEXT.md`.
+
+If the transcript path cannot be found, stop and say so — do not invent a fake chat block.
+
+---
+
 **Upload size: 10 files** at `doc/gemini/` root. Pack files stay **flat** in that root. `dropzone/` does not count. Most packs are troubleshooting and should **fill all 10 with code**. More source is better. Gathering more than 10 is valid; combine before upload (below).
 
-Before a new pack, delete every root file except `README.md`. Do not stack on the previous pack. After writing, count the root upload files. On a troubleshooting pack, `README.md` stays on disk because it is tracked, and it is not one of the 10.
+Before a new pack, delete every root file except `README.md`. Do not stack on the previous pack. After writing, count the root upload files. On a troubleshooting pack, `README.md` stays on disk because it is tracked, and it is not one of the 10. After a **gemini this** wipe+reload, run the export+append again so `CONTEXT.md` still ends with this chat.
 
 ### `dropzone/` (inbound only)
 

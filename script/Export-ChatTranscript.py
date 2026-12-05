@@ -1,4 +1,8 @@
-"""Export a Cursor agent transcript jsonl to a readable markdown file."""
+"""Export a Cursor agent transcript jsonl to markdown.
+
+For the hard trigger **gemini this**: export the current chat, then append
+that markdown to doc/gemini/CONTEXT.md (--append-context).
+"""
 
 from __future__ import annotations
 
@@ -26,7 +30,7 @@ def blocks_to_text(content) -> str:
     return "\n".join(parts).strip()
 
 
-def export(src: Path, out: Path, include_tools: bool = False) -> int:
+def render(src: Path, include_tools: bool = False) -> tuple[str, int]:
     parts = [
         "# Chat transcript (verbatim extract)",
         "",
@@ -63,19 +67,57 @@ def export(src: Path, out: Path, include_tools: bool = False) -> int:
         parts.append("---")
         parts.append("")
         count += 1
+    return "\n".join(parts), count
+
+
+def export(src: Path, out: Path, include_tools: bool = False) -> int:
+    text, count = render(src, include_tools=include_tools)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text("\n".join(parts), encoding="utf-8")
+    out.write_text(text, encoding="utf-8")
     return count
+
+
+def append_context(context_path: Path, transcript_text: str) -> None:
+    """Append the verbatim chat to the end of CONTEXT.md. Create the file if missing."""
+    block = (
+        "\n\n## Verbatim chat (auto-appended by gemini this)\n\n"
+        + transcript_text.strip()
+        + "\n"
+    )
+    context_path.parent.mkdir(parents=True, exist_ok=True)
+    if context_path.is_file():
+        existing = context_path.read_text(encoding="utf-8")
+        context_path.write_text(existing.rstrip() + block, encoding="utf-8")
+    else:
+        context_path.write_text("# CONTEXT\n" + block, encoding="utf-8")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--src", type=Path, required=True)
-    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--src", type=Path, required=True, help="Agent transcript .jsonl")
+    parser.add_argument(
+        "--out",
+        type=Path,
+        required=True,
+        help="Markdown output path (also used when appending)",
+    )
+    parser.add_argument(
+        "--append-context",
+        type=Path,
+        default=None,
+        help="Append the export to this CONTEXT.md (end of file)",
+    )
     parser.add_argument("--include-tools", action="store_true")
     args = parser.parse_args()
-    n = export(args.src, args.out, include_tools=args.include_tools)
+
+    text, n = render(args.src, include_tools=args.include_tools)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(text, encoding="utf-8")
     print(f"wrote {args.out} turns={n} bytes={args.out.stat().st_size}")
+
+    if args.append_context is not None:
+        append_context(args.append_context, text)
+        print(f"appended verbatim chat to {args.append_context}")
     return 0
 
 
