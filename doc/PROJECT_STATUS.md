@@ -16,7 +16,7 @@
 
 | Branch | Role |
 |--------|------|
-| **`feature/18.0-profit-baseline`** | Epic 18 docs baseline. Tip `0f5f9ea` / 1.18.7.1. Not merged. |
+| **`feature/18.0-profit-baseline`** | Epic 18 docs baseline. Docs tip `9fef891`; product tip `0f5f9ea` / 1.18.7.1. Not merged. |
 | **`spike/ghost-hire-new-game`** | Same tip as the profit PASS. Kept. |
 | **`main`** | Integration branch. Ahead of the crawl (do not land crawl ships here yet). |
 | **`feature/15.4-state-check`** | State check. Version 1.18.7.1. Human PASS 2026-11-20. Kept after CMPH. |
