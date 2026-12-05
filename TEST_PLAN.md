@@ -1,17 +1,72 @@
 # Test plan (TEST_PLAN.md)
 
+## Doctrine (read this first)
+
+**Loss → win (Dec 2025):** New games after remote open looked green (`g3=true`, `hire.cashier`, headcount) while `revenue=0` / `sales=0`. Continue saves kept selling and hid the cliff. Proxy human checks and soaks that did not assert **sales** bought false confidence.
+
+**Outcome lock:** For any ship that can open a store or hire staff, the user win is **money in the register**, not “a hire line existed.”
+
+| Signal | Role |
+|--------|------|
+| `spend.store sales` > 0 by day 6 (new game) | **PASS lock** for Epic 18 and later store ships |
+| `store.health g3=true` + `revenue=0` (day ≥ 3) | **FAIL** (staffed on paper) |
+| Repeated `hire.cashier` with still-zero sales by day 6 | **FAIL** |
+| `shelf.box displayCap=0` with `units` > 0 and no sales | **FAIL** |
+| `mod.loaded` / `layout.loaded` / `ops.cleaner` alone | **Not enough** for a store ship |
+
+**New game vs continue:** Epic 18 ships and any “store sells” claim use a **new game**. A continue save may prove a narrow bugfix; it does not pass the crawl gate.
+
+**Tiers**
+
+1. **Tier 1 (headless):** `dotnet test` + `python -m pytest -q`. Decisions and the soak judge rules live here. Long-run finds become named tests here before the next soak.
+2. **Tier 2 (in game):** Install Release build, run the hands-off soak (below). The human may AFK; the **judge** is the pass/fail.
+3. **Soak is not the regression net.** It feeds harvest into Tier 1. A green soak that never ran the judge is incomplete.
+
+**Harvest rule:** When a soak or human session finds a bad pattern, add a fixture to `tests/test_soak_judge.py` (or a C# Tier 1 for a pure decision) **before** the next long run.
+
+---
+
+## Hands-off soak (Tier 2 — Epic 18 and store ships)
+
+Where: desk optional. Autopilot / time advance may run. You do not need to watch the UI every morning.
+
+1. Restart Big Ambitions so this build loads (`dotnet build -c Release …` first when the ship changed the mod).
+2. **Start a new game.** Stay put. Leave it through **day 6** (or longer if the story says so).
+3. While it runs (or after), in the repo root:
+
+```bash
+python script/Judge-Soak.py --expect-version <public-version> --day-limit 6 --watch
+```
+
+One-shot after day 6:
+
+```bash
+python script/Judge-Soak.py --expect-version <public-version> --day-limit 6
+```
+
+4. **PASS if** the judge prints `status=pass reason=sales` and `version=` matches the ship. **FAIL if** `status=fail` for any reason (`staffed_no_revenue`, `hire_no_sales`, `empty_display`, `no_sales`, `wrong_version`). **Pending** (`waiting_for_sales`) means keep running.
+5. Evidence: judge line + matching `spend.store` / `store.health` in `%LocalAppData%\ChaoticCEO\ceo.log`.
+6. Version marker: the public version under test.
+
+Tier 1 for the judge: `tests/test_soak_judge.py`. Unit: baseline sales pass; staffed-no-revenue fail; hire-no-sales fail; empty-display fail; early pending; wrong version. Chain: `mod.loaded → spend.store → judge`. Command: `python -m pytest tests/test_soak_judge.py -q`.
+
+Exit codes: `0` pass, `1` fail, `2` still pending (one-shot).
+
+---
+
 ## Profit crawl hard gate (Epic 18)
 
-Where: a **new game** (not a continue save), city view, through about day 6. Applies to every **18.1–18.6** ship.
+Every **18.1–18.6** ship uses the **Hands-off soak** above with `--expect-version 1.21.N`.
 
-1. Restart Big Ambitions so this build loads.
-2. Start a new game. Stay put. Let mornings run through day 6 (or until the first selling day).
-3. Open `%LocalAppData%\ChaoticCEO\ceo.log`.
-4. **PASS if** `mod.loaded` matches the ship version; by day 6 at least one `spend.store` has `sales` > 0; cashier/cleaner still work (visible or log shows shifts + revenue). **FAIL if** `displayCap=0` with goods on hand and zero sales, or every morning logs `hire.cashier` with `revenue=0`.
-5. Evidence: `mod.loaded version=…`, `spend.store` with `sales` > 0, plus `ops.cleaner` / `hire.cashier` / `cashier.shift` as the story needs.
-6. Version marker: public `1.21.N` for that crawl ship.
+Story-specific extras (cleaner moves, register sells, `displayCap` > 0) stay in that story’s checklist below; they do **not** replace the sales judge.
 
-Baseline lock (**18.0**): Human PASS 2026-12-05 on **1.18.7.1** spike — day-3 profit ~+$951, cashier/cleaner moving. No product change.
+Baseline lock (**18.0**): Human PASS 2026-12-05 on **1.18.7.1** spike — day-3 profit ~+$951, cashier/cleaner moving. Soak judge fixtures lock that pattern as `status=pass reason=sales`.
+
+---
+
+## Story checklists (archive)
+
+Older sections keep their historical PASS notes. For new ships that change store open / hire / shelf / remote paths, also run the hands-off soak. A story that only checks `mod.loaded` or a hire line is incomplete if the store is supposed to sell.
 
 ## Named block once (1.18.7.1)
 

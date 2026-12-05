@@ -57,10 +57,11 @@ Field/runtime evidence is how this template stays honest when CI cannot run the 
 
 1. **Emit** — Each new behavior ships discrete, structured events (stable name + fields you would assert on). Lifecycle and decisions yes; per-tick traces no. Write them to the **documented evidence file** (TEST_PLAN.md). Debugger-only Trace/Debug is not evidence. Document the names and the path in TEST_PLAN.md.
 2. **Verify** — Human/Tier 2 uses those events in that file (plus the documented install/run step) as the checklist. A missing expected line is a fail. “Nothing visible” is not proof the code ran unless the file also has the named line.
-3. **Harvest** — After a find or a PASS with a useful trace: extract the decision into a pure function (inputs → outputs). Add or extend a **Tier 1** test named after the scenario before the next ship, and before the next batch or soak when a long run found it. Keep the evidence line as the Tier 2 checklist item.
+3. **Harvest** — After a find or a PASS with a useful trace: extract the decision into a pure function (inputs → outputs). Add or extend a **Tier 1** test named after the scenario before the next ship, and before the next batch or soak when a long run found it. Keep the evidence line as the Tier 2 checklist item. Store / hire / shelf false-greens go into `tests/test_soak_judge.py` (see TEST_PLAN → *Doctrine*).
 4. **CI** — Merge-ready / CI runs that Tier 1 test every time. A long run is not that net. Do not leave “we’ll catch it next batch” as the plan.
+5. **Soak judge** — For new-game store ships, Tier 2 is not “I watched the city.” It is `python script/Judge-Soak.py --expect-version … --day-limit 6` (optional `--watch` while days advance). Proxies (`g3`, hire lines) without `spend.store sales` > 0 are a fail.
 
-Anti-patterns: per-frame spam; logs with no test that can replay the decision; treating a pasted log as green without a pass/fail check; calling a ship a PASS when neither human nor agent can open the evidence file; shipping a long-run fix with no Tier 1 test of the decision.
+Anti-patterns: per-frame spam; logs with no test that can replay the decision; treating a pasted log as green without a pass/fail check; calling a ship a PASS when neither human nor agent can open the evidence file; shipping a long-run fix with no Tier 1 test of the decision; a soak that never ran the judge; continue-save profit used as the new-game gate.
 
 ---
 

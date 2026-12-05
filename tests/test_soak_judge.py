@@ -1,0 +1,126 @@
+"""Soak outcome judge: false-green patterns from the Dec 2025 sales cliff."""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+JUDGE_PATH = REPO / "script" / "soak_judge.py"
+
+
+def _load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+judge = _load("soak_judge", JUDGE_PATH)
+
+
+def test_baseline_new_game_with_sales_passes():
+    """Harvest: 1.18.7.1 spike day-3 profit — sales are the outcome lock."""
+    log = """
+mod.loaded version=1.18.7.1 build=3682
+spend.store version=1.18.7.1 day=1 street=ba:street_seventhavenue number=15 kind=retail sales=0 goods=0 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=0 check=0 gap=0
+spend.store version=1.18.7.1 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=0 goods=0 wages=0 rent=87 marketing=0 theft=0 license=0 ongoing=87 profit=-87 check=-87 gap=0
+spend.store version=1.18.7.1 day=3 street=ba:street_seventhavenue number=15 kind=retail sales=1320 goods=200 wages=40 rent=87 marketing=0 theft=0 license=0 ongoing=127 profit=951 check=993 gap=-42
+store.health version=1.18.7.1 place=ba:street_seventhavenue 15 g1=true g2=true g3=true g4=true g5=true ready=true customers=48 revenue=1320 profits=951
+""".strip()
+    result = judge.judge_log(log, day_limit=6, expect_version="1.18.7.1")
+    assert result.status == "pass"
+    assert result.max_sales >= 1320
+    assert result.reason == "sales"
+
+
+def test_staffed_with_zero_revenue_fails():
+    """Harvest: g3=true + revenue=0 looked green and sold nothing."""
+    log = """
+mod.loaded version=1.20.2.6 build=3682
+hire.cashier version=1.20.2.6 day=2 street=ba:street_seventhavenue number=15
+store.health version=1.20.2.6 place=ba:street_seventhavenue 15 g1=true g2=true g3=true g4=false g5=false ready=false customers=0 revenue=0 profits=
+spend.store version=1.20.2.6 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=0 goods=0 wages=0 rent=87 marketing=0 theft=0 license=0 ongoing=87 profit=-87 check=-87 gap=0
+store.health version=1.20.2.6 place=ba:street_seventhavenue 15 g1=true g2=true g3=true g4=false g5=false ready=false customers=0 revenue=0 profits=
+spend.store version=1.20.2.6 day=3 street=ba:street_seventhavenue number=15 kind=retail sales=0 goods=0 wages=0 rent=87 marketing=0 theft=0 license=0 ongoing=87 profit=-87 check=-87 gap=0
+store.health version=1.20.2.6 place=ba:street_seventhavenue 15 g1=true g2=true g3=true g4=false g5=false ready=false customers=0 revenue=0 profits=
+""".strip()
+    result = judge.judge_log(log, day_limit=6)
+    assert result.status == "fail"
+    assert result.reason == "staffed_no_revenue"
+
+
+def test_hire_every_morning_with_no_sales_fails():
+    """Harvest: endless hire.cashier while revenue stayed 0."""
+    log = """
+mod.loaded version=1.20.1 build=3682
+hire.cashier version=1.20.1 day=2
+hire.cashier version=1.20.1 day=3
+hire.cashier version=1.20.1 day=4
+hire.cashier version=1.20.1 day=5
+hire.cashier version=1.20.1 day=6
+spend.store version=1.20.1 day=6 street=ba:street_seventhavenue number=15 kind=retail sales=0 goods=0 wages=0 rent=87 marketing=0 theft=0 license=0 ongoing=87 profit=-87 check=-87 gap=0
+""".strip()
+    result = judge.judge_log(log, day_limit=6)
+    assert result.status == "fail"
+    assert result.reason == "hire_no_sales"
+
+
+def test_empty_display_with_goods_and_no_sales_fails():
+    """Harvest: displayCap=0 with units on hand and zero sales."""
+    log = """
+mod.loaded version=1.20.2.6 build=3682
+shelf.box version=1.20.2.6 day=4 street=ba:street_seventhavenue number=15 item=ba:itemname_gift units=65 displayCap=0 boxSize=1 boxes=65
+spend.store version=1.20.2.6 day=4 street=ba:street_seventhavenue number=15 kind=retail sales=0 goods=0 wages=0 rent=87 marketing=0 theft=0 license=0 ongoing=87 profit=-87 check=-87 gap=0
+spend.store version=1.20.2.6 day=5 street=ba:street_seventhavenue number=15 kind=retail sales=0 goods=0 wages=0 rent=87 marketing=0 theft=0 license=0 ongoing=87 profit=-87 check=-87 gap=0
+spend.store version=1.20.2.6 day=6 street=ba:street_seventhavenue number=15 kind=retail sales=0 goods=0 wages=0 rent=87 marketing=0 theft=0 license=0 ongoing=87 profit=-87 check=-87 gap=0
+""".strip()
+    result = judge.judge_log(log, day_limit=6)
+    assert result.status == "fail"
+    assert result.reason == "empty_display"
+
+
+def test_early_days_without_sales_stay_pending():
+    log = """
+mod.loaded version=1.18.7.1 build=3682
+spend.store version=1.18.7.1 day=1 street=ba:street_seventhavenue number=15 kind=retail sales=0 goods=0 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=0 check=0 gap=0
+spend.store version=1.18.7.1 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=0 goods=0 wages=0 rent=87 marketing=0 theft=0 license=0 ongoing=87 profit=-87 check=-87 gap=0
+""".strip()
+    result = judge.judge_log(log, day_limit=6)
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_sales"
+
+
+def test_wrong_version_fails_when_expected():
+    log = """
+mod.loaded version=1.18.7 build=3682
+spend.store version=1.18.7 day=3 street=ba:street_seventhavenue number=15 kind=retail sales=900 goods=100 wages=40 rent=87 marketing=0 theft=0 license=0 ongoing=127 profit=673 check=673 gap=0
+""".strip()
+    result = judge.judge_log(log, day_limit=6, expect_version="1.18.7.1")
+    assert result.status == "fail"
+    assert result.reason == "wrong_version"
+
+
+def test_chain_mod_loaded_to_sales_verdict():
+    """Chain: mod.loaded → day rolls → spend.store → judge."""
+    # Chain: mod.loaded → spend.store → judge
+    lines = [
+        "mod.loaded version=1.21.1 build=3682",
+        "day.rolled version=1.21.1 day=1",
+        "day.rolled version=1.21.1 day=2",
+        "day.rolled version=1.21.1 day=3",
+        (
+            "spend.store version=1.21.1 day=3 street=ba:street_seventhavenue number=15 "
+            "kind=retail sales=500 goods=50 wages=0 rent=87 marketing=0 theft=0 "
+            "license=0 ongoing=87 profit=363 check=363 gap=0"
+        ),
+    ]
+    parsed = judge.parse_log("\n".join(lines))
+    assert parsed.version == "1.21.1"
+    assert parsed.max_day >= 3
+    result = judge.judge_parsed(parsed, day_limit=6, expect_version="1.21.1")
+    assert result.status == "pass"
+    assert result.max_sales == 500.0

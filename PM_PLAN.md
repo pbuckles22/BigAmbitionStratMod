@@ -262,15 +262,18 @@ There is no separate “update the strategy” epic. The notes in `doc/requireme
 
 **Hard gate (every ship, new game only — not a continue save):**
 
+Run `python script/Judge-Soak.py --expect-version <ship> --day-limit 6` (or `--watch` while AFK). That encodes:
+
 1. `mod.loaded` matches the ship version.
-2. By day 6: at least one `spend.store` with `sales` > 0.
-3. Cashier/cleaner still working (visible, or log proves shifts + revenue).
-4. Fail on `displayCap=0` with goods on hand and zero sales, or endless morning `hire.cashier` with `revenue=0`.
+2. By day 6: at least one `spend.store` with `sales` > 0 → judge `status=pass`.
+3. Fail on `staffed_no_revenue`, `hire_no_sales`, `empty_display`, or `no_sales`.
+4. Story extras (cleaner moves, register, displayCap) stay in the story checklist; they do not replace the judge.
 
 If a story fails: stop and bisect **inside that story’s commit range** only. Do not leap to HireBoard.
 
 - **18.0** `[x]` Baseline lock. Docs only. Parks **1.18.7.1** as the profit reference on `feature/18.0-profit-baseline`. CreateAI age 0 / $0 / job-board realism is backlog only (TECH_DEBT Accept for now) until after **18.5**. Human PASS 2026-12-05 on spike new-game: day-3 profit ~+$951, cashier/cleaner moving, 48h shifts. No product change. No version bump.
-- **18.1** `[ ]` Re-land saga + bare-open (`2de1b6a`…`d9e91d3`, was 1.18.8–1.18.9). Marks **15.5** / **15.6**. Gate: new-game day 3–6 `spend.store sales` > 0. Version 1.21.1.
+- **18.0.1** `[x]` Soak outcome judge + TEST_PLAN doctrine. `script/soak_judge.py` / `Judge-Soak.py` fail on staffed-no-revenue, hire-no-sales, empty-display, and no sales by day 6; pass only on `spend.store sales` > 0. Pytest fixtures harvest the Dec 2025 cliff. Hands-off: new game, AFK through day 6, `--watch` optional. No mod change. No version bump. Chain: `mod.loaded → spend.store → judge`.
+- **18.1** `[ ]` Re-land saga + bare-open (`2de1b6a`…`d9e91d3`, was 1.18.8–1.18.9). Marks **15.5** / **15.6**. Gate: hands-off soak + `Judge-Soak.py --expect-version 1.21.1`. Version 1.21.1.
 - **18.2** `[ ]` Re-land remote layout name (`8f331d2`, was 1.19.1.1 / **16.1**). Same gate. Version 1.21.2.
 - **18.3** `[ ]` Re-land remote cleaner (`c4f58b0`, was 1.19.2.2 / **16.2**). Same gate + cleaner still moves. Version 1.21.3.
 - **18.4** `[ ]` Re-land remote cashier (`7970c3d`, was 1.19.3.1 / **16.3**). Same gate + register still sells (not only `g3=true`). Version 1.21.4. Production feel returns here.
