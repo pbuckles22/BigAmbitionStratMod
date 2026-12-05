@@ -19,7 +19,6 @@ This is the durable home for technical debt across sessions. Handoff notes can m
 
 (High ROI; frequent pain; not blocking.)
 
-- CreateAI starter shells still sell with My Employees showing role stubs `Cashier`/`Cleaner`, age **0**, and wage **$0.00**. Prefer job-board candidates or a safe Stamp (`CalculateHourlyWageForSkill`, `ageInDays` ≥ one year). Do not invent a second cashier/cleaner. Owner story after crawl **18.4** (or a small **18.7**); unfinished HireBoard WIP in `stash@{0}` is reference only — rewrite against the green tip. Real HR wage policy stays **14.10** / **7.9**.
 - **Aisle (1) is 14.9.3 / 14.9.5**, human PASS 2026-11-13 and 2026-11-14. **14.19** overhire is closed on 1.17.13. A `$0/hr` row still counts as a person; the wage is **14.10**. **14.20** remains: `restock.summary ordered` was still 0 on the new game. The inherited `ops.skipped` is closed. **14.9.6** is closed.
 - Day-roll blip: `store.health` can briefly show `customers=0 revenue=0 ready=false` (and a trailing `-100` profit) even after Ready days, then recover. The open **10.4** tree harvests this. Drop this line when that tree commits. It is not an Epic 14 story.
 - Morning `g3` stays false after `cashier.replaced`. Day 1497 at 7th Avenue 22 served 82 customers and `g3` was still false. Sales do not flip the register flag. The live shift read is what misses the hired person.
@@ -43,6 +42,7 @@ These left the backlog because a story now has the exit.
 
 (Isolated + workaround + revisit trigger. No story.)
 
+- CreateAI starter shells still sell with My Employees showing role stubs `Cashier`/`Cleaner`, age **0**, and wage **$0.00**. Prefer job-board candidates or a safe Stamp (`CalculateHourlyWageForSkill`, `ageInDays` ≥ one year). Do not invent a second cashier/cleaner. **Revisit after crawl parity (**18.5**) and further main-branch progress** — not during **18.1–18.6**. Unfinished HireBoard WIP in `stash@{0}` is reference only; rewrite against the green tip later (small **18.7** or a later owner story). Real HR wage policy stays **14.10** / **7.9**.
 - `Telemetry.Record` reads the whole `ceo.log` on each day roll to find that day's summary and heals. Revisit when a day roll gets slow.
 - The Epic 3 header says the mod CSV is diffed against the ledger CSV for the same day. Stories 3.3–3.5 lock the mod dump. The human check compared counts. Revisit if a later epic needs that diff as a test.
 - `Close.Lock` only scores the layout street and family. `Buy.Lock` only runs after a close. Leave both locks. The close score, the payback, and the roadmap are separate decisions. The roadmap does not call them.

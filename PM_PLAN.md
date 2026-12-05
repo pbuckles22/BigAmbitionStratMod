@@ -269,7 +269,7 @@ There is no separate “update the strategy” epic. The notes in `doc/requireme
 
 If a story fails: stop and bisect **inside that story’s commit range** only. Do not leap to HireBoard.
 
-- **18.0** `[x]` Baseline lock. Docs only. Parks **1.18.7.1** as the profit reference on `feature/18.0-profit-baseline`. TECH_DEBT records CreateAI age 0 / $0 shells. Human PASS 2026-12-05 on spike new-game: day-3 profit ~+$951, cashier/cleaner moving, 48h shifts. No product change. No version bump.
+- **18.0** `[x]` Baseline lock. Docs only. Parks **1.18.7.1** as the profit reference on `feature/18.0-profit-baseline`. CreateAI age 0 / $0 / job-board realism is backlog only (TECH_DEBT Accept for now) until after **18.5**. Human PASS 2026-12-05 on spike new-game: day-3 profit ~+$951, cashier/cleaner moving, 48h shifts. No product change. No version bump.
 - **18.1** `[ ]` Re-land saga + bare-open (`2de1b6a`…`d9e91d3`, was 1.18.8–1.18.9). Marks **15.5** / **15.6**. Gate: new-game day 3–6 `spend.store sales` > 0. Version 1.21.1.
 - **18.2** `[ ]` Re-land remote layout name (`8f331d2`, was 1.19.1.1 / **16.1**). Same gate. Version 1.21.2.
 - **18.3** `[ ]` Re-land remote cleaner (`c4f58b0`, was 1.19.2.2 / **16.2**). Same gate + cleaner still moves. Version 1.21.3.
