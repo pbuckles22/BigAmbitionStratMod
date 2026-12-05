@@ -33,8 +33,27 @@ store.health version=1.18.7.1 place=ba:street_seventhavenue 15 g1=true g2=true g
 """.strip()
     result = judge.judge_log(log, day_limit=6, expect_version="1.18.7.1")
     assert result.status == "pass"
-    assert result.max_sales >= 1320
     assert result.reason == "sales"
+    assert result.max_day == 3
+    assert result.max_sales == 1320
+
+
+def test_pass_day_is_first_selling_day_not_later_session_day():
+    log = """
+mod.loaded version=1.18.7.1 build=3682
+spend.store version=1.18.7.1 day=2 street=ba:street_seventhavenue number=30 kind=retail sales=1298 goods=340 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=958 check=958 gap=0
+spend.store version=1.18.7.1 day=3 street=ba:street_seventhavenue number=30 kind=retail sales=1459 goods=380 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=1077 check=1077 gap=0
+day.rolled version=1.18.7.1 day=8
+""".strip()
+    result = judge.judge_log(log, day_limit=6, expect_version="1.18.7.1")
+    assert result.status == "pass"
+    assert result.reason == "sales"
+    assert result.max_day == 2
+    assert result.max_sales == 1298
+    line = judge.format_judgment(result)
+    assert "day=2" in line
+    assert "sales=1298" in line
+    assert "day=8" not in line
 
 
 def test_staffed_with_zero_revenue_fails():

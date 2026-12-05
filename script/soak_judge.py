@@ -18,6 +18,8 @@ class ParsedLog:
     version: str = ""
     max_day: int = 0
     max_sales: float = 0.0
+    first_sales_day: int = 0
+    first_sales: float = 0.0
     spend_days: set[int] = field(default_factory=set)
     health: list[dict[str, str]] = field(default_factory=list)
     hires: list[dict[str, str]] = field(default_factory=list)
@@ -86,6 +88,12 @@ def parse_log(text: str) -> ParsedLog:
             sales = _num(fields, "sales")
             if day:
                 parsed.spend_days.add(day)
+            if sales > 0:
+                if parsed.first_sales_day == 0 or day < parsed.first_sales_day:
+                    parsed.first_sales_day = day
+                    parsed.first_sales = sales
+                elif day == parsed.first_sales_day and sales > parsed.first_sales:
+                    parsed.first_sales = sales
             if sales > parsed.max_sales:
                 parsed.max_sales = sales
             continue
@@ -121,10 +129,17 @@ def judge_parsed(
     if expect_version and version and version != expect_version:
         return Judgment("fail", "wrong_version", parsed.max_day, parsed.max_sales, version)
 
-    if parsed.max_sales > 0:
+    if parsed.first_sales_day > 0 and parsed.first_sales > 0:
         if expect_version and not version:
             return Judgment("fail", "wrong_version", parsed.max_day, parsed.max_sales, version)
-        return Judgment("pass", "sales", parsed.max_day, parsed.max_sales, version)
+        # day= first selling day; sales= that day's sales (not later peak / max session day)
+        return Judgment(
+            "pass",
+            "sales",
+            parsed.first_sales_day,
+            parsed.first_sales,
+            version,
+        )
 
     for health in parsed.health:
         day = _day(health)
@@ -134,7 +149,7 @@ def judge_parsed(
             return Judgment(
                 "fail",
                 "staffed_no_revenue",
-                parsed.max_day,
+                day or parsed.max_day,
                 parsed.max_sales,
                 version,
             )
@@ -144,7 +159,7 @@ def judge_parsed(
             return Judgment(
                 "fail",
                 "empty_display",
-                parsed.max_day,
+                _day(box) or parsed.max_day,
                 parsed.max_sales,
                 version,
             )
