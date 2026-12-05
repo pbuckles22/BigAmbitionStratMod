@@ -57,6 +57,16 @@ def _truthy(value: str) -> bool:
     return value.strip().lower() in ("true", "1", "yes")
 
 
+def session_from_last_boot(text: str) -> str:
+    """Keep only the current boot: from the last mod.loaded line to EOF."""
+    lines = (text or "").splitlines()
+    start = 0
+    for index, raw in enumerate(lines):
+        if raw.strip().startswith("mod.loaded "):
+            start = index
+    return "\n".join(lines[start:])
+
+
 def parse_log(text: str) -> ParsedLog:
     parsed = ParsedLog()
     for raw in (text or "").splitlines():
@@ -159,9 +169,19 @@ def judge_log(
     expect_version: str | None = None,
     staffed_min_day: int = 3,
     hire_fail_count: int = 3,
+    require_boot: bool = False,
 ) -> Judgment:
+    """Judge a ceo.log slice.
+
+    require_boot=True (watch mode): stay pending until a mod.loaded appears in
+    this slice. That lets --watch start before the game without scoring old sales.
+    """
+    if require_boot and "mod.loaded " not in (text or ""):
+        return Judgment("pending", "waiting_for_boot", 0, 0.0, "")
+
+    body = session_from_last_boot(text) if require_boot else text
     return judge_parsed(
-        parse_log(text),
+        parse_log(body),
         day_limit=day_limit,
         expect_version=expect_version,
         staffed_min_day=staffed_min_day,

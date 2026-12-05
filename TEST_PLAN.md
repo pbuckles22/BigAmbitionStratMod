@@ -39,7 +39,7 @@ Where: desk optional. Autopilot / time advance may run. You do not need to watch
 python script/Judge-Soak.py --expect-version <public-version> --day-limit 6 --watch
 ```
 
-It prints `pending reason=missing_log` until the mod writes `ceo.log`. That is expected.
+It prints `ignore_bytes=…` and stays `pending` (`missing_log` / `waiting_for_boot`) until a **new** `mod.loaded` appears after you started the watch. Prior sales in the old log do **not** count. That is expected.
 
 3. **Then** start a **new game** in Big Ambitions. Stay put. Leave it through **day 6**.
 4. **PASS if** the judge prints `status=pass reason=sales` and `version=` matches the ship (exit `0`). **FAIL if** `status=fail` (exit `1`). **Pending** (`waiting_for_sales` / `missing_log`) means keep running.
@@ -53,6 +53,8 @@ python script/Judge-Soak.py --expect-version <public-version> --day-limit 6
 ```
 
 Hard agent rule: [.cursor/rules/soak-outcome-gate.mdc](.cursor/rules/soak-outcome-gate.mdc).
+
+**One log file:** the mod keeps writing `%LocalAppData%\ChaoticCEO\ceo.log`. Do not add a second soak-only mod log. Watch mode ignores prior bytes and scores only the new boot; that is how noise is cut.
 
 Tier 1 for the judge: `tests/test_soak_judge.py`. Unit: baseline sales pass; staffed-no-revenue fail; hire-no-sales fail; empty-display fail; early pending; wrong version. Chain: `mod.loaded → spend.store → judge`. Command: `python -m pytest tests/test_soak_judge.py -q`.
 

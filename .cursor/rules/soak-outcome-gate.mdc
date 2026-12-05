@@ -16,8 +16,9 @@ python script/Judge-Soak.py --expect-version <public-version> --day-limit 6 --wa
 ```
 
 2. **Then** start a **new game** (not a continue save). Stay put / AFK through day 6.
-3. Watcher prints `pending` (`missing_log` / `waiting_for_sales`) until verdict. That is correct — do not “help” by skipping the watch.
+3. Watcher prints `ignore_bytes=…` and stays `pending` (`missing_log` / `waiting_for_boot` / `waiting_for_sales`) until a **new** `mod.loaded` after watch start, then a verdict. Prior sales in the old file do **not** count. Instant `pass` on an old log is a bug — restart watch before the new game.
 4. **PASS** = process exit `0` and `status=pass reason=sales`. **FAIL** = exit `1`. Anything else is not a ship PASS.
+5. **One evidence file:** `%LocalAppData%\ChaoticCEO\ceo.log`. Do not add a second mod log for soaks. The judge filters noise; the mod keeps one sink.
 
 ## Applies when
 

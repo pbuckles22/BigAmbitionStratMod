@@ -104,6 +104,33 @@ def test_empty_log_stays_pending_so_watch_can_start_before_the_game():
     assert early.reason == "waiting_for_sales"
 
 
+def test_watch_slice_without_new_boot_stays_pending_even_if_old_sales_existed():
+    # New bytes after --watch start: empty or chatter without mod.loaded.
+    result = judge.judge_log("", day_limit=6, expect_version="1.18.7.1", require_boot=True)
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_boot"
+    chatter = "needs.held version=1.18.7.1 day=1\n"
+    result = judge.judge_log(chatter, day_limit=6, expect_version="1.18.7.1", require_boot=True)
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_boot"
+
+
+def test_watch_slice_scores_only_the_new_boot():
+    stale_and_new = """
+mod.loaded version=1.18.7.1 build=3682
+spend.store version=1.18.7.1 day=3 street=ba:street_seventhavenue number=15 kind=retail sales=1299 goods=0 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=900 check=900 gap=0
+mod.loaded version=1.18.7.1 build=3682
+spend.store version=1.18.7.1 day=2 street=ba:street_seventhavenue number=20 kind=retail sales=0 goods=0 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=0 check=0 gap=0
+""".strip()
+    # Without require_boot, old sales would pass; with boot, only last session (sales=0) is pending.
+    whole = judge.judge_log(stale_and_new, day_limit=6, require_boot=False)
+    assert whole.status == "pass"
+    session = judge.session_from_last_boot(stale_and_new)
+    result = judge.judge_log(session, day_limit=6, expect_version="1.18.7.1", require_boot=True)
+    assert result.status == "pending"
+    assert result.max_sales == 0.0
+
+
 def test_wrong_version_fails_when_expected():
     log = """
 mod.loaded version=1.18.7 build=3682

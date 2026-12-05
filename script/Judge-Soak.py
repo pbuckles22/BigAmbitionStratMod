@@ -5,9 +5,12 @@ Preferred order (no multitasking):
   2. Then start a NEW game in Big Ambitions.
   3. AFK until status=pass or status=fail.
 
+Watch mode ignores bytes already in ceo.log when you start. It waits for a
+new mod.loaded (this soak), then judges only that session. One evidence file.
+
 Examples:
-  python script/Judge-Soak.py --expect-version 1.21.1 --day-limit 6 --watch
-  python script/Judge-Soak.py --expect-version 1.21.1 --day-limit 6
+  python script/Judge-Soak.py --expect-version 1.18.7.1 --day-limit 6 --watch
+  python script/Judge-Soak.py --expect-version 1.18.7.1 --day-limit 6
 """
 
 from __future__ import annotations
@@ -37,6 +40,24 @@ def _default_log() -> Path:
     return Path(local) / "ChaoticCEO" / "ceo.log"
 
 
+def _baseline_size(path: Path) -> int:
+    if not path.is_file():
+        return 0
+    return path.stat().st_size
+
+
+def _new_text(path: Path, baseline: int) -> tuple[str, int]:
+    """Return text written after baseline. If the file shrank (boot replace), reset."""
+    if not path.is_file():
+        return "", baseline
+    data = path.read_bytes()
+    size = len(data)
+    if size < baseline:
+        baseline = 0
+    chunk = data[baseline:]
+    return chunk.decode("utf-8", errors="replace"), baseline
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Judge ChaoticCEO soak outcome from ceo.log")
     parser.add_argument("--log", type=Path, default=None, help="ceo.log path")
@@ -51,17 +72,33 @@ def main(argv: list[str] | None = None) -> int:
     path = args.log or _default_log()
     started = time.monotonic()
     last = ""
+    baseline = _baseline_size(path) if args.watch else 0
 
     if args.watch:
         print(
             f"soak.watch path={path} day_limit={args.day_limit} "
-            f"expect_version={args.expect_version or 'any'}"
+            f"expect_version={args.expect_version or 'any'} "
+            f"ignore_bytes={baseline}"
         )
-        print("soak.watch Start a NEW game when ready. Pending until sales or a hard fail.")
+        print(
+            "soak.watch Ignoring prior log. Start a NEW game when ready. "
+            "Waiting for a new mod.loaded, then sales or a hard fail."
+        )
         sys.stdout.flush()
 
     while True:
-        if not path.is_file():
+        if args.watch:
+            if not path.is_file() and baseline == 0:
+                result = soak.Judgment("pending", "missing_log", 0, 0.0, "")
+            else:
+                text, baseline = _new_text(path, baseline)
+                result = soak.judge_log(
+                    text,
+                    day_limit=args.day_limit,
+                    expect_version=args.expect_version,
+                    require_boot=True,
+                )
+        elif not path.is_file():
             result = soak.Judgment("pending", "missing_log", 0, 0.0, "")
         else:
             text = path.read_text(encoding="utf-8", errors="replace")
@@ -69,6 +106,7 @@ def main(argv: list[str] | None = None) -> int:
                 text,
                 day_limit=args.day_limit,
                 expect_version=args.expect_version,
+                require_boot=False,
             )
 
         line = soak.format_judgment(result)
