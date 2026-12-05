@@ -1,0 +1,46 @@
+---
+description: Non-negotiable new-game sales gate — Judge-Soak PASS required; proxies are not PASS
+alwaysApply: true
+---
+
+# Soak outcome gate (no decay)
+
+This rule outranks convenience, “we’ll soak later,” and agent memory fade. **Yes sir** means follow it.
+
+## Order of battle (human Tier 2)
+
+1. **Start the judge first** (before the game if they want):
+
+```bash
+python script/Judge-Soak.py --expect-version <public-version> --day-limit 6 --watch
+```
+
+2. **Then** start a **new game** (not a continue save). Stay put / AFK through day 6.
+3. Watcher prints `pending` (`missing_log` / `waiting_for_sales`) until verdict. That is correct — do not “help” by skipping the watch.
+4. **PASS** = process exit `0` and `status=pass reason=sales`. **FAIL** = exit `1`. Anything else is not a ship PASS.
+
+## Applies when
+
+Any ship that can **open a store, hire staff, place shelves, remote layout/ops/cashier, or change morning fit-out** — including every Epic **18.1–18.6** re-land and any later story that claims the store sells.
+
+Docs-only / rules-only / pure headless with **no** install step: exempt.
+
+## Forbidden (no excuses)
+
+- Calling PASS because `mod.loaded`, `layout.loaded`, `ops.cleaner`, `hire.cashier`, `g3=true`, headcount, or “it looked busy.”
+- Using a **continue save** as the Epic 18 / store-sell gate.
+- Asking the human to “check the log” without running **Judge-Soak** (or pasting its `status=` line).
+- Committing / UCPH / CMPH / “ship ready” on a covered ship without judge **PASS** or an **explicit human waive** that names this rule.
+- Starting story N+1 while the soak gate is still open.
+- Softening this rule in chat (“maybe sales aren’t needed for this slice”) when the story touches open/hire/shelf/remote. If unsure: **run the judge**.
+
+## Agent duties (non-optional)
+
+1. Before the human ask: Release install for the ship version; say **start Judge-Soak --watch first**, then new game.
+2. After the run: quote the judge line (`status=… reason=… sales=… version=…`). “See ceo.log” is not a verdict.
+3. On **FAIL**: stop. Bisect inside that story’s range. Harvest a new fixture into `tests/test_soak_judge.py` before the next soak.
+4. Do not invent a second gate. Doctrine lives in [TEST_PLAN.md](../../TEST_PLAN.md). Code lives in `script/soak_judge.py`.
+
+## Failure mode this kills
+
+Dec 2025: proxies green, new-game `sales=0`, weeks lost. That happens again only if an agent ignores this file.

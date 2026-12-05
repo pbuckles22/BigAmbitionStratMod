@@ -30,23 +30,29 @@
 
 Where: desk optional. Autopilot / time advance may run. You do not need to watch the UI every morning.
 
-1. Restart Big Ambitions so this build loads (`dotnet build -c Release …` first when the ship changed the mod).
-2. **Start a new game.** Stay put. Leave it through **day 6** (or longer if the story says so).
-3. While it runs (or after), in the repo root:
+**Order (do not multitask):** start Python **first**, then the new game.
+
+1. Restart / install so this build will load (`dotnet build -c Release …` when the ship changed the mod).
+2. In the repo root, **start the watcher before the game**:
 
 ```bash
 python script/Judge-Soak.py --expect-version <public-version> --day-limit 6 --watch
 ```
 
-One-shot after day 6:
+It prints `pending reason=missing_log` until the mod writes `ceo.log`. That is expected.
+
+3. **Then** start a **new game** in Big Ambitions. Stay put. Leave it through **day 6**.
+4. **PASS if** the judge prints `status=pass reason=sales` and `version=` matches the ship (exit `0`). **FAIL if** `status=fail` (exit `1`). **Pending** (`waiting_for_sales` / `missing_log`) means keep running.
+5. Evidence: the judge line. Secondary: `spend.store` / `store.health` in `%LocalAppData%\ChaoticCEO\ceo.log`.
+6. Version marker: the public version under test.
+
+One-shot after day 6 (if you forgot `--watch`):
 
 ```bash
 python script/Judge-Soak.py --expect-version <public-version> --day-limit 6
 ```
 
-4. **PASS if** the judge prints `status=pass reason=sales` and `version=` matches the ship. **FAIL if** `status=fail` for any reason (`staffed_no_revenue`, `hire_no_sales`, `empty_display`, `no_sales`, `wrong_version`). **Pending** (`waiting_for_sales`) means keep running.
-5. Evidence: judge line + matching `spend.store` / `store.health` in `%LocalAppData%\ChaoticCEO\ceo.log`.
-6. Version marker: the public version under test.
+Hard agent rule: [.cursor/rules/soak-outcome-gate.mdc](.cursor/rules/soak-outcome-gate.mdc).
 
 Tier 1 for the judge: `tests/test_soak_judge.py`. Unit: baseline sales pass; staffed-no-revenue fail; hire-no-sales fail; empty-display fail; early pending; wrong version. Chain: `mod.loaded → spend.store → judge`. Command: `python -m pytest tests/test_soak_judge.py -q`.
 

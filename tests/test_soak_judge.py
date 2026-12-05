@@ -94,6 +94,16 @@ spend.store version=1.18.7.1 day=2 street=ba:street_seventhavenue number=15 kind
     assert result.reason == "waiting_for_sales"
 
 
+def test_empty_log_stays_pending_so_watch_can_start_before_the_game():
+    bare = judge.judge_log("", day_limit=6)
+    assert bare.status == "pending"
+    assert bare.reason == "waiting_for_sales"
+    # --expect-version must not fail before mod.loaded exists (start watch, then new game).
+    early = judge.judge_log("", day_limit=6, expect_version="1.18.7.1")
+    assert early.status == "pending"
+    assert early.reason == "waiting_for_sales"
+
+
 def test_wrong_version_fails_when_expected():
     log = """
 mod.loaded version=1.18.7 build=3682
@@ -102,6 +112,14 @@ spend.store version=1.18.7 day=3 street=ba:street_seventhavenue number=15 kind=r
     result = judge.judge_log(log, day_limit=6, expect_version="1.18.7.1")
     assert result.status == "fail"
     assert result.reason == "wrong_version"
+
+
+def test_boot_without_version_line_stays_pending_until_sales_need_version():
+    log = """
+spend.store version=1.18.7.1 day=1 street=ba:street_seventhavenue number=15 kind=retail sales=0 goods=0 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=0 check=0 gap=0
+""".strip()
+    result = judge.judge_log(log, day_limit=6, expect_version="1.18.7.1")
+    assert result.status == "pending"
 
 
 def test_chain_mod_loaded_to_sales_verdict():

@@ -107,12 +107,13 @@ def judge_parsed(
     hire_fail_count: int = 3,
 ) -> Judgment:
     version = parsed.version
+    # Watch may start before the game: no mod.loaded yet stays pending, not wrong_version.
     if expect_version and version and version != expect_version:
-        return Judgment("fail", "wrong_version", parsed.max_day, parsed.max_sales, version)
-    if expect_version and not version:
         return Judgment("fail", "wrong_version", parsed.max_day, parsed.max_sales, version)
 
     if parsed.max_sales > 0:
+        if expect_version and not version:
+            return Judgment("fail", "wrong_version", parsed.max_day, parsed.max_sales, version)
         return Judgment("pass", "sales", parsed.max_day, parsed.max_sales, version)
 
     for health in parsed.health:
