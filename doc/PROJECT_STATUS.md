@@ -2,13 +2,13 @@
 
 **Human-readable current state.** Keep in sync with [AGENT_HANDOFF.md](../AGENT_HANDOFF.md) → *Current state* when milestones ship.
 
-**Last updated:** 2026-11-20
+**Last updated:** 2026-12-05
 
 ---
 
 ## Summary
 
-**BigAmbitionStratMod** — Version **1.18.7.1** (state check **15.4** landed). A rent or layout call that does not stick logs `SILENT_NOOP`. The same `block.named` line is written once. Next is **15.5** saga. Remote open waits on **15.6**. **14.21** waits. **10.4** code stays stashed. Rules: [requirements/strategy.md](requirements/strategy.md).
+**BigAmbitionStratMod** — Version **1.18.7.1** profit baseline on the Epic **18** crawl. New-game sales work here; `origin/main` is ahead (saga through remote cashier + 15.12) and stays untouched until crawl parity (**18.5**) and **CMPH**. Next is **18.1**. Age/wage shell realism is TECH_DEBT. **16.4** waits for **18.6**. Rules: [requirements/strategy.md](requirements/strategy.md).
 
 ---
 
@@ -16,7 +16,9 @@
 
 | Branch | Role |
 |--------|------|
-| **`main`** | Integration branch. Version 1.18.7.1. State check **15.4**. Land `LANDSHA`. |
+| **`feature/18.0-profit-baseline`** | Epic 18 docs baseline. Tip `0f5f9ea` / 1.18.7.1. Not merged. |
+| **`spike/ghost-hire-new-game`** | Same tip as the profit PASS. Kept. |
+| **`main`** | Integration branch. Ahead of the crawl (do not land crawl ships here yet). |
 | **`feature/15.4-state-check`** | State check. Version 1.18.7.1. Human PASS 2026-11-20. Kept after CMPH. |
 | **`feature/15.10-course-taken`** | Course taken. Version 1.18.6. Human PASS 2026-11-20. Kept after CMPH. |
 | **`feature/15.9-course-gate`** | Course and expansion gate. Version 1.18.5.2. Human PASS 2026-11-20. Kept after CMPH. |
@@ -155,7 +157,7 @@
 
 ## Next up (maintainers)
 
-- Capacity fixtures Human PASS 2026-11-08 on 1.13.8. Epic **13** complete. Next: story **9.1** when asked. **7.13** stays stashed.
+- Epic **18** profit crawl: **18.1** when asked. Leave `origin/main` alone until **18.5** + **CMPH**.
 - Variants: merge upstream when AgenticTemplate skills/rules change
 
 ---

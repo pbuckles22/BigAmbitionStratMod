@@ -138,10 +138,10 @@ When shipping: update **PM_PLAN**, **doc/PROJECT_STATUS.md**, and **Current stat
 
 ## Current state
 
-- **Product:** Version **1.18.7.1** (state check **15.4** landed). Epic 15 open. Epic 16 waits on **15.6**. Epic 14 stays open. Ladder: [PM_PLAN.md](PM_PLAN.md). Handoff: [doc/handoff/0132-HANDOFF-2026-11-20_2303.md](doc/handoff/0132-HANDOFF-2026-11-20_2303.md).
-- **On:** `origin/main @ LANDSHA`. Feature branch `feature/15.4-state-check` kept. **10.4** code stays stashed. The price-floor WIP is in `git stash`. https://github.com/pbuckles22/BigAmbitionStratMod
-- **Next:** **15.5** saga when asked. Remote open waits on **15.6**. **14.21** waits. **14.9.7** waits for Stage 2. No `$100M` soak until **10.7**.
-- **Blockers:** Do not pop the **10.4** stash. Do not pop the old staff-hold stash. Do not pop the old **14.12** stash. **7.9** blocks **14.10**. Do not clip paper to register free space or drop RegisterCap to 200. Turn `StaffHold.Enabled` off before tuning HR. Empty `doc/gemini/dropzone` breaks the pytest save gate until a ledger `.hsg` is restored.
+- **Product:** Version **1.18.7.1** profit baseline. Epic **18** profit crawl parks this tip and re-lands toward landed `main` under a new-game sales gate. Ladder: [PM_PLAN.md](PM_PLAN.md).
+- **On:** `feature/18.0-profit-baseline` @ `0f5f9ea` (not merged). Parallel to `origin/main` (ahead with 15.5–16.3 + 15.12). Spike `spike/ghost-hire-new-game` kept as the same tip. https://github.com/pbuckles22/BigAmbitionStratMod
+- **Next:** **18.1** when asked (re-land saga + bare-open). Then **18.2–18.5** to match landed main; **18.6** resumes **16.4**. **14.21** waits.
+- **Blockers:** Do not merge this crawl to `main` until **18.5** + **CMPH**. Do not pop `stash@{0}` (16.4 + HireBoard) wholesale. Do not pop the **10.4** stash. **7.9** blocks **14.10**. Empty `doc/gemini/dropzone` breaks the pytest save gate until a ledger `.hsg` is restored.
 
 ## Run and test
 

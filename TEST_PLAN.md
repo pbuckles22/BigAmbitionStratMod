@@ -1,5 +1,18 @@
 # Test plan (TEST_PLAN.md)
 
+## Profit crawl hard gate (Epic 18)
+
+Where: a **new game** (not a continue save), city view, through about day 6. Applies to every **18.1–18.6** ship.
+
+1. Restart Big Ambitions so this build loads.
+2. Start a new game. Stay put. Let mornings run through day 6 (or until the first selling day).
+3. Open `%LocalAppData%\ChaoticCEO\ceo.log`.
+4. **PASS if** `mod.loaded` matches the ship version; by day 6 at least one `spend.store` has `sales` > 0; cashier/cleaner still work (visible or log shows shifts + revenue). **FAIL if** `displayCap=0` with goods on hand and zero sales, or every morning logs `hire.cashier` with `revenue=0`.
+5. Evidence: `mod.loaded version=…`, `spend.store` with `sales` > 0, plus `ops.cleaner` / `hire.cashier` / `cashier.shift` as the story needs.
+6. Version marker: public `1.21.N` for that crawl ship.
+
+Baseline lock (**18.0**): Human PASS 2026-12-05 on **1.18.7.1** spike — day-3 profit ~+$951, cashier/cleaner moving. No product change.
+
 ## Named block once (1.18.7.1)
 
 Where: a new game, in the city, before the first rent. The same refusal must not fill the log on every frame.
