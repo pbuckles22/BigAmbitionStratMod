@@ -8,7 +8,7 @@
 
 ## Summary
 
-**BigAmbitionStratMod** — Version **1.21.2** on the Epic **18** parallel crawl tip. **18.2a** Human PASS 2026-12-06 (`status=pass reason=sales day=2 sales=1443.0`). Next **18.2b**. `origin/main` stays untouched until crawl parity (**18.5**) and **CMPH**. Age/wage shells are TECH_DEBT Accept for now. Rules: [requirements/strategy.md](requirements/strategy.md).
+**BigAmbitionStratMod** — Version **1.21.2.1** on the Epic **18** parallel crawl tip. **18.2b** Human PASS 2026-12-06 (`status=pass reason=sales day=2 sales=1404.0`). Next **18.2c**. `origin/main` stays untouched until crawl parity (**18.5**) and **CMPH**. Age/wage shells are TECH_DEBT Accept for now. Rules: [requirements/strategy.md](requirements/strategy.md).
 
 ---
 

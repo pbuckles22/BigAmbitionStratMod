@@ -22,6 +22,7 @@ namespace ChaoticCEO
         private readonly RestockWatch _restock = new RestockWatch();
         private readonly RentWatch _rents = new RentWatch();
         private readonly StarterWatch _layouts = new StarterWatch();
+        private readonly SceneEnterWatch _sceneEnter = new SceneEnterWatch();
         private readonly StoreOpsWatch _ops = new StoreOpsWatch();
         private readonly CapacityWatch _capacity = new CapacityWatch();
         private readonly WholesalerWatch _contracts = new WholesalerWatch();
@@ -120,6 +121,16 @@ namespace ChaoticCEO
             string? layoutLine = null;
             CrashTrace.Guard("TryLayout", pulse, () => layoutLine = LiveDump.TryLayout(_layouts, _localAppData));
             if (SceneSettle.YieldAfterLoad(SceneSettle.LayoutLoadedLine(layoutLine)))
+            {
+                return;
+            }
+
+            string? sceneLine = null;
+            CrashTrace.Guard(
+                "TrySceneLoad",
+                pulse,
+                () => sceneLine = LiveDump.TrySceneLoad(_sceneEnter, _ops, _localAppData));
+            if (SceneSettle.YieldAfterLoad(SceneSettle.LayoutLoadedLine(sceneLine)))
             {
                 return;
             }

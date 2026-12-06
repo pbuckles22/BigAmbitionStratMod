@@ -305,3 +305,63 @@ def test_chain_frame0_crash_to_named_fail():
     result = judge.judge_parsed(parsed, day_limit=6, expect_version="1.21.2.4")
     assert result.status == "fail"
     assert result.reason == "cashier_exception"
+
+
+def test_transition_hold_then_sales_still_passes():
+    """18.2b: mid-fade / not-inside hold is not a soak fail when sales land."""
+    log = """
+mod.loaded version=1.21.2.1 build=3682
+block.named version=1.21.2.1 day=1 where=layout slug=transition street=ba:street_seventhavenue number=15
+block.named version=1.21.2.1 day=1 where=layout slug=not-inside street=ba:street_seventhavenue number=15
+layout.loaded version=1.21.2.1 day=1 street=ba:street_seventhavenue number=15 type=ba:businesstype_giftshop layout=GiftShopWholesalers open=true call=BusinessLayoutSets.BusinessLayoutSetHelper.LoadBusinessLayoutSet
+spend.store version=1.21.2.1 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1443 goods=200 wages=40 rent=87 marketing=0 theft=0 license=0 ongoing=127 profit=1016 check=1016 gap=0
+""".strip()
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.1")
+    assert result.status == "pass"
+    assert result.reason == "sales"
+    assert result.max_day == 2
+    assert result.max_sales == 1443.0
+
+
+def test_starterbridge_live_crash_fails_as_scene_load_exception():
+    """18.2b harvest: LoadBusinessLayoutSet / Live crash mid-enter is never a green soak."""
+    log = """
+mod.loaded version=1.21.2.1 build=3682
+crash.caught version=1.21.2.1 where=StarterBridge.Live.1 type=NullReferenceException slug=UNHANDLED day=1 payload= trail=TrySceneLoad message=nre stack=
+spend.store version=1.21.2.1 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=900 goods=100 wages=0 rent=87 marketing=0 theft=0 license=0 ongoing=87 profit=713 check=713 gap=0
+""".strip()
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.1")
+    assert result.status == "fail"
+    assert result.reason == "scene_load_exception"
+
+
+def test_tryscene_load_crash_fails_even_with_later_sales():
+    log = """
+mod.loaded version=1.21.2.1 build=3682
+crash.caught version=1.21.2.1 where=LiveDump.TrySceneLoad.1 type=Exception slug=UNHANDLED day=1 payload= trail=TrySceneLoad message=fade stack=
+spend.store version=1.21.2.1 day=3 street=ba:street_seventhavenue number=15 kind=retail sales=500 goods=50 wages=0 rent=87 marketing=0 theft=0 license=0 ongoing=87 profit=363 check=363 gap=0
+""".strip()
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.1")
+    assert result.status == "fail"
+    assert result.reason == "scene_load_exception"
+
+
+def test_chain_transition_hold_to_sales_pass():
+    # Chain: mod.loaded → layout transition hold → spend.store → judge pass
+    lines = [
+        "mod.loaded version=1.21.2.1 build=3682",
+        (
+            "block.named version=1.21.2.1 day=1 where=layout slug=transition "
+            "street=ba:street_seventhavenue number=15"
+        ),
+        (
+            "spend.store version=1.21.2.1 day=2 street=ba:street_seventhavenue number=15 "
+            "kind=retail sales=1200 goods=100 wages=0 rent=87 marketing=0 theft=0 "
+            "license=0 ongoing=87 profit=1013 check=1013 gap=0"
+        ),
+    ]
+    parsed = judge.parse_log("\n".join(lines))
+    assert parsed.version == "1.21.2.1"
+    result = judge.judge_parsed(parsed, day_limit=6, expect_version="1.21.2.1")
+    assert result.status == "pass"
+    assert result.reason == "sales"

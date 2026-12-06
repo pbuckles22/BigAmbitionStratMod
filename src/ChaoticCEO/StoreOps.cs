@@ -550,6 +550,12 @@ namespace ChaoticCEO
             _seen = save;
         }
 
+        public void Clear()
+        {
+            _seen = null;
+            _tries = 0;
+        }
+
         private int _verifyLeft;
 
         public string VerifyStreet { get; private set; } = "";

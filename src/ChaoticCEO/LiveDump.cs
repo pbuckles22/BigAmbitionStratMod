@@ -829,12 +829,13 @@ namespace ChaoticCEO
                 return NamedBlock.Record(localAppData, current.Day, "layout", "no-lot", street, number);
             }
 
-            if (!StarterBridge.Inside(new BuildingRent(street, number, true, "")))
+            var rented = new BuildingRent(street, number, true, GameApi.Live().Call("clone"));
+            var hold = StarterBridge.HoldSlug(rented);
+            if (hold.Length > 0)
             {
-                return NamedBlock.Record(localAppData, current.Day, "layout", "not-inside", street, number);
+                return NamedBlock.Record(localAppData, current.Day, "layout", hold, street, number);
             }
 
-            var rented = new BuildingRent(street, number, true, GameApi.Live().Call("clone"));
             StarterPick chosen;
             try
             {
@@ -865,8 +866,13 @@ namespace ChaoticCEO
                 return Starter.Miss(localAppData, chosen, rented, current.Day);
             }
 
-            if (!StarterBridge.Live(registration, chosen))
+            if (!StarterBridge.Live(registration, chosen, entered: true, insideReady: true))
             {
+                if (StarterBridge.TypeLanded(registration, chosen))
+                {
+                    return NamedBlock.Record(localAppData, current.Day, "layout", "waiting", street, number);
+                }
+
                 return Starter.Miss(localAppData, chosen, rented, current.Day);
             }
 
@@ -883,6 +889,79 @@ namespace ChaoticCEO
                     QuoteBill(localAppData, registration, chosen, current.Day);
                     return Starter.Record(localAppData, chosen, rented, current.Day);
                 });
+        }
+
+        public static string? TrySceneLoad(SceneEnterWatch watch, StoreOpsWatch ops, string localAppData)
+        {
+            if (watch == null || string.IsNullOrEmpty(localAppData) || !InCity())
+            {
+                return null;
+            }
+
+            var current = SaveGameManager.Current;
+            if (current == null || !LastLayout(localAppData, out var street, out var number, out var skipped))
+            {
+                return null;
+            }
+
+            if (skipped)
+            {
+                return null;
+            }
+
+            var registration = FindRented(current, street, number);
+            if (registration == null)
+            {
+                return null;
+            }
+
+            var rented = new BuildingRent(street, number, true, "");
+            var insideReady = StarterBridge.InsideReady(rented);
+            var typed = !BareLease.IsEmptyType(registration.businessTypeName)
+                && !string.IsNullOrEmpty(registration.businessTypeName);
+            var hasItems = StoreOpsBridge.HasItems(registration);
+            var pulse = watch.Next(insideReady, typed, hasItems);
+            if (!SceneEnter.MayLoad(pulse))
+            {
+                return null;
+            }
+
+            StarterPick chosen;
+            try
+            {
+                chosen = Starter.Choose(
+                    Starter.StageOne(),
+                    alreadyOpen: false,
+                    GameApi.Live(),
+                    registration.businessTypeName);
+            }
+            catch (System.Exception ex)
+            {
+                CrashTrace.Seen(ex, "LiveDump.TrySceneLoad.1", "");
+                return null;
+            }
+
+            if (Starter.Hold(chosen) || !chosen.Loaded)
+            {
+                return NamedBlock.Record(localAppData, current.Day, "layout", "no-pick", street, number);
+            }
+
+            if (!StarterBridge.Live(registration, chosen, entered: true, insideReady: true))
+            {
+                if (StarterBridge.TypeLanded(registration, chosen))
+                {
+                    return NamedBlock.Record(localAppData, current.Day, "layout", "waiting", street, number);
+                }
+
+                return NamedBlock.Record(localAppData, current.Day, "layout", "scene-miss", street, number);
+            }
+
+            if (StoreOpsBridge.HasItems(registration) && ops != null)
+            {
+                ops.Clear();
+            }
+
+            return NamedBlock.Record(localAppData, current.Day, "layout", "scene-load", street, number);
         }
 
         public static string? TryOps(StoreOpsWatch watch, string localAppData)
@@ -1849,9 +1928,10 @@ namespace ChaoticCEO
             {
                 case "layout":
                 {
-                    if (!StarterBridge.Inside(rented))
+                    var hold = StarterBridge.HoldSlug(rented);
+                    if (hold.Length > 0)
                     {
-                        return NamedBlock.Record(localAppData, current.Day, "fitout", "not-inside", street, number);
+                        return NamedBlock.Record(localAppData, current.Day, "fitout", hold, street, number);
                     }
 
                     StarterPick chosen;
@@ -1879,8 +1959,13 @@ namespace ChaoticCEO
                         return Starter.Miss(localAppData, chosen, rented, current.Day);
                     }
 
-                    if (!StarterBridge.Live(registration, chosen))
+                    if (!StarterBridge.Live(registration, chosen, entered: true, insideReady: true))
                     {
+                        if (StarterBridge.TypeLanded(registration, chosen))
+                        {
+                            return NamedBlock.Record(localAppData, current.Day, "fitout", "waiting", street, number);
+                        }
+
                         return Starter.Miss(localAppData, chosen, rented, current.Day);
                     }
 

@@ -1,6 +1,6 @@
 # PM_PLAN — BigAmbitionStratMod
 
-In-game advisor for one Big Ambitions save, then a new-game guide and autopilot. Version scheme `MAJOR.EPIC.COUNTER`. Current public version **1.21.1** (Epic **18** crawl tip). The first ship of a new epic phase is `1.N.1`. When an epic runs after a higher-numbered epic, **EPIC** is `max(shipped_epic) + 1` (Epic 9 after 1.13.x → 1.14.1). Never go backwards.
+In-game advisor for one Big Ambitions save, then a new-game guide and autopilot. Version scheme `MAJOR.EPIC.COUNTER`. Current public version **1.21.2.1** (Epic **18** crawl tip). The first ship of a new epic phase is `1.N.1`. When an epic runs after a higher-numbered epic, **EPIC** is `max(shipped_epic) + 1` (Epic 9 after 1.13.x → 1.14.1). Never go backwards.
 
 ## Context
 
@@ -182,7 +182,7 @@ Starts after Epic **8**. Crossing **WinNetWorth** is a milestone. The autopilot 
 - **10.6** `[ ]` Stage 3 — clusters + truck pressure. Starts after **14.13**. ≥5 healthy supplied stores; the **14.8** district cap; TruckBusy → service/office; Close after FixDays+RedDays. Stall covers Stage 3 gates. **Out:** Real-estate buy.
 - **10.7** `[ ]` Stage 4 → win. Stage4Cash + all Ready + emptySlots=0; live buy by payback; `win.reached` once; telemetry still advances. Stall covers Stage 4 gates. **Out:** LLM / RL. Rival property buyout stays here, not in **14.8**.
 
-**Next:** Epic **18** profit crawl (**18.2b** next). **14.21** waits. **14.9.7** waits for Stage 2. **10.4** stays stashed. No `$100M` soak until **10.7**.
+**Next:** Epic **18** profit crawl (**18.2c** next). **14.21** waits. **14.9.7** waits for Stage 2. **10.4** stays stashed. No `$100M` soak until **10.7**.
 
 ## Epic 14 — Live readings
 
@@ -224,7 +224,7 @@ There is no separate “update the strategy” epic. The notes in `doc/requireme
 - **14.25** `[ ]` One pricing plan per neighborhood and business type. Two neighborhoods do not share a plan. The create call stays `PricingManagersPlanList.AddPlan`. Headless pick. The save write waits on **7.9**. Chain: `neighborhood → type → plan`. **Out:** the staff-plan write (**7.9**).
 - **14.26** `[ ]` Empire thermostat. **EmpireDefenseMargin** = 22% for **ProfitProofDays** adds **EmpireMarginBoost** = 5 points to each floor and switches contested items to a match. **EmpireConquestMargin** = 35% with cash above the reserve allows the **14.24** undercut. Headless. Chain: `empire margin → defense or conquest → 14.24`. **Out:** pricing under the floor. Rival buyout stays **10.7**.
 
-**Next:** Epic **18** crawl tip at **18.2b**. **16.1–16.3** / **15.12** re-land as **18.2–18.5**. **16.4** waits for **18.6**. **14.21** waits. **14.9.7** waits for Stage 2. **14.22–14.26** are written and wait. Do not stack onto the stashed **10.4** tree.
+**Next:** Epic **18** crawl tip at **18.2c**. **16.1–16.3** / **15.12** re-land as **18.2–18.5**. **16.4** waits for **18.6**. **14.21** waits. **14.9.7** waits for Stage 2. **14.22–14.26** are written and wait. Do not stack onto the stashed **10.4** tree.
 
 ## Epic 15 — Forensics
 
@@ -276,7 +276,7 @@ If a story fails: stop and bisect **inside that story’s commit range** only. D
 - **18.1** `[x]` Re-land saga + bare-open (`2de1b6a`…`d9e91d3`, was 1.18.8–1.18.9). Marks **15.5** / **15.6**. Gate: hands-off soak + `Judge-Soak.py --expect-version 1.21.1`. Version 1.21.1. Human PASS 2026-12-05: `status=pass reason=sales day=2 sales=1222.0 version=1.21.1`.
 - **18.2** `[ ]` Re-land remote layout (`8f331d2`, was 1.19.1.1 / **16.1**). Prior 1.21.2.x attempts rolled back (NRE / ghost staff / black screen / `layout.loaded` lie / day-1 skip). Mini-stories below; parent closes when **18.2d** Judge-Soak PASSes. **Out:** ApplyFixtures / paper `AddItemInstanceToBuilding` as ready.
   - **18.2a** `[x]` Frame-0 station + ghost-staff guard. `CashierBridge.Live`: require `ItemInstance`, `BuildingContext`, and `Started` before hire/spawn; `reason=notstarted` to retry. `SceneSettle.YieldAfterLoad` so `TryOps` / `TryRestaff` / `TryCleaner` wait one tick after `LoadBusinessLayoutSet`. Gate `TryRestaff` on `HasItems`+`LastCashier`, `TryCleaner` on `HasItems`+`LastOps`; cleaner retry uses `StoreOps.Retry`. Tier 1: `SceneSettle_yields_same_tick_after_scene_load_so_ops_and_restaff_wait_a_frame`, `TryCleaner_retries_ops_station_not_initialized_frame0`. Version 1.21.2. Chain: `scene load → settle → ops/cashier`. Human PASS 2026-12-06: `status=pass reason=sales day=2 sales=1443.0 version=1.21.2`.
-  - **18.2b** `[ ]` Transition-safe inside check. `StarterBridge.InsideReady`: `IsInsideBuilding` + `Inside(rent)` + `TimeAdvance.CityReady` (not loading / no stuck fade). `Live(..., entered: true)` requires it, does not swap `manager.buildingRegistration`, returns landed only when `TypeLanded` and `HasItems`. `TrySceneLoad` gated on `InsideReady`. Tier 1: `SceneEnter_holds_until_inside_and_transition_settled`. Version 1.21.2.1. Chain: `enter → InsideReady → scene load`.
+  - **18.2b** `[x]` Transition-safe inside check. `StarterBridge.InsideReady`: `IsInsideBuilding` + `Inside(rent)` + `TimeAdvance.CityReady` (not loading / no stuck fade). `HoldSlug` → `transition` mid-fade else `not-inside`. `Live(..., entered: true)` requires it, does not swap `manager.buildingRegistration`, returns landed only when `TypeLanded` and `HasItems`. `TrySceneLoad` gated on `InsideReady`. Soak: hold then sales still passes; `StarterBridge`/`TrySceneLoad` crash → `scene_load_exception`. Tier 1: `SceneEnter_holds_until_inside_and_transition_settled`. Version 1.21.2.1. Chain: `enter → InsideReady → scene load`. Human PASS 2026-12-06: `status=pass reason=sales day=2 sales=1404.0 version=1.21.2.1`.
   - **18.2c** `[ ]` Honest `layout.stamped` vs `layout.loaded`. Outside stamp logs `layout.stamped … call=BuildingRegistration.Stamp`. `layout.loaded … call=…LoadBusinessLayoutSet` only after `HasItems == true`. `CeoLedger` ingests `layout.stamped` so scene load still knows which lots need enter. Tier 1: `Starter_outside_stamp_logs_layout_stamped_not_layout_loaded`. Version 1.21.2.2. Chain: `remote stamp → stamped ledger → scene load`.
   - **18.2d** `[ ]` Day-1 rent settle + `SkipTime` hold (restore day-2 sales). Yield one tick after `TryRent` before `TryLayout`. Hold `ReadyToSkip` on day 1 while Store #1 opening (`layout → ops → contract → cashier`) is in-flight or loading/fade active; keep `MorningWhileSkipping` once skipping. Marks parent **18.2** / **16.1**. Tier 1: `TimeAdvance_holds_day1_skip_until_starter_store_finishes_opening`, `Chain_rent_settle_scene_load_settle_ops_contract_cashier`. Version 1.21.2.3. Gate: Judge-Soak `--expect-version 1.21.2.3` `status=pass reason=sales`; zero ghost staff; clean building exit.
   - **18.2e** `[x]` Judge-Soak regression lock. `soak_judge` fails on `cashier_exception`, `frame0_cleaner_miss`, `ghost_staff`, `ops_verify_lost` (1.21.2.4 harvest). Fixture: `test_frame0_cashier_exception_and_verify_kept_false_with_zero_sales_fails` plus named unit/chain cases. No mod version bump. Pytest soak suite green.
@@ -285,7 +285,7 @@ If a story fails: stop and bisect **inside that story’s commit range** only. D
 - **18.5** `[ ]` Re-land telemetry forensics (`7efb04b`, was 1.20.1 / **15.12**). Same gate. Version 1.21.5. Crawl tip matches landed `main` product after this ship.
 - **18.6** `[ ]` Resume **16.4** from the green tip (shelf only; no HireBoard stamp). Same gate + `displayCap` > 0 when boxes exist. Version 1.21.6.
 
-**Next:** **18.2b** when asked (then **18.2c** → **18.2d**). **18.2e** done. Do not pop `stash@{0}` wholesale. Do not merge to `main` until crawl parity (**18.5**) and **CMPH**. Crawl tip advances with **CPP** (not CMPH).
+**Next:** **18.2c** when asked (then **18.2d**). **18.2b** / **18.2e** done. Do not pop `stash@{0}` wholesale. Do not merge to `main` until crawl parity (**18.5**) and **CMPH**. Crawl tip advances with **CPP** (not CMPH).
 
 Operating model (keep these when you replace this plan): `.cursor/rules/` ship commands (UCPH, CMPH, SWAT), human check, plan-coordinate versioning, long-run harvest (`testing.mdc`), and the chain harness and prefix (`integration-chain.mdc`). Do not delete them to “clean up” a new clone.
 

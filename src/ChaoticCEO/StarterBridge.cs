@@ -7,6 +7,11 @@ namespace ChaoticCEO
 {
     public static class StarterBridge
     {
+        /// <summary>
+        /// LoadBusinessLayoutSet must not swap BuildingManager.buildingRegistration (black/fade harvest).
+        /// </summary>
+        public const bool AllowRegistrationSwap = false;
+
         public static bool Inside(BuildingRent rent)
         {
             if (rent == null || !rent.Rented)
@@ -19,6 +24,89 @@ namespace ChaoticCEO
             return registration != null
                 && registration.StreetName == rent.Street
                 && registration.StreetNumber == rent.Number;
+        }
+
+        public static bool InsideReady(
+            bool isInsideBuilding,
+            bool insideRent,
+            bool loadFlag,
+            bool screenUp)
+        {
+            return isInsideBuilding
+                && insideRent
+                && TimeAdvance.CityReady(loadFlag, screenUp);
+        }
+
+        /// <summary>
+        /// Empty when InsideReady. Mid-fade / load screen → transition. Else not-inside.
+        /// </summary>
+        public static string HoldSlug(
+            bool isInsideBuilding,
+            bool insideRent,
+            bool loadFlag,
+            bool screenUp)
+        {
+            if (InsideReady(isInsideBuilding, insideRent, loadFlag, screenUp))
+            {
+                return "";
+            }
+
+            if (isInsideBuilding && insideRent && !TimeAdvance.CityReady(loadFlag, screenUp))
+            {
+                return "transition";
+            }
+
+            return "not-inside";
+        }
+
+        public static bool InsideReady(BuildingRent rent)
+        {
+            return string.IsNullOrEmpty(HoldSlug(rent));
+        }
+
+        public static string HoldSlug(BuildingRent rent)
+        {
+            var loadFlag = false;
+            var screenUp = false;
+            try
+            {
+                loadFlag = UI.Load.LoadScene.isLoading;
+            }
+            catch (System.Exception ex)
+            {
+                CrashTrace.Seen(ex, "StarterBridge.InsideReady.1", "");
+                loadFlag = true;
+            }
+
+            try
+            {
+                screenUp = InstanceBehavior<UI.Load.LoadingScreen>.Instance != null;
+            }
+            catch (System.Exception ex)
+            {
+                CrashTrace.Seen(ex, "StarterBridge.InsideReady.2", "");
+                screenUp = true;
+            }
+
+            return HoldSlug(
+                BuildingManager.IsInsideBuilding,
+                Inside(rent),
+                loadFlag,
+                screenUp);
+        }
+
+        public static bool Landed(bool typeLanded, bool hasItems)
+        {
+            return typeLanded && hasItems;
+        }
+
+        public static bool TypeLanded(BuildingRegistration registration, StarterPick pick)
+        {
+            return registration != null
+                && pick != null
+                && pick.BusinessType.Length > 0
+                && pick.BusinessType != "ba:businesstype_empty"
+                && registration.businessTypeName == pick.BusinessType;
         }
 
         public static IReadOnlyList<StarterOffer> Offers(BuildingRegistration registration)
@@ -43,11 +131,52 @@ namespace ChaoticCEO
 
         public static bool Live(BuildingRegistration registration, StarterPick pick)
         {
+            return Live(registration, pick, entered: true, insideReady: true);
+        }
+
+        public static bool Live(
+            BuildingRegistration registration,
+            StarterPick pick,
+            bool entered,
+            bool insideReady)
+        {
             if (registration == null || pick == null || !pick.Loaded)
             {
                 return false;
             }
 
+            if (entered && !insideReady)
+            {
+                return false;
+            }
+
+            if (!Stamp(registration, pick))
+            {
+                return false;
+            }
+
+            if (!entered)
+            {
+                return TypeLanded(registration, pick);
+            }
+
+            try
+            {
+                _ = AllowRegistrationSwap;
+                BusinessLayoutSetHelper.LoadBusinessLayoutSet(pick.Layout);
+                return Landed(
+                    TypeLanded(registration, pick),
+                    StoreOpsBridge.HasItems(registration));
+            }
+            catch (System.Exception ex)
+            {
+                CrashTrace.Seen(ex, "StarterBridge.Live.1", "");
+                return false;
+            }
+        }
+
+        private static bool Stamp(BuildingRegistration registration, StarterPick pick)
+        {
             try
             {
                 registration.BusinessName = pick.Name;
@@ -61,12 +190,11 @@ namespace ChaoticCEO
                     registration.creationDay = current.Day;
                 }
 
-                BusinessLayoutSetHelper.LoadBusinessLayoutSet(pick.Layout);
                 return true;
             }
             catch (System.Exception ex)
             {
-                CrashTrace.Seen(ex, "StarterBridge.Live.1", "");
+                CrashTrace.Seen(ex, "StarterBridge.Stamp.1", "");
                 return false;
             }
         }

@@ -8,6 +8,9 @@ Frame-0 / ghost-staff cliffs (1.21.2.4 harvest) also fail by name:
 CashierBridge crash / cashier.missed exception, ops.verified kept=false with
 zero sales, staff.held after a lost verify, and cleaner.missed on
 ops-station-not-initialized-frame0. Bridge crashes outrank a later sales line.
+
+18.2b: a StarterBridge / TrySceneLoad / TryLayout crash is scene_load_exception.
+A layout hold (not-inside / transition) then sales still passes — hold is not a fail.
 """
 
 from __future__ import annotations
@@ -18,6 +21,7 @@ from dataclasses import dataclass, field
 _TOKEN = re.compile(r"(\w+)=(\S+)")
 
 _BRIDGE_CRASH_WHERE = ("CashierBridge", "StoreOpsBridge")
+_SCENE_CRASH_WHERE = ("StarterBridge", "LiveDump.TrySceneLoad", "LiveDump.TryLayout")
 
 
 @dataclass
@@ -161,6 +165,14 @@ def _bridge_crash(parsed: ParsedLog) -> bool:
     return False
 
 
+def _scene_load_crash(parsed: ParsedLog) -> bool:
+    for crash in parsed.crashes:
+        where = crash.get("where", "")
+        if any(token in where for token in _SCENE_CRASH_WHERE):
+            return True
+    return False
+
+
 def _cashier_exception_miss(parsed: ParsedLog) -> bool:
     return any(miss.get("reason") == "exception" for miss in parsed.cashier_misses)
 
@@ -197,6 +209,15 @@ def judge_parsed(
         return Judgment(
             "fail",
             "cashier_exception",
+            parsed.max_day,
+            parsed.max_sales,
+            version,
+        )
+
+    if _scene_load_crash(parsed):
+        return Judgment(
+            "fail",
+            "scene_load_exception",
             parsed.max_day,
             parsed.max_sales,
             version,

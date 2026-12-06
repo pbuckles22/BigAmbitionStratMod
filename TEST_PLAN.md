@@ -102,6 +102,19 @@ Tier 1: `SceneSettleTests` (`SceneSettle_yields_same_tick_after_scene_load_so_op
 
 Measured: Human PASS 2026-12-06 — `status=pass reason=sales day=2 sales=1443.0 version=1.21.2`. No `crash.caught` / `cashier.missed` / `cleaner.missed` / `kept=false` on that boot. `dotnet test` 1337; soak fixtures 20.
 
+### 18.2b — Transition-safe InsideReady (1.21.2.1)
+
+Where: desk optional. Hard gate is the hands-off soak. Story extras: no mid-fade `LoadBusinessLayoutSet`; enter/exit without black / stuck fade; `not-inside` / `transition` hold is not a fail.
+
+1. Release-install this build. **Start Judge-Soak `--watch` first**, then a **new game**. Stay put through day 6.
+2. **PASS if** judge `status=pass reason=sales` and `version=1.21.2.1`. **FAIL if** `status=fail`, black/stuck fade, or `scene_load_exception`.
+3. Evidence (secondary): `mod.loaded version=1.21.2.1`. Optional `block.named … slug=not-inside` or `slug=transition` before `layout.loaded`. No `crash.caught` on `StarterBridge` / `TrySceneLoad`.
+4. Version marker: public `1.21.2.1`.
+
+Tier 1: `SceneEnterTests` (`SceneEnter_holds_until_inside_and_transition_settled`, landed/HasItems, HoldSlug). Soak: `test_transition_hold_then_sales_still_passes`, `test_starterbridge_live_crash_fails_as_scene_load_exception`. Chain: `enter → InsideReady → scene load` and `mod.loaded → transition hold → sales`. Command: `dotnet test` suite + `python -m pytest -q tests/test_soak_judge.py`.
+
+Measured: Human PASS 2026-12-06 — `status=pass reason=sales day=2 sales=1404.0 version=1.21.2.1`. Log: `not-inside` then `layout.loaded`; no crash/miss; sales day 2–4. `dotnet test` 1341; soak fixtures 24.
+
 ---
 
 ## Story checklists (archive)

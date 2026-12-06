@@ -51,3 +51,4 @@ The autopilot needs these and build 3682 has not been searched for them. Each is
 | action | story | what it must do |
 | --- | --- | --- |
 | staff plan write | 7.9 | Write targets on an `HrManagerPlan` or a `HeadhunterPlan` |
+| new-game intro continue | backlog (TECH_DEBT) | Dismiss the opening narrative CONTINUE panel so a hands-off new game reaches the city without a click |
