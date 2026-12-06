@@ -8,7 +8,7 @@
 
 ## Summary
 
-**BigAmbitionStratMod** — Version **1.18.7.1** profit baseline on the Epic **18** crawl. Soak outcome judge + TEST_PLAN doctrine land on `feature/18-soak-outcome-judge` before **18.1**. `origin/main` stays untouched until crawl parity (**18.5**) and **CMPH**. Age/wage shells are TECH_DEBT Accept for now. Rules: [requirements/strategy.md](requirements/strategy.md).
+**BigAmbitionStratMod** — Version **1.18.7.1** profit baseline on the Epic **18** crawl. **18.0.1** soak judge Human PASS 2026-12-05 (`day=2 sales=1320`). Next **18.1**. `origin/main` stays untouched until crawl parity (**18.5**) and **CMPH**. Age/wage shells are TECH_DEBT Accept for now. Rules: [requirements/strategy.md](requirements/strategy.md).
 
 ---
 
@@ -16,7 +16,7 @@
 
 | Branch | Role |
 |--------|------|
-| **`feature/18-soak-outcome-judge`** | **18.0.1** soak judge + TEST_PLAN doctrine. No mod change. Not merged. |
+| **`feature/18-soak-outcome-judge`** | **18.0.1** soak judge. Tip `70d48f3`. Human PASS 2026-12-05. Not merged to `main`. |
 | **`feature/18.0-profit-baseline`** | Epic 18 docs baseline. Product tip `0f5f9ea` / 1.18.7.1. Kept. |
 | **`spike/ghost-hire-new-game`** | Same tip as the profit PASS. Kept. |
 | **`main`** | Integration branch. Ahead of the crawl (do not land crawl ships here yet). |
@@ -158,7 +158,7 @@
 
 ## Next up (maintainers)
 
-- Epic **18**: land **18.0.1** soak judge, then **18.1** when asked. Leave `origin/main` alone until **18.5** + **CMPH**.
+- Epic **18**: **18.0.1** parked on `feature/18-soak-outcome-judge`. **18.1** when asked. Leave `origin/main` alone until **18.5** + **CMPH**.
 - Variants: merge upstream when AgenticTemplate skills/rules change
 
 ---

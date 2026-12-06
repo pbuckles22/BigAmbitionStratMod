@@ -70,6 +70,8 @@ Story-specific extras (cleaner moves, register sells, `displayCap` > 0) stay in 
 
 Baseline lock (**18.0**): Human PASS 2026-12-05 on **1.18.7.1** spike — day-3 profit ~+$951, cashier/cleaner moving. Soak judge fixtures lock that pattern as `status=pass reason=sales`.
 
+**18.0.1** Human PASS 2026-12-05: `--watch` then new game → `status=pass reason=sales day=2 sales=1320.0 version=1.18.7.1` (first selling day, not max session day). Prior retest: `day=2 sales=1298`.
+
 ---
 
 ## Story checklists (archive)

@@ -138,9 +138,9 @@ When shipping: update **PM_PLAN**, **doc/PROJECT_STATUS.md**, and **Current stat
 
 ## Current state
 
-- **Product:** Version **1.18.7.1** profit baseline. Epic **18** crawl + soak outcome judge (`script/Judge-Soak.py`). Ladder: [PM_PLAN.md](PM_PLAN.md). Doctrine: [TEST_PLAN.md](TEST_PLAN.md).
-- **On:** `feature/18-soak-outcome-judge` (branched from `feature/18.0-profit-baseline`). Product tip still `0f5f9ea` / 1.18.7.1. Parallel to `origin/main`. https://github.com/pbuckles22/BigAmbitionStratMod
-- **Next:** **18.1** when asked after this soak-judge branch is parked/landed. **14.21** waits.
+- **Product:** Version **1.18.7.1** profit baseline. Epic **18** crawl + soak outcome judge (**18.0.1**). Ladder: [PM_PLAN.md](PM_PLAN.md). Doctrine: [TEST_PLAN.md](TEST_PLAN.md).
+- **On:** `feature/18-soak-outcome-judge` @ `70d48f3` (not merged to `main`). Product tip still `0f5f9ea` / 1.18.7.1. Parallel crawl tip. https://github.com/pbuckles22/BigAmbitionStratMod
+- **Next:** **18.1** when asked (re-land saga + bare-open under Judge-Soak). **14.21** waits.
 - **Blockers:** Do not merge this crawl to `main` until **18.5** + **CMPH**. Do not pop `stash@{0}` (16.4 + HireBoard) wholesale. Do not pop the **10.4** stash. **7.9** blocks **14.10**. Empty `doc/gemini/dropzone` breaks the pytest save gate until a ledger `.hsg` is restored.
 
 ## Run and test
