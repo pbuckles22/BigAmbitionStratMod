@@ -65,6 +65,11 @@ namespace ChaoticCEO
             return shiftStaffed || controllerStaffed;
         }
 
+        public static bool Retry(string? reason)
+        {
+            return StoreOps.Retry(reason);
+        }
+
         public static string Leave(
             string localAppData,
             int day,

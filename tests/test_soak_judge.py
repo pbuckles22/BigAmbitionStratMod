@@ -188,3 +188,120 @@ def test_chain_mod_loaded_to_sales_verdict():
     result = judge.judge_parsed(parsed, day_limit=6, expect_version="1.21.1")
     assert result.status == "pass"
     assert result.max_sales == 500.0
+
+
+def test_frame0_cashier_exception_and_verify_kept_false_with_zero_sales_fails():
+    """Harvest: 1.21.2.4 frame-0 CashierBridge NRE + ops.verified kept=false + sales=0."""
+    log = """
+mod.loaded version=1.21.2.4 build=3682
+layout.loaded version=1.21.2.4 day=1 street=ba:street_seventhavenue number=15 type=ba:businesstype_giftshop layout=GiftShopWholesalers open=true call=BusinessLayoutSets.BusinessLayoutSetHelper.LoadBusinessLayoutSet
+block.named version=1.21.2.4 day=1 where=ops slug=ops-station-not-initialized-frame0 street=ba:street_seventhavenue number=15
+crash.caught version=1.21.2.4 where=CashierBridge.Live.1 type=NullReferenceException slug=UNHANDLED day=1 payload= trail=TrySceneLoad>TryOps>TryCashier message=Object_reference_not_set stack=
+cashier.missed version=1.21.2.4 day=1 street=ba:street_seventhavenue number=15 reason=exception
+cleaner.missed version=1.21.2.4 day=1 street=ba:street_seventhavenue number=15 reason=ops-station-not-initialized-frame0
+ops.assigned version=1.21.2.4 day=1 street=ba:street_seventhavenue number=15 cleaner=Cleaner guard= uniforms=false
+hire.cashier version=1.21.2.4 day=1 street=ba:street_seventhavenue number=15
+ops.verified version=1.21.2.4 day=1 street=ba:street_seventhavenue number=15 cleaner=Cleaner shift=false person=false type= uniform=nopreset kept=false
+staff.held version=1.21.2.4 day=1 employees=2 raised=0 aged=0 complaints=0 poach=0 sick=0
+spend.store version=1.21.2.4 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=0 goods=0 wages=0 rent=87 marketing=0 theft=0 license=0 ongoing=87 profit=-87 check=-87 gap=0
+spend.store version=1.21.2.4 day=3 street=ba:street_seventhavenue number=15 kind=retail sales=0 goods=0 wages=0 rent=87 marketing=0 theft=0 license=0 ongoing=87 profit=-87 check=-87 gap=0
+""".strip()
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.4")
+    assert result.status == "fail"
+    assert result.reason == "cashier_exception"
+
+
+def test_cashier_missed_exception_fails_even_before_day_limit():
+    log = """
+mod.loaded version=1.21.2.4 build=3682
+cashier.missed version=1.21.2.4 day=1 street=ba:street_seventhavenue number=15 reason=exception
+spend.store version=1.21.2.4 day=1 street=ba:street_seventhavenue number=15 kind=retail sales=0 goods=0 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=0 check=0 gap=0
+""".strip()
+    result = judge.judge_log(log, day_limit=6)
+    assert result.status == "fail"
+    assert result.reason == "cashier_exception"
+
+
+def test_bridge_crash_outranks_sales_pass():
+    """An AssignEmployee NRE is not a green soak even if a later spend line has sales."""
+    log = """
+mod.loaded version=1.21.2.4 build=3682
+crash.caught version=1.21.2.4 where=CashierBridge.Live.1 type=NullReferenceException slug=UNHANDLED day=1 payload= trail=TryCashier message=nre stack=
+spend.store version=1.21.2.4 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=900 goods=100 wages=0 rent=87 marketing=0 theft=0 license=0 ongoing=87 profit=713 check=713 gap=0
+""".strip()
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.4")
+    assert result.status == "fail"
+    assert result.reason == "cashier_exception"
+
+
+def test_ops_verified_kept_false_with_zero_sales_fails():
+    """Harvest: cleaner/cashier verify lost (kept=false) while the store never sold."""
+    log = """
+mod.loaded version=1.21.2.4 build=3682
+hire.cashier version=1.21.2.4 day=1 street=ba:street_seventhavenue number=15
+ops.verified version=1.21.2.4 day=1 street=ba:street_seventhavenue number=15 cleaner=Cleaner shift=false person=false type= uniform=nopreset kept=false
+spend.store version=1.21.2.4 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=0 goods=0 wages=0 rent=87 marketing=0 theft=0 license=0 ongoing=87 profit=-87 check=-87 gap=0
+spend.store version=1.21.2.4 day=3 street=ba:street_seventhavenue number=15 kind=retail sales=0 goods=0 wages=0 rent=87 marketing=0 theft=0 license=0 ongoing=87 profit=-87 check=-87 gap=0
+""".strip()
+    result = judge.judge_log(log, day_limit=6)
+    assert result.status == "fail"
+    assert result.reason == "ops_verify_lost"
+
+
+def test_ghost_staff_held_after_verify_lost_fails():
+    """Harvest: staff.held employees>0 after ops.verified kept=false and still no sales."""
+    log = """
+mod.loaded version=1.21.2.4 build=3682
+hire.cashier version=1.21.2.4 day=1 street=ba:street_seventhavenue number=15
+ops.verified version=1.21.2.4 day=1 street=ba:street_seventhavenue number=15 cleaner=Cleaner shift=false person=false type= uniform=nopreset kept=false
+staff.held version=1.21.2.4 day=1 employees=2 raised=0 aged=0 complaints=0 poach=0 sick=0
+spend.store version=1.21.2.4 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=0 goods=0 wages=0 rent=87 marketing=0 theft=0 license=0 ongoing=87 profit=-87 check=-87 gap=0
+""".strip()
+    result = judge.judge_log(log, day_limit=6)
+    assert result.status == "fail"
+    assert result.reason == "ghost_staff"
+
+
+def test_frame0_cleaner_missed_instead_of_retry_fails():
+    """Harvest: TryCleaner used Cashier.Retry → permanent cleaner.missed on frame0."""
+    log = """
+mod.loaded version=1.21.2.4 build=3682
+cleaner.missed version=1.21.2.4 day=1 street=ba:street_seventhavenue number=15 reason=ops-station-not-initialized-frame0
+spend.store version=1.21.2.4 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=0 goods=0 wages=0 rent=87 marketing=0 theft=0 license=0 ongoing=87 profit=-87 check=-87 gap=0
+""".strip()
+    result = judge.judge_log(log, day_limit=6)
+    assert result.status == "fail"
+    assert result.reason == "frame0_cleaner_miss"
+
+
+def test_ops_verified_kept_true_with_sales_still_passes():
+    log = """
+mod.loaded version=1.21.1 build=3682
+ops.verified version=1.21.1 day=1 street=ba:street_seventhavenue number=15 cleaner=Cleaner shift=true person=true type=CleaningEmployee uniform=preset kept=true
+spend.store version=1.21.1 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=965 goods=200 wages=40 rent=87 marketing=0 theft=0 license=0 ongoing=127 profit=638 check=638 gap=0
+""".strip()
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.1")
+    assert result.status == "pass"
+    assert result.reason == "sales"
+
+
+def test_chain_frame0_crash_to_named_fail():
+    # Chain: mod.loaded → crash.caught CashierBridge → judge cashier_exception
+    lines = [
+        "mod.loaded version=1.21.2.4 build=3682",
+        (
+            "crash.caught version=1.21.2.4 where=CashierBridge.Live.1 "
+            "type=NullReferenceException slug=UNHANDLED day=1 payload= "
+            "trail=TryCashier message=nre stack="
+        ),
+        (
+            "spend.store version=1.21.2.4 day=2 street=ba:street_seventhavenue number=15 "
+            "kind=retail sales=0 goods=0 wages=0 rent=87 marketing=0 theft=0 "
+            "license=0 ongoing=87 profit=-87 check=-87 gap=0"
+        ),
+    ]
+    parsed = judge.parse_log("\n".join(lines))
+    assert any("CashierBridge" in c.get("where", "") for c in parsed.crashes)
+    result = judge.judge_parsed(parsed, day_limit=6, expect_version="1.21.2.4")
+    assert result.status == "fail"
+    assert result.reason == "cashier_exception"

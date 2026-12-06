@@ -2145,6 +2145,13 @@ namespace ChaoticCEO
                 return null;
             }
 
+            if (!SceneSettle.RestaffReady(
+                    StoreOpsBridge.HasItems(registration),
+                    LastCashier(localAppData, out _, out _, out _)))
+            {
+                return null;
+            }
+
             var place = (registration.StreetName ?? "")
                 + " "
                 + registration.StreetNumber.ToString(CultureInfo.InvariantCulture);
@@ -2231,6 +2238,13 @@ namespace ChaoticCEO
                 return null;
             }
 
+            if (!SceneSettle.RestaffReady(
+                    StoreOpsBridge.HasItems(registration),
+                    LastOps(localAppData, out _, out _, out _)))
+            {
+                return null;
+            }
+
             var place = (registration.StreetName ?? "")
                 + " "
                 + registration.StreetNumber.ToString(CultureInfo.InvariantCulture);
@@ -2267,7 +2281,7 @@ namespace ChaoticCEO
             var ops = new StoreOpsPick(true, gap.Pick.Role, "", false, gap.Pick.StationCall, "", "");
             if (!StoreOpsBridge.Live(registration, ops, out var reason, out _))
             {
-                if (Cashier.Retry(reason))
+                if (Cleaner.Retry(reason))
                 {
                     watch.RestaffNote();
                     return null;

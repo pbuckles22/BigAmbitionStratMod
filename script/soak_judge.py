@@ -3,6 +3,11 @@
 A soak that only checks proxies (g3, hire.cashier, mod.loaded) is not a pass.
 Sales by day_limit are the lock. Staffed-with-zero-revenue, endless hire with
 no sales, and empty displays with goods are hard fails.
+
+Frame-0 / ghost-staff cliffs (1.21.2.4 harvest) also fail by name:
+CashierBridge crash / cashier.missed exception, ops.verified kept=false with
+zero sales, staff.held after a lost verify, and cleaner.missed on
+ops-station-not-initialized-frame0. Bridge crashes outrank a later sales line.
 """
 
 from __future__ import annotations
@@ -11,6 +16,8 @@ import re
 from dataclasses import dataclass, field
 
 _TOKEN = re.compile(r"(\w+)=(\S+)")
+
+_BRIDGE_CRASH_WHERE = ("CashierBridge", "StoreOpsBridge")
 
 
 @dataclass
@@ -24,6 +31,11 @@ class ParsedLog:
     health: list[dict[str, str]] = field(default_factory=list)
     hires: list[dict[str, str]] = field(default_factory=list)
     boxes: list[dict[str, str]] = field(default_factory=list)
+    crashes: list[dict[str, str]] = field(default_factory=list)
+    cashier_misses: list[dict[str, str]] = field(default_factory=list)
+    cleaner_misses: list[dict[str, str]] = field(default_factory=list)
+    ops_verified: list[dict[str, str]] = field(default_factory=list)
+    staff_held: list[dict[str, str]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -57,6 +69,10 @@ def _num(fields: dict[str, str], key: str) -> float:
 
 def _truthy(value: str) -> bool:
     return value.strip().lower() in ("true", "1", "yes")
+
+
+def _falsey(value: str) -> bool:
+    return value.strip().lower() in ("false", "0", "no")
 
 
 def session_from_last_boot(text: str) -> str:
@@ -110,11 +126,58 @@ def parse_log(text: str) -> ParsedLog:
             parsed.boxes.append(fields)
             continue
 
+        if line.startswith("crash.caught "):
+            parsed.crashes.append(fields)
+            continue
+
+        if line.startswith("cashier.missed "):
+            parsed.cashier_misses.append(fields)
+            continue
+
+        if line.startswith("cleaner.missed "):
+            parsed.cleaner_misses.append(fields)
+            continue
+
+        if line.startswith("ops.verified "):
+            parsed.ops_verified.append(fields)
+            continue
+
+        if line.startswith("staff.held "):
+            parsed.staff_held.append(fields)
+            continue
+
         if line.startswith("day.rolled "):
             if day > parsed.max_day:
                 parsed.max_day = day
 
     return parsed
+
+
+def _bridge_crash(parsed: ParsedLog) -> bool:
+    for crash in parsed.crashes:
+        where = crash.get("where", "")
+        if any(token in where for token in _BRIDGE_CRASH_WHERE):
+            return True
+    return False
+
+
+def _cashier_exception_miss(parsed: ParsedLog) -> bool:
+    return any(miss.get("reason") == "exception" for miss in parsed.cashier_misses)
+
+
+def _verify_lost(parsed: ParsedLog) -> bool:
+    return any(_falsey(row.get("kept", "")) for row in parsed.ops_verified)
+
+
+def _frame0_cleaner_miss(parsed: ParsedLog) -> bool:
+    return any(
+        miss.get("reason") == "ops-station-not-initialized-frame0"
+        for miss in parsed.cleaner_misses
+    )
+
+
+def _ghost_headcount(parsed: ParsedLog) -> bool:
+    return any(_num(row, "employees") >= 1 for row in parsed.staff_held)
 
 
 def judge_parsed(
@@ -128,6 +191,45 @@ def judge_parsed(
     # Watch may start before the game: no mod.loaded yet stays pending, not wrong_version.
     if expect_version and version and version != expect_version:
         return Judgment("fail", "wrong_version", parsed.max_day, parsed.max_sales, version)
+
+    # Hard defects outrank sales — a CashierBridge NRE is never a green soak.
+    if _bridge_crash(parsed) or _cashier_exception_miss(parsed):
+        return Judgment(
+            "fail",
+            "cashier_exception",
+            parsed.max_day,
+            parsed.max_sales,
+            version,
+        )
+
+    if _frame0_cleaner_miss(parsed):
+        return Judgment(
+            "fail",
+            "frame0_cleaner_miss",
+            parsed.max_day,
+            parsed.max_sales,
+            version,
+        )
+
+    # Ghost / verify-lost only when the store never sold (selling store with a
+    # later kept=true recovery is not this cliff).
+    if parsed.max_sales <= 0 and _verify_lost(parsed) and _ghost_headcount(parsed):
+        return Judgment(
+            "fail",
+            "ghost_staff",
+            parsed.max_day,
+            parsed.max_sales,
+            version,
+        )
+
+    if parsed.max_sales <= 0 and _verify_lost(parsed):
+        return Judgment(
+            "fail",
+            "ops_verify_lost",
+            parsed.max_day,
+            parsed.max_sales,
+            version,
+        )
 
     if parsed.first_sales_day > 0 and parsed.first_sales > 0:
         if expect_version and not version:

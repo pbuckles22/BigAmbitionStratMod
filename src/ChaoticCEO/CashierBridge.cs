@@ -167,12 +167,16 @@ namespace ChaoticCEO
                     return false;
                 }
 
-                EnsureEmployeeType(station);
-                if (!Started(station))
+                if (!Cashier.StationReady(
+                        station.ItemInstance != null,
+                        station.BuildingContext != null,
+                        Started(station)))
                 {
                     reason = "notstarted";
                     return false;
                 }
+
+                EnsureEmployeeType(station);
 
                 if (station.employeeInstance != null && station.employee != null)
                 {
@@ -468,12 +472,16 @@ namespace ChaoticCEO
             out string reason)
         {
             reason = "";
-            EnsureEmployeeType(station);
-            if (!Started(station))
+            if (!Cashier.StationReady(
+                    station.ItemInstance != null,
+                    station.BuildingContext != null,
+                    Started(station)))
             {
                 reason = "notstarted";
                 return false;
             }
+
+            EnsureEmployeeType(station);
 
             var person = Body(station) ?? Spawn(station);
             if (person == null)

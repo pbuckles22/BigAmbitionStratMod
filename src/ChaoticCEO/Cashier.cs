@@ -96,6 +96,11 @@ namespace ChaoticCEO
                 || reason == "nocharacter";
         }
 
+        public static bool StationReady(bool hasItemInstance, bool hasBuildingContext, bool started)
+        {
+            return hasItemInstance && hasBuildingContext && started;
+        }
+
         public static string RegisterType(string? customerType)
         {
             if (customerType == "SelfService" || customerType == "CinemaTheater")

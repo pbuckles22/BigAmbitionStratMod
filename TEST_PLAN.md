@@ -9,10 +9,14 @@
 | Signal | Role |
 |--------|------|
 | `spend.store sales` > 0 by day 6 (new game) | **PASS lock** for Epic 18 and later store ships |
+| `crash.caught` on `CashierBridge` / `StoreOpsBridge`, or `cashier.missed reason=exception` | **FAIL** `cashier_exception` (outranks sales) |
+| `cleaner.missed reason=ops-station-not-initialized-frame0` | **FAIL** `frame0_cleaner_miss` (retryable reason must not Miss) |
+| `ops.verified kept=false` + `staff.held employees≥1` + sales=0 | **FAIL** `ghost_staff` |
+| `ops.verified kept=false` + sales=0 (no staff.held yet) | **FAIL** `ops_verify_lost` |
 | `store.health g3=true` + `revenue=0` (day ≥ 3) | **FAIL** (staffed on paper) |
 | Repeated `hire.cashier` with still-zero sales by day 6 | **FAIL** |
 | `shelf.box displayCap=0` with `units` > 0 and no sales | **FAIL** |
-| `mod.loaded` / `layout.loaded` / `ops.cleaner` alone | **Not enough** for a store ship |
+| `mod.loaded` / `layout.loaded` / `ops.cleaner` / `hire.cashier` alone | **Not enough** for a store ship |
 
 **New game vs continue:** Epic 18 ships and any “store sells” claim use a **new game**. A continue save may prove a narrow bugfix; it does not pass the crawl gate.
 
@@ -84,6 +88,19 @@ Where: desk optional. Hard gate is the hands-off soak. Story extras: saga id on 
 Tier 1: `SagaTests`, `BareOpenTests`. Chain: `lease → fit-out → saga` and `bare open → breaker`. Command: `dotnet test` suite + `python -m pytest -q`.
 
 Measured: Human PASS 2026-12-05 — `status=pass reason=sales day=2 sales=1222.0 version=1.21.1`. `dotnet test` 1332; soak fixtures 12.
+
+### 18.2a — Frame-0 station + ghost-staff guard (1.21.2)
+
+Where: desk optional. Hard gate is the hands-off soak (hire/ops path). Story extras: no `CashierBridge.Live` NRE on frame 0 after layout; cleaner retries `ops-station-not-initialized-frame0` instead of `cleaner.missed`.
+
+1. Release-install this build. **Start Judge-Soak `--watch` first**, then a **new game**. Stay put through day 6.
+2. **PASS if** judge `status=pass reason=sales` and `version=1.21.2`. **FAIL if** `status=fail`, `cashier.missed reason=exception`, or ghost `employees` after frame-0.
+3. Evidence (secondary): `mod.loaded version=1.21.2`. After `layout.loaded`, same-tick ops/restaff wait one frame. No `cleaner.missed` solely from `ops-station-not-initialized-frame0`.
+4. Version marker: public `1.21.2`.
+
+Tier 1: `SceneSettleTests` (`SceneSettle_yields_same_tick_after_scene_load_so_ops_and_restaff_wait_a_frame`, `TryCleaner_retries_ops_station_not_initialized_frame0`, `Cashier_station_ready_needs_item_context_and_started`, `Restaff_waits_for_items_and_prior_staff_step`). Chain: `layout.loaded → SceneSettle yield → ops/restaff deferred`. Command: `dotnet test` suite + `python -m pytest -q`.
+
+Measured: Human PASS 2026-12-06 — `status=pass reason=sales day=2 sales=1443.0 version=1.21.2`. No `crash.caught` / `cashier.missed` / `cleaner.missed` / `kept=false` on that boot. `dotnet test` 1337; soak fixtures 20.
 
 ---
 

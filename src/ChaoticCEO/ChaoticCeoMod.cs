@@ -117,7 +117,13 @@ namespace ChaoticCEO
             CrashTrace.Guard("HoldNeeds", pulse, () => LiveDump.HoldNeeds(_needs, _localAppData));
             CrashTrace.Guard("StaffHold", pulse, () => StaffHoldBridge.Hold(_staff, _localAppData));
             CrashTrace.Guard("TryRent", pulse, () => LiveDump.TryRent(_rents, _localAppData));
-            CrashTrace.Guard("TryLayout", pulse, () => LiveDump.TryLayout(_layouts, _localAppData));
+            string? layoutLine = null;
+            CrashTrace.Guard("TryLayout", pulse, () => layoutLine = LiveDump.TryLayout(_layouts, _localAppData));
+            if (SceneSettle.YieldAfterLoad(SceneSettle.LayoutLoadedLine(layoutLine)))
+            {
+                return;
+            }
+
             CrashTrace.Guard("TryOps", pulse, () => LiveDump.TryOps(_ops, _localAppData));
             CrashTrace.Guard("TryCapacity", pulse, () => LiveDump.TryCapacity(_capacity, _localAppData));
             CrashTrace.Guard("TryWholesaler", pulse, () => LiveDump.TryWholesaler(_contracts, _localAppData));
