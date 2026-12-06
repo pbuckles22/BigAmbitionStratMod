@@ -16,7 +16,7 @@
 
 | Branch | Role |
 |--------|------|
-| **`feature/18-soak-outcome-judge`** | Epic **18** parallel tip. **18.1** / 1.21.1 landed via **CPP**. Not merged to `main`. |
+| **`feature/18-soak-outcome-judge`** | Epic **18** parallel tip @ `9a56bcd`. **18.1** / 1.21.1 landed via **CPP**. Not merged to `main`. |
 | **`feature/18.1-saga-bare-open`** | **18.1** saga + bare-open. Version 1.21.1. Human PASS 2026-12-05. Kept after CPP. |
 | **`feature/18.0-profit-baseline`** | Epic 18 docs baseline. Product tip `0f5f9ea` / 1.18.7.1. Kept. |
 | **`spike/ghost-hire-new-game`** | Same tip as the profit PASS. Kept. |
