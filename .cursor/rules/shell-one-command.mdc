@@ -5,6 +5,8 @@ alwaysApply: true
 
 # Shell: one command at a time
 
+**Also user-global:** `~/.cursor/rules/shell-one-command.mdc` (every project). Keep both in sync when editing.
+
 Cursor’s Command Allowlist matches **prefixes**. A chain like `git status; git log; git diff` is split and often prompts even when `git status` alone is allowlisted. That wastes human approvals. This rule is an **order**.
 
 ## Required
