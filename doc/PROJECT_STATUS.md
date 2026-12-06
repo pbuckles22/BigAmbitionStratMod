@@ -8,7 +8,7 @@
 
 ## Summary
 
-**BigAmbitionStratMod** — Version **1.18.7.1** profit baseline on the Epic **18** crawl. **18.0.1** soak judge Human PASS 2026-12-05 (`day=2 sales=1320`). Next **18.1**. `origin/main` stays untouched until crawl parity (**18.5**) and **CMPH**. Age/wage shells are TECH_DEBT Accept for now. Rules: [requirements/strategy.md](requirements/strategy.md).
+**BigAmbitionStratMod** — Version **1.21.1** on the Epic **18** parallel crawl tip. **18.1** Human PASS 2026-12-05 (`status=pass reason=sales day=2 sales=1222.0`). Next **18.2**. `origin/main` stays untouched until crawl parity (**18.5**) and **CMPH**. Age/wage shells are TECH_DEBT Accept for now. Rules: [requirements/strategy.md](requirements/strategy.md).
 
 ---
 
@@ -16,7 +16,8 @@
 
 | Branch | Role |
 |--------|------|
-| **`feature/18-soak-outcome-judge`** | **18.0.1** soak judge. Tip `70d48f3`. Human PASS 2026-12-05. Not merged to `main`. |
+| **`feature/18-soak-outcome-judge`** | Epic **18** parallel tip. **18.1** / 1.21.1 landed via **CPP**. Not merged to `main`. |
+| **`feature/18.1-saga-bare-open`** | **18.1** saga + bare-open. Version 1.21.1. Human PASS 2026-12-05. Kept after CPP. |
 | **`feature/18.0-profit-baseline`** | Epic 18 docs baseline. Product tip `0f5f9ea` / 1.18.7.1. Kept. |
 | **`spike/ghost-hire-new-game`** | Same tip as the profit PASS. Kept. |
 | **`main`** | Integration branch. Ahead of the crawl (do not land crawl ships here yet). |

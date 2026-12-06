@@ -72,6 +72,19 @@ Baseline lock (**18.0**): Human PASS 2026-12-05 on **1.18.7.1** spike — day-3 
 
 **18.0.1** Human PASS 2026-12-05: `--watch` then new game → `status=pass reason=sales day=2 sales=1320.0 version=1.18.7.1` (first selling day, not max session day). Prior retest: `day=2 sales=1298`.
 
+### 18.1 — Saga + bare-open (1.21.1)
+
+Where: desk optional. Hard gate is the hands-off soak. Story extras: saga id on lease→open, and bare-open breaker only if a bare lot appears.
+
+1. Release-install this build. **Start Judge-Soak `--watch` first**, then a **new game**. Stay put through day 6.
+2. **PASS if** judge `status=pass reason=sales` and `version=1.21.1`. **FAIL if** `status=fail` or sales never appear.
+3. Evidence (secondary): `mod.loaded version=1.21.1`. On a reload to an earlier day (optional extra), one `TIMELINE_FORK` names both days. A lease through open shares one `saga_id`. A bare lot the next morning (if one exists) logs one `breaker.tripped slug=bare-open`.
+4. Version marker: public `1.21.1`.
+
+Tier 1: `SagaTests`, `BareOpenTests`. Chain: `lease → fit-out → saga` and `bare open → breaker`. Command: `dotnet test` suite + `python -m pytest -q`.
+
+Measured: Human PASS 2026-12-05 — `status=pass reason=sales day=2 sales=1222.0 version=1.21.1`. `dotnet test` 1332; soak fixtures 12.
+
 ---
 
 ## Story checklists (archive)

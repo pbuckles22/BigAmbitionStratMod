@@ -23,7 +23,7 @@ Any of these in this conversation, for the **current** ship:
 - **CMPH** / **CMPHD** / WRAP / “land it” / “merge to main” / “ship to main”
 - **CMPHD** = the same land as **CMPH**, then delete local and remote. **CMPH** (no **D**) never deletes.
 
-**UCPH** is not merge permission. It is the feature branch only.
+**UCPH** is not merge permission. It is the feature branch only. **CPP** merges only into the Epic **18** parallel tip — still not `main`.
 
 That permission authorizes the short land. It does **not** authorize SWAT unless this is the epic’s last in-scope story.
 
