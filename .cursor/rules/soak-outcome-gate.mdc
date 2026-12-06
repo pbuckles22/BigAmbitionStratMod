@@ -42,6 +42,25 @@ Docs-only / rules-only / pure headless with **no** install step: exempt.
 3. On **FAIL**: stop. Bisect inside that story’s range. Harvest a new fixture into `tests/test_soak_judge.py` before the next soak.
 4. Do not invent a second gate. Doctrine lives in [TEST_PLAN.md](../../TEST_PLAN.md). Code lives in `script/soak_judge.py`.
 
+## Regression vs special case (default: over-test)
+
+**Default = regression.** Prefer locking the find forever. After recent life lessons (proxies, continue saves, allowlist compounds), when unsure → **add the Tier 1 fixture**. Under-test is the failure mode; duplicate coverage is cheap.
+
+| Kind | What it is | What you do |
+|------|------------|-------------|
+| **Regression (default)** | A fail mode or pass lock that can bite again after later ships | Named fixture in `tests/test_soak_judge.py`. **Never delete** when adding a new case. Merge-ready / `pytest` runs **the whole suite** (old + newest). |
+| **Outcome regression (Tier 2)** | “This build still sells on a new game” | Every covered ship still runs **one** Judge-Soak sales PASS. That re-locks the user win. It does **not** replace the fixture suite. |
+| **Special case (narrow — say so)** | Cannot express without the live runtime; mutually exclusive with another lock; or a one-shot historical PASS note | Keep it in that story’s TEST_PLAN checklist only. **Say “special case: …”** in chat and in the checklist. Do **not** drop a harvestable pattern here just to save a test. |
+
+**Forbidden**
+
+- Dropping or skipping an older soak fixture because a new one exists.
+- Calling the live soak “enough regression” and skipping harvest into Tier 1.
+- Labeling a re-biteable cliff a “special case” without saying why it cannot be a fixture.
+- Softening to “we’ll catch it next soak” — that is the Dec 2025 failure mode.
+
+**Tell the human** when a new check is **regression** (joins the suite forever) versus **special case** (this ship / this runtime only, with reason).
+
 ## Failure mode this kills
 
 Dec 2025: proxies green, new-game `sales=0`, weeks lost. That happens again only if an agent ignores this file.

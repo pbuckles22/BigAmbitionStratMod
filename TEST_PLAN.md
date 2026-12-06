@@ -20,9 +20,9 @@
 
 1. **Tier 1 (headless):** `dotnet test` + `python -m pytest -q`. Decisions and the soak judge rules live here. Long-run finds become named tests here before the next soak.
 2. **Tier 2 (in game):** Install Release build, run the hands-off soak (below). The human may AFK; the **judge** is the pass/fail.
-3. **Soak is not the regression net.** It feeds harvest into Tier 1. A green soak that never ran the judge is incomplete.
+3. **Regression net = fixture suite + outcome soak.** `tests/test_soak_judge.py` accumulates: every new harvest stays; merge-ready runs **all** fixtures (old + newest). The live Judge-Soak is **outcome regression** (this build still sells) — one run per covered ship, not a replay of every historical cliff in-game. A green soak that never ran the judge is incomplete. A soak FAIL that never becomes a Tier 1 fixture is incomplete.
 
-**Harvest rule:** When a soak or human session finds a bad pattern, add a fixture to `tests/test_soak_judge.py` (or a C# Tier 1 for a pure decision) **before** the next long run.
+**Harvest rule:** When a soak or human session finds a bad pattern, add a fixture to `tests/test_soak_judge.py` (or a C# Tier 1 for a pure decision) **before** the next long run. Default = **regression**. **Special case** only when it cannot be expressed headless, or is mutually exclusive / one-shot — say so in the checklist. When unsure after a life lesson: **over-test** (add the fixture). See [.cursor/rules/soak-outcome-gate.mdc](.cursor/rules/soak-outcome-gate.mdc) → *Regression vs special case*.
 
 ---
 
