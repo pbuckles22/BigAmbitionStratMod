@@ -45,3 +45,7 @@ Docs-only / rules-only / pure headless with **no** install step: exempt.
 ## Failure mode this kills
 
 Dec 2025: proxies green, new-game `sales=0`, weeks lost. That happens again only if an agent ignores this file.
+
+## Template merge-back (do not forget)
+
+The **doctrine** (proxies ≠ PASS; named outcome gate; quote the gate line; new session ≠ continue; harvest FAIL → Tier 1) is a life lesson for AgenticTemplate and Unity/modding variants — same class as evidence sink / forensics. This file’s **paths and Epic 18 bind stay project-local**. Tracked note: [doc/PROJECT_STATUS.md](../../doc/PROJECT_STATUS.md) → *Life lessons → AgenticTemplate*.

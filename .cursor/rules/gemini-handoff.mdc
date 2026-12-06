@@ -12,6 +12,8 @@ alwaysApply: true
 
 When the user says **gemini this** (alone or in a sentence), this is an **order**, not a suggestion. Do it in the same turn. No asking whether to. No skipping because the pack is conceptual, troubleshooting, or incomplete.
 
+**Promote:** this hard trigger belongs **user-global** (`~/.cursor/rules`) and in AgenticTemplate — same merge-back list as soak outcome-gate. See [doc/PROJECT_STATUS.md](../../doc/PROJECT_STATUS.md) → *Life lessons → AgenticTemplate*.
+
 1. Resolve the **current chat** transcript `.jsonl` under the project `agent-transcripts` folder (this conversation’s uuid folder; if unclear, the newest matching transcript for this project).
 2. Run from the repo root (create `CONTEXT.md` first if this pack needs one and it does not exist yet):
 

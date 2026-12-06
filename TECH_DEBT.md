@@ -19,6 +19,7 @@ This is the durable home for technical debt across sessions. Handoff notes can m
 
 (High ROI; frequent pain; not blocking.)
 
+- **Template merge-back (life lessons):** Promote / verify upstream for **telemetry (evidence sink)**, **forensics**, **long-run harvest**, soak **outcome-gate**, and **gemini this** — portable doctrine only. Detail and split table: [doc/PROJECT_STATUS.md](doc/PROJECT_STATUS.md) → *Life lessons → AgenticTemplate*. Do not push BA-only paths (`ceo.log`, Epic 15/18 binds) upstream. Revisit after crawl parity (**18.5**) or on a docs-only slice.
 - **Aisle (1) is 14.9.3 / 14.9.5**, human PASS 2026-11-13 and 2026-11-14. **14.19** overhire is closed on 1.17.13. A `$0/hr` row still counts as a person; the wage is **14.10**. **14.20** remains: `restock.summary ordered` was still 0 on the new game. The inherited `ops.skipped` is closed. **14.9.6** is closed.
 - Day-roll blip: `store.health` can briefly show `customers=0 revenue=0 ready=false` (and a trailing `-100` profit) even after Ready days, then recover. The open **10.4** tree harvests this. Drop this line when that tree commits. It is not an Epic 14 story.
 - Morning `g3` stays false after `cashier.replaced`. Day 1497 at 7th Avenue 22 served 82 customers and `g3` was still false. Sales do not flip the register flag. The live shift read is what misses the hired person.

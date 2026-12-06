@@ -160,6 +160,24 @@
 
 - Epic **18**: **18.0.1** parked on `feature/18-soak-outcome-judge`. **18.1** when asked. Leave `origin/main` alone until **18.5** + **CMPH**.
 - Variants: merge upstream when AgenticTemplate skills/rules change
+- **Promote life lessons → templates / user-global** (see below) after crawl parity or on a docs-only SWAT slice — do not wait for a perfect BA-specific rewrite
+
+---
+
+## Life lessons → AgenticTemplate (merge-back backlog)
+
+Prove the doctrine here, then lift the portable part into [AgenticTemplate](https://github.com/pbuckles22/AgenticTemplate) (and stack variants / `~/.cursor/rules`) so the next mod or long-run product does not rediscover it. Same class of work for **telemetry**, **forensics**, soak/outcome, and gemini-this. Do not copy ChaoticCEO paths into every project.
+
+| Lesson (complaint) | Portable rule | Where it lands | Keep in *this* repo |
+|---|---|---|---|
+| Silent runtime / “check the Trace” | **Telemetry / evidence sink:** discrete named events on meaningful transitions; durable file (TEST_PLAN path); debugger-only Trace is not evidence | AgenticTemplate `testing.mdc` + *Completed (template baseline)*. **Verify upstream** still matches; push any drift | BA: `ceo.log`, `telemetry.csv`, `Report-Progress.py`, day-row schema |
+| Crash / anomaly with no trail | **Forensics:** named blocks, spend trail, crash boundary, anomaly columns agents can Read; async writer only after stutter proves need | AgenticTemplate / Unity-modding variant (pattern). Epic **15** stories stay product | BA: Epic 15 surfaces, forensics columns, live write order |
+| Long run finds a bug, next soak is the only net | **Long-run harvest:** extract the decision → named Tier 1 before the next long run | Already in `testing.mdc` / template baseline — verify upstream | BA fixtures + judge harvest |
+| Proxies green, outcome dead (Dec 2025: `g3`/hire/`sales=0`) | Named **outcome gate** before ship PASS; proxies ≠ PASS; quote the gate line; new session ≠ continue | **Principle** → AgenticTemplate. **Pattern** → Unity/modding (or long-run) variant | BA bind: `soak-outcome-gate.mdc`, `Judge-Soak.py`, Epic 18 |
+| “gemini this” skipped or summarized | Hard trigger: export chat → append `CONTEXT.md`, then pack | **User-global** + AgenticTemplate `gemini-handoff.mdc` | Paths / scripts already template-shaped |
+| Compound shell → allowlist cards | One command per Shell tool call | **Done:** `~/.cursor/rules/shell-one-command.mdc` (+ repo mirror) | Keep mirror in sync |
+
+Chain harness stays in the same promote list (already in template baseline). Merge-back means: confirm AgenticTemplate has the portable text, then variants pull `upstream`.
 
 ---
 
