@@ -29,6 +29,7 @@ Document the toolchain in AGENT_HANDOFF.md and TEST_PLAN.md. Variants add **5–
 | Store ship PASS without Judge-Soak sales / proxy-only PASS | `soak-outcome-gate.mdc` |
 | Handoff / epic close | `handoff-v2.mdc`, `wrap-on-command.mdc`, `handoff-checklist.mdc`, `epic-close.mdc` |
 | Gemini drop; **gemini this** without chat export into CONTEXT.md | `gemini-handoff.mdc` → *Hard trigger* |
+| Compound shell / PowerShell chains forcing allowlist prompts | `shell-one-command.mdc` |
 | Branch / commit / push | `github-feature-workflow` skill + AGENT_HANDOFF Git workflow |
 
 **Variant authors:** keep this index. Put stack paths, product invariants, and install/smoke overlays in *their* always.mdc / extra rules — not here.

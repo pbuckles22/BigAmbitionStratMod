@@ -1,0 +1,31 @@
+---
+description: One PowerShell/shell command per tool call — no compounds (Cursor allowlist)
+alwaysApply: true
+---
+
+# Shell: one command at a time
+
+Cursor’s Command Allowlist matches **prefixes**. A chain like `git status; git log; git diff` is split and often prompts even when `git status` alone is allowlisted. That wastes human approvals. This rule is an **order**.
+
+## Required
+
+- Each Shell tool call runs **exactly one** command.
+- Prefer a simple argv form the allowlist already has, e.g. `git status`, `git log -8 --oneline`, `git diff --stat`, `dotnet test …`, `python -m pytest …`.
+- Need several facts? Issue **several** Shell calls in parallel (separate tool calls), not one string with `;` / `|` / `&&` / `||`.
+
+## Forbidden
+
+- `;` chaining (`git status; git branch; git log`)
+- `&&` / `||` chains unless the user explicitly asked for that exact one-liner
+- Piping into helpers that force extra allowlist hits (`… | Select-Object`, `… | Where-Object`) when a plain command suffices
+- Wrapping routine work in `if ($LASTEXITCODE…)` / script blocks just to combine steps
+- “Clever” one-liners that exist only to save a tool round-trip
+
+## Allowed exceptions (narrow)
+
+- A **single** pipeline that is the whole job and the user/docs already require it (e.g. documented `foo | bar` in AGENT_HANDOFF). Prefer still splitting if both sides are allowlisted alone.
+- Redirects on **one** command (`2>$null`, `> file`) when needed for that one command.
+
+## Why
+
+Allowlist miss cards that list `git status, git branch, git log, …` are usually **compound-command fallout**, not missing tags. One command per call → `git status` matches `git status`. Do not make the human approve noise.
