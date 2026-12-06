@@ -139,7 +139,7 @@ When shipping: update **PM_PLAN**, **doc/PROJECT_STATUS.md**, and **Current stat
 ## Current state
 
 - **Product:** Version **1.21.1** Epic **18** crawl tip (saga + bare-open). Ladder: [PM_PLAN.md](PM_PLAN.md). Doctrine: [TEST_PLAN.md](TEST_PLAN.md).
-- **On:** `feature/18-soak-outcome-judge` @ `9a56bcd` (parallel tip; not merged to `main`). Story branch `feature/18.1-saga-bare-open` kept. https://github.com/pbuckles22/BigAmbitionStratMod
+- **On:** `feature/18-soak-outcome-judge` @ `d5b6ce2` (parallel tip; not merged to `main`). Story branch `feature/18.1-saga-bare-open` @ `9a56bcd` kept. https://github.com/pbuckles22/BigAmbitionStratMod
 - **Next:** **18.2** when asked (remote layout under Judge-Soak). **14.21** waits.
 - **Blockers:** Do not merge this crawl to `main` until **18.5** + **CMPH**. Use **CPP** to advance the parallel tip. Do not pop `stash@{0}` (16.4 + HireBoard) wholesale. Do not pop the **10.4** stash. **7.9** blocks **14.10**. Empty `doc/gemini/dropzone` breaks the pytest save gate until a ledger `.hsg` is restored.
 
