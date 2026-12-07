@@ -370,57 +370,56 @@ def test_chain_transition_hold_to_sales_pass():
 def test_time_idle_slow_fails_as_slow_clock():
     """Harvest: Normal game speed left SkipTime crawling (time.idle reason=slow)."""
     log = """
-mod.loaded version=1.21.2.2 build=3682
-time.idle version=1.21.2.2 day=1 reason=slow
-spend.store version=1.21.2.2 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=900 goods=100 wages=0 rent=87 marketing=0 theft=0 license=0 ongoing=87 profit=713 check=713 gap=0
+mod.loaded version=1.21.2.3.1 build=3682
+time.idle version=1.21.2.3.1 day=1 reason=slow
+spend.store version=1.21.2.3.1 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=900 goods=100 wages=0 rent=87 marketing=0 theft=0 license=0 ongoing=87 profit=713 check=713 gap=0
 """.strip()
-    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.2")
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.3.1")
     assert result.status == "fail"
     assert result.reason == "slow_clock"
 
 
 def test_soak_skip_with_low_rate_fails_as_slow_clock():
     log = """
-mod.loaded version=1.21.2.2 build=3682
-time.advanced version=1.21.2.2 day=1 span=365d rate=1 reason=frame call=Timemachine.TimeMachine.SkipTime
-spend.store version=1.21.2.2 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=900 goods=100 wages=0 rent=87 marketing=0 theft=0 license=0 ongoing=87 profit=713 check=713 gap=0
+mod.loaded version=1.21.2.3.1 build=3682
+time.advanced version=1.21.2.3.1 day=1 span=365d rate=1 reason=frame call=Timemachine.TimeMachine.SkipTime
+spend.store version=1.21.2.3.1 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=900 goods=100 wages=0 rent=87 marketing=0 theft=0 license=0 ongoing=87 profit=713 check=713 gap=0
 """.strip()
-    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.2")
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.3.1")
     assert result.status == "fail"
     assert result.reason == "slow_clock"
 
 
 def test_boosted_soak_rate_still_passes_with_sales():
     log = """
-mod.loaded version=1.21.2.2 build=3682
-intro.continued version=1.21.2.2 day=1 call=Intro.IntroToGameTransition.Continue
-intro.started version=1.21.2.2 day=1 call=Intro.IntroCharacterCustomizer.StartGame
-time.advanced version=1.21.2.2 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
-spend.store version=1.21.2.2 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1404 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
+mod.loaded version=1.21.2.3.1 build=3682
+intro.started version=1.21.2.3.1 day=1 call=Intro.IntroCharacterCustomizer.StartGame
+time.advanced version=1.21.2.3.1 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
+spend.store version=1.21.2.3.1 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1404 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
 """.strip()
-    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.2")
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.3.1")
     assert result.status == "pass"
     assert result.reason == "sales"
 
 
-def test_sales_without_intro_continue_fails():
+def test_sales_with_intro_started_only_passes():
+    """Grey CONTINUE parked — started alone is enough for the intro gate."""
     log = """
-mod.loaded version=1.21.2.2 build=3682
-intro.started version=1.21.2.2 day=1 call=Intro.IntroCharacterCustomizer.StartGame
-spend.store version=1.21.2.2 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1404 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
+mod.loaded version=1.21.2.3.1 build=3682
+intro.started version=1.21.2.3.1 day=1 call=Intro.IntroCharacterCustomizer.StartGame
+spend.store version=1.21.2.3.1 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1404 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
 """.strip()
-    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.2")
-    assert result.status == "fail"
-    assert result.reason == "intro_continue"
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.3.1")
+    assert result.status == "pass"
+    assert result.reason == "sales"
 
 
 def test_sales_without_intro_start_fails():
     log = """
-mod.loaded version=1.21.2.2 build=3682
-intro.continued version=1.21.2.2 day=1 call=Intro.IntroToGameTransition.Continue
-spend.store version=1.21.2.2 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1404 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
+mod.loaded version=1.21.2.3.1 build=3682
+spend.store version=1.21.2.3.1 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1404 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
 """.strip()
-    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.2")
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.3.1")
     assert result.status == "fail"
     assert result.reason == "intro_start"
 
@@ -438,16 +437,69 @@ spend.store version=1.21.2.1 day=2 street=ba:street_seventhavenue number=15 kind
 def test_chain_slow_idle_to_named_fail():
     # Chain: mod.loaded → time.idle slow → judge slow_clock
     lines = [
-        "mod.loaded version=1.21.2.2 build=3682",
-        "time.idle version=1.21.2.2 day=1 reason=slow",
+        "mod.loaded version=1.21.2.3.1 build=3682",
+        "time.idle version=1.21.2.3.1 day=1 reason=slow",
         (
-            "spend.store version=1.21.2.2 day=2 street=ba:street_seventhavenue number=15 "
+            "spend.store version=1.21.2.3.1 day=2 street=ba:street_seventhavenue number=15 "
             "kind=retail sales=500 goods=50 wages=0 rent=87 marketing=0 theft=0 "
             "license=0 ongoing=87 profit=363 check=363 gap=0"
         ),
     ]
     parsed = judge.parse_log("\n".join(lines))
     assert any(row.get("reason") == "slow" for row in parsed.time_idles)
-    result = judge.judge_parsed(parsed, day_limit=6, expect_version="1.21.2.2")
+    result = judge.judge_parsed(parsed, day_limit=6, expect_version="1.21.2.3.1")
     assert result.status == "fail"
     assert result.reason == "slow_clock"
+
+
+def test_watch_timing_stamps_boot_and_day_rolls_once():
+    timing = judge.SoakTiming()
+    assert judge.note_watch_marks("", now=100.0, timing=timing) == []
+    lines = judge.note_watch_marks(
+        "mod.loaded version=1.21.2.3.1 build=1\n",
+        now=10.0,
+        timing=timing,
+    )
+    assert lines == ["soak.timing event=boot elapsed_sec=0.0"]
+    assert timing.boot_at == 10.0
+    assert judge.note_watch_marks(
+        "mod.loaded version=1.21.2.3.1 build=1\n",
+        now=11.0,
+        timing=timing,
+    ) == []
+    rolled = judge.note_watch_marks(
+        "mod.loaded version=1.21.2.3.1 build=1\n"
+        "day.rolled version=1.21.2.3.1 day=2\n",
+        now=25.5,
+        timing=timing,
+    )
+    assert rolled == ["soak.timing event=day.rolled day=2 elapsed_sec=15.5"]
+    assert timing.day_at[2] == 25.5
+
+
+def test_watch_timing_day1_to_day5_uses_day6_roll():
+    """day.rolled day=6 means days 1–5 finished; that span is the stutter benchmark."""
+    timing = judge.SoakTiming(boot_at=100.0, day_at={2: 110.0, 3: 120.0, 4: 130.0, 5: 140.0, 6: 250.0})
+    assert not judge.timing_complete(
+        judge.SoakTiming(boot_at=100.0, day_at={2: 110.0, 3: 120.0}),
+        through_day=5,
+    )
+    assert judge.timing_complete(timing, through_day=5)
+    summary = judge.format_timing(timing, through_day=5)
+    assert "day1_to_day5_sec=150.0" in summary
+    assert "day1_sec=10.0" in summary
+    assert "day5_sec=110.0" in summary
+
+
+def test_chain_watch_marks_to_day1_to_day5_summary():
+    # Chain: mod.loaded → day.rolled 2..6 → day1_to_day5_sec
+    timing = judge.SoakTiming()
+    text = "mod.loaded version=1.21.2.3.1 build=1\n"
+    judge.note_watch_marks(text, now=0.0, timing=timing)
+    for day, at in ((2, 10.0), (3, 20.0), (4, 30.0), (5, 40.0), (6, 90.0)):
+        text += f"day.rolled version=1.21.2.3.1 day={day}\n"
+        judge.note_watch_marks(text, now=at, timing=timing)
+    summary = judge.format_timing(timing, through_day=5)
+    assert timing.boot_at == 0.0
+    assert timing.day_at[6] == 90.0
+    assert "day1_to_day5_sec=90.0" in summary

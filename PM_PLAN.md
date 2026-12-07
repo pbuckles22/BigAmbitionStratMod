@@ -182,7 +182,7 @@ Starts after Epic **8**. Crossing **WinNetWorth** is a milestone. The autopilot 
 - **10.6** `[ ]` Stage 3 — clusters + truck pressure. Starts after **14.13**. ≥5 healthy supplied stores; the **14.8** district cap; TruckBusy → service/office; Close after FixDays+RedDays. Stall covers Stage 3 gates. **Out:** Real-estate buy.
 - **10.7** `[ ]` Stage 4 → win. Stage4Cash + all Ready + emptySlots=0; live buy by payback; `win.reached` once; telemetry still advances. Stall covers Stage 4 gates. **Out:** LLM / RL. Rival property buyout stays here, not in **14.8**.
 
-**Next:** Epic **18** profit crawl (**18.2b.4a** next from 1.21.2.1). **14.21** waits. **14.9.7** waits for Stage 2. **10.4** stays stashed. No `$100M` soak until **10.7**.
+**Next:** Epic **18** profit crawl (**18.2b.4b** next from 1.21.2.3.1). **14.21** waits. **14.9.7** waits for Stage 2. **10.4** stays stashed. No `$100M` soak until **10.7**.
 
 ## Epic 14 — Live readings
 
@@ -224,7 +224,7 @@ There is no separate “update the strategy” epic. The notes in `doc/requireme
 - **14.25** `[ ]` One pricing plan per neighborhood and business type. Two neighborhoods do not share a plan. The create call stays `PricingManagersPlanList.AddPlan`. Headless pick. The save write waits on **7.9**. Chain: `neighborhood → type → plan`. **Out:** the staff-plan write (**7.9**).
 - **14.26** `[ ]` Empire thermostat. **EmpireDefenseMargin** = 22% for **ProfitProofDays** adds **EmpireMarginBoost** = 5 points to each floor and switches contested items to a match. **EmpireConquestMargin** = 35% with cash above the reserve allows the **14.24** undercut. Headless. Chain: `empire margin → defense or conquest → 14.24`. **Out:** pricing under the floor. Rival buyout stays **10.7**.
 
-**Next:** Epic **18** crawl tip at **18.2b.4a** (from **1.21.2.1**). **16.1–16.3** / **15.12** re-land as **18.2–18.5**. **16.4** waits for **18.6**. **14.21** waits. **14.9.7** waits for Stage 2. **14.22–14.26** are written and wait. Do not stack onto the stashed **10.4** tree.
+**Next:** Epic **18** crawl tip at **18.2b.4b** (from **1.21.2.3.1**). **16.1–16.3** / **15.12** re-land as **18.2–18.5**. **16.4** waits for **18.6**. **14.21** waits. **14.9.7** waits for Stage 2. **14.22–14.26** are written and wait. Do not stack onto the stashed **10.4** tree.
 
 ## Epic 15 — Forensics
 
@@ -281,7 +281,7 @@ If a story fails: stop and bisect **inside that story’s commit range** only. D
   - **18.2b.2** `[x]` Folded into **18.2b.1** (character START).
   - **18.2b.3** `[ ]` Main-menu Story + Easy + START GAME only. `UI.MainMenu.NewGamePanel`: Story Mode, Easy, blue `startButton`. Log `intro.newgame`. One-shot. **Out:** clock, hire, fit-out. Does not block **18.2b.4** minis. Chain: `main menu → Story → Easy → StartGame`.
   - **18.2b.4** `[ ]` Parent — SkipTime + intro coexistence. Combined blob rolled back 2026-12-06 (stutter / unclear culprit). Ship **only** the mini-stories below, one at a time from **1.21.2.1**; each has its own version + human stutter/clock note. Parent closes when **18.2b.4f** Judge-Soak PASSes. **Do not** pop `stash@{0}` wholesale. **Out:** cashier day-1 gate (remote cashier **18.4** / **18.2d**).
-    - **18.2b.4a** `[ ]` Intro dismiss only (re-land **18.2b.1**). Name + `StartGame` → grey Continue once → InstantClose. Log `intro.*`. **Out:** day-1 hold, interrupt-rearm, rate floor, LeaveSkipAlone, any SleepSkip change. Version **1.21.2.3**. Gate: human notes stutter Y/N + whether SkipTime dies after InstantClose; Judge-Soak if clock still runs. Chain: `customizer → StartGame → Continue → InstantClose`.
+    - **18.2b.4a** `[x]` Intro dismiss only (re-land **18.2b.1**). **Shipped:** name + `StartGame` only (`intro.started`). Grey Continue + InstantClose rolled back after black-screen stutter on 1.21.2.3. **Out:** day-1 hold, interrupt-rearm, rate floor, LeaveSkipAlone, any SleepSkip change. Version **1.21.2.3.1**. Human PASS 2026-12-07: Judge-Soak `status=pass reason=sales day=2 sales=1484.0 version=1.21.2.3.1`; watch timing `day1_to_day5_sec=290.2` (day1 load 230.1; days 2–5 @ 15s). Chain: `customizer → StartGame`.
     - **18.2b.4b** `[ ]` Interrupt-rearm only. Spontaneous machine stop → `interrupted`, keep `DesiredOn`; player Esc/F6 still parks. Esc parks only while skipping (`EscStops`). **Out:** intro, day-1 hold, rate floor, LeaveSkipAlone. Version **1.21.2.4**. Gate: Judge-Soak `--expect-version 1.21.2.4`; human stutter Y/N. Chain: `SkipTime start → scene interrupt → rearm`.
     - **18.2b.4c** `[ ]` Sleep rate floor ≥ 60 (`FallbackRate`). Crawl/Normal curve must not log `rate` below MinSoakRate. **Out:** intro, holds, interrupt-rearm, LeaveSkipAlone. Version **1.21.2.5**. Gate: Judge-Soak; no `slow_clock`. Chain: `curve sample → SleepRate ≥ 60 → time.advanced`.
     - **18.2b.4d** `[ ]` LeaveSkipAlone morning while skipping. While SkipTime runs, skip rent/layout/ops/morning work that tick (needs + time + day roll only). **Out:** intro, holds, interrupt-rearm, rate floor. Version **1.21.2.6**. Gate: Judge-Soak; human stutter Y/N (primary stutter suspect with morning work). Chain: `skipping → LeaveSkipAlone → morning deferred`.
@@ -295,7 +295,7 @@ If a story fails: stop and bisect **inside that story’s commit range** only. D
 - **18.5** `[ ]` Re-land telemetry forensics (`7efb04b`, was 1.20.1 / **15.12**). Same gate. Version 1.21.5. Crawl tip matches landed `main` product after this ship.
 - **18.6** `[ ]` Resume **16.4** from the green tip (shelf only; no HireBoard stamp). Same gate + `displayCap` > 0 when boxes exist. Version 1.21.6.
 
-**Next:** **18.2b.4a** (intro only) from the **1.21.2.1** PASS tip, then **4b–4f** one at a time, then **18.2b.3**, then **18.2c** / **18.2d**. Combined **18.2b.4** blob rolled back 2026-12-06 (stutter). **18.2b** / **18.2e** done; **18.2b.1** parked. Do not pop `stash@{0}` wholesale. Do not merge to `main` until crawl parity (**18.5**) and **CMPH**. Crawl tip advances with **CPP** (not CMPH). Product tip stays on **1.21.2.1** until the next mini PASSes.
+**Next:** **18.2b.4b** (interrupt-rearm) from **1.21.2.3.1**, then **4c–4f**, then **18.2b.3**, then **18.2c** / **18.2d**. **18.2b.4a** done (name+Start only). Grey Continue / InstantClose stay parked. Do not pop `stash@{0}` wholesale. Do not merge to `main` until crawl parity (**18.5**) and **CMPH**. Crawl tip advances with **CPP** (not CMPH).
 
 Operating model (keep these when you replace this plan): `.cursor/rules/` ship commands (UCPH, CMPH, SWAT), human check, plan-coordinate versioning, long-run harvest (`testing.mdc`), and the chain harness and prefix (`integration-chain.mdc`). Do not delete them to “clean up” a new clone.
 

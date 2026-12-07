@@ -72,7 +72,10 @@ def main(argv: list[str] | None = None) -> int:
     path = args.log or _default_log()
     started = time.monotonic()
     last = ""
+    timing = soak.SoakTiming()
+    timing_printed: set[str] = set()
     baseline = _baseline_size(path) if args.watch else 0
+    watch_text = ""
 
     if args.watch:
         print(
@@ -85,23 +88,39 @@ def main(argv: list[str] | None = None) -> int:
             "Waiting for a new mod.loaded, then sales or a hard fail."
         )
         print(
-            "soak.ritual New game: CONTINUE + character START GAME should "
-            "auto (intro.continued / intro.started). Then leave the starter "
+            "soak.ritual New game: character START GAME should auto "
+            "(intro.started; click grey CONTINUE yourself). Then leave the starter "
             "store (go outside / apartment). Stay outside through day "
             f"{args.day_limit}. Confirm FastForward / soak skip rate "
             f"(time.advanced rate>={int(soak.MinSoakRate)}; "
             "time.idle reason=slow fails)."
         )
+        print(
+            "soak.timing Wall-clock marks on mod.loaded and each day.rolled; "
+            "after sales pass, watch keeps running until day.rolled day=6 "
+            "(day1_to_day5_sec)."
+        )
         sys.stdout.flush()
+
+    timing_through = 5
+    waiting_timing_note = False
 
     while True:
         if args.watch:
             if not path.is_file() and baseline == 0:
                 result = soak.Judgment("pending", "missing_log", 0, 0.0, "")
+                watch_text = ""
             else:
-                text, baseline = _new_text(path, baseline)
+                watch_text, baseline = _new_text(path, baseline)
+                for mark in soak.note_watch_marks(
+                    watch_text, now=time.time(), timing=timing
+                ):
+                    if mark not in timing_printed:
+                        print(mark)
+                        timing_printed.add(mark)
+                        sys.stdout.flush()
                 result = soak.judge_log(
-                    text,
+                    watch_text,
                     day_limit=args.day_limit,
                     expect_version=args.expect_version,
                     require_boot=True,
@@ -123,8 +142,27 @@ def main(argv: list[str] | None = None) -> int:
             sys.stdout.flush()
             last = line
 
-        if result.status in ("pass", "fail"):
-            return 0 if result.status == "pass" else 1
+        if result.status == "fail":
+            if args.watch:
+                print(soak.format_timing(timing, through_day=timing_through))
+                sys.stdout.flush()
+            return 1
+
+        if result.status == "pass":
+            if args.watch and not soak.timing_complete(timing, timing_through):
+                if not waiting_timing_note:
+                    print(
+                        "soak.timing waiting_for=day.rolled "
+                        f"day={timing_through + 1} "
+                        f"(day1_to_day{timing_through}_sec); sales already passed"
+                    )
+                    sys.stdout.flush()
+                    waiting_timing_note = True
+            else:
+                if args.watch:
+                    print(soak.format_timing(timing, through_day=timing_through))
+                    sys.stdout.flush()
+                return 0
 
         if not args.watch:
             return 2
@@ -135,6 +173,8 @@ def main(argv: list[str] | None = None) -> int:
                     soak.Judgment("fail", "timeout", result.max_day, result.max_sales, result.version)
                 )
             )
+            if args.watch:
+                print(soak.format_timing(timing, through_day=timing_through))
             return 1
 
         time.sleep(max(1.0, args.interval))

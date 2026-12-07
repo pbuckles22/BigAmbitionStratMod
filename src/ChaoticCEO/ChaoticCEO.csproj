@@ -6,9 +6,11 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>ChaoticCEO</RootNamespace>
     <AssemblyName>ChaoticCEO</AssemblyName>
-    <Version>1.21.2.2</Version>
-    <AssemblyVersion>1.21.2.2</AssemblyVersion>
-    <FileVersion>1.21.2.2</FileVersion>
+    <Version>1.21.2.3</Version>
+    <AssemblyVersion>1.21.2.3</AssemblyVersion>
+    <FileVersion>1.21.2.3</FileVersion>
+    <!-- PublicVersion may include .FIX; NuGet Version/AssemblyVersion stay four-part. -->
+    <PublicVersion>1.21.2.3.1</PublicVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <GameManaged Condition="'$(GameManaged)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Big Ambitions\Big Ambitions_Data\Managed</GameManaged>
   </PropertyGroup>
@@ -168,7 +170,7 @@
       <_PriorNumber Condition="'$(_PriorNumber)' == ''">0</_PriorNumber>
       <_NextNumber Condition="'$(_NeedsBump)' == 'true'">$([MSBuild]::Add($(_PriorNumber), 1))</_NextNumber>
       <_NextNumber Condition="'$(_NeedsBump)' != 'true'">$(_PriorNumber)</_NextNumber>
-      <InformationalVersion>$(Version)+$(_NextNumber)</InformationalVersion>
+      <InformationalVersion>$(PublicVersion)+$(_NextNumber)</InformationalVersion>
     </PropertyGroup>
     <WriteLinesToFile File="$(_NumberFile)" Lines="$(_NextNumber)" Overwrite="true" Condition="'$(_NeedsBump)' == 'true'" />
   </Target>

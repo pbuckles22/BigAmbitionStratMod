@@ -16,9 +16,12 @@ Clock: time.idle reason=slow, or a soak SkipTime (span ending in d, length >= 7)
 with rate below MinSoakRate (60), fails as slow_clock. Player should stay outside
 the starter store so layout/skip is not blocked by interior fade.
 
-Intro (1.21.2.2+): sales pass also requires intro.continued (CONTINUE click) and
-intro.started (character customizer StartGame). Missing either fails intro_continue
-or intro_start.
+Intro (1.21.2.2+): sales pass requires intro.started (character customizer StartGame).
+Missing it fails intro_start. Grey CONTINUE / InstantClose are parked (stutter);
+intro.continued is not required until that path re-lands.
+
+Watch timing: Judge-Soak --watch stamps wall-clock on mod.loaded and each
+day.rolled. day1_to_day5_sec is boot → day.rolled day=6 (days 1–5 finished).
 """
 
 from __future__ import annotations
@@ -63,6 +66,71 @@ class Judgment:
     max_day: int = 0
     max_sales: float = 0.0
     version: str = ""
+
+
+@dataclass
+class SoakTiming:
+    """Wall-clock marks from Judge-Soak --watch (not stored in ceo.log)."""
+
+    boot_at: float | None = None
+    day_at: dict[int, float] = field(default_factory=dict)
+
+
+def note_watch_marks(text: str, now: float, timing: SoakTiming) -> list[str]:
+    """Stamp first sightings of mod.loaded / day.rolled; return new print lines."""
+    lines: list[str] = []
+    body = text or ""
+    if timing.boot_at is None and "mod.loaded " in body:
+        timing.boot_at = now
+        lines.append("soak.timing event=boot elapsed_sec=0.0")
+
+    if timing.boot_at is None:
+        return lines
+
+    for raw in body.splitlines():
+        line = raw.strip()
+        if not line.startswith("day.rolled "):
+            continue
+        day = _day(_fields(line))
+        if day <= 0 or day in timing.day_at:
+            continue
+        timing.day_at[day] = now
+        elapsed = round(now - timing.boot_at, 1)
+        lines.append(
+            f"soak.timing event=day.rolled day={day} elapsed_sec={elapsed}"
+        )
+    return lines
+
+
+def timing_complete(timing: SoakTiming, through_day: int = 5) -> bool:
+    """True when day.rolled day=(through_day+1) was stamped (through_day finished)."""
+    return timing.boot_at is not None and (through_day + 1) in timing.day_at
+
+
+def format_timing(timing: SoakTiming, through_day: int = 5) -> str:
+    """Summarize day spans. day1_to_dayN uses day.rolled day=(N+1) (N finished)."""
+    if timing.boot_at is None:
+        return "soak.timing day1_to_day5_sec=missing"
+
+    parts: list[str] = []
+    prev = timing.boot_at
+    for day in range(2, through_day + 2):
+        stamped = timing.day_at.get(day)
+        if stamped is None:
+            break
+        # day.rolled day=2 finishes day 1 → label day1_sec
+        finished = day - 1
+        parts.append(f"day{finished}_sec={round(stamped - prev, 1)}")
+        prev = stamped
+
+    end = timing.day_at.get(through_day + 1)
+    if end is None:
+        parts.append(f"day1_to_day{through_day}_sec=missing")
+    else:
+        parts.append(
+            f"day1_to_day{through_day}_sec={round(end - timing.boot_at, 1)}"
+        )
+    return "soak.timing " + " ".join(parts)
 
 
 def _fields(line: str) -> dict[str, str]:
@@ -330,14 +398,6 @@ def judge_parsed(
     if parsed.first_sales_day > 0 and parsed.first_sales > 0:
         if expect_version and not version:
             return Judgment("fail", "wrong_version", parsed.max_day, parsed.max_sales, version)
-        if _intro_gate_applies(version) and not parsed.intro_continued:
-            return Judgment(
-                "fail",
-                "intro_continue",
-                parsed.first_sales_day,
-                parsed.first_sales,
-                version,
-            )
         if _intro_gate_applies(version) and not parsed.intro_started:
             return Judgment(
                 "fail",

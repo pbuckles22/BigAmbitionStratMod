@@ -2,13 +2,13 @@
 
 **Human-readable current state.** Keep in sync with [AGENT_HANDOFF.md](../AGENT_HANDOFF.md) → *Current state* when milestones ship.
 
-**Last updated:** 2026-12-06
+**Last updated:** 2026-12-07
 
 ---
 
 ## Summary
 
-**BigAmbitionStratMod** — Product tip **1.21.2.1** (**18.2b** Judge-Soak sales PASS). Combined **18.2b.4** blob rolled back 2026-12-06 (stutter). Split into **18.2b.4a–4f** (intro → interrupt-rearm → rate floor → LeaveSkipAlone → opening hold → intro-settled hold). Next **18.2b.4a**. `origin/main` untouched until crawl parity (**18.5**) + **CMPH**. Age/wage shells TECH_DEBT Accept for now. Rules: [requirements/strategy.md](requirements/strategy.md).
+**BigAmbitionStratMod** — Crawl tip **1.21.2.3.1** (**18.2b.4a** name+StartGame; sales PASS + `day1_to_day5_sec=290.2`). Grey Continue / InstantClose parked. Next **18.2b.4b**. `origin/main` untouched until crawl parity (**18.5**) + **CMPH**. Age/wage shells TECH_DEBT Accept for now. Rules: [requirements/strategy.md](requirements/strategy.md).
 
 ---
 
@@ -16,8 +16,9 @@
 
 | Branch | Role |
 |--------|------|
-| **`feature/18.2b-inside-ready`** | Product tip @ `948c9ea` / **1.21.2.1**. Last sales PASS. Rolled back here 2026-12-06. |
-| **`feature/18-soak-outcome-judge`** | Epic **18** parallel tip (includes parked **18.2b.1** / 1.21.2.2 binary + plan-sync CPP). Not merged to `main`. Product tip stays **1.21.2.1**. |
+| **`feature/18.2b.4a-intro-dismiss`** | **18.2b.4a** ship **1.21.2.3.1**. Human PASS 2026-12-07. Kept after CPP. |
+| **`feature/18.2b-inside-ready`** | Prior product tip @ `948c9ea` / **1.21.2.1**. |
+| **`feature/18-soak-outcome-judge`** | Epic **18** parallel tip (includes **18.2b.4a**). Not merged to `main`. |
 | **`feature/18.2b4-skip-time`** | Abandoned WIP clock branch; ideas in `stash@{0}` — do not pop wholesale. |
 | **`feature/18.1-saga-bare-open`** | **18.1** saga + bare-open. Version 1.21.1. Human PASS 2026-12-05. Kept after CPP. |
 | **`feature/18.0-profit-baseline`** | Epic 18 docs baseline. Product tip `0f5f9ea` / 1.18.7.1. Kept. |

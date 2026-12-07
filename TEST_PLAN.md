@@ -131,6 +131,23 @@ Tier 1: `IntroDismissTests` (one-shot Continue/Start; boot-scoped Already; chain
 
 Measured: Human PASS 2026-12-06 — Start Game → Day 1 (name + grey auto-clear). Full sales soak deferred (`slow_clock` / **18.2b.4**). `waiting_for_boot` + `version=missing` on watch before `mod.loaded` is expected, not a wrong-version fail.
 
+### 18.2b.4a — Intro dismiss only (1.21.2.3.1)
+
+Where: main menu → new game. **Name + StartGame only** (grey CONTINUE / InstantClose rolled back after black-screen stutter on 1.21.2.3).
+
+1. Release-install this build. Restart Big Ambitions so `1.21.2.3.1` loads.
+2. **Start Judge-Soak `--watch` first** (`python script/Judge-Soak.py --expect-version 1.21.2.3.1 --day-limit 6 --watch`), then a **new game**.
+3. Auto name + START GAME should fire. **Click grey CONTINUE yourself** if it appears. After city load: go outside and stay outside. Note stutter Y/N (spawn / after StartGame).
+4. **PASS if** customizer auto-clears to StartGame, you can clear grey CONTINUE manually, no black screen, and either Judge-Soak `status=pass reason=sales` or you waive soak for this mini. **FAIL if** stuck on customizer, black screen, or stutter as bad as 1.21.2.3.
+5. Evidence: `intro.started` in `%LocalAppData%\ChaoticCEO\ceo.log`. No `intro.continued` / `intro.closed` from the mod on this build.
+6. Version marker: public `1.21.2.3.1`.
+
+Tier 1: `IntroDismissTests` (Start once; Continue/Close helpers kept for later; chain `customizer → StartGame`). Command: `dotnet test` IntroDismiss filter + `python -m pytest -q tests/test_soak_judge.py`.
+
+Watch timing (script-only): `--watch` prints `soak.timing event=boot|day.rolled`. After `status=pass reason=sales` it **keeps running** until `day.rolled day=6`, then prints `day1_to_day5_sec=`. Hard fail still exits immediately. Use `--interval 5` for finer stamps.
+
+Measured: Human PASS 2026-12-07 — `status=pass reason=sales day=2 sales=1484.0 version=1.21.2.3.1`; `soak.timing day1_sec=230.1 day2_sec=15.0 day3_sec=15.0 day4_sec=15.0 day5_sec=15.0 day1_to_day5_sec=290.2`. Stutter rare vs 1.21.2.3 black screen.
+
 ---
 
 ## Story checklists (archive)
