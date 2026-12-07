@@ -138,10 +138,10 @@ When shipping: update **PM_PLAN**, **doc/PROJECT_STATUS.md**, and **Current stat
 
 ## Current state
 
-- **Product:** Version **1.21.2.3.1** Epic **18** (**18.2b.4a** name+StartGame). Last Judge-Soak sales PASS + day1→5 timing. Ladder: [PM_PLAN.md](PM_PLAN.md). Doctrine: [TEST_PLAN.md](TEST_PLAN.md).
-- **On:** `feature/18-soak-outcome-judge` @ `a2ace54` (CPP after **18.2b.4a**; not merged to `main`). https://github.com/pbuckles22/BigAmbitionStratMod
-- **Next:** **18.2b.4b** (interrupt-rearm), then **4c–4f**, then **18.2b.3**, then **18.2c** / **18.2d**. No paper `ApplyFixtures`. **14.21** waits.
-- **Blockers:** Grey Continue / InstantClose parked (black screen on 1.21.2.3). WIP ideas in `stash@{0}` — do not pop wholesale. Do not merge this crawl to `main` until **18.5** + **CMPH**. Use **CPP** after each mini PASS. Do not re-land registration-only fixtures / ghost-hunt. Do not pop the **10.4** stash. **7.9** blocks **14.10**. Empty `doc/gemini/dropzone` breaks the pytest save gate until a ledger `.hsg` is restored. Judge-Soak `--watch` must start before the new game; after sales pass it waits for `day.rolled day=6` for timing.
+- **Product:** Version **1.21.2.3.1** Epic **18** (**18.2b.4p** Day 2+ wall HWM **13 s** on tip; DLL still **18.2b.4a**). Ladder: [PM_PLAN.md](PM_PLAN.md). Doctrine: [TEST_PLAN.md](TEST_PLAN.md).
+- **On:** `feature/18-soak-outcome-judge` (CPP after **18.2b.4p**; not merged to `main`). https://github.com/pbuckles22/BigAmbitionStratMod
+- **Next:** **18.2b.4c** (restore SkipTime Day 2+ ≤ **13 s**), then **4e → 4d → locked 4b → 4f**, then **18.2b.3**, then **18.2c** / **18.2d**. No paper `ApplyFixtures`. **14.21** waits.
+- **Blockers:** Tip ~15 s/day will fail HWM until **4c**. Grey Continue / InstantClose parked. Dirty **4b** WIP stashed (`wip 18.2b.4b interrupt-rearm before HWM protect`); do not pop wholesale. Do not merge crawl to `main` until **18.5** + **CMPH**. Use **CPP** after each mini PASS. Empty `doc/gemini/dropzone` breaks pytest save gate until a ledger `.hsg` is restored.
 
 ## Run and test
 

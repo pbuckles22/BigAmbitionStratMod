@@ -13,7 +13,9 @@ ops-station-not-initialized-frame0. Bridge crashes outrank a later sales line.
 A layout hold (not-inside / transition) then sales still passes — hold is not a fail.
 
 Clock: time.idle reason=slow, or a soak SkipTime (span ending in d, length >= 7)
-with rate below MinSoakRate (60), fails as slow_clock. Player should stay outside
+with rate below MinSoakRate (60), fails as slow_clock. Day 2+ wall over
+MaxDayWallSec (13.0 — vanilla SkipTime ≈ 12–13 s/day) also fails slow_clock via
+day.rolled wallSec= or --watch finished-day poll spans. Player should stay outside
 the starter store so layout/skip is not blocked by interior fade.
 
 Intro (1.21.2.2+): sales pass requires intro.started (character customizer StartGame).
@@ -35,6 +37,8 @@ _BRIDGE_CRASH_WHERE = ("CashierBridge", "StoreOpsBridge")
 _SCENE_CRASH_WHERE = ("StarterBridge", "LiveDump.TrySceneLoad", "LiveDump.TryLayout")
 # Matches TimeAdvance.SleepSkip.FallbackRate — Normal/crawl SkipTime is below this.
 MinSoakRate = 60.0
+# Vanilla bed SkipTime ≈ 12–13 s/day; Day 2+ over this high-water mark is slow_clock.
+MaxDayWallSec = 13.0
 
 
 @dataclass
@@ -55,6 +59,7 @@ class ParsedLog:
     staff_held: list[dict[str, str]] = field(default_factory=list)
     time_idles: list[dict[str, str]] = field(default_factory=list)
     time_advances: list[dict[str, str]] = field(default_factory=list)
+    day_rolls: list[dict[str, str]] = field(default_factory=list)
     intro_continued: bool = False
     intro_started: bool = False
 
@@ -249,6 +254,7 @@ def parse_log(text: str) -> ParsedLog:
             continue
 
         if line.startswith("day.rolled "):
+            parsed.day_rolls.append(fields)
             if day > parsed.max_day:
                 parsed.max_day = day
 
@@ -300,6 +306,32 @@ def _span_days(span: str) -> float:
         return 0.0
 
 
+def _finished_day_from_roll(row: dict[str, str]) -> int:
+    """day.rolled day=N finishes in-game day N-1."""
+    return _day(row) - 1
+
+
+def _wall_sec_over_hwm(row: dict[str, str]) -> bool:
+    if "wallSec" not in row:
+        return False
+    return _num(row, "wallSec") > MaxDayWallSec
+
+
+def watch_day_over_hwm(timing: SoakTiming) -> bool:
+    """True when any finished Day 2+ watch poll span exceeds MaxDayWallSec."""
+    if timing.boot_at is None or not timing.day_at:
+        return False
+    prev = timing.boot_at
+    for day in sorted(timing.day_at):
+        stamped = timing.day_at[day]
+        finished = day - 1
+        span = stamped - prev
+        prev = stamped
+        if finished >= 2 and span > MaxDayWallSec:
+            return True
+    return False
+
+
 def _slow_clock(parsed: ParsedLog) -> bool:
     if any(row.get("reason") == "slow" for row in parsed.time_idles):
         return True
@@ -307,6 +339,11 @@ def _slow_clock(parsed: ParsedLog) -> bool:
         if _span_days(row.get("span", "")) < 7:
             continue
         if _num(row, "rate") < MinSoakRate:
+            return True
+    for row in parsed.day_rolls:
+        if _finished_day_from_roll(row) < 2:
+            continue
+        if _wall_sec_over_hwm(row):
             return True
     return False
 

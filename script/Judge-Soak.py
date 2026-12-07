@@ -64,7 +64,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--day-limit", type=int, default=6, help="Sales must appear by this day")
     parser.add_argument("--expect-version", default=None, help="Required mod.loaded version")
     parser.add_argument("--watch", action="store_true", help="Re-read until pass/fail (start before the game)")
-    parser.add_argument("--interval", type=float, default=30.0, help="Watch poll seconds")
+    parser.add_argument(
+        "--interval",
+        type=float,
+        default=1.0,
+        help="Watch poll seconds (default 1 for Day 2+ wall HWM)",
+    )
     parser.add_argument("--timeout", type=float, default=0.0, help="Watch timeout seconds (0=none)")
     args = parser.parse_args(argv)
 
@@ -93,12 +98,14 @@ def main(argv: list[str] | None = None) -> int:
             "store (go outside / apartment). Stay outside through day "
             f"{args.day_limit}. Confirm FastForward / soak skip rate "
             f"(time.advanced rate>={int(soak.MinSoakRate)}; "
-            "time.idle reason=slow fails)."
+            "time.idle reason=slow fails; "
+            f"Day 2+ wall >{soak.MaxDayWallSec:g}s fails slow_clock)."
         )
         print(
             "soak.timing Wall-clock marks on mod.loaded and each day.rolled; "
             "after sales pass, watch keeps running until day.rolled day=6 "
-            "(day1_to_day5_sec)."
+            "(day1_to_day5_sec). Day 2+ poll spans over "
+            f"{soak.MaxDayWallSec:g}s fail immediately."
         )
         sys.stdout.flush()
 
@@ -125,6 +132,14 @@ def main(argv: list[str] | None = None) -> int:
                     expect_version=args.expect_version,
                     require_boot=True,
                 )
+                if result.status != "fail" and soak.watch_day_over_hwm(timing):
+                    result = soak.Judgment(
+                        "fail",
+                        "slow_clock",
+                        result.max_day,
+                        result.max_sales,
+                        result.version,
+                    )
         elif not path.is_file():
             result = soak.Judgment("pending", "missing_log", 0, 0.0, "")
         else:

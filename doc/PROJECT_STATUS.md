@@ -8,7 +8,7 @@
 
 ## Summary
 
-**BigAmbitionStratMod** — Crawl tip **1.21.2.3.1** (**18.2b.4a** name+StartGame; sales PASS + `day1_to_day5_sec=290.2`). Grey Continue / InstantClose parked. Next **18.2b.4b**. `origin/main` untouched until crawl parity (**18.5**) + **CMPH**. Age/wage shells TECH_DEBT Accept for now. Rules: [requirements/strategy.md](requirements/strategy.md).
+**BigAmbitionStratMod** — Crawl tip **1.21.2.3.1** DLL + **18.2b.4p** judge HWM **13 s/day** (days 2–5 still ~15 s until **4c**). Grey Continue / InstantClose parked. Next **18.2b.4c**, then **4e → 4d → locked 4b → 4f**. `origin/main` untouched until crawl parity (**18.5**) + **CMPH**. Age/wage shells TECH_DEBT Accept for now. Rules: [requirements/strategy.md](requirements/strategy.md).
 
 ---
 
@@ -16,6 +16,7 @@
 
 | Branch | Role |
 |--------|------|
+| **`feature/18.2b.4p-day-wall-hwm`** | **18.2b.4p** judge Day 2+ wall HWM **13 s**. Kept after CPP. |
 | **`feature/18.2b.4a-intro-dismiss`** | **18.2b.4a** ship **1.21.2.3.1**. Human PASS 2026-12-07. Kept after CPP. |
 | **`feature/18.2b-inside-ready`** | Prior product tip @ `948c9ea` / **1.21.2.1**. |
 | **`feature/18-soak-outcome-judge`** | Epic **18** parallel tip (includes **18.2b.4a**). Not merged to `main`. |

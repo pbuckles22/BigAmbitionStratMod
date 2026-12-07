@@ -402,6 +402,61 @@ spend.store version=1.21.2.3.1 day=2 street=ba:street_seventhavenue number=15 ki
     assert result.reason == "sales"
 
 
+def test_day2_wallSec_over_hwm_fails_as_slow_clock():
+    """18.2b.4p: Day 2+ wallSec > MaxDayWallSec (13) fails even with sales."""
+    log = """
+mod.loaded version=1.21.2.3.1 build=3682
+intro.started version=1.21.2.3.1 day=1 call=Intro.IntroCharacterCustomizer.StartGame
+time.advanced version=1.21.2.3.1 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
+spend.store version=1.21.2.3.1 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1484 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
+day.rolled version=1.21.2.3.1 day=3 wallSec=15.0
+""".strip()
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.3.1")
+    assert result.status == "fail"
+    assert result.reason == "slow_clock"
+
+
+def test_day2_wallSec_at_hwm_still_passes_with_sales():
+    log = """
+mod.loaded version=1.21.2.3.1 build=3682
+intro.started version=1.21.2.3.1 day=1 call=Intro.IntroCharacterCustomizer.StartGame
+time.advanced version=1.21.2.3.1 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
+spend.store version=1.21.2.3.1 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1484 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
+day.rolled version=1.21.2.3.1 day=3 wallSec=13.0
+""".strip()
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.3.1")
+    assert result.status == "pass"
+    assert result.reason == "sales"
+
+
+def test_day1_wallSec_over_hwm_does_not_fail():
+    """Day 1 load can exceed 13s; HWM applies only to finished Day 2+."""
+    log = """
+mod.loaded version=1.21.2.3.1 build=3682
+intro.started version=1.21.2.3.1 day=1 call=Intro.IntroCharacterCustomizer.StartGame
+time.advanced version=1.21.2.3.1 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
+spend.store version=1.21.2.3.1 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1484 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
+day.rolled version=1.21.2.3.1 day=2 wallSec=230.0
+""".strip()
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.3.1")
+    assert result.status == "pass"
+    assert result.reason == "sales"
+
+
+def test_watch_day2_poll_span_over_hwm():
+    # Chain: watch stamps → Day 2 poll span > MaxDayWallSec → slow_clock
+    timing = judge.SoakTiming(
+        boot_at=100.0,
+        day_at={2: 110.0, 3: 125.5},
+    )
+    assert judge.watch_day_over_hwm(timing)
+    ok = judge.SoakTiming(
+        boot_at=100.0,
+        day_at={2: 110.0, 3: 123.0},
+    )
+    assert not judge.watch_day_over_hwm(ok)
+
+
 def test_sales_with_intro_started_only_passes():
     """Grey CONTINUE parked — started alone is enough for the intro gate."""
     log = """

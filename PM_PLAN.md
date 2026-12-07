@@ -182,7 +182,7 @@ Starts after Epic **8**. Crossing **WinNetWorth** is a milestone. The autopilot 
 - **10.6** `[ ]` Stage 3 — clusters + truck pressure. Starts after **14.13**. ≥5 healthy supplied stores; the **14.8** district cap; TruckBusy → service/office; Close after FixDays+RedDays. Stall covers Stage 3 gates. **Out:** Real-estate buy.
 - **10.7** `[ ]` Stage 4 → win. Stage4Cash + all Ready + emptySlots=0; live buy by payback; `win.reached` once; telemetry still advances. Stall covers Stage 4 gates. **Out:** LLM / RL. Rival property buyout stays here, not in **14.8**.
 
-**Next:** Epic **18** profit crawl (**18.2b.4b** next from 1.21.2.3.1). **14.21** waits. **14.9.7** waits for Stage 2. **10.4** stays stashed. No `$100M` soak until **10.7**.
+**Next:** Epic **18** profit crawl (**18.2b.4c** restore Day 2+ wall ≤13 s from 1.21.2.3.1). **14.21** waits. **14.9.7** waits for Stage 2. **10.4** stays stashed. No `$100M` soak until **10.7**.
 
 ## Epic 14 — Live readings
 
@@ -224,7 +224,7 @@ There is no separate “update the strategy” epic. The notes in `doc/requireme
 - **14.25** `[ ]` One pricing plan per neighborhood and business type. Two neighborhoods do not share a plan. The create call stays `PricingManagersPlanList.AddPlan`. Headless pick. The save write waits on **7.9**. Chain: `neighborhood → type → plan`. **Out:** the staff-plan write (**7.9**).
 - **14.26** `[ ]` Empire thermostat. **EmpireDefenseMargin** = 22% for **ProfitProofDays** adds **EmpireMarginBoost** = 5 points to each floor and switches contested items to a match. **EmpireConquestMargin** = 35% with cash above the reserve allows the **14.24** undercut. Headless. Chain: `empire margin → defense or conquest → 14.24`. **Out:** pricing under the floor. Rival buyout stays **10.7**.
 
-**Next:** Epic **18** crawl tip at **18.2b.4b** (from **1.21.2.3.1**). **16.1–16.3** / **15.12** re-land as **18.2–18.5**. **16.4** waits for **18.6**. **14.21** waits. **14.9.7** waits for Stage 2. **14.22–14.26** are written and wait. Do not stack onto the stashed **10.4** tree.
+**Next:** Epic **18** crawl tip at **18.2b.4c** (from **1.21.2.3.1**). **16.1–16.3** / **15.12** re-land as **18.2–18.5**. **16.4** waits for **18.6**. **14.21** waits. **14.9.7** waits for Stage 2. **14.22–14.26** are written and wait. Do not stack onto the stashed **10.4** tree.
 
 ## Epic 15 — Forensics
 
@@ -262,12 +262,13 @@ There is no separate “update the strategy” epic. The notes in `doc/requireme
 
 **Hard gate (every ship, new game only — not a continue save):**
 
-Run `python script/Judge-Soak.py --expect-version <ship> --day-limit 6` (or `--watch` while AFK). That encodes:
+Run `python script/Judge-Soak.py --expect-version <ship> --day-limit 6` (or `--watch --interval 1` while AFK). That encodes:
 
 1. `mod.loaded` matches the ship version.
 2. By day 6: at least one `spend.store` with `sales` > 0 → judge `status=pass`.
 3. Fail on `staffed_no_revenue`, `hire_no_sales`, `empty_display`, or `no_sales`.
-4. Story extras (cleaner moves, register, displayCap) stay in the story checklist; they do not replace the judge.
+4. **Clock HWM (18.2b.4p+):** Day 2+ wall time over **13.0 s** fails `slow_clock` (vanilla SkipTime ≈ 12–13 s/day). Prefer `day.rolled wallSec=` when present; `--watch` poll spans otherwise. Tip **1.21.2.3.1** days 2–5 @ ~15 s is over HWM until **18.2b.4c** restores speed.
+5. Story extras (cleaner moves, register, displayCap) stay in the story checklist; they do not replace the judge.
 
 If a story fails: stop and bisect **inside that story’s commit range** only. Do not leap to HireBoard.
 
@@ -281,12 +282,13 @@ If a story fails: stop and bisect **inside that story’s commit range** only. D
   - **18.2b.2** `[x]` Folded into **18.2b.1** (character START).
   - **18.2b.3** `[ ]` Main-menu Story + Easy + START GAME only. `UI.MainMenu.NewGamePanel`: Story Mode, Easy, blue `startButton`. Log `intro.newgame`. One-shot. **Out:** clock, hire, fit-out. Does not block **18.2b.4** minis. Chain: `main menu → Story → Easy → StartGame`.
   - **18.2b.4** `[ ]` Parent — SkipTime + intro coexistence. Combined blob rolled back 2026-12-06 (stutter / unclear culprit). Ship **only** the mini-stories below, one at a time from **1.21.2.1**; each has its own version + human stutter/clock note. Parent closes when **18.2b.4f** Judge-Soak PASSes. **Do not** pop `stash@{0}` wholesale. **Out:** cashier day-1 gate (remote cashier **18.4** / **18.2d**).
-    - **18.2b.4a** `[x]` Intro dismiss only (re-land **18.2b.1**). **Shipped:** name + `StartGame` only (`intro.started`). Grey Continue + InstantClose rolled back after black-screen stutter on 1.21.2.3. **Out:** day-1 hold, interrupt-rearm, rate floor, LeaveSkipAlone, any SleepSkip change. Version **1.21.2.3.1**. Human PASS 2026-12-07: Judge-Soak `status=pass reason=sales day=2 sales=1484.0 version=1.21.2.3.1`; watch timing `day1_to_day5_sec=290.2` (day1 load 230.1; days 2–5 @ 15s). Chain: `customizer → StartGame`.
-    - **18.2b.4b** `[ ]` Interrupt-rearm only. Spontaneous machine stop → `interrupted`, keep `DesiredOn`; player Esc/F6 still parks. Esc parks only while skipping (`EscStops`). **Out:** intro, day-1 hold, rate floor, LeaveSkipAlone. Version **1.21.2.4**. Gate: Judge-Soak `--expect-version 1.21.2.4`; human stutter Y/N. Chain: `SkipTime start → scene interrupt → rearm`.
-    - **18.2b.4c** `[ ]` Sleep rate floor ≥ 60 (`FallbackRate`). Crawl/Normal curve must not log `rate` below MinSoakRate. **Out:** intro, holds, interrupt-rearm, LeaveSkipAlone. Version **1.21.2.5**. Gate: Judge-Soak; no `slow_clock`. Chain: `curve sample → SleepRate ≥ 60 → time.advanced`.
-    - **18.2b.4d** `[ ]` LeaveSkipAlone morning while skipping. While SkipTime runs, skip rent/layout/ops/morning work that tick (needs + time + day roll only). **Out:** intro, holds, interrupt-rearm, rate floor. Version **1.21.2.6**. Gate: Judge-Soak; human stutter Y/N (primary stutter suspect with morning work). Chain: `skipping → LeaveSkipAlone → morning deferred`.
+    - **18.2b.4a** `[x]` Intro dismiss only (re-land **18.2b.1**). **Shipped:** name + `StartGame` only (`intro.started`). Grey Continue + InstantClose rolled back after black-screen stutter on 1.21.2.3. **Out:** day-1 hold, interrupt-rearm, rate floor, LeaveSkipAlone, any SleepSkip change. Version **1.21.2.3.1**. Human PASS 2026-12-07: Judge-Soak `status=pass reason=sales day=2 sales=1484.0 version=1.21.2.3.1`; watch timing `day1_to_day5_sec=290.2` (day1 load 230.1; days 2–5 @ 15s — **over** later HWM). Chain: `customizer → StartGame`.
+    - **18.2b.4p** `[x]` Judge Day 2+ wall high-water mark **13.0 s** (vanilla SkipTime ≈ 12–13 s/day). `soak_judge.MaxDayWallSec=13`; fail `slow_clock` when `day.rolled wallSec=` exceeds it, or when `--watch` finished-day poll span exceeds it. Default watch `--interval 1`. Tier 1 fixtures for over/under HWM. **No DLL / public version bump.** Human waive 2026-12-07 (judge-only; tip ~15 s known-over until **4c**). Chain: `day.rolled wallSec|watch span → MaxDayWallSec → slow_clock`.
+    - **18.2b.4c** `[ ]` Restore SkipTime so Day 2+ wall ≤ **13 s** and sleep rate ≥ 60 (`FallbackRate`). Tip **1.21.2.3.1** @ ~15 s/day must become ≤13. Crawl/Normal curve must not log `rate` below MinSoakRate. **Out:** intro, holds, interrupt-rearm, LeaveSkipAlone. Version **1.21.2.5**. Gate: Judge-Soak; no `slow_clock` (rate + HWM). Chain: `curve sample → SleepRate ≥ 60 → wall ≤ 13 → time.advanced`.
     - **18.2b.4e** `[ ]` Day-1 SkipTime hold: layout → ops → contract only (no cashier). Log `time.held` reasons. **Out:** intro, intro-settled hold, interrupt-rearm, rate floor, LeaveSkipAlone. Version **1.21.2.7**. Gate: Judge-Soak; no forever hold without cashier. Chain: `opening → SkipAllowed without cashier`.
-    - **18.2b.4f** `[ ]` Day-1 also holds until intro settled (Continue without Closed → hold). Combines prior minis already on tip; EscStops only. Marks parent **18.2b.4**. Version **1.21.2.8**. Gate: Judge-Soak `--expect-version 1.21.2.8` `status=pass reason=sales`. Chain: `intro.closed → time.advanced → soak sales`.
+    - **18.2b.4d** `[ ]` LeaveSkipAlone morning while skipping. While SkipTime runs, skip rent/layout/ops/morning work that tick (needs + time + day roll only). **Out:** intro, holds, interrupt-rearm, rate floor. Version **1.21.2.6**. Gate: Judge-Soak; human stutter Y/N (primary stutter suspect with morning work). Chain: `skipping → LeaveSkipAlone → morning deferred`.
+    - **18.2b.4b** `[ ]` Interrupt-rearm with anti-thrash locks (after **4e**/**4d**). Spontaneous machine stop → `interrupted`, keep `DesiredOn`; settle + cooldown before rearm; immediate-refusal circuit breaker + `time.rearm.storm`. Player Esc/F6 still parks. **Out:** intro, day-1 hold, rate floor, LeaveSkipAlone. Version **1.21.2.4**. Gate: Judge-Soak `--expect-version 1.21.2.4`; human stutter Y/N; no storm. Chain: `SkipTime start → scene interrupt → cooldown → rearm|breaker`.
+    - **18.2b.4f** `[ ]` Esc parks cleanly (`EscParks` / `ParkedByUser`) so rearm never fights Esc; day-1 also holds until intro settled when that path re-lands. Combines prior minis already on tip. Marks parent **18.2b.4**. Version **1.21.2.8**. Gate: Judge-Soak `--expect-version 1.21.2.8` `status=pass reason=sales`; Day 2+ ≤13 s; `rearms=0` steady-state. Chain: `Esc → ParkedByUser → soak sales`.
   - **18.2c** `[ ]` Honest `layout.stamped` vs `layout.loaded`. Outside stamp logs `layout.stamped … call=BuildingRegistration.Stamp`. `layout.loaded … call=…LoadBusinessLayoutSet` only after `HasItems == true`. `CeoLedger` ingests `layout.stamped` so scene load still knows which lots need enter. Tier 1: `Starter_outside_stamp_logs_layout_stamped_not_layout_loaded`. Version **1.21.2.9**. Chain: `remote stamp → stamped ledger → scene load`.
   - **18.2d** `[ ]` Day-1 rent settle + `SkipTime` hold (restore day-2 sales). Yield one tick after `TryRent` before `TryLayout`. Hold day-1 skip while Store #1 opening is in-flight: **layout → ops → contract** (+ settle / loading/fade) — **not** `hire.cashier` (same outside deadlock as **18.2b.4e**). Keep `MorningWhileSkipping` once skipping. Marks parent **18.2** / **16.1**. Remote / off-scene cashier stays **18.4**. Tier 1: `TimeAdvance_holds_day1_skip_until_starter_opening_without_cashier`, `Chain_rent_settle_scene_load_settle_ops_contract`. Version **1.21.2.10**. Gate: Judge-Soak `--expect-version 1.21.2.10` `status=pass reason=sales`; zero ghost staff; clean building exit.
   - **18.2e** `[x]` Judge-Soak regression lock. `soak_judge` fails on `cashier_exception`, `frame0_cleaner_miss`, `ghost_staff`, `ops_verify_lost` (1.21.2.4 harvest). Fixture: `test_frame0_cashier_exception_and_verify_kept_false_with_zero_sales_fails` plus named unit/chain cases. No mod version bump. Pytest soak suite green.
@@ -295,7 +297,7 @@ If a story fails: stop and bisect **inside that story’s commit range** only. D
 - **18.5** `[ ]` Re-land telemetry forensics (`7efb04b`, was 1.20.1 / **15.12**). Same gate. Version 1.21.5. Crawl tip matches landed `main` product after this ship.
 - **18.6** `[ ]` Resume **16.4** from the green tip (shelf only; no HireBoard stamp). Same gate + `displayCap` > 0 when boxes exist. Version 1.21.6.
 
-**Next:** **18.2b.4b** (interrupt-rearm) from **1.21.2.3.1**, then **4c–4f**, then **18.2b.3**, then **18.2c** / **18.2d**. **18.2b.4a** done (name+Start only). Grey Continue / InstantClose stay parked. Do not pop `stash@{0}` wholesale. Do not merge to `main` until crawl parity (**18.5**) and **CMPH**. Crawl tip advances with **CPP** (not CMPH).
+**Next:** **18.2b.4c** (restore SkipTime Day 2+ ≤ **13 s**), then **4e → 4d → locked 4b → 4f**, then **18.2b.3**, then **18.2c** / **18.2d**. **18.2b.4p** done (HWM 13). Dirty **4b** WIP stashed (`wip 18.2b.4b interrupt-rearm before HWM protect`). Grey Continue / InstantClose stay parked. Do not pop `stash@{0}` wholesale. Do not merge to `main` until crawl parity (**18.5**) and **CMPH**. Crawl tip advances with **CPP** (not CMPH).
 
 Operating model (keep these when you replace this plan): `.cursor/rules/` ship commands (UCPH, CMPH, SWAT), human check, plan-coordinate versioning, long-run harvest (`testing.mdc`), and the chain harness and prefix (`integration-chain.mdc`). Do not delete them to “clean up” a new clone.
 

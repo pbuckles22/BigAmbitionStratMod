@@ -43,11 +43,13 @@ Where: desk optional. Autopilot / time advance may run. You do not need to watch
 python script/Judge-Soak.py --expect-version <public-version> --day-limit 6 --watch
 ```
 
+(`--interval` defaults to **1** so Day 2+ wall spans are not quantized to 30s buckets.)
+
 It prints `ignore_bytes=…` and stays `pending` (`missing_log` / `waiting_for_boot`) until a **new** `mod.loaded` appears after you started the watch. Prior sales in the old log do **not** count. That is expected.
 
 3. **Then** start a **new game** in Big Ambitions. The mod should auto-press CONTINUE (`intro.continued`) and START GAME after a random name (`intro.started`). Click only if a panel still sticks.
 4. **Go outside** the starter store (street or apartment). Stay outside through **day 6** — do not AFK inside the shop.
-5. **Clock:** confirm SkipTime is boosted (watcher fails `slow_clock` on `time.idle reason=slow` or a long `time.advanced` with `rate` below 60).
+5. **Clock:** confirm SkipTime is boosted (watcher fails `slow_clock` on `time.idle reason=slow`, a long `time.advanced` with `rate` below 60, or Day 2+ wall over **13.0 s** via `day.rolled wallSec=` / watch poll span — vanilla SkipTime HWM).
 6. **PASS if** the judge prints `status=pass reason=sales` and `version=` matches the ship (exit `0`). **FAIL if** `status=fail` (exit `1`), including `slow_clock`, `intro_continue`, or `intro_start`. **Pending** (`waiting_for_sales` / `missing_log`) means keep running.
 7. Evidence: the judge line. Secondary: `spend.store` / `store.health` in `%LocalAppData%\ChaoticCEO\ceo.log`.
 8. Version marker: the public version under test.
