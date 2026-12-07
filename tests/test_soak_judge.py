@@ -365,3 +365,89 @@ def test_chain_transition_hold_to_sales_pass():
     result = judge.judge_parsed(parsed, day_limit=6, expect_version="1.21.2.1")
     assert result.status == "pass"
     assert result.reason == "sales"
+
+
+def test_time_idle_slow_fails_as_slow_clock():
+    """Harvest: Normal game speed left SkipTime crawling (time.idle reason=slow)."""
+    log = """
+mod.loaded version=1.21.2.2 build=3682
+time.idle version=1.21.2.2 day=1 reason=slow
+spend.store version=1.21.2.2 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=900 goods=100 wages=0 rent=87 marketing=0 theft=0 license=0 ongoing=87 profit=713 check=713 gap=0
+""".strip()
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.2")
+    assert result.status == "fail"
+    assert result.reason == "slow_clock"
+
+
+def test_soak_skip_with_low_rate_fails_as_slow_clock():
+    log = """
+mod.loaded version=1.21.2.2 build=3682
+time.advanced version=1.21.2.2 day=1 span=365d rate=1 reason=frame call=Timemachine.TimeMachine.SkipTime
+spend.store version=1.21.2.2 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=900 goods=100 wages=0 rent=87 marketing=0 theft=0 license=0 ongoing=87 profit=713 check=713 gap=0
+""".strip()
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.2")
+    assert result.status == "fail"
+    assert result.reason == "slow_clock"
+
+
+def test_boosted_soak_rate_still_passes_with_sales():
+    log = """
+mod.loaded version=1.21.2.2 build=3682
+intro.continued version=1.21.2.2 day=1 call=Intro.IntroToGameTransition.Continue
+intro.started version=1.21.2.2 day=1 call=Intro.IntroCharacterCustomizer.StartGame
+time.advanced version=1.21.2.2 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
+spend.store version=1.21.2.2 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1404 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
+""".strip()
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.2")
+    assert result.status == "pass"
+    assert result.reason == "sales"
+
+
+def test_sales_without_intro_continue_fails():
+    log = """
+mod.loaded version=1.21.2.2 build=3682
+intro.started version=1.21.2.2 day=1 call=Intro.IntroCharacterCustomizer.StartGame
+spend.store version=1.21.2.2 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1404 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
+""".strip()
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.2")
+    assert result.status == "fail"
+    assert result.reason == "intro_continue"
+
+
+def test_sales_without_intro_start_fails():
+    log = """
+mod.loaded version=1.21.2.2 build=3682
+intro.continued version=1.21.2.2 day=1 call=Intro.IntroToGameTransition.Continue
+spend.store version=1.21.2.2 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1404 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
+""".strip()
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.2")
+    assert result.status == "fail"
+    assert result.reason == "intro_start"
+
+
+def test_older_version_sales_pass_without_intro_lines():
+    log = """
+mod.loaded version=1.21.2.1 build=3682
+spend.store version=1.21.2.1 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1404 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
+""".strip()
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.1")
+    assert result.status == "pass"
+    assert result.reason == "sales"
+
+
+def test_chain_slow_idle_to_named_fail():
+    # Chain: mod.loaded → time.idle slow → judge slow_clock
+    lines = [
+        "mod.loaded version=1.21.2.2 build=3682",
+        "time.idle version=1.21.2.2 day=1 reason=slow",
+        (
+            "spend.store version=1.21.2.2 day=2 street=ba:street_seventhavenue number=15 "
+            "kind=retail sales=500 goods=50 wages=0 rent=87 marketing=0 theft=0 "
+            "license=0 ongoing=87 profit=363 check=363 gap=0"
+        ),
+    ]
+    parsed = judge.parse_log("\n".join(lines))
+    assert any(row.get("reason") == "slow" for row in parsed.time_idles)
+    result = judge.judge_parsed(parsed, day_limit=6, expect_version="1.21.2.2")
+    assert result.status == "fail"
+    assert result.reason == "slow_clock"

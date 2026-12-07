@@ -11,6 +11,14 @@ ops-station-not-initialized-frame0. Bridge crashes outrank a later sales line.
 
 18.2b: a StarterBridge / TrySceneLoad / TryLayout crash is scene_load_exception.
 A layout hold (not-inside / transition) then sales still passes — hold is not a fail.
+
+Clock: time.idle reason=slow, or a soak SkipTime (span ending in d, length >= 7)
+with rate below MinSoakRate (60), fails as slow_clock. Player should stay outside
+the starter store so layout/skip is not blocked by interior fade.
+
+Intro (1.21.2.2+): sales pass also requires intro.continued (CONTINUE click) and
+intro.started (character customizer StartGame). Missing either fails intro_continue
+or intro_start.
 """
 
 from __future__ import annotations
@@ -22,6 +30,8 @@ _TOKEN = re.compile(r"(\w+)=(\S+)")
 
 _BRIDGE_CRASH_WHERE = ("CashierBridge", "StoreOpsBridge")
 _SCENE_CRASH_WHERE = ("StarterBridge", "LiveDump.TrySceneLoad", "LiveDump.TryLayout")
+# Matches TimeAdvance.SleepSkip.FallbackRate — Normal/crawl SkipTime is below this.
+MinSoakRate = 60.0
 
 
 @dataclass
@@ -40,6 +50,10 @@ class ParsedLog:
     cleaner_misses: list[dict[str, str]] = field(default_factory=list)
     ops_verified: list[dict[str, str]] = field(default_factory=list)
     staff_held: list[dict[str, str]] = field(default_factory=list)
+    time_idles: list[dict[str, str]] = field(default_factory=list)
+    time_advances: list[dict[str, str]] = field(default_factory=list)
+    intro_continued: bool = False
+    intro_started: bool = False
 
 
 @dataclass(frozen=True)
@@ -150,6 +164,22 @@ def parse_log(text: str) -> ParsedLog:
             parsed.staff_held.append(fields)
             continue
 
+        if line.startswith("time.idle "):
+            parsed.time_idles.append(fields)
+            continue
+
+        if line.startswith("time.advanced "):
+            parsed.time_advances.append(fields)
+            continue
+
+        if line.startswith("intro.continued "):
+            parsed.intro_continued = True
+            continue
+
+        if line.startswith("intro.started "):
+            parsed.intro_started = True
+            continue
+
         if line.startswith("day.rolled "):
             if day > parsed.max_day:
                 parsed.max_day = day
@@ -192,6 +222,42 @@ def _ghost_headcount(parsed: ParsedLog) -> bool:
     return any(_num(row, "employees") >= 1 for row in parsed.staff_held)
 
 
+def _span_days(span: str) -> float:
+    raw = (span or "").strip().lower()
+    if raw.endswith("d"):
+        raw = raw[:-1]
+    try:
+        return float(raw)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _slow_clock(parsed: ParsedLog) -> bool:
+    if any(row.get("reason") == "slow" for row in parsed.time_idles):
+        return True
+    for row in parsed.time_advances:
+        if _span_days(row.get("span", "")) < 7:
+            continue
+        if _num(row, "rate") < MinSoakRate:
+            return True
+    return False
+
+
+def _version_parts(version: str) -> tuple[int, ...]:
+    parts: list[int] = []
+    for piece in (version or "").split("."):
+        try:
+            parts.append(int(piece))
+        except (TypeError, ValueError):
+            break
+    return tuple(parts)
+
+
+def _intro_gate_applies(version: str) -> bool:
+    """Hands-off intro dismiss ships with public 1.21.2.2+."""
+    return _version_parts(version) >= (1, 21, 2, 2)
+
+
 def judge_parsed(
     parsed: ParsedLog,
     day_limit: int = 6,
@@ -218,6 +284,15 @@ def judge_parsed(
         return Judgment(
             "fail",
             "scene_load_exception",
+            parsed.max_day,
+            parsed.max_sales,
+            version,
+        )
+
+    if _slow_clock(parsed):
+        return Judgment(
+            "fail",
+            "slow_clock",
             parsed.max_day,
             parsed.max_sales,
             version,
@@ -255,6 +330,22 @@ def judge_parsed(
     if parsed.first_sales_day > 0 and parsed.first_sales > 0:
         if expect_version and not version:
             return Judgment("fail", "wrong_version", parsed.max_day, parsed.max_sales, version)
+        if _intro_gate_applies(version) and not parsed.intro_continued:
+            return Judgment(
+                "fail",
+                "intro_continue",
+                parsed.first_sales_day,
+                parsed.first_sales,
+                version,
+            )
+        if _intro_gate_applies(version) and not parsed.intro_started:
+            return Judgment(
+                "fail",
+                "intro_start",
+                parsed.first_sales_day,
+                parsed.first_sales,
+                version,
+            )
         # day= first selling day; sales= that day's sales (not later peak / max session day)
         return Judgment(
             "pass",

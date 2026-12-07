@@ -115,6 +115,7 @@ namespace ChaoticCEO
 
             _nextTickTime = FrameTick.Next(Time.unscaledTime);
             CrashTrace.Guard("BeginGame", pulse, () => LiveDump.BeginGame(_localAppData));
+            CrashTrace.Guard("TryIntro", pulse, () => IntroBridge.Live(_localAppData));
             CrashTrace.Guard("HoldNeeds", pulse, () => LiveDump.HoldNeeds(_needs, _localAppData));
             CrashTrace.Guard("StaffHold", pulse, () => StaffHoldBridge.Hold(_staff, _localAppData));
             CrashTrace.Guard("TryRent", pulse, () => LiveDump.TryRent(_rents, _localAppData));

@@ -45,10 +45,12 @@ python script/Judge-Soak.py --expect-version <public-version> --day-limit 6 --wa
 
 It prints `ignore_bytes=…` and stays `pending` (`missing_log` / `waiting_for_boot`) until a **new** `mod.loaded` appears after you started the watch. Prior sales in the old log do **not** count. That is expected.
 
-3. **Then** start a **new game** in Big Ambitions. Stay put. Leave it through **day 6**.
-4. **PASS if** the judge prints `status=pass reason=sales` and `version=` matches the ship (exit `0`). **FAIL if** `status=fail` (exit `1`). **Pending** (`waiting_for_sales` / `missing_log`) means keep running.
-5. Evidence: the judge line. Secondary: `spend.store` / `store.health` in `%LocalAppData%\ChaoticCEO\ceo.log`.
-6. Version marker: the public version under test.
+3. **Then** start a **new game** in Big Ambitions. The mod should auto-press CONTINUE (`intro.continued`) and START GAME after a random name (`intro.started`). Click only if a panel still sticks.
+4. **Go outside** the starter store (street or apartment). Stay outside through **day 6** — do not AFK inside the shop.
+5. **Clock:** confirm SkipTime is boosted (watcher fails `slow_clock` on `time.idle reason=slow` or a long `time.advanced` with `rate` below 60).
+6. **PASS if** the judge prints `status=pass reason=sales` and `version=` matches the ship (exit `0`). **FAIL if** `status=fail` (exit `1`), including `slow_clock`, `intro_continue`, or `intro_start`. **Pending** (`waiting_for_sales` / `missing_log`) means keep running.
+7. Evidence: the judge line. Secondary: `spend.store` / `store.health` in `%LocalAppData%\ChaoticCEO\ceo.log`.
+8. Version marker: the public version under test.
 
 One-shot after day 6 (if you forgot `--watch`):
 
@@ -114,6 +116,20 @@ Where: desk optional. Hard gate is the hands-off soak. Story extras: no mid-fade
 Tier 1: `SceneEnterTests` (`SceneEnter_holds_until_inside_and_transition_settled`, landed/HasItems, HoldSlug). Soak: `test_transition_hold_then_sales_still_passes`, `test_starterbridge_live_crash_fails_as_scene_load_exception`. Chain: `enter → InsideReady → scene load` and `mod.loaded → transition hold → sales`. Command: `dotnet test` suite + `python -m pytest -q tests/test_soak_judge.py`.
 
 Measured: Human PASS 2026-12-06 — `status=pass reason=sales day=2 sales=1404.0 version=1.21.2.1`. Log: `not-inside` then `layout.loaded`; no crash/miss; sales day 2–4. `dotnet test` 1341; soak fixtures 24.
+
+### 18.2b.1 — Intro CONTINUE + character START (1.21.2.2)
+
+Where: main menu → new game. Grey CONTINUE + character customizer.
+
+1. Release-install this build. Restart the game if a prior Continue freeze stuck.
+2. Start Judge-Soak `--watch` first when doing a full soak; for this slice the human gate is intro dismiss into Day 1.
+3. **PASS if** auto name + START GAME, grey speeds and CONTINUE once, land in Day 1. **FAIL if** grey stays slow, CONTINUE dead (auto or manual), or stuck on customizer.
+4. Evidence: `intro.started` then `intro.continued` in `%LocalAppData%\ChaoticCEO\ceo.log`.
+5. Version marker: public `1.21.2.2`.
+
+Tier 1: `IntroDismissTests` (one-shot Continue/Start; boot-scoped Already; chain customizer → Continue). Soak fixtures: `intro_continue` / `intro_start` / `slow_clock`. Command: `dotnet test` IntroDismiss filter + `python -m pytest -q tests/test_soak_judge.py`.
+
+Measured: Human PASS 2026-12-06 — Start Game → Day 1 (name + grey auto-clear). Full sales soak deferred (`slow_clock` / **18.2b.4**). `waiting_for_boot` + `version=missing` on watch before `mod.loaded` is expected, not a wrong-version fail.
 
 ---
 

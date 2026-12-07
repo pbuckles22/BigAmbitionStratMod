@@ -84,6 +84,14 @@ def main(argv: list[str] | None = None) -> int:
             "soak.watch Ignoring prior log. Start a NEW game when ready. "
             "Waiting for a new mod.loaded, then sales or a hard fail."
         )
+        print(
+            "soak.ritual New game: CONTINUE + character START GAME should "
+            "auto (intro.continued / intro.started). Then leave the starter "
+            "store (go outside / apartment). Stay outside through day "
+            f"{args.day_limit}. Confirm FastForward / soak skip rate "
+            f"(time.advanced rate>={int(soak.MinSoakRate)}; "
+            "time.idle reason=slow fails)."
+        )
         sys.stdout.flush()
 
     while True:

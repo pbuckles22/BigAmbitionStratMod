@@ -2,13 +2,13 @@
 
 **Human-readable current state.** Keep in sync with [AGENT_HANDOFF.md](../AGENT_HANDOFF.md) → *Current state* when milestones ship.
 
-**Last updated:** 2026-12-05
+**Last updated:** 2026-12-06
 
 ---
 
 ## Summary
 
-**BigAmbitionStratMod** — Version **1.21.2.1** on the Epic **18** parallel crawl tip. **18.2b** Human PASS 2026-12-06 (`status=pass reason=sales day=2 sales=1404.0`). Next **18.2c**. `origin/main` stays untouched until crawl parity (**18.5**) and **CMPH**. Age/wage shells are TECH_DEBT Accept for now. Rules: [requirements/strategy.md](requirements/strategy.md).
+**BigAmbitionStratMod** — Version **1.21.2.2** on the Epic **18** parallel crawl tip. **18.2b.1** Human PASS 2026-12-06 (Start Game → Day 1; intro auto-dismiss). Full sales soak deferred (slow clock → **18.2b.4**). Next **18.2b.4**. `origin/main` stays untouched until crawl parity (**18.5**) and **CMPH**. Age/wage shells are TECH_DEBT Accept for now. Rules: [requirements/strategy.md](requirements/strategy.md).
 
 ---
 
@@ -16,7 +16,8 @@
 
 | Branch | Role |
 |--------|------|
-| **`feature/18-soak-outcome-judge`** | Epic **18** parallel tip @ `39b6946`. **18.1** / 1.21.1 landed via **CPP**. Not merged to `main`. |
+| **`feature/18-soak-outcome-judge`** | Epic **18** parallel tip @ `TBD`. **18.2b.1** / 1.21.2.2 landed via **CPP**. Not merged to `main`. |
+| **`feature/18.2b1-intro-soak-ritual`** | **18.2b.1** intro CONTINUE + character START. Version 1.21.2.2. Human PASS 2026-12-06. Kept after CPP. |
 | **`feature/18.1-saga-bare-open`** | **18.1** saga + bare-open. Version 1.21.1. Human PASS 2026-12-05. Kept after CPP. |
 | **`feature/18.0-profit-baseline`** | Epic 18 docs baseline. Product tip `0f5f9ea` / 1.18.7.1. Kept. |
 | **`spike/ghost-hire-new-game`** | Same tip as the profit PASS. Kept. |
