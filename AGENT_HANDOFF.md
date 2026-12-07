@@ -139,7 +139,7 @@ When shipping: update **PM_PLAN**, **doc/PROJECT_STATUS.md**, and **Current stat
 ## Current state
 
 - **Product:** Version **1.21.2.3.1** Epic **18** (**18.2b.4p** Day 2+ wall HWM **13 s** on tip; DLL still **18.2b.4a**). Ladder: [PM_PLAN.md](PM_PLAN.md). Doctrine: [TEST_PLAN.md](TEST_PLAN.md).
-- **On:** `feature/18-soak-outcome-judge` (CPP after **18.2b.4p**; not merged to `main`). https://github.com/pbuckles22/BigAmbitionStratMod
+- **On:** `feature/18-soak-outcome-judge` @ `ff7aa4f` (CPP after **18.2b.4p**; not merged to `main`). https://github.com/pbuckles22/BigAmbitionStratMod
 - **Next:** **18.2b.4c** (restore SkipTime Day 2+ ≤ **13 s**), then **4e → 4d → locked 4b → 4f**, then **18.2b.3**, then **18.2c** / **18.2d**. No paper `ApplyFixtures`. **14.21** waits.
 - **Blockers:** Tip ~15 s/day will fail HWM until **4c**. Grey Continue / InstantClose parked. Dirty **4b** WIP stashed (`wip 18.2b.4b interrupt-rearm before HWM protect`); do not pop wholesale. Do not merge crawl to `main` until **18.5** + **CMPH**. Use **CPP** after each mini PASS. Empty `doc/gemini/dropzone` breaks pytest save gate until a ledger `.hsg` is restored.
 
