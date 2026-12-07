@@ -8,7 +8,7 @@
 
 ## Summary
 
-**BigAmbitionStratMod** — Product tip rolled back to **1.21.2.1** (**18.2b** Judge-Soak sales PASS). **18.2b.1** (1.21.2.2) parked — InstantClose/Esc kills SkipTime. Next **18.2b.4** (clock + intro), then **18.2b.3**, then **18.2c** / **18.2d**. `origin/main` stays untouched until crawl parity (**18.5**) and **CMPH**. Age/wage shells are TECH_DEBT Accept for now. Rules: [requirements/strategy.md](requirements/strategy.md).
+**BigAmbitionStratMod** — Product tip **1.21.2.1** (**18.2b** Judge-Soak sales PASS). Combined **18.2b.4** blob rolled back 2026-12-06 (stutter). Split into **18.2b.4a–4f** (intro → interrupt-rearm → rate floor → LeaveSkipAlone → opening hold → intro-settled hold). Next **18.2b.4a**. `origin/main` untouched until crawl parity (**18.5**) + **CMPH**. Age/wage shells TECH_DEBT Accept for now. Rules: [requirements/strategy.md](requirements/strategy.md).
 
 ---
 
