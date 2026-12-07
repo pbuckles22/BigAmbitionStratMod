@@ -138,10 +138,10 @@ When shipping: update **PM_PLAN**, **doc/PROJECT_STATUS.md**, and **Current stat
 
 ## Current state
 
-- **Product:** Version **1.21.2.2** Epic **18** crawl tip (**18.2b.1** intro CONTINUE + character START). Ladder: [PM_PLAN.md](PM_PLAN.md). Doctrine: [TEST_PLAN.md](TEST_PLAN.md).
-- **On:** `feature/18-soak-outcome-judge` @ `6fc07ca` (parallel tip; includes **18.2b.1**; not merged to `main`). https://github.com/pbuckles22/BigAmbitionStratMod
-- **Next:** **18.2b.4** (slow clock) when asked, then **18.2b.3**, then **18.2c**. No paper `ApplyFixtures`. **14.21** waits.
-- **Blockers:** Do not merge this crawl to `main` until **18.5** + **CMPH**. Use **CPP** to advance the parallel tip. Do not re-land registration-only fixtures / ghost-hunt. Do not pop `stash@{0}` wholesale. Do not pop the **10.4** stash. **7.9** blocks **14.10**. Empty `doc/gemini/dropzone` breaks the pytest save gate until a ledger `.hsg` is restored. Judge-Soak `--watch` must start before the new game. Clock still slow — full sales soak deferred until **18.2b.4**.
+- **Product:** Version **1.21.2.1** Epic **18** (**18.2b** InsideReady). Last Judge-Soak sales PASS. Ladder: [PM_PLAN.md](PM_PLAN.md). Doctrine: [TEST_PLAN.md](TEST_PLAN.md).
+- **On:** `feature/18.2b-inside-ready` (plan sync landed; product binary 1.21.2.1 @ `948c9ea`; not merged to `main`). https://github.com/pbuckles22/BigAmbitionStratMod
+- **Next:** **18.2b.4** (SkipTime + intro coexistence; no cashier gate), then **18.2b.3**, then **18.2c** / **18.2d**. No paper `ApplyFixtures`. **14.21** waits.
+- **Blockers:** **18.2b.1** (1.21.2.2) parked — InstantClose/Esc kills SkipTime. WIP clock ideas in `stash@{0}` (`feature/18.2b4-skip-time`) — do not pop wholesale. Do not merge this crawl to `main` until **18.5** + **CMPH**. Use **CPP** to advance the parallel tip after the next PASS. Do not re-land registration-only fixtures / ghost-hunt. Do not pop the **10.4** stash. **7.9** blocks **14.10**. Empty `doc/gemini/dropzone` breaks the pytest save gate until a ledger `.hsg` is restored. Judge-Soak `--watch` must start before the new game.
 
 ## Run and test
 

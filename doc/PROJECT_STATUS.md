@@ -8,7 +8,7 @@
 
 ## Summary
 
-**BigAmbitionStratMod** — Version **1.21.2.2** on the Epic **18** parallel crawl tip. **18.2b.1** Human PASS 2026-12-06 (Start Game → Day 1; intro auto-dismiss). Full sales soak deferred (slow clock → **18.2b.4**). Next **18.2b.4**. `origin/main` stays untouched until crawl parity (**18.5**) and **CMPH**. Age/wage shells are TECH_DEBT Accept for now. Rules: [requirements/strategy.md](requirements/strategy.md).
+**BigAmbitionStratMod** — Product tip rolled back to **1.21.2.1** (**18.2b** Judge-Soak sales PASS). **18.2b.1** (1.21.2.2) parked — InstantClose/Esc kills SkipTime. Next **18.2b.4** (clock + intro), then **18.2b.3**, then **18.2c** / **18.2d**. `origin/main` stays untouched until crawl parity (**18.5**) and **CMPH**. Age/wage shells are TECH_DEBT Accept for now. Rules: [requirements/strategy.md](requirements/strategy.md).
 
 ---
 
@@ -16,8 +16,9 @@
 
 | Branch | Role |
 |--------|------|
-| **`feature/18-soak-outcome-judge`** | Epic **18** parallel tip @ `6fc07ca`. **18.2b.1** / 1.21.2.2 landed via **CPP**. Not merged to `main`. |
-| **`feature/18.2b1-intro-soak-ritual`** | **18.2b.1** intro CONTINUE + character START. Version 1.21.2.2. Human PASS 2026-12-06. Kept after CPP. |
+| **`feature/18.2b-inside-ready`** | Product tip @ `948c9ea` / **1.21.2.1**. Last sales PASS. Rolled back here 2026-12-06. |
+| **`feature/18-soak-outcome-judge`** | Epic **18** parallel tip (includes parked **18.2b.1** / 1.21.2.2 binary + plan-sync CPP). Not merged to `main`. Product tip stays **1.21.2.1**. |
+| **`feature/18.2b4-skip-time`** | Abandoned WIP clock branch; ideas in `stash@{0}` — do not pop wholesale. |
 | **`feature/18.1-saga-bare-open`** | **18.1** saga + bare-open. Version 1.21.1. Human PASS 2026-12-05. Kept after CPP. |
 | **`feature/18.0-profit-baseline`** | Epic 18 docs baseline. Product tip `0f5f9ea` / 1.18.7.1. Kept. |
 | **`spike/ghost-hire-new-game`** | Same tip as the profit PASS. Kept. |
