@@ -16,7 +16,7 @@
 
 | Branch | Role |
 |--------|------|
-| **`feature/18-soak-outcome-judge`** | Epic **18** parallel tip @ `TBD`. **18.2b.1** / 1.21.2.2 landed via **CPP**. Not merged to `main`. |
+| **`feature/18-soak-outcome-judge`** | Epic **18** parallel tip @ `6fc07ca`. **18.2b.1** / 1.21.2.2 landed via **CPP**. Not merged to `main`. |
 | **`feature/18.2b1-intro-soak-ritual`** | **18.2b.1** intro CONTINUE + character START. Version 1.21.2.2. Human PASS 2026-12-06. Kept after CPP. |
 | **`feature/18.1-saga-bare-open`** | **18.1** saga + bare-open. Version 1.21.1. Human PASS 2026-12-05. Kept after CPP. |
 | **`feature/18.0-profit-baseline`** | Epic 18 docs baseline. Product tip `0f5f9ea` / 1.18.7.1. Kept. |
