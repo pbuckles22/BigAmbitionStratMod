@@ -282,7 +282,7 @@ namespace ChaoticCEO
                 return;
             }
 
-            if (!TimeAdvance.EscStops(true, TimeAdvanceBridge.Skipping()))
+            if (!TimeAdvance.EscParks(true, TimeAdvanceBridge.DesiredOn))
             {
                 return;
             }

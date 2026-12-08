@@ -5,8 +5,8 @@ real log's perf.summary skipActive Day 2+ mean and time.advanced rate so day
 time cannot drift above MaxDayWallSec without a fail. Does not check in logs.
 
 Examples:
-  python script/Check-SoakWall.py --expect-version 1.21.2.10
-  python script/Check-SoakWall.py --log path/to/ceo.log --expect-version 1.21.2.10
+  python script/Check-SoakWall.py --expect-version 1.21.2.11
+  python script/Check-SoakWall.py --log path/to/ceo.log --expect-version 1.21.2.11
 """
 
 from __future__ import annotations

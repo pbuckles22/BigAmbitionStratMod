@@ -205,6 +205,21 @@ Tier 1: `TimeAdvanceTests` interrupt → cooldown → rearm|breaker + chain; soa
 
 Measured: Human PASS 2026-12-07 — Judge-Soak `status=pass reason=sales day=2 sales=1442.0 version=1.21.2.10`; watch `day2_sec=10.0 day3_sec=13.0 day4_sec=9.0 day5_sec=13.1 day1_to_day5_sec=251.8`; `soak.wall mean=11.27`; `Check-SoakWall mean=10.79 n=5 max=13.07 rate=153`; no `time.rearm.storm`.
 
+### 18.2b.4f — Esc parks cleanly / ParkedByUser (1.21.2.11)
+
+Where: new game, outside starter store through day 6. Esc during SkipTime (or mid-rearm) must park; rearm must not fight. Closes parent **18.2b.4**.
+
+1. Release-install **1.21.2.11**. Restart so that version loads.
+2. **Start Judge-Soak `--watch` first** (`python script/Judge-Soak.py --expect-version 1.21.2.11 --day-limit 6 --watch`), then a **new game**.
+3. Go outside; stay outside through day 6. Optionally tap Esc once while SkipTime is on — clock should stay parked until F6.
+4. **PASS if** Judge-Soak `status=pass reason=sales`, Day 2+ mean ≤ 13 s, no `time.rearm.storm`, steady-state feels `rearms=0`, Esc does not fight. **FAIL if** sales miss, storm, mean wall > 13, or Esc then SkipTime restarts on its own.
+5. Evidence: `mod.loaded version=1.21.2.11`; judge `status=` line; optional `time.stopped … reason=esc` after a manual Esc; no `time.rearm.storm`.
+6. Version marker: public `1.21.2.11`.
+
+Tier 1: `TimeAdvance_EscParks_when_desired_even_if_not_skipping`, `TimeAdvance_Esc_parks_sets_ParkedByUser_so_rearm_never_fights`, `TimeAdvance_day1_SkipAllowed_holds_until_intro_settled`, `Chain_Esc_ParkedByUser_soak_sales`. Command: merge-ready + `python -m pytest -q tests/test_soak_judge.py`.
+
+Measured: Human PASS 2026-12-07 — Judge-Soak `status=pass reason=sales day=2 sales=1332.0 version=1.21.2.11`; watch `day2_sec=12.1 day3_sec=10.0 day4_sec=10.1 day5_sec=13.1 day1_to_day5_sec=150.6`; `soak.wall mean=11.18`; `Check-SoakWall mean=10.93 n=5 max=12.83 rate=153`; `time.stopped reason=esc` day=7; no `time.rearm.storm`.
+
 ---
 
 ## Story checklists (archive)

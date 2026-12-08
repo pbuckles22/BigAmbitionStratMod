@@ -104,6 +104,13 @@ namespace ChaoticCEO
             return escapeDown && skipping;
         }
 
+        // Esc parks whenever the soak still wants SkipTime — including rearm-pending
+        // (DesiredOn, not Running). EscStops alone missed that window and rearm fought Esc.
+        public static bool EscParks(bool escapeDown, bool desiredOn)
+        {
+            return escapeDown && desiredOn;
+        }
+
         // Scene/fade/goal stops the machine without Toggle/Stop. Keep DesiredOn so Sync rearms.
         public static string AfterMachineStop(bool playerStopped)
         {
@@ -289,10 +296,15 @@ namespace ChaoticCEO
 
         public static bool SkipAllowed(int day, bool dayReady, bool openingDone)
         {
-            return SkipAllowed(day, dayReady, openingDone, settled: true);
+            return SkipAllowed(day, dayReady, openingDone, settled: true, introSettled: true);
         }
 
         public static bool SkipAllowed(int day, bool dayReady, bool openingDone, bool settled)
+        {
+            return SkipAllowed(day, dayReady, openingDone, settled, introSettled: true);
+        }
+
+        public static bool SkipAllowed(int day, bool dayReady, bool openingDone, bool settled, bool introSettled)
         {
             if (!dayReady)
             {
@@ -301,7 +313,7 @@ namespace ChaoticCEO
 
             if (day <= 1)
             {
-                return openingDone && settled;
+                return openingDone && settled && introSettled;
             }
 
             return true;
@@ -635,6 +647,8 @@ namespace ChaoticCEO
 
         public bool DesiredOn { get; private set; } = true;
 
+        public bool ParkedByUser { get; private set; }
+
         public bool Started => _started;
 
         public bool BreakerOpen => _breakerOpen;
@@ -724,6 +738,11 @@ namespace ChaoticCEO
         public bool Toggle()
         {
             DesiredOn = !DesiredOn;
+            if (DesiredOn)
+            {
+                ParkedByUser = false;
+            }
+
             _started = false;
             _sawRunning = false;
             ClearRearm();
@@ -733,6 +752,7 @@ namespace ChaoticCEO
         public void Resume()
         {
             DesiredOn = true;
+            ParkedByUser = false;
             _breakerOpen = false;
             _started = false;
             _sawRunning = false;
@@ -743,6 +763,7 @@ namespace ChaoticCEO
         public void Stop()
         {
             DesiredOn = false;
+            ParkedByUser = true;
             _started = false;
             _sawRunning = false;
             ClearRearm();
@@ -816,6 +837,7 @@ namespace ChaoticCEO
             _sawRunning = false;
             _breakerOpen = false;
             DesiredOn = true;
+            ParkedByUser = false;
             ClearRearm();
             ClearRefusals();
         }

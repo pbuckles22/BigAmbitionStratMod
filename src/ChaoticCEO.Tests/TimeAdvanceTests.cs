@@ -1151,4 +1151,128 @@ public class TimeAdvanceTests
         Assert.Equal("start", skip.Sync(sceneReady: true, save, allowed: true, running: false, now: now));
         Assert.True(skip.DesiredOn);
     }
+
+    [Fact]
+    public void TimeAdvance_EscParks_when_desired_even_if_not_skipping()
+    {
+        // Harvest 18.2b.4f: EscStops required Skipping (Started&&Running). After a scene
+        // interrupt DesiredOn stayed true in rearm-pending and Esc did nothing — rearm fought.
+        Assert.True(TimeAdvance.EscParks(escapeDown: true, desiredOn: true));
+        Assert.False(TimeAdvance.EscParks(escapeDown: true, desiredOn: false));
+        Assert.False(TimeAdvance.EscParks(escapeDown: false, desiredOn: true));
+        Assert.True(TimeAdvance.EscStops(escapeDown: true, skipping: true));
+        Assert.False(TimeAdvance.EscStops(escapeDown: true, skipping: false));
+    }
+
+    [Fact]
+    public void TimeAdvance_Esc_parks_sets_ParkedByUser_so_rearm_never_fights()
+    {
+        var skip = new SleepSkip();
+        var save = new object();
+        Assert.Equal("start", skip.Sync(sceneReady: true, save, allowed: true, running: false, now: 0f));
+        Assert.Equal("interrupted", skip.Sync(sceneReady: true, save, allowed: true, running: false, now: 0.1f));
+        Assert.True(skip.DesiredOn);
+        Assert.False(skip.ParkedByUser);
+
+        Assert.True(TimeAdvance.EscParks(escapeDown: true, desiredOn: skip.DesiredOn));
+        skip.Stop();
+        Assert.True(skip.ParkedByUser);
+        Assert.False(skip.DesiredOn);
+
+        var readyAt = 0.1f + SleepSkip.RearmCooldownSec + 1f;
+        for (var i = 0; i < SleepSkip.RearmSettleFrames + 2; i++)
+        {
+            Assert.Equal("hold", skip.Sync(sceneReady: true, save, allowed: true, running: false, now: readyAt));
+        }
+
+        Assert.True(skip.ParkedByUser);
+        Assert.False(skip.DesiredOn);
+        Assert.False(skip.Started);
+    }
+
+    [Fact]
+    public void TimeAdvance_day1_SkipAllowed_holds_until_intro_settled()
+    {
+        // Missing unit: when intro re-lands, day-1 also waits on introSettled (default true today).
+        Assert.False(TimeAdvance.SkipAllowed(
+            day: 1, dayReady: true, openingDone: true, settled: true, introSettled: false));
+        Assert.True(TimeAdvance.SkipAllowed(
+            day: 1, dayReady: true, openingDone: true, settled: true, introSettled: true));
+        Assert.True(TimeAdvance.SkipAllowed(
+            day: 2, dayReady: true, openingDone: false, settled: false, introSettled: false));
+    }
+
+    [Fact]
+    public void TimeAdvance_ParkedByUser_clears_on_resume_and_new_save()
+    {
+        // Missing unit: park is sticky until the player resumes or a new save binds.
+        var skip = new SleepSkip();
+        var first = new object();
+        Assert.Equal("start", skip.Sync(sceneReady: true, first, allowed: true, running: false, now: 0f));
+        skip.Stop();
+        Assert.True(skip.ParkedByUser);
+        skip.Resume();
+        Assert.False(skip.ParkedByUser);
+        Assert.True(skip.DesiredOn);
+
+        Assert.Equal("start", skip.Sync(sceneReady: true, first, allowed: true, running: false, now: 1f));
+        skip.Stop();
+        Assert.True(skip.ParkedByUser);
+        var second = new object();
+        Assert.Equal("start", skip.Sync(sceneReady: true, second, allowed: true, running: false, now: 2f));
+        Assert.False(skip.ParkedByUser);
+        Assert.True(skip.DesiredOn);
+    }
+
+    [Fact]
+    public void Chain_Esc_ParkedByUser_soak_sales()
+    {
+        // Chain: Esc → ParkedByUser → soak sales
+        // Soak keeps DesiredOn parked after Esc; Sync never rearms to fight the player.
+        var skip = new SleepSkip();
+        var save = new object();
+        Assert.Equal("start", skip.Sync(sceneReady: true, save, allowed: true, running: false, now: 0f));
+        Assert.Equal("hold", skip.Sync(sceneReady: true, save, allowed: true, running: true, now: 1f));
+        Assert.True(skip.DesiredOn);
+
+        Assert.True(TimeAdvance.EscParks(escapeDown: true, desiredOn: skip.DesiredOn));
+        skip.Stop();
+        Assert.True(skip.ParkedByUser);
+        Assert.False(skip.DesiredOn);
+
+        // Frames that would have rearmed after an interrupt stay hold — sales soak is player-parked.
+        for (var t = 2f; t < 2f + SleepSkip.RearmCooldownSec + 2f; t += 0.25f)
+        {
+            Assert.Equal("hold", skip.Sync(sceneReady: true, save, allowed: true, running: false, now: t));
+        }
+
+        Assert.True(skip.ParkedByUser);
+        Assert.False(skip.Started);
+    }
+
+    [Fact]
+    public void Chain_interrupt_then_Esc_parks_before_rearm()
+    {
+        // Missing chain: scene interrupt → EscParks while DesiredOn → ParkedByUser → no start after settle
+        var skip = new SleepSkip();
+        var save = new object();
+        Assert.Equal("start", skip.Sync(sceneReady: true, save, allowed: true, running: false, now: 0f));
+        Assert.Equal("interrupted", skip.Sync(sceneReady: false, save, allowed: true, running: false, now: 0.05f));
+        Assert.True(skip.DesiredOn);
+        Assert.False(TimeAdvance.EscStops(escapeDown: true, skipping: false));
+        Assert.True(TimeAdvance.EscParks(escapeDown: true, desiredOn: skip.DesiredOn));
+        skip.Stop();
+        Assert.True(skip.ParkedByUser);
+
+        var city = TimeAdvance.CityReady(loadFlag: false, screenUp: false);
+        var now = SleepSkip.RearmCooldownSec + 1f;
+        for (var i = 0; i < SleepSkip.RearmSettleFrames + 2; i++)
+        {
+            Assert.Equal("hold", skip.Sync(city, save, allowed: true, running: false, now: now));
+        }
+
+        Assert.True(skip.ParkedByUser);
+        Assert.False(skip.DesiredOn);
+        Assert.False(skip.Started);
+    }
 }
