@@ -8,7 +8,7 @@
 
 ## Summary
 
-**BigAmbitionStratMod** — Product canon locked 2026-12-07: [requirements/START_TO_WIN.md](requirements/START_TO_WIN.md) + [requirements/MOD_PLAN_AUDIT.md](requirements/MOD_PLAN_AUDIT.md) (Special Rival win, Gym-first, Option C hire gate, serial wars). Crawl tip **1.21.10.1** (**18.2b.5** grey Continue closed: Skip then one Continue, sales PASS). Grey text crawl **18.2b.6** only if a soak still shows it. Employee facility demands are backlog. Crawl parity is in. `origin/main` still waits on **CMPH**. Rules: [requirements/strategy.md](requirements/strategy.md).
+**BigAmbitionStratMod** — Product canon locked 2026-12-07: [requirements/START_TO_WIN.md](requirements/START_TO_WIN.md) + [requirements/MOD_PLAN_AUDIT.md](requirements/MOD_PLAN_AUDIT.md) (Special Rival win, Gym-first, Option C hire gate, serial wars). Crawl tip **1.21.11** (**18.2b.6** grey crawl closed: one Skip, `durationBetween=0` when still crawling, one Continue, sales PASS). Employee facility demands are backlog. Crawl parity is in. `origin/main` still waits on **CMPH**. Rules: [requirements/strategy.md](requirements/strategy.md).
 
 ---
 
@@ -16,6 +16,7 @@
 
 | Branch | Role |
 |--------|------|
+| **`feature/18.2b.6-grey-crawl`** | **18.2b.6** ship **1.21.11**. One Skip, then `durationBetween=0` when the fade still crawls. Human PASS 2026-12-08. Kept after CPP. |
 | **`feature/18.2b.5-grey-continue`** | **18.2b.5** ship **1.21.10.1**. Skip finishes the fade, then one Continue. Human PASS 2026-12-08. Kept after CPP. |
 | **`feature/18.7-gym-shifts`** | **18.7** ship **1.21.9.2**. Two shifts, four people at 48 hours, street fit-out and one exit. Human PASS 2026-12-08. Kept after CPP. |
 | **`feature/18.7-gym-opener`** | **18.7** slice **1.21.8**. Store #1 is GymWholesalers. Sales PASS 2026-12-08. Kept after CPP. |
@@ -36,7 +37,7 @@
 | **`feature/18.2b.4p-day-wall-hwm`** | **18.2b.4p** judge Day 2+ wall HWM **13 s**. Kept after CPP. |
 | **`feature/18.2b.4a-intro-dismiss`** | **18.2b.4a** ship **1.21.2.3.1**. Human PASS 2026-12-07. Kept after CPP. |
 | **`feature/18.2b-inside-ready`** | Prior product tip @ `948c9ea` / **1.21.2.1**. |
-| **`feature/18-soak-outcome-judge`** | Epic **18** parallel tip (includes **18.7** / **1.21.9.2**). Not merged to `main`. |
+| **`feature/18-soak-outcome-judge`** | Epic **18** parallel tip (includes **18.2b.6** / **1.21.11**). Not merged to `main`. |
 | **`feature/18.2b4-skip-time`** | Abandoned WIP clock branch; ideas in `stash@{0}` — do not pop wholesale. |
 | **`feature/18.1-saga-bare-open`** | **18.1** saga + bare-open. Version 1.21.1. Human PASS 2026-12-05. Kept after CPP. |
 | **`feature/18.0-profit-baseline`** | Epic 18 docs baseline. Product tip `0f5f9ea` / 1.18.7.1. Kept. |
@@ -180,7 +181,7 @@
 
 ## Next up (maintainers)
 
-- Epic **18**: **18.2b.5** closed (**1.21.10.1**). Next is grey text **18.2b.6** only if a soak still crawls. Employee facility demands are backlog. Parallel tip `feature/18-soak-outcome-judge`. Crawl parity is in. Leave `origin/main` alone until **CMPH**.
+- Epic **18**: **18.2b.6** closed (**1.21.11**). Next is employee facility demands when asked. Parallel tip `feature/18-soak-outcome-judge`. Crawl parity is in. Leave `origin/main` alone until **CMPH**.
 - Variants: merge upstream when AgenticTemplate skills/rules change
 - **Promote life lessons → templates / user-global** (see below) after crawl parity or on a docs-only SWAT slice — do not wait for a perfect BA-specific rewrite
 

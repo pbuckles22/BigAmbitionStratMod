@@ -12,6 +12,8 @@ namespace ChaoticCEO
         // in the same boot can dismiss again. Log Already is boot-scoped separately.
         private static bool _startedThisPanel;
         private static bool _continuedThisPanel;
+        private static bool _fadeSkippedThisPanel;
+        private static FieldInfo? _durationBetween;
 
         // Hitch #1: after Continue (or the city is up with no grey panel), never Find again.
         private static bool _settled;
@@ -26,6 +28,7 @@ namespace ChaoticCEO
         {
             _startedThisPanel = false;
             _continuedThisPanel = false;
+            _fadeSkippedThisPanel = false;
             _settled = false;
             _newGameDone = false;
             _easySelected = false;
@@ -51,7 +54,8 @@ namespace ChaoticCEO
                 return newGameLine;
             }
 
-            // 18.2b.5: one Continue after StartGame. No Skip, InstantClose, or durationBetween.
+            // 18.2b.5: one Continue after StartGame. One Skip finishes the fade.
+            // 18.2b.6: durationBetween=0 only when that fade still crawls. No InstantClose.
             try
             {
                 using (PerfProbe.Measure(TimingPhase.IntroLive))
@@ -78,12 +82,35 @@ namespace ChaoticCEO
                         if (grey != null)
                         {
                             textShown = GreyContinue.TextShown(MinTextAlpha(grey));
-                            if (GreyContinue.ShouldFinishText(true, textShown, alreadyContinued)
+                            if (GreyContinue.ShouldSkipFade(
+                                    true,
+                                    textShown,
+                                    alreadyContinued,
+                                    _fadeSkippedThisPanel)
                                 && !GreyContinue.ShouldInstantClose()
                                 && !GreyContinue.TouchDuration())
                             {
                                 grey.Skip();
+                                _fadeSkippedThisPanel = true;
+                            }
+
+                            if (_fadeSkippedThisPanel)
+                            {
                                 textShown = true;
+                            }
+
+                            if (GreyContinue.ShouldZeroDuration(
+                                    _fadeSkippedThisPanel || textShown,
+                                    DurationBetween(grey),
+                                    IntroDismiss.Already(localAppData, "skipped"))
+                                && !GreyContinue.ShouldInstantClose())
+                            {
+                                ZeroDuration(grey);
+                                return IntroDismiss.Record(
+                                    localAppData,
+                                    day,
+                                    "skipped",
+                                    GreyContinue.DurationCall);
                             }
                         }
                     }
@@ -99,6 +126,7 @@ namespace ChaoticCEO
                         _settled = true;
                         _startedThisPanel = false;
                         _continuedThisPanel = false;
+                        _fadeSkippedThisPanel = false;
                         return null;
                     }
 
@@ -239,6 +267,25 @@ namespace ChaoticCEO
                 "StartGame",
                 BindingFlags.Instance | BindingFlags.NonPublic);
             _startStory?.Invoke(story, null);
+        }
+
+        private static float DurationBetween(IntroToGameTransition grey)
+        {
+            _durationBetween ??= typeof(IntroToGameTransition).GetField(
+                "durationBetween",
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (_durationBetween == null)
+            {
+                return 0f;
+            }
+
+            var value = _durationBetween.GetValue(grey);
+            return value is float seconds ? seconds : 0f;
+        }
+
+        private static void ZeroDuration(IntroToGameTransition grey)
+        {
+            _durationBetween?.SetValue(grey, 0f);
         }
 
         private static float MinTextAlpha(IntroToGameTransition grey)

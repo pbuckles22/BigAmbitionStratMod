@@ -201,6 +201,21 @@ Tier 1: `Starter_outside_stamp_logs_layout_stamped_not_layout_loaded`, `Starter_
 
 Measured: Human PASS 2026-12-08 — Judge-Soak `status=pass reason=sales day=2 sales=1325.0 version=1.21.2.13`; watch Day 2+ mean ~10.5; `Check-SoakWall` mean=10.76; `layout.stamped` then `layout.loaded` on `ba:street_seventhavenue` 30.
 
+### 18.2b.6 — Grey text crawl (1.21.11)
+
+Where: main menu → new game. The grey panel after the character customizer. **18.2b.5** already skips once, then continues. This story only zeros a leftover text crawl.
+
+1. Release-install this build. Restart Big Ambitions so `1.21.11` loads.
+2. **Start Judge-Soak `--watch` first** (`python script/Judge-Soak.py --expect-version 1.21.11 --day-limit 6 --watch`), then a **new game**. Do not click grey CONTINUE.
+3. After the city loads: go outside the starter store and stay outside through day 6. Watch the grey panel: the text should not crawl.
+4. **PASS if** the grey text does not crawl, the screen does not stay black, Judge-Soak prints `status=pass reason=sales`, and `python script/Check-SoakWall.py --expect-version 1.21.11` exits 0. **FAIL if** the letters still crawl, the panel stays, CONTINUE does nothing, the screen stays black, sales stay 0, or the Day 2+ wall mean is over 13.
+5. Evidence: `intro.started`, then `intro.continued … call=Intro.IntroToGameTransition.Continue`. `intro.skipped … call=Intro.IntroToGameTransition.durationBetween` only when the fade was still crawling. No `intro.closed`. Judge `status=` line and `soak.wall` mean.
+6. Version marker: public `1.21.11`.
+
+Tier 1: `GreyCrawl_zeros_leftover_duration_once_and_does_not_skip_again`, `GreyCrawl_already_zero_duration_does_not_log_skipped`. Chain: `grey panel → fade done → duration zero → Continue once` and `mod.loaded → intro.started → intro.skipped → intro.continued → spend.store → judge`. Command: `dotnet test` and `python -m pytest -q tests/test_soak_judge.py`.
+
+Measured: Human PASS 2026-12-08 — Judge-Soak `status=pass reason=sales day=2 sales=1688.0 version=1.21.11`; `Check-SoakWall` mean=10.94 (max=13.02). Days 2–6 sales 1688, 1648, 1648, 1688, 1752 at 30 7th. `intro.skipped` then `intro.continued`. `time.stopped reason=esc` day=8 is the player stop. Prior sales=1688, wall mean=10.95.
+
 ### 18.2b.5 — Grey CONTINUE once (1.21.10.1)
 
 Where: main menu → new game. One Continue click after the character customizer. Skip, InstantClose, and the Uncle Fred text speed stay off. This is not the Skip / text fast-forward story.

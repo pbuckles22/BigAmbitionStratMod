@@ -25,8 +25,9 @@ when sales exist — thrash is not a green soak.
 
 Intro (1.21.2.2+): sales pass requires intro.started (character customizer StartGame).
 Missing it fails intro_start. From 1.21.10 (18.2b.5) a sales pass also requires
-intro.continued (one Continue, no Skip). Missing it fails intro_continue.
+intro.continued (one Continue). Missing it fails intro_continue.
 intro.closed (InstantClose) fails intro_closed.
+intro.skipped (18.2b.6, durationBetween=0) does not replace Continue and is not InstantClose.
 
 Watch timing: Judge-Soak --watch stamps wall-clock on mod.loaded and each
 day.rolled. day1_to_day5_sec is boot → day.rolled day=6 (days 1–5 finished).
