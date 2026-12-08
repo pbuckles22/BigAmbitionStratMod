@@ -25,6 +25,11 @@ namespace ChaoticCEO
             return false;
         }
 
+        public static bool SceneSettled()
+        {
+            return SceneReady(SaveGameManager.Current);
+        }
+
         public static bool Skipping()
         {
             return Gate.Started && Running();

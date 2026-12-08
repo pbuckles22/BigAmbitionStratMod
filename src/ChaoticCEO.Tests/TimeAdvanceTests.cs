@@ -380,6 +380,15 @@ public class TimeAdvanceTests
     }
 
     [Fact]
+    public void Exit_fade_does_not_run_the_business_tick()
+    {
+        Assert.False(TimeAdvance.RunBusiness(due: true, sceneSettled: false));
+        Assert.False(TimeAdvance.RunBusiness(due: false, sceneSettled: true));
+        Assert.False(TimeAdvance.RunBusiness(due: true, sceneSettled: TimeAdvance.CityReady(loadFlag: true, screenUp: true)));
+        Assert.True(TimeAdvance.RunBusiness(due: true, sceneSettled: TimeAdvance.CityReady(loadFlag: false, screenUp: false)));
+    }
+
+    [Fact]
     public void TimeAdvance_resume_stays_on_when_the_clock_is_not_ready()
     {
         var sync = new TimeSkipSync();

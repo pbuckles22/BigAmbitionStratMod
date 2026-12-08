@@ -560,7 +560,9 @@ namespace ChaoticCEO
 
             foreach (var stock in stocks)
             {
-                File.AppendAllText(path, StorageShelf.BoxLine(stock, day, street, number) + System.Environment.NewLine);
+                var boxLine = StorageShelf.BoxLine(stock, day, street, number);
+                File.AppendAllText(path, boxLine + System.Environment.NewLine);
+                StoreWalkBridge.NoteShelf(boxLine);
             }
 
             var needShelves = StorageShelf.NeedShelves(boxesNeeded, spacesNeeded: 0, placedCap: 0);

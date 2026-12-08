@@ -80,7 +80,7 @@ Exit codes: `0` pass, `1` fail, `2` still pending (one-shot).
 
 ## Profit crawl hard gate (Epic 18)
 
-Every **18.1–18.6** ship uses the **Hands-off soak** above with `--expect-version 1.21.N`.
+Every **18.1–18.6** ship, and **16.5**, uses the **Hands-off soak** above with `--expect-version 1.21.N`. **16.5** adds one walk-in after the store is ready.
 
 Story-specific extras (cleaner moves, register sells, `displayCap` > 0) stay in that story’s checklist below; they do **not** replace the sales judge.
 
@@ -1767,3 +1767,19 @@ Human check. New game. This slice stocks the open address from nested boxes afte
 4. Evidence: `hire.cashier` or `cashier.shift`, then `shelf.remote` (`displayCap`, `boxes`) or `shelf.box` (`displayCap`). A paused heal is `breaker.tripped slug=heal-strike-windup`. Version marker: public `1.21.6`.
 
 Human PASS 2026-12-08 on **1.21.6**. Judge-Soak `status=pass reason=sales day=2 sales=1556.0 version=1.21.6`. `Check-SoakWall` `mean=10.84` `max=13.06` (skipHeld; `skipActive=0`). Watch `day2_sec=13.1 day3_sec=10.0 day4_sec=10.0 day5_sec=12.1`. Day 2 `shelf.box` at 22 7th: cheapgift `displayCap=300 boxes=0`, cheapflower `displayCap=40 boxes=3`, sodacan `displayCap=120 boxes=1`, umbrella `displayCap=200 boxes=1`. Placed while outside. No HireBoard line. Regression: `test_skipHeld_is_the_wall_when_skipActive_stays_zero` and `test_skipHeld_mean_over_hwm_fails_when_the_skip_flag_stays_off`.
+
+## Story 16.5 - one-store walk-in
+
+Tier 1: `One_morning_of_the_one_stocked_store_is_ready`, `Frame1_zero_despawn_and_a_walkable_aisle_passes`, `Frame1_despawn_fails_the_walk_in`, `A_buried_aisle_fails_the_walk_in`, `Frame1_despawn_wins_when_the_aisle_is_also_blocked`, `Twenty_day_apartment_lockdown_is_not_the_one_morning_check`. Chain: `remote shelf → one store ready → walk-in` (`Chain_remote_shelf_one_store_ready_walk_in`, despawn miss, twenty mornings, paused shelf). A 20-day apartment stay is not this check. Regression: those fixtures stay in `StoreWalkTests`.
+
+Human check. New game. One morning outside, then one walk-in. This is not a 20-day stay at home.
+
+1. Start `python script/Judge-Soak.py --expect-version 1.21.7.1 --day-limit 6 --watch` first. Then start a new game. After the city loads, go outside the starter store.
+2. Confirm `%LocalAppData%\ChaoticCEO\ceo.log` starts with `mod.loaded version=1.21.7.1`. Let one morning finish outside until `store.ready` is in the log (`stores=1` `mornings=1`).
+3. Walk into that store once. Look at the cashier and the cleaner, and walk the aisle in front of the shelves. Walk back out to the street. The street should be visible.
+4. **PASS if** Judge-Soak prints `status=pass reason=sales`, `python script/Check-SoakWall.py --expect-version 1.21.7.1` exits 0, the log has one `walkin.checked` with `frame=1` `despawn=0` `walkable=true`, and the street is on screen after you leave. **FAIL if** the judge is not `status=pass reason=sales`, the wall check fails, the log has `walkin.missed`, staff are gone on the first look inside, a shelf blocks the aisle, or the screen stays black on the way out.
+5. Evidence: `shelf.remote` or `shelf.box`, then `store.ready`, then `walkin.checked` (`despawn=0` `walkable=true`). A miss is `walkin.missed` `reason=frame1-despawn` or `reason=blocked`. Version marker: public `1.21.7.1`.
+
+Human FAIL 2026-12-08 on **1.21.7**. Inside 30 7th through day 14. Day 12 `sales=1661`. Day 13 `sales=1804`. No `store.ready` and no `walkin` line (`shelf.box` only). `perf.summary` day 13 `skipActive=8.39` `hitches=100` `top=BizTick` `topMaxMs=939.48`. `time.stopped reason=esc` day 14. Walk out went black. No `crash.caught`.
+
+Human PASS 2026-12-08 on **1.21.7.1**. `mod.loaded version=1.21.7.1`. Judge-Soak `status=pass reason=sales day=2 sales=1268.0 version=1.21.7.1`. `Check-SoakWall` mean=10.96 max=12.94 n=14. Walk-out no longer stays black. Day 2 `store.ready` at 15 7th, then `walkin.missed reason=unstaffed despawn=0 walkable=false staff=2` (bodies were present; harvest that reading before the next soak).

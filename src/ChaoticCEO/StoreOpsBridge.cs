@@ -200,6 +200,20 @@ namespace ChaoticCEO
             return false;
         }
 
+        public static int StationBody(BuildingRegistration registration)
+        {
+            try
+            {
+                var station = Find<CleaningStationController>(registration, "ba:itemname_cleaningstation");
+                return station != null && Body(station) != null ? 1 : 0;
+            }
+            catch (System.Exception ex)
+            {
+                CrashTrace.Seen(ex, "StoreOpsBridge.StationBody.1", "");
+                return 0;
+            }
+        }
+
         public static bool HasCleaner(BuildingRegistration registration)
         {
             if (registration == null)

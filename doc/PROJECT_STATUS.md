@@ -8,7 +8,7 @@
 
 ## Summary
 
-**BigAmbitionStratMod** — Product canon locked 2026-12-07: [requirements/START_TO_WIN.md](requirements/START_TO_WIN.md) + [requirements/MOD_PLAN_AUDIT.md](requirements/MOD_PLAN_AUDIT.md) (Special Rival win, Gym-first, Option C hire gate, serial wars). Crawl tip **1.21.6** (**18.6** remote shelf). Next **16.5**. Grey intro later **18.2b.5**/**18.2b.6**. Epic 18 infrastructure continues. Crawl parity is in. `origin/main` still waits on **CMPH**. Rules: [requirements/strategy.md](requirements/strategy.md).
+**BigAmbitionStratMod** — Product canon locked 2026-12-07: [requirements/START_TO_WIN.md](requirements/START_TO_WIN.md) + [requirements/MOD_PLAN_AUDIT.md](requirements/MOD_PLAN_AUDIT.md) (Special Rival win, Gym-first, Option C hire gate, serial wars). Crawl tip **1.21.7.1** (**16.5** one-store walk-in). Next: Gym opener. Grey intro later **18.2b.5**/**18.2b.6**. Epic 18 infrastructure continues. Crawl parity is in. `origin/main` still waits on **CMPH**. Rules: [requirements/strategy.md](requirements/strategy.md).
 
 ---
 
@@ -16,6 +16,7 @@
 
 | Branch | Role |
 |--------|------|
+| **`feature/16.5-walk-in`** | **16.5** ship **1.21.7.1**. One-morning ready check and walk-out fade hold. Human PASS 2026-12-08. Kept after CPP. |
 | **`feature/18.6-remote-shelf`** | **18.6** ship **1.21.6**. Remote shelf after the cashier; re-lands **16.4**. Human PASS 2026-12-08. Kept after CPP. |
 | **`feature/18.5-telemetry-forensics`** | **18.5** ship **1.21.5**. Forensic telemetry columns + closed-day seal; re-lands **15.12**. Human PASS 2026-12-08. Kept after CPP. |
 | **`feature/18.4-remote-cashier`** | **18.4** ship **1.21.4**. LiveRemote cashier + per-building headcount; closes **16.3**. Human PASS 2026-12-08. Kept after CPP. |
@@ -32,7 +33,7 @@
 | **`feature/18.2b.4p-day-wall-hwm`** | **18.2b.4p** judge Day 2+ wall HWM **13 s**. Kept after CPP. |
 | **`feature/18.2b.4a-intro-dismiss`** | **18.2b.4a** ship **1.21.2.3.1**. Human PASS 2026-12-07. Kept after CPP. |
 | **`feature/18.2b-inside-ready`** | Prior product tip @ `948c9ea` / **1.21.2.1**. |
-| **`feature/18-soak-outcome-judge`** | Epic **18** parallel tip (includes **18.6** / **1.21.6**). Not merged to `main`. |
+| **`feature/18-soak-outcome-judge`** | Epic **18** parallel tip (includes **16.5** / **1.21.7.1**). Not merged to `main`. |
 | **`feature/18.2b4-skip-time`** | Abandoned WIP clock branch; ideas in `stash@{0}` — do not pop wholesale. |
 | **`feature/18.1-saga-bare-open`** | **18.1** saga + bare-open. Version 1.21.1. Human PASS 2026-12-05. Kept after CPP. |
 | **`feature/18.0-profit-baseline`** | Epic 18 docs baseline. Product tip `0f5f9ea` / 1.18.7.1. Kept. |
@@ -176,7 +177,7 @@
 
 ## Next up (maintainers)
 
-- Epic **18**: **18.6** done (**1.21.6**); next **16.5**; grey intro later **18.2b.5**/**18.2b.6**. Parallel tip `feature/18-soak-outcome-judge`. Crawl parity is in. Leave `origin/main` alone until **CMPH**.
+- Epic **18**: **16.5** done (**1.21.7.1**); next Gym opener; grey intro later **18.2b.5**/**18.2b.6**. Parallel tip `feature/18-soak-outcome-judge`. Crawl parity is in. Leave `origin/main` alone until **CMPH**.
 - Variants: merge upstream when AgenticTemplate skills/rules change
 - **Promote life lessons → templates / user-global** (see below) after crawl parity or on a docs-only SWAT slice — do not wait for a perfect BA-specific rewrite
 

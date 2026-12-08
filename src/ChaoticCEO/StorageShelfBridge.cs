@@ -1089,6 +1089,57 @@ namespace ChaoticCEO
             return false;
         }
 
+        public static bool AislesClear(BuildingRegistration? building)
+        {
+            if (building?.itemInstances == null)
+            {
+                return false;
+            }
+
+            var floor = Floor(building, out _);
+            if (floor == null)
+            {
+                return false;
+            }
+
+            var seats = new List<ShelfSpot>();
+            foreach (var item in building.itemInstances.Values)
+            {
+                if (item == null || !ShelfFurniture(item.itemName))
+                {
+                    continue;
+                }
+
+                var spot = Footprint(item) ?? PlacedSpot(item);
+                if (spot != null)
+                {
+                    seats.Add(spot);
+                }
+            }
+
+            return StoreWalk.ShelvesWalkable(floor, seats);
+        }
+
+        private static bool ShelfFurniture(string? name)
+        {
+            return Wholesaler.IsSellingFixture(name) || Wholesaler.IsStorageFixture(name);
+        }
+
+        private static ShelfSpot? PlacedSpot(ItemInstance item)
+        {
+            if (!string.IsNullOrEmpty(item.parentId))
+            {
+                return null;
+            }
+
+            return new ShelfSpot(
+                item.position.x,
+                item.position.z,
+                item.yRotation,
+                StorageShelf.FootprintWidth,
+                StorageShelf.FootprintDepth);
+        }
+
         private static ShelfFloor? Floor(BuildingRegistration building, out string reason)
         {
             reason = "";

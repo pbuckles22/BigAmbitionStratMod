@@ -128,7 +128,7 @@ public class SceneEnterTests
     [Fact]
     public void SceneEnter_done_needs_layout_furniture_not_debris()
     {
-        // Harvest: 1.21.6 — empty Starter Gift shell, shelf.room from a thin footprint,
+        // Harvest: 1.21.7.1 — empty Starter Gift shell, shelf.room from a thin footprint,
         // SceneEnter pulse=done, LoadBusinessLayoutSet never ran (black outside, no POS).
         Assert.False(StoreOps.IsLayoutFurniture(null));
         Assert.False(StoreOps.IsLayoutFurniture(""));

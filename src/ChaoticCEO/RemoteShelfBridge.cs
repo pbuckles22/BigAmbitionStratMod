@@ -275,6 +275,7 @@ namespace ChaoticCEO
 
             System.IO.File.AppendAllText(path, line + System.Environment.NewLine);
             CeoLedger.Ingest(line);
+            StoreWalkBridge.NoteShelf(line);
         }
     }
 }

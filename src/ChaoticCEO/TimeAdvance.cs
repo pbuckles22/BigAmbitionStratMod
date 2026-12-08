@@ -324,6 +324,15 @@ namespace ChaoticCEO
             return !loadFlag && !screenUp;
         }
 
+        /// <summary>
+        /// A due business tick waits while the building fade or the load screen is up.
+        /// The load screen wins over the timer.
+        /// </summary>
+        public static bool RunBusiness(bool due, bool sceneSettled)
+        {
+            return due && sceneSettled;
+        }
+
         public static TimeSkipPick HandsOff(PlayerNeeds now, ApiNote? api)
         {
             return Skip(now, alreadyAdvanced: false, api);

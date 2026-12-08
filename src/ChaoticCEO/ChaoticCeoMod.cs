@@ -53,6 +53,7 @@ namespace ChaoticCEO
             SpendDump.Reset();
             Saga.Reset();
             BareOpen.Reset();
+            StoreWalkBridge.Reset();
             IntroBridge.Reset();
             PerfProbe.Reset();
             LoadLog.StartSession(localAppData);
@@ -152,7 +153,9 @@ namespace ChaoticCEO
                 CrashTrace.Guard("TryTime", pulse, () => LiveDump.TryTime(_time, _localAppData));
             }
 
-            if (!TimeAdvance.BusinessDue(now, _nextBusinessTime))
+            if (!TimeAdvance.RunBusiness(
+                    TimeAdvance.BusinessDue(now, _nextBusinessTime),
+                    TimeAdvanceBridge.SceneSettled()))
             {
                 return;
             }
@@ -193,6 +196,7 @@ namespace ChaoticCEO
                 CrashTrace.Guard("TryRestaff", pulse, () => LiveDump.TryRestaff(_cashiers, _localAppData));
                 CrashTrace.Guard("ReleaseCleaner", pulse, () => LiveDump.ReleaseCleaner(_cleaners, _mornings));
                 CrashTrace.Guard("TryCleaner", pulse, () => LiveDump.TryCleaner(_cleaners, _localAppData));
+                CrashTrace.Guard("TryWalk", pulse, () => StoreWalkBridge.Live(_localAppData));
                 CrashTrace.Guard("TrySurvey", pulse, () => LiveDump.TrySurvey(_localAppData));
                 CrashTrace.Guard("TryCover", pulse, () => LiveDump.TryCover(_mornings, _localAppData));
                 CrashTrace.Guard("TryLoan", pulse, () => LiveDump.TryLoan(_loans, _localAppData));

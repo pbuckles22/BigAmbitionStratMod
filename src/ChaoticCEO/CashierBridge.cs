@@ -12,6 +12,20 @@ namespace ChaoticCEO
         private static CashRegisterController[]? _registers;
         private static float _registersAt;
 
+        public static int StationBody(BuildingRegistration registration)
+        {
+            try
+            {
+                var station = Station(registration);
+                return station != null && Body(station) != null ? 1 : 0;
+            }
+            catch (System.Exception ex)
+            {
+                CrashTrace.Seen(ex, "CashierBridge.StationBody.1", "");
+                return 0;
+            }
+        }
+
         public static bool HasCashier(BuildingRegistration registration)
         {
             if (registration == null)

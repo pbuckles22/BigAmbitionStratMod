@@ -1,6 +1,6 @@
 # PM_PLAN — BigAmbitionStratMod
 
-In-game advisor and autopilot for Big Ambitions 1.0 (build **3682**). Version scheme `MAJOR.EPIC.COUNTER`. Current public tip **1.21.6** (Epic **18** crawl). The first ship of a new epic phase is `1.N.1`. When an epic runs after a higher-numbered epic, **EPIC** is `max(shipped_epic) + 1`. Never go backwards.
+In-game advisor and autopilot for Big Ambitions 1.0 (build **3682**). Version scheme `MAJOR.EPIC.COUNTER`. Current public tip **1.21.7.1** (Epic **18** crawl). The first ship of a new epic phase is `1.N.1`. When an epic runs after a higher-numbered epic, **EPIC** is `max(shipped_epic) + 1`. Never go backwards.
 
 ## Canon (read first)
 
@@ -262,13 +262,13 @@ Starts after Epic **8**. Public versions `1.16.COUNTER`. **Superseded product pa
 
 ## Epic 16 — Remote open
 
-**Status:** waiting on the crawl. **16.1–16.3** re-land as **18.2–18.4**. **16.4** waits for **18.6**. Do not take remote code from current `origin/main` or pop `stash@{0}` wholesale. Public versions on main were `1.19.COUNTER`; crawl ships use `1.21`. Source: `doc/gemini/dropzone/chaoticceo_smart_expansion_all_remote_pm_plan.md`. An open rent finishes layout, staff, and stock while the player stays put. Spot-hold / `lease.held` waits in Epic 17 so this epic reaches remote layout faster. `Starter.Hold` stays “no layout was chosen.”
+**Status:** **16.1–16.5** are on the crawl tip. **16.1–16.3** re-land as **18.2–18.4**. **16.4** re-landed as **18.6**. Do not take remote code from current `origin/main` or pop `stash@{0}` wholesale. Public versions on main were `1.19.COUNTER`; crawl ships use `1.21`. Source: `doc/gemini/dropzone/chaoticceo_smart_expansion_all_remote_pm_plan.md`. An open rent finishes layout, staff, and stock while the player stays put. Spot-hold / `lease.held` waits in Epic 17 so this epic reaches remote layout faster. `Starter.Hold` stays “no layout was chosen.”
 
 - **16.1** `[x]` Remote layout for an open rent. The `Inside` abort leaves that path. Soak: player does not walk in. **PASS if** the open address gets a business type. **FAIL if** the address stays blank with no `SILENT_NOOP`. Chain: `open rent → remote layout`. **Out:** staff, shelves, spot-hold. Re-land: **18.2**.
 - **16.2** `[x]` `StoreOpsBridge.LiveRemote`. Cleaners, guards, and uniforms for the open address when the building is not in scene. Chain: `remote layout → ops remote`. **Out:** cashier remote. Re-land: **18.3**.
 - **16.3** `[x]` `CashierBridge.LiveRemote`. Dynamic `ba:skill_customerservice` registers, stale-shift purge, and open-day-only shifts. Chain: `ops remote → cashier remote`. **Out:** shelves. Re-land: **18.4**.
 - **16.4** `[x]` Remote shelf for the open address. Walks `nestedCargoInstances`. **HealStrikeMax** = 3: three identical unmet shelf heals on the same entity pause that heal loop (`breaker.tripped slug=heal-strike-windup`). Chain: `cashier remote → shelf`. **Out:** multi-store soak. Re-landed as **18.6** / 1.21.6. Human PASS 2026-12-08: Judge-Soak `status=pass reason=sales day=2 sales=1556.0 version=1.21.6`.
-- **16.5** `[ ]` One-morning check of that one open store, then one walk-in spot-check: zero Frame-1 staff despawn and valid walkable shelf placement. The dropzone’s 20-day apartment lockdown is not this story. Chain: `remote shelf → one store ready → walk-in`.
+- **16.5** `[x]` One-morning check of that one open store, then one walk-in spot-check: zero Frame-1 staff despawn and valid walkable shelf placement. The dropzone’s 20-day apartment lockdown is not this story. Chain: `remote shelf → one store ready → walk-in`. Version **1.21.7.1**. Human PASS 2026-12-08: walk-out no longer stays black. Judge-Soak `status=pass reason=sales day=2 sales=1268.0 version=1.21.7.1`. `Check-SoakWall` mean=10.96. Day 2 `store.ready` at 15 7th, then `walkin.missed reason=unstaffed staff=2` (checker; bodies were present).
 
 ## Epic 17 — Smart expansion and spot-hold
 
@@ -319,6 +319,6 @@ If a story fails: stop and bisect **inside that story’s commit range** only. D
 - **18.5** `[x]` Re-land telemetry forensics (`7efb04b`, was 1.20.1 / **15.12**). Daily row adds forensic counts; the closed day is sealed on roll; `Report-Progress.py` scopes to the active save day. Version **1.21.5**. Human PASS 2026-12-08: Judge-Soak `status=pass reason=sales day=2 sales=1550.0 version=1.21.5`; `Check-SoakWall` mean=11.47. Day 1 `namedBlocks=2`. Day 2 `cashGapAlerts=1` (`gap=-0.003`). Chain: `spend.blocked → block.named → SILENT_NOOP → daily roll-up`.
 - **18.6** `[x]` Resume **16.4** from the green tip (shelf only; no HireBoard stamp). Same gate + `displayCap` > 0 when boxes exist. Version 1.21.6. Human PASS 2026-12-08: Judge-Soak `status=pass reason=sales day=2 sales=1556.0 version=1.21.6`; `Check-SoakWall` mean=10.84 (skipHeld; skipActive stayed 0). Day 2 `shelf.box` displayCap 300/40/120/200 at 22 7th. Marks **16.4**.
 
-**Next:** **16.5** (one-store walk-in after the remote shelf). Grey intro later: **18.2b.5** / **18.2b.6**. **18.6** done (**1.21.6**). **15.7** still gated (BizTick). Dirty **4b** stash obsolete — do not pop wholesale. Crawl parity is in. Merge to `main` still needs **CMPH**. Crawl tip advances with **CPP**. After the walk-in: Gym opener + Option C hardening + Special-war Brain per START_TO_WIN.
+**Next:** Gym opener when asked. Grey intro later: **18.2b.5** / **18.2b.6**. **16.5** done (**1.21.7.1**). Harvest the day-2 `walkin.missed reason=unstaffed staff=2` reading before the next soak. **15.7** still gated (BizTick). Dirty **4b** stash obsolete — do not pop wholesale. Crawl parity is in. Merge to `main` still needs **CMPH**. Crawl tip advances with **CPP**. Then Option C hardening + Special-war Brain per START_TO_WIN.
 
 Operating model: `.cursor/rules/` ship commands (UCPH, CPP, CMPH, SWAT), human check, plan-coordinate versioning, long-run harvest, integration chain. Keep this file in sync with AGENT_HANDOFF *Current state* and `doc/requirements/`.
