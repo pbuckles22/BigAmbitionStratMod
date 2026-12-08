@@ -2,13 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 
 namespace ChaoticCEO
 {
     public static class Telemetry
     {
-        public const string Header = "day,cash,netWorth,profit,stage,unconnected,emptySlots,dry,mixed,unstaffed,missingPlans,cashBelowReserve,pinMismatch,healed,actions";
+        public const string Header = "day,cash,netWorth,profit,stage,unconnected,emptySlots,dry,mixed,unstaffed,missingPlans,cashBelowReserve,pinMismatch,healed,actions,spendBlocked,namedBlocks,repeatedBlocks,silentNoops,partialMutations,crashes,breakerTrips,rollbackPaths,cashGapAlerts,forensicAnomalies";
 
         public static string CsvPath(string localAppData)
         {
@@ -22,6 +23,7 @@ namespace ChaoticCEO
             var log = File.Exists(logPath) ? File.ReadAllText(logPath) : "";
             var summary = LastSummary(log, day);
             var actions = Actions(log, day);
+            var forensic = Forensics(log, day);
             var row = string.Join(
                 ",",
                 day,
@@ -38,7 +40,17 @@ namespace ChaoticCEO
                 Count(summary, "cashBelowReserve"),
                 Count(summary, "pinMismatch"),
                 Count(health, "healed"),
-                actions);
+                actions,
+                forensic.SpendBlocked.ToString(CultureInfo.InvariantCulture),
+                forensic.NamedBlocks.ToString(CultureInfo.InvariantCulture),
+                forensic.RepeatedBlocks.ToString(CultureInfo.InvariantCulture),
+                forensic.SilentNoops.ToString(CultureInfo.InvariantCulture),
+                forensic.PartialMutations.ToString(CultureInfo.InvariantCulture),
+                forensic.Crashes.ToString(CultureInfo.InvariantCulture),
+                forensic.BreakerTrips.ToString(CultureInfo.InvariantCulture),
+                forensic.RollbackPaths.ToString(CultureInfo.InvariantCulture),
+                forensic.CashGapAlerts.ToString(CultureInfo.InvariantCulture),
+                forensic.Total.ToString(CultureInfo.InvariantCulture));
             var path = CsvPath(localAppData ?? "");
             var directory = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(directory))
@@ -52,10 +64,7 @@ namespace ChaoticCEO
                 lines.AddRange(File.ReadAllLines(path));
             }
 
-            if (lines.Count == 0)
-            {
-                lines.Add(Header);
-            }
+            lines = Normalize(lines);
 
             var replaced = false;
             for (var index = 1; index < lines.Count; index++)
@@ -74,6 +83,8 @@ namespace ChaoticCEO
                 lines.Add(row);
             }
 
+            Sort(lines);
+
             File.WriteAllText(path, string.Join("\n", lines) + "\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
             if (replaced)
             {
@@ -88,6 +99,85 @@ namespace ChaoticCEO
                 + " actions=" + actions;
             File.AppendAllText(logPath, written + Environment.NewLine);
             return written;
+        }
+
+        public static void Seal(string localAppData, int day)
+        {
+            if (string.IsNullOrEmpty(localAppData) || day <= 0)
+            {
+                return;
+            }
+
+            var logPath = LoadLog.CeoLogPath(localAppData);
+            var log = File.Exists(logPath) ? File.ReadAllText(logPath) : "";
+            var forensic = Forensics(log, day.ToString(CultureInfo.InvariantCulture));
+            var tail = new[]
+            {
+                forensic.SpendBlocked.ToString(CultureInfo.InvariantCulture),
+                forensic.NamedBlocks.ToString(CultureInfo.InvariantCulture),
+                forensic.RepeatedBlocks.ToString(CultureInfo.InvariantCulture),
+                forensic.SilentNoops.ToString(CultureInfo.InvariantCulture),
+                forensic.PartialMutations.ToString(CultureInfo.InvariantCulture),
+                forensic.Crashes.ToString(CultureInfo.InvariantCulture),
+                forensic.BreakerTrips.ToString(CultureInfo.InvariantCulture),
+                forensic.RollbackPaths.ToString(CultureInfo.InvariantCulture),
+                forensic.CashGapAlerts.ToString(CultureInfo.InvariantCulture),
+                forensic.Total.ToString(CultureInfo.InvariantCulture),
+            };
+            var path = CsvPath(localAppData);
+            var directory = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            var lines = new List<string>();
+            if (File.Exists(path))
+            {
+                lines.AddRange(File.ReadAllLines(path));
+            }
+
+            lines = Normalize(lines);
+            var key = day.ToString(CultureInfo.InvariantCulture);
+            var replaced = false;
+            for (var index = 1; index < lines.Count; index++)
+            {
+                var cells = lines[index].Split(',').ToList();
+                if (cells.Count == 0 || cells[0] != key)
+                {
+                    continue;
+                }
+
+                while (cells.Count < 15)
+                {
+                    cells.Add("");
+                }
+
+                if (cells.Count > 15)
+                {
+                    cells.RemoveRange(15, cells.Count - 15);
+                }
+
+                cells.AddRange(tail);
+                lines[index] = string.Join(",", cells);
+                replaced = true;
+                break;
+            }
+
+            if (!replaced)
+            {
+                var cells = new List<string> { key };
+                while (cells.Count < 15)
+                {
+                    cells.Add("");
+                }
+
+                cells.AddRange(tail);
+                lines.Add(string.Join(",", cells));
+            }
+
+            Sort(lines);
+            File.WriteAllText(path, string.Join("\n", lines) + "\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         }
 
         private static string After(string? text, string label)
@@ -207,6 +297,254 @@ namespace ChaoticCEO
         private static bool Contains(string? text, string token)
         {
             return !string.IsNullOrEmpty(text) && text.IndexOf(token, StringComparison.Ordinal) >= 0;
+        }
+
+        private static List<string> Normalize(List<string> lines)
+        {
+            if (lines.Count == 0)
+            {
+                return new List<string> { Header };
+            }
+
+            var header = TrimBom(lines[0]);
+            if (header == Header)
+            {
+                lines[0] = Header;
+                return lines;
+            }
+
+            var width = Header.Split(',').Length;
+            var migrated = new List<string> { Header };
+            for (var index = 1; index < lines.Count; index++)
+            {
+                var line = lines[index].TrimEnd('\r');
+                if (line.Length == 0)
+                {
+                    continue;
+                }
+
+                var cells = line.Split(',').ToList();
+                while (cells.Count < width)
+                {
+                    cells.Add("0");
+                }
+
+                migrated.Add(string.Join(",", cells));
+            }
+
+            return migrated;
+        }
+
+        private static void Sort(List<string> lines)
+        {
+            if (lines.Count <= 2)
+            {
+                return;
+            }
+
+            var rows = new List<string>(lines.Count - 1);
+            for (var index = 1; index < lines.Count; index++)
+            {
+                rows.Add(lines[index]);
+            }
+
+            rows.Sort((left, right) => DayCell(left).CompareTo(DayCell(right)));
+            lines.Clear();
+            lines.Add(Header);
+            lines.AddRange(rows);
+        }
+
+        private static int DayCell(string row)
+        {
+            var cells = row.Split(',');
+            if (cells.Length == 0)
+            {
+                return 0;
+            }
+
+            return int.TryParse(cells[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var day) ? day : 0;
+        }
+
+        private static string TrimBom(string value)
+        {
+            return string.IsNullOrEmpty(value) ? "" : value.TrimStart('\ufeff').TrimEnd('\r');
+        }
+
+        private static ForensicCounts Forensics(string log, string day)
+        {
+            var lines = DayLines(log, day);
+            return new ForensicCounts(
+                CountPrefix(lines, "spend.blocked "),
+                CountPrefix(lines, "block.named "),
+                Repeated(lines, "block.named "),
+                CountPrefix(lines, "SILENT_NOOP "),
+                CountPrefix(lines, "PARTIAL_MUTATION "),
+                CountPrefix(lines, "crash.caught "),
+                CountPrefix(lines, "breaker.tripped "),
+                RollbackPaths(lines),
+                CashGapAlerts(lines));
+        }
+
+        private static List<string> DayLines(string log, string day)
+        {
+            var lines = new List<string>();
+            foreach (var raw in log.Split('\n'))
+            {
+                var line = raw.Trim().TrimEnd('\r');
+                if (line.Length == 0 || !HasDay(line, day))
+                {
+                    continue;
+                }
+
+                lines.Add(line);
+            }
+
+            return lines;
+        }
+
+        private static int CountPrefix(List<string> lines, string prefix)
+        {
+            var total = 0;
+            foreach (var line in lines)
+            {
+                if (line.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    total++;
+                }
+            }
+
+            return total;
+        }
+
+        private static int Repeated(List<string> lines, string prefix)
+        {
+            var seen = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var line in lines)
+            {
+                if (!line.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                seen.TryGetValue(line, out var count);
+                seen[line] = count + 1;
+            }
+
+            var repeated = 0;
+            foreach (var pair in seen)
+            {
+                if (pair.Value > 1)
+                {
+                    repeated += pair.Value - 1;
+                }
+            }
+
+            return repeated;
+        }
+
+        private static int RollbackPaths(List<string> lines)
+        {
+            var total = 0;
+            foreach (var line in lines)
+            {
+                if (line.IndexOf("mutation=rolled_back", StringComparison.Ordinal) >= 0
+                    || line.IndexOf("mutation=dirty", StringComparison.Ordinal) >= 0)
+                {
+                    total++;
+                }
+            }
+
+            return total;
+        }
+
+        private static int CashGapAlerts(List<string> lines)
+        {
+            var total = 0;
+            foreach (var line in lines)
+            {
+                if (!line.StartsWith("spend.cash ", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var gap = Field(line, "gap");
+                if (gap.Length == 0 || gap == "0" || gap == "0.0" || gap == "0.00" || gap == "missing")
+                {
+                    continue;
+                }
+
+                total++;
+            }
+
+            return total;
+        }
+
+        private static string Field(string line, string name)
+        {
+            var token = name + "=";
+            var at = line.IndexOf(token, StringComparison.Ordinal);
+            if (at < 0)
+            {
+                return "";
+            }
+
+            var rest = line.Substring(at + token.Length);
+            var end = rest.IndexOf(' ');
+            return end < 0 ? rest : rest.Substring(0, end);
+        }
+
+        private readonly struct ForensicCounts
+        {
+            public ForensicCounts(
+                int spendBlocked,
+                int namedBlocks,
+                int repeatedBlocks,
+                int silentNoops,
+                int partialMutations,
+                int crashes,
+                int breakerTrips,
+                int rollbackPaths,
+                int cashGapAlerts)
+            {
+                SpendBlocked = spendBlocked;
+                NamedBlocks = namedBlocks;
+                RepeatedBlocks = repeatedBlocks;
+                SilentNoops = silentNoops;
+                PartialMutations = partialMutations;
+                Crashes = crashes;
+                BreakerTrips = breakerTrips;
+                RollbackPaths = rollbackPaths;
+                CashGapAlerts = cashGapAlerts;
+            }
+
+            public int SpendBlocked { get; }
+
+            public int NamedBlocks { get; }
+
+            public int RepeatedBlocks { get; }
+
+            public int SilentNoops { get; }
+
+            public int PartialMutations { get; }
+
+            public int Crashes { get; }
+
+            public int BreakerTrips { get; }
+
+            public int RollbackPaths { get; }
+
+            public int CashGapAlerts { get; }
+
+            public int Total =>
+                SpendBlocked
+                + NamedBlocks
+                + RepeatedBlocks
+                + SilentNoops
+                + PartialMutations
+                + Crashes
+                + BreakerTrips
+                + RollbackPaths
+                + CashGapAlerts;
         }
     }
 }

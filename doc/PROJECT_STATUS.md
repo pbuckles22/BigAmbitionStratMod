@@ -8,7 +8,7 @@
 
 ## Summary
 
-**BigAmbitionStratMod** — Product canon locked 2026-12-07: [requirements/START_TO_WIN.md](requirements/START_TO_WIN.md) + [requirements/MOD_PLAN_AUDIT.md](requirements/MOD_PLAN_AUDIT.md) (Special Rival win, Gym-first, Option C hire gate, serial wars). Crawl tip **1.21.4** (**18.4** / **16.3** remote cashier). Next **18.5**. Grey intro later **18.2b.5**/**18.2b.6**. Epic 18 infrastructure continues. `origin/main` untouched until crawl parity (**18.5**) + **CMPH**. Rules: [requirements/strategy.md](requirements/strategy.md).
+**BigAmbitionStratMod** — Product canon locked 2026-12-07: [requirements/START_TO_WIN.md](requirements/START_TO_WIN.md) + [requirements/MOD_PLAN_AUDIT.md](requirements/MOD_PLAN_AUDIT.md) (Special Rival win, Gym-first, Option C hire gate, serial wars). Crawl tip **1.21.5** (**18.5** telemetry forensics). Next **18.6**. Grey intro later **18.2b.5**/**18.2b.6**. Epic 18 infrastructure continues. Crawl parity is in. `origin/main` still waits on **CMPH**. Rules: [requirements/strategy.md](requirements/strategy.md).
 
 ---
 
@@ -16,6 +16,7 @@
 
 | Branch | Role |
 |--------|------|
+| **`feature/18.5-telemetry-forensics`** | **18.5** ship **1.21.5**. Forensic telemetry columns + closed-day seal; re-lands **15.12**. Human PASS 2026-12-08. Kept after CPP. |
 | **`feature/18.4-remote-cashier`** | **18.4** ship **1.21.4**. LiveRemote cashier + per-building headcount; closes **16.3**. Human PASS 2026-12-08. Kept after CPP. |
 | **`feature/18.3-remote-cleaner`** | **18.3** ship **1.21.3.2**. LiveRemote + layout-furniture HasItems; closes **16.2**. Human PASS 2026-12-08. Kept after CPP. |
 | **`feature/18.2d-day1-settle-hold`** | **18.2d** ship **1.21.2.14**. Rent settle + day-1 hold; closes **18.2** / **16.1**. Human PASS 2026-12-08. Kept after CPP. |
@@ -30,7 +31,7 @@
 | **`feature/18.2b.4p-day-wall-hwm`** | **18.2b.4p** judge Day 2+ wall HWM **13 s**. Kept after CPP. |
 | **`feature/18.2b.4a-intro-dismiss`** | **18.2b.4a** ship **1.21.2.3.1**. Human PASS 2026-12-07. Kept after CPP. |
 | **`feature/18.2b-inside-ready`** | Prior product tip @ `948c9ea` / **1.21.2.1**. |
-| **`feature/18-soak-outcome-judge`** | Epic **18** parallel tip (includes **18.4** / **1.21.4**). Not merged to `main`. |
+| **`feature/18-soak-outcome-judge`** | Epic **18** parallel tip (includes **18.5** / **1.21.5**). Not merged to `main`. |
 | **`feature/18.2b4-skip-time`** | Abandoned WIP clock branch; ideas in `stash@{0}` — do not pop wholesale. |
 | **`feature/18.1-saga-bare-open`** | **18.1** saga + bare-open. Version 1.21.1. Human PASS 2026-12-05. Kept after CPP. |
 | **`feature/18.0-profit-baseline`** | Epic 18 docs baseline. Product tip `0f5f9ea` / 1.18.7.1. Kept. |
@@ -174,7 +175,7 @@
 
 ## Next up (maintainers)
 
-- Epic **18**: **18.4** done (**1.21.4**); next **18.5**; grey intro later **18.2b.5**/**18.2b.6**. Parallel tip `feature/18-soak-outcome-judge`. Leave `origin/main` alone until **18.5** + **CMPH**.
+- Epic **18**: **18.5** done (**1.21.5**); next **18.6**; grey intro later **18.2b.5**/**18.2b.6**. Parallel tip `feature/18-soak-outcome-judge`. Crawl parity is in. Leave `origin/main` alone until **CMPH**.
 - Variants: merge upstream when AgenticTemplate skills/rules change
 - **Promote life lessons → templates / user-global** (see below) after crawl parity or on a docs-only SWAT slice — do not wait for a perfect BA-specific rewrite
 

@@ -2265,13 +2265,18 @@ namespace ChaoticCEO
                 return;
             }
 
+            var current = SaveGameManager.Current;
+            if (current != null && current.Day > 1)
+            {
+                Telemetry.Seal(localAppData, current.Day - 1);
+            }
+
             var hud = HudLine();
             Telemetry.Record(
                 localAppData,
                 hud,
                 Health.Latest(localAppData),
                 Controls.Row(Autopilot.Enabled, Autopilot.DryRun));
-            var current = SaveGameManager.Current;
             if (current != null)
             {
                 var wealth = Helpers.PlayerHelper.GetPersonalWealth();

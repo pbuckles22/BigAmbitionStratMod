@@ -1741,3 +1741,16 @@ Human check. Gift shop at 22 7th Avenue, the save from the 1.17.11 fail. This ch
 **Human FAIL 2026-11-13** on 1.17.11 at 22 7th Avenue. Day 1600 `keep=2 placed=2`. Day 1601 `spareSeats=false keep=1 placed=2`, then `shelf.sold where=placed amount=1`. The empty +1 was sold. Day 1602 `placed=1`.
 
 Not in this slice: overhire, empty displays, the second register.
+
+## Story 18.5 - telemetry forensics
+
+Tier 1: `Telemetry_rolls_up_forensic_anomalies_from_the_daily_log`, `Telemetry_a_zero_or_missing_cash_gap_is_not_an_alert`, `Telemetry_migrates_an_old_header_and_keeps_rows_sorted_by_day`, `Telemetry_a_dirty_mutation_counts_as_a_rollback_not_a_crash`, `test_progress_report_lists_forensic_anomalies`. Chain: `spend.blocked → block.named → SILENT_NOOP → daily roll-up` and `spend.cash → seal closed day → cash gap on that day` and `telemetry rows → log day → forensics of that day`.
+
+Human check. New game. This slice adds the daily forensic columns and the progress section. It does not change hire, layout, or the shelf.
+
+1. Start `python script/Judge-Soak.py --expect-version 1.21.5 --day-limit 6 --watch` first. Then start a new game. After the city loads, go outside the starter store and stay outside through day 6.
+2. Confirm `%LocalAppData%\ChaoticCEO\ceo.log` starts with `mod.loaded version=1.21.5 build=3682`. After a day rolls, open `telemetry.csv` and run `python script/Report-Progress.py`.
+3. **PASS if** Judge-Soak prints `status=pass reason=sales` and `python script/Check-SoakWall.py --expect-version 1.21.5` exits 0, and the latest telemetry row includes `spendBlocked`, `namedBlocks`, `repeatedBlocks`, `silentNoops`, `partialMutations`, `crashes`, `breakerTrips`, `rollbackPaths`, `cashGapAlerts`, and `forensicAnomalies`, with `progress.md` showing `## Forensics` for that day. **FAIL if** the judge is not `status=pass reason=sales`, the wall check fails, the row still ends at `actions`, or a same-day `spend.cash` gap / `block.named` / `SILENT_NOOP` count disagrees with that row.
+4. Evidence: `telemetry.written`, `progress.written`, the latest `telemetry.csv` row, and same-day `spend.cash`, `block.named`, or `SILENT_NOOP` lines when present. Version marker: public `1.21.5`.
+
+Human PASS 2026-12-08 on 1.21.5. `mod.loaded version=1.21.5 build=3682`. Judge-Soak `status=pass reason=sales day=2 sales=1550.0 version=1.21.5`. `Check-SoakWall` `mean=11.47` `max=12.48` `rate=153`. Day 1 row `namedBlocks=2` matches two `block.named`. Day 2 row `cashGapAlerts=1` matches `spend.cash` `gap=-0.003`. Days 3–7 `gap=0` stay `cashGapAlerts=0`. No new soak fixture: the non-zero gap alert is the roll-up lock.

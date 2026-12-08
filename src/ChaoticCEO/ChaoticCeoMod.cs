@@ -225,6 +225,7 @@ namespace ChaoticCEO
                         "PerfSummary",
                         pulse,
                         () => LiveDump.RecordPerf(_localAppData, PerfProbe.FlushDaySummary(completed)));
+                    CrashTrace.Guard("Telemetry", pulse, () => LiveDump.WriteTelemetry(_localAppData));
                 }
             }
         }
