@@ -190,6 +190,21 @@ Post-mortem 2026-12-07: first soak sales=1268 then single-day watch 13.1 failed 
 
 Measured: Human PASS 2026-12-07 (trusted live log) — `status=pass reason=sales day=2 sales=1638.0 version=1.21.2.9`; rate=153; Day 2–11 mean ~10.7. Post-run: `Check-SoakWall.py` on live `ceo.log` (Tier 1 uses temp logs only — do not check in soak logs).
 
+### 18.2b.4b — Interrupt-rearm + anti-thrash (1.21.2.10)
+
+Where: new game, outside starter store through day 6. Watch for stutter under SkipTime; Esc should park without a rearm fight.
+
+1. Release-install **1.21.2.10**. Restart so that version loads.
+2. **Start Judge-Soak `--watch` first** (`python script/Judge-Soak.py --expect-version 1.21.2.10 --day-limit 6 --watch`), then a **new game**.
+3. Go outside; stay outside through day 6. Note stutter Y/N under FF.
+4. **PASS if** Judge-Soak `status=pass reason=sales`, no `time.rearm.storm`, stutter acceptable, and post-run `Check-SoakWall.py --expect-version 1.21.2.10` exits 0. **FAIL if** sales miss, storm line, mean wall > 13, or Esc fights rearm.
+5. Evidence: `mod.loaded version=1.21.2.10`; judge `status=` line; optional `time.interrupted` path stays quiet in steady state; no `time.rearm.storm`.
+6. Version marker: public `1.21.2.10`.
+
+Tier 1: `TimeAdvanceTests` interrupt → cooldown → rearm|breaker + chain; soak fixture `test_rearm_storm_fails_even_with_sales`. Command: `dotnet test` + `python -m pytest -q tests/test_soak_judge.py`.
+
+Measured: Human PASS 2026-12-07 — Judge-Soak `status=pass reason=sales day=2 sales=1442.0 version=1.21.2.10`; watch `day2_sec=10.0 day3_sec=13.0 day4_sec=9.0 day5_sec=13.1 day1_to_day5_sec=251.8`; `soak.wall mean=11.27`; `Check-SoakWall mean=10.79 n=5 max=13.07 rate=153`; no `time.rearm.storm`.
+
 ---
 
 ## Story checklists (archive)

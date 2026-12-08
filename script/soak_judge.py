@@ -20,6 +20,9 @@ day.rolled wallSec=; watch poll spans as a fallback). Mean over MaxDayWallSec
 over 13 does not. Player should stay outside the starter store so layout/skip
 is not blocked by interior fade.
 
+18.2b.4b: time.rearm.storm (immediate-refusal breaker) fails as rearm_storm even
+when sales exist — thrash is not a green soak.
+
 Intro (1.21.2.2+): sales pass requires intro.started (character customizer StartGame).
 Missing it fails intro_start. Grey CONTINUE / InstantClose are parked (stutter);
 intro.continued is not required until that path re-lands.
@@ -63,6 +66,7 @@ class ParsedLog:
     staff_held: list[dict[str, str]] = field(default_factory=list)
     time_idles: list[dict[str, str]] = field(default_factory=list)
     time_advances: list[dict[str, str]] = field(default_factory=list)
+    rearm_storms: list[dict[str, str]] = field(default_factory=list)
     day_rolls: list[dict[str, str]] = field(default_factory=list)
     perf_summaries: list[dict[str, str]] = field(default_factory=list)
     intro_continued: bool = False
@@ -248,6 +252,10 @@ def parse_log(text: str) -> ParsedLog:
 
         if line.startswith("time.advanced "):
             parsed.time_advances.append(fields)
+            continue
+
+        if line.startswith("time.rearm.storm "):
+            parsed.rearm_storms.append(fields)
             continue
 
         if line.startswith("intro.continued "):
@@ -519,6 +527,15 @@ def judge_parsed(
         return Judgment(
             "fail",
             "slow_clock",
+            parsed.max_day,
+            parsed.max_sales,
+            version,
+        )
+
+    if parsed.rearm_storms:
+        return Judgment(
+            "fail",
+            "rearm_storm",
             parsed.max_day,
             parsed.max_sales,
             version,

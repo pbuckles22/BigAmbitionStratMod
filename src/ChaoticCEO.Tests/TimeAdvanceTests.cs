@@ -859,18 +859,163 @@ public class TimeAdvanceTests
     }
 
     [Fact]
-    public void TimeAdvance_esc_ends_the_skip_and_a_new_save_rearms_it()
+    public void TimeAdvance_AfterMachineStop_names_interrupted_vs_ended()
     {
-        // Winner: a started skip that stopped running is "ended", not a fresh "start".
+        Assert.Equal("interrupted", TimeAdvance.AfterMachineStop(playerStopped: false));
+        Assert.Equal("ended", TimeAdvance.AfterMachineStop(playerStopped: true));
+    }
+
+    [Fact]
+    public void TimeAdvance_scene_interrupt_keeps_desired_on_and_cools_down_before_rearm()
+    {
+        // Harvest 18.2b.4b: layout/scene load stopped SkipTime; treating it as Esc
+        // (DesiredOn=false) left the soak clock on Normal forever.
+        var skip = new SleepSkip();
+        var save = new object();
+        Assert.Equal("start", skip.Sync(sceneReady: true, save, allowed: true, running: false, now: 0f));
+        Assert.True(skip.DesiredOn);
+        Assert.True(skip.Started);
+
+        Assert.Equal("interrupted", skip.Sync(sceneReady: true, save, allowed: true, running: false, now: 0f));
+        Assert.True(skip.DesiredOn);
+        Assert.False(skip.Started);
+
+        // Cooldown + settle: not ready to rearm yet.
+        Assert.Equal("hold", skip.Sync(sceneReady: true, save, allowed: true, running: false, now: 0.1f));
+        var readyAt = SleepSkip.RearmCooldownSec;
+        for (var i = 0; i < SleepSkip.RearmSettleFrames - 1; i++)
+        {
+            Assert.Equal("hold", skip.Sync(sceneReady: true, save, allowed: true, running: false, now: readyAt));
+        }
+
+        Assert.Equal("start", skip.Sync(sceneReady: true, save, allowed: true, running: false, now: readyAt));
+        Assert.True(skip.DesiredOn);
+        Assert.True(skip.Started);
+    }
+
+    [Fact]
+    public void TimeAdvance_interrupt_after_machine_ran_does_not_count_as_refusal()
+    {
+        // Missing unit: a clean mid-run stop (saw running) rearms; it is not a storm strike.
+        var skip = new SleepSkip();
+        var save = new object();
+        Assert.Equal("start", skip.Sync(sceneReady: true, save, allowed: true, running: false, now: 0f));
+        Assert.Equal("hold", skip.Sync(sceneReady: true, save, allowed: true, running: true, now: 1f));
+        Assert.Equal("interrupted", skip.Sync(sceneReady: true, save, allowed: true, running: false, now: 2f));
+        Assert.True(skip.DesiredOn);
+        Assert.False(skip.BreakerOpen);
+
+        var readyAt = 2f + SleepSkip.RearmCooldownSec;
+        for (var i = 0; i < SleepSkip.RearmSettleFrames - 1; i++)
+        {
+            Assert.Equal("hold", skip.Sync(sceneReady: true, save, allowed: true, running: false, now: readyAt));
+        }
+
+        Assert.Equal("start", skip.Sync(sceneReady: true, save, allowed: true, running: false, now: readyAt));
+        Assert.False(skip.BreakerOpen);
+    }
+
+    [Fact]
+    public void TimeAdvance_immediate_refusal_storm_trips_breaker()
+    {
+        // Immediate stop after Start (never saw running) counts toward the storm window.
+        var skip = new SleepSkip();
+        var save = new object();
+        var now = 0f;
+        for (var i = 0; i < SleepSkip.StormLimit; i++)
+        {
+            Assert.Equal("start", skip.Sync(sceneReady: true, save, allowed: true, running: false, now: now));
+            now += 0.05f;
+            var action = skip.Sync(sceneReady: true, save, allowed: true, running: false, now: now);
+            if (i < SleepSkip.StormLimit - 1)
+            {
+                Assert.Equal("interrupted", action);
+                Assert.True(skip.DesiredOn);
+                Assert.False(skip.BreakerOpen);
+                now += SleepSkip.RearmCooldownSec + 0.1f;
+                for (var s = 0; s < SleepSkip.RearmSettleFrames; s++)
+                {
+                    // allowed=false burns settle without starting the next SkipTime.
+                    skip.Sync(sceneReady: true, save, allowed: false, running: false, now: now);
+                }
+            }
+            else
+            {
+                Assert.Equal("storm", action);
+                Assert.False(skip.DesiredOn);
+                Assert.True(skip.BreakerOpen);
+            }
+        }
+
+        Assert.Equal("hold", skip.Sync(sceneReady: true, save, allowed: true, running: false, now: now + 1f));
+    }
+
+    [Fact]
+    public void TimeAdvance_player_stop_ends_desired_and_a_new_save_rearms_it()
+    {
+        // Winner: player Esc/F6 clears DesiredOn. A spontaneous machine stop is "interrupted".
         var skip = new SleepSkip();
         var first = new object();
-        Assert.Equal("start", skip.Sync(sceneReady: true, first, allowed: true, running: false));
-        Assert.Equal("ended", skip.Sync(sceneReady: true, first, allowed: true, running: false));
-        Assert.False(skip.DesiredOn);
-        Assert.Equal("hold", skip.Sync(sceneReady: true, first, allowed: true, running: false));
-        var second = new object();
-        Assert.Equal("start", skip.Sync(sceneReady: true, second, allowed: true, running: false));
+        Assert.Equal("start", skip.Sync(sceneReady: true, first, allowed: true, running: false, now: 0f));
+        Assert.Equal("interrupted", skip.Sync(sceneReady: true, first, allowed: true, running: false, now: 0.1f));
         Assert.True(skip.DesiredOn);
+        skip.Stop();
+        Assert.False(skip.DesiredOn);
+        Assert.Equal("hold", skip.Sync(sceneReady: true, first, allowed: true, running: false, now: 1f));
+        var second = new object();
+        Assert.Equal("start", skip.Sync(sceneReady: true, second, allowed: true, running: false, now: 2f));
+        Assert.True(skip.DesiredOn);
+    }
+
+    [Fact]
+    public void TimeAdvance_RecordRearmStorm_writes_time_rearm_storm()
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-storm-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var line = TimeAdvance.RecordRearmStorm(dir.FullName, day: 2, count: SleepSkip.StormLimit);
+            Assert.Equal(
+                "time.rearm.storm version=" + LoadLog.Version
+                    + " day=2 count=" + SleepSkip.StormLimit
+                    + " windowSec=" + SleepSkip.StormWindowSec.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
+                    + " reason=immediate_stop_or_refusal",
+                line);
+            Assert.Equal(line, File.ReadAllText(LoadLog.CeoLogPath(dir.FullName)).TrimEnd());
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void Chain_SkipTime_start_scene_interrupt_cooldown_rearm_or_breaker()
+    {
+        // Chain: SkipTime start → scene interrupt → cooldown → rearm|breaker
+        var skip = new SleepSkip();
+        var save = new object();
+        Assert.Equal("start", skip.Sync(sceneReady: true, save, allowed: true, running: false, now: 0f));
+        Assert.Equal("interrupted", skip.Sync(sceneReady: false, save, allowed: true, running: false, now: 0f));
+        Assert.True(skip.DesiredOn);
+        Assert.Equal("hold", skip.Sync(sceneReady: false, save, allowed: true, running: false, now: 0.1f));
+
+        var city = TimeAdvance.CityReady(loadFlag: false, screenUp: false);
+        var now = SleepSkip.RearmCooldownSec;
+        for (var i = 0; i < SleepSkip.RearmSettleFrames - 1; i++)
+        {
+            Assert.Equal("hold", skip.Sync(city, save, allowed: true, running: false, now: now));
+        }
+
+        Assert.Equal("start", skip.Sync(city, save, allowed: true, running: false, now: now));
+        Assert.True(skip.DesiredOn);
+        Assert.True(skip.Started);
+
+        // Missing chain: interrupt then EscStops parks (DesiredOn off) — rearm never fights Esc.
+        Assert.Equal("interrupted", skip.Sync(city, save, allowed: true, running: false, now: now + 0.05f));
+        Assert.True(TimeAdvance.EscStops(escapeDown: true, skipping: true));
+        skip.Stop();
+        Assert.False(skip.DesiredOn);
+        Assert.Equal("hold", skip.Sync(city, save, allowed: true, running: false, now: now + 10f));
     }
 
     [Fact]
@@ -906,7 +1051,10 @@ public class TimeAdvanceTests
         Assert.True(skip.Toggle());
         var again = skip.Sync(city, save, ready, running: false);
         Assert.Equal("start", again);
-        Assert.Equal("ended", skip.Sync(city, save, ready, running: false));
+        Assert.Equal("interrupted", skip.Sync(city, save, ready, running: false));
+        Assert.True(skip.DesiredOn);
+        skip.Stop();
+        Assert.False(skip.DesiredOn);
 
         var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-time-" + Guid.NewGuid().ToString("N")));
         try
@@ -992,8 +1140,15 @@ public class TimeAdvanceTests
         var skip = new SleepSkip();
         var save = new object();
         Assert.Equal("start", skip.Sync(sceneReady: true, save, allowed: true, running: false));
-        Assert.Equal("ended", skip.Sync(sceneReady: true, save, allowed: true, running: false));
-        Assert.False(skip.DesiredOn);
-        Assert.Equal("hold", skip.Sync(sceneReady: true, save, allowed: true, running: false));
+        Assert.Equal("interrupted", skip.Sync(sceneReady: true, save, allowed: true, running: false));
+        Assert.True(skip.DesiredOn);
+        var now = SleepSkip.RearmCooldownSec + 0.1f;
+        for (var i = 0; i < SleepSkip.RearmSettleFrames - 1; i++)
+        {
+            Assert.Equal("hold", skip.Sync(sceneReady: true, save, allowed: true, running: false, now: now));
+        }
+
+        Assert.Equal("start", skip.Sync(sceneReady: true, save, allowed: true, running: false, now: now));
+        Assert.True(skip.DesiredOn);
     }
 }

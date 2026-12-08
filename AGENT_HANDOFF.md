@@ -138,10 +138,10 @@ When shipping: update **PM_PLAN**, **doc/PROJECT_STATUS.md**, and **Current stat
 
 ## Current state
 
-- **Product:** Version **1.21.2.9** Epic **18** crawl. Canon: [doc/requirements/START_TO_WIN.md](doc/requirements/START_TO_WIN.md) + [doc/requirements/MOD_PLAN_AUDIT.md](doc/requirements/MOD_PLAN_AUDIT.md). Ladder: [PM_PLAN.md](PM_PLAN.md). Doctrine: [TEST_PLAN.md](TEST_PLAN.md). Win = four Special Rivals dead (not `$100M`).
+- **Product:** Version **1.21.2.10** Epic **18** crawl. Canon: [doc/requirements/START_TO_WIN.md](doc/requirements/START_TO_WIN.md) + [doc/requirements/MOD_PLAN_AUDIT.md](doc/requirements/MOD_PLAN_AUDIT.md). Ladder: [PM_PLAN.md](PM_PLAN.md). Doctrine: [TEST_PLAN.md](TEST_PLAN.md). Win = four Special Rivals dead (not `$100M`).
 - **On:** `feature/18-soak-outcome-judge` (CPP tip; not merged to `main`). https://github.com/pbuckles22/BigAmbitionStratMod
-- **Next:** locked **18.2b.4b** → **4f**, then **18.2b.3**, **18.2c** / **18.2d**. Epic 18 plumbing continues under Gym-aware hold rules. No paper `ApplyFixtures`.
-- **Blockers:** **15.7** still gated (BizTick, not I/O). Grey Continue / InstantClose parked. Dirty **4b** WIP stashed — do not pop wholesale. Do not merge crawl to `main` until **18.5** + **CMPH**. Use **CPP** after each mini PASS.
+- **Next:** **18.2b.4f**, then **18.2b.3**, **18.2c** / **18.2d**. Epic 18 plumbing continues under Gym-aware hold rules. No paper `ApplyFixtures`.
+- **Blockers:** **15.7** still gated (BizTick, not I/O). Grey Continue / InstantClose parked. Dirty **4b** stash obsolete — do not pop wholesale. Do not merge crawl to `main` until **18.5** + **CMPH**. Use **CPP** after each mini PASS.
 
 ## Run and test
 

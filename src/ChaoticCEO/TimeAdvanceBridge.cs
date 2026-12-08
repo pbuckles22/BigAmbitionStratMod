@@ -47,20 +47,42 @@ namespace ChaoticCEO
         {
             var current = SaveGameManager.Current;
             var day = current == null ? 0 : current.Day;
-            var action = Gate.Sync(SceneReady(current), current, allowed, Running());
+            var action = Gate.Sync(SceneReady(current), current, allowed, Running(), Time.unscaledTime);
             if (action == "start")
             {
                 var rate = Start();
                 if (rate <= 0f)
                 {
-                    Gate.Release();
-                    return "hold";
+                    // Immediate refusal: machine did not run. Keep _started so Sync sees the stop.
+                    action = Gate.Sync(SceneReady(current), current, allowed, running: false, Time.unscaledTime);
+                    if (action == "storm")
+                    {
+                        ReleaseClock();
+                        TimeAdvance.RecordRearmStorm(localAppData, day, SleepSkip.StormLimit);
+                    }
+                    else if (action == "interrupted")
+                    {
+                        ReleaseClock();
+                    }
+
+                    return action == "start" ? "hold" : action;
                 }
 
                 TimeAdvance.RecordSynced(localAppData, day, "start", reason, rate);
             }
+            else if (action == "interrupted")
+            {
+                // Spontaneous stop keeps DesiredOn. Do not log time.stopped reason=esc.
+                ReleaseClock();
+            }
+            else if (action == "storm")
+            {
+                ReleaseClock();
+                TimeAdvance.RecordRearmStorm(localAppData, day, SleepSkip.StormLimit);
+            }
             else if (action == "ended")
             {
+                // Player stop path only (DesiredOn already cleared).
                 ReleaseClock();
                 TimeAdvance.RecordSynced(localAppData, day, "stop", "esc");
             }

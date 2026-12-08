@@ -104,6 +104,31 @@ namespace ChaoticCEO
             return escapeDown && skipping;
         }
 
+        // Scene/fade/goal stops the machine without Toggle/Stop. Keep DesiredOn so Sync rearms.
+        public static string AfterMachineStop(bool playerStopped)
+        {
+            return playerStopped ? "ended" : "interrupted";
+        }
+
+        public static string RecordRearmStorm(string localAppData, int day, int count)
+        {
+            // Never AppendOnce — storms must not be suppressed when the breaker trips again.
+            var line = "time.rearm.storm version=" + LoadLog.Version
+                + " day=" + day.ToString(CultureInfo.InvariantCulture)
+                + " count=" + count.ToString(CultureInfo.InvariantCulture)
+                + " windowSec=" + SleepSkip.StormWindowSec.ToString("0.0", CultureInfo.InvariantCulture)
+                + " reason=immediate_stop_or_refusal";
+            var path = LoadLog.CeoLogPath(localAppData ?? "");
+            var directory = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            File.AppendAllText(path, line + Environment.NewLine);
+            return line;
+        }
+
         public static string Next(bool machineRunning, bool armed, int idleFrames)
         {
             if (machineRunning)
@@ -587,32 +612,112 @@ namespace ChaoticCEO
         // A 365-day constant skip at its own rate moved about 24 days per frame.
         public const float MaxRate = 600f;
 
+        // Anti-thrash: wait this long after a spontaneous stop before rearm.
+        public const float RearmCooldownSec = 0.5f;
+
+        // Scene must stay ready this many frames after interrupt before rearm.
+        public const int RearmSettleFrames = 30;
+
+        // Immediate refusals inside this window trip the breaker.
+        public const int StormLimit = 3;
+
+        public const float StormWindowSec = 5f;
+
         private object? _save;
         private bool _started;
+        private bool _sawRunning;
+        private bool _rearmPending;
+        private int _settleFrames;
+        private float _cooldownUntil;
+        private bool _breakerOpen;
+        private readonly float[] _refusalAt = new float[StormLimit];
+        private int _refusalCount;
 
         public bool DesiredOn { get; private set; } = true;
 
         public bool Started => _started;
 
+        public bool BreakerOpen => _breakerOpen;
+
         public string Sync(bool sceneReady, object? save, bool allowed, bool running)
+        {
+            return Sync(sceneReady, save, allowed, running, now: 0f);
+        }
+
+        public string Sync(bool sceneReady, object? save, bool allowed, bool running, float now)
         {
             Bind(save);
 
-            // The skip we started ended without F6: Esc, or the goal was reached.
+            if (running && _started)
+            {
+                _sawRunning = true;
+            }
+
+            // Machine stopped without our Toggle/Stop (scene load, fade, goal). Keep DesiredOn
+            // so the next ready frame can rearm — treating this as Esc left the soak on Normal.
             if (_started && !running)
             {
                 _started = false;
-                DesiredOn = false;
-                return "ended";
+                if (!DesiredOn)
+                {
+                    ClearRearm();
+                    return TimeAdvance.AfterMachineStop(playerStopped: true);
+                }
+
+                if (!_sawRunning)
+                {
+                    NoteRefusal(now);
+                }
+
+                _sawRunning = false;
+                if (_breakerOpen)
+                {
+                    DesiredOn = false;
+                    ClearRearm();
+                    return "storm";
+                }
+
+                _rearmPending = true;
+                _settleFrames = 0;
+                _cooldownUntil = now + RearmCooldownSec;
+                return TimeAdvance.AfterMachineStop(playerStopped: false);
             }
 
             // A frame that is not ready yet never stops a wanted skip.
-            if (save == null || !sceneReady || running || !DesiredOn || !allowed)
+            if (save == null || running || !DesiredOn || _breakerOpen)
+            {
+                return "hold";
+            }
+
+            if (_rearmPending)
+            {
+                if (!sceneReady)
+                {
+                    _settleFrames = 0;
+                    return "hold";
+                }
+
+                if (now < _cooldownUntil)
+                {
+                    return "hold";
+                }
+
+                _settleFrames++;
+                if (_settleFrames < RearmSettleFrames)
+                {
+                    return "hold";
+                }
+
+                _rearmPending = false;
+            }
+
+            if (!sceneReady || !allowed)
             {
                 return "hold";
             }
 
             _started = true;
+            _sawRunning = false;
             return "start";
         }
 
@@ -620,24 +725,83 @@ namespace ChaoticCEO
         {
             DesiredOn = !DesiredOn;
             _started = false;
+            _sawRunning = false;
+            ClearRearm();
             return DesiredOn;
         }
 
         public void Resume()
         {
             DesiredOn = true;
+            _breakerOpen = false;
             _started = false;
+            _sawRunning = false;
+            ClearRearm();
+            ClearRefusals();
         }
 
         public void Stop()
         {
             DesiredOn = false;
             _started = false;
+            _sawRunning = false;
+            ClearRearm();
         }
 
         public void Release()
         {
             _started = false;
+            _sawRunning = false;
+        }
+
+        private void NoteRefusal(float now)
+        {
+            if (_refusalCount < StormLimit)
+            {
+                _refusalAt[_refusalCount++] = now;
+            }
+            else
+            {
+                for (var i = 1; i < StormLimit; i++)
+                {
+                    _refusalAt[i - 1] = _refusalAt[i];
+                }
+
+                _refusalAt[StormLimit - 1] = now;
+            }
+
+            TrimRefusals(now);
+            if (_refusalCount >= StormLimit
+                && now - _refusalAt[0] <= StormWindowSec)
+            {
+                _breakerOpen = true;
+            }
+        }
+
+        private void TrimRefusals(float now)
+        {
+            var keep = 0;
+            for (var i = 0; i < _refusalCount; i++)
+            {
+                if (now - _refusalAt[i] <= StormWindowSec)
+                {
+                    _refusalAt[keep++] = _refusalAt[i];
+                }
+            }
+
+            _refusalCount = keep;
+        }
+
+        private void ClearRefusals()
+        {
+            _refusalCount = 0;
+        }
+
+        private void ClearRearm()
+        {
+            _rearmPending = false;
+            _settleFrames = 0;
+            _cooldownUntil = 0f;
         }
 
         private void Bind(object? save)
@@ -649,7 +813,11 @@ namespace ChaoticCEO
 
             _save = save;
             _started = false;
+            _sawRunning = false;
+            _breakerOpen = false;
             DesiredOn = true;
+            ClearRearm();
+            ClearRefusals();
         }
     }
 
