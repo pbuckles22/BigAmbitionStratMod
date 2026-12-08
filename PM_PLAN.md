@@ -1,6 +1,6 @@
 # PM_PLAN — BigAmbitionStratMod
 
-In-game advisor and autopilot for Big Ambitions 1.0 (build **3682**). Version scheme `MAJOR.EPIC.COUNTER`. Current public tip **1.21.5** (Epic **18** crawl). The first ship of a new epic phase is `1.N.1`. When an epic runs after a higher-numbered epic, **EPIC** is `max(shipped_epic) + 1`. Never go backwards.
+In-game advisor and autopilot for Big Ambitions 1.0 (build **3682**). Version scheme `MAJOR.EPIC.COUNTER`. Current public tip **1.21.6** (Epic **18** crawl). The first ship of a new epic phase is `1.N.1`. When an epic runs after a higher-numbered epic, **EPIC** is `max(shipped_epic) + 1`. Never go backwards.
 
 ## Canon (read first)
 
@@ -267,7 +267,7 @@ Starts after Epic **8**. Public versions `1.16.COUNTER`. **Superseded product pa
 - **16.1** `[x]` Remote layout for an open rent. The `Inside` abort leaves that path. Soak: player does not walk in. **PASS if** the open address gets a business type. **FAIL if** the address stays blank with no `SILENT_NOOP`. Chain: `open rent → remote layout`. **Out:** staff, shelves, spot-hold. Re-land: **18.2**.
 - **16.2** `[x]` `StoreOpsBridge.LiveRemote`. Cleaners, guards, and uniforms for the open address when the building is not in scene. Chain: `remote layout → ops remote`. **Out:** cashier remote. Re-land: **18.3**.
 - **16.3** `[x]` `CashierBridge.LiveRemote`. Dynamic `ba:skill_customerservice` registers, stale-shift purge, and open-day-only shifts. Chain: `ops remote → cashier remote`. **Out:** shelves. Re-land: **18.4**.
-- **16.4** `[ ]` Remote shelf for the open address. Walks `nestedCargoInstances`. **HealStrikeMax** = 3: three identical unmet shelf heals on the same entity pause that heal loop (`breaker.tripped slug=heal-strike-windup`). Chain: `cashier remote → shelf`. **Out:** multi-store soak. Re-land: **18.6** (shelf only; no HireBoard stamp).
+- **16.4** `[x]` Remote shelf for the open address. Walks `nestedCargoInstances`. **HealStrikeMax** = 3: three identical unmet shelf heals on the same entity pause that heal loop (`breaker.tripped slug=heal-strike-windup`). Chain: `cashier remote → shelf`. **Out:** multi-store soak. Re-landed as **18.6** / 1.21.6. Human PASS 2026-12-08: Judge-Soak `status=pass reason=sales day=2 sales=1556.0 version=1.21.6`.
 - **16.5** `[ ]` One-morning check of that one open store, then one walk-in spot-check: zero Frame-1 staff despawn and valid walkable shelf placement. The dropzone’s 20-day apartment lockdown is not this story. Chain: `remote shelf → one store ready → walk-in`.
 
 ## Epic 17 — Smart expansion and spot-hold
@@ -317,8 +317,8 @@ If a story fails: stop and bisect **inside that story’s commit range** only. D
 - **18.3** `[x]` Re-land remote cleaner (`c4f58b0`, was 1.19.2.2 / **16.2**). `LiveRemote` + FitOut ops while prior unstaffed; `HasItems` = layout furniture only; `nofixtures` wait; scene-load retries. Version **1.21.3.2**. Human PASS 2026-12-08: Judge-Soak `status=pass reason=sales day=2 sales=1794.0 version=1.21.3.2`; watch wall mean=11.01; walk out/in click OK. Chain: `open rent → remote stamp → ops remote`.
 - **18.4** `[x]` Re-land remote cashier (`7970c3d`, was 1.19.3.1 / **16.3**). `CashierBridge.LiveRemote` + open-day shifts + per-building headcount. Same gate + register still sells (not only `g3=true`). Version **1.21.4**. Human PASS 2026-12-08: Judge-Soak `status=pass reason=sales day=2 sales=1131.0 version=1.21.4`; `Check-SoakWall` mean=10.90. Marks **16.3**.
 - **18.5** `[x]` Re-land telemetry forensics (`7efb04b`, was 1.20.1 / **15.12**). Daily row adds forensic counts; the closed day is sealed on roll; `Report-Progress.py` scopes to the active save day. Version **1.21.5**. Human PASS 2026-12-08: Judge-Soak `status=pass reason=sales day=2 sales=1550.0 version=1.21.5`; `Check-SoakWall` mean=11.47. Day 1 `namedBlocks=2`. Day 2 `cashGapAlerts=1` (`gap=-0.003`). Chain: `spend.blocked → block.named → SILENT_NOOP → daily roll-up`.
-- **18.6** `[ ]` Resume **16.4** from the green tip (shelf only; no HireBoard stamp). Same gate + `displayCap` > 0 when boxes exist. Version 1.21.6.
+- **18.6** `[x]` Resume **16.4** from the green tip (shelf only; no HireBoard stamp). Same gate + `displayCap` > 0 when boxes exist. Version 1.21.6. Human PASS 2026-12-08: Judge-Soak `status=pass reason=sales day=2 sales=1556.0 version=1.21.6`; `Check-SoakWall` mean=10.84 (skipHeld; skipActive stayed 0). Day 2 `shelf.box` displayCap 300/40/120/200 at 22 7th. Marks **16.4**.
 
-**Next:** **18.6** (remote shelf, no HireBoard stamp). Grey intro split for later: **18.2b.5** Continue-only, then **18.2b.6** Skip/text-FF; InstantClose still parked. **18.5** done (**1.21.5**). **15.7** still gated (BizTick). Dirty **4b** stash obsolete — do not pop wholesale. Crawl parity is in. Merge to `main` still needs **CMPH**. Crawl tip advances with **CPP**. After crawl: Gym opener + Option C hardening + Special-war Brain per START_TO_WIN.
+**Next:** **16.5** (one-store walk-in after the remote shelf). Grey intro later: **18.2b.5** / **18.2b.6**. **18.6** done (**1.21.6**). **15.7** still gated (BizTick). Dirty **4b** stash obsolete — do not pop wholesale. Crawl parity is in. Merge to `main` still needs **CMPH**. Crawl tip advances with **CPP**. After the walk-in: Gym opener + Option C hardening + Special-war Brain per START_TO_WIN.
 
 Operating model: `.cursor/rules/` ship commands (UCPH, CPP, CMPH, SWAT), human check, plan-coordinate versioning, long-run harvest, integration chain. Keep this file in sync with AGENT_HANDOFF *Current state* and `doc/requirements/`.

@@ -138,9 +138,9 @@ When shipping: update **PM_PLAN**, **doc/PROJECT_STATUS.md**, and **Current stat
 
 ## Current state
 
-- **Product:** Version **1.21.5** Epic **18** crawl. Canon: [doc/requirements/START_TO_WIN.md](doc/requirements/START_TO_WIN.md) + [doc/requirements/MOD_PLAN_AUDIT.md](doc/requirements/MOD_PLAN_AUDIT.md). Ladder: [PM_PLAN.md](PM_PLAN.md). Doctrine: [TEST_PLAN.md](TEST_PLAN.md). Win = four Special Rivals dead (not `$100M`).
+- **Product:** Version **1.21.6** Epic **18** crawl. Canon: [doc/requirements/START_TO_WIN.md](doc/requirements/START_TO_WIN.md) + [doc/requirements/MOD_PLAN_AUDIT.md](doc/requirements/MOD_PLAN_AUDIT.md). Ladder: [PM_PLAN.md](PM_PLAN.md). Doctrine: [TEST_PLAN.md](TEST_PLAN.md). Win = four Special Rivals dead (not `$100M`).
 - **On:** `feature/18-soak-outcome-judge` (CPP tip; not merged to `main`). https://github.com/pbuckles22/BigAmbitionStratMod
-- **Next:** **18.6**. Grey intro later: **18.2b.5** / **18.2b.6**. No paper `ApplyFixtures`. No HireBoard stamp.
+- **Next:** **16.5**. Grey intro later: **18.2b.5** / **18.2b.6**. No paper `ApplyFixtures`. No HireBoard stamp.
 - **Blockers:** **15.7** still gated (BizTick, not I/O). Grey Continue / Skip / InstantClose parked (**18.2b.5**/**18.2b.6**). Dirty **4b** stash obsolete — do not pop wholesale. Crawl parity is in. Do not merge crawl to `main` until **CMPH**. Use **CPP** after each mini PASS.
 
 ## Run and test

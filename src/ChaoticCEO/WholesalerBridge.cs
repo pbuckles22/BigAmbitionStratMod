@@ -1236,17 +1236,7 @@ namespace ChaoticCEO
 
         private static bool IsSellingFurniture(string? fixture)
         {
-            if (string.IsNullOrEmpty(fixture))
-            {
-                return false;
-            }
-
-            return fixture.IndexOf("productpanel", System.StringComparison.OrdinalIgnoreCase) >= 0
-                || fixture.IndexOf("fridge", System.StringComparison.OrdinalIgnoreCase) >= 0
-                || fixture.IndexOf("display", System.StringComparison.OrdinalIgnoreCase) >= 0
-                || fixture.IndexOf("counter", System.StringComparison.OrdinalIgnoreCase) >= 0
-                || fixture.IndexOf("rack", System.StringComparison.OrdinalIgnoreCase) >= 0
-                    && fixture.IndexOf("storage", System.StringComparison.OrdinalIgnoreCase) < 0;
+            return Wholesaler.IsSellingFixture(fixture);
         }
 
         private static string FirstCargo(ItemInstance placed)

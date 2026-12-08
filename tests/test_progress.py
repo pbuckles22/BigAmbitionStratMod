@@ -161,7 +161,7 @@ def test_write_progress_uses_the_current_log_day_not_an_older_save_peak(tmp_path
         encoding="utf-8",
     )
     log_path.write_text(
-        "day.rolled version=1.21.5 day=10\n",
+        "day.rolled version=1.21.6 day=10\n",
         encoding="utf-8",
     )
 
@@ -188,7 +188,7 @@ def test_write_progress_keeps_every_row_when_the_log_has_no_day(tmp_path: Path):
         ),
         encoding="utf-8",
     )
-    log_path.write_text("mod.loaded version=1.21.5 build=3682\n", encoding="utf-8")
+    log_path.write_text("mod.loaded version=1.21.6 build=3682\n", encoding="utf-8")
 
     count = progress.write_progress(csv_path, report_path, log_path)
     text = report_path.read_text(encoding="utf-8")

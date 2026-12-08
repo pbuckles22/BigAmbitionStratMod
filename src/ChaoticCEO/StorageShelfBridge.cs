@@ -250,10 +250,14 @@ namespace ChaoticCEO
             var total = 0;
             foreach (var placed in building.itemInstances.Values)
             {
-                var cached = placed?.ItemCached;
-                if (cached == null
-                    || !string.IsNullOrEmpty(placed!.parentId)
-                    || (cached.type & (ItemType.PointOfSale | ItemType.ShowcaseShelf)) == 0)
+                if (placed == null || !string.IsNullOrEmpty(placed.parentId))
+                {
+                    continue;
+                }
+
+                var cached = placed.ItemCached;
+                if (cached != null
+                    && (cached.type & (ItemType.PointOfSale | ItemType.ShowcaseShelf)) == 0)
                 {
                     continue;
                 }
@@ -264,6 +268,12 @@ namespace ChaoticCEO
                 var sold = string.IsNullOrEmpty(stock) ? placed.playerItemPurchaserSettings?.itemName : stock;
                 if (sold != item)
                 {
+                    continue;
+                }
+
+                if (cached == null)
+                {
+                    total += RemoteShelf.UncachedCap(placed.itemName, sold, item, boxSize);
                     continue;
                 }
 

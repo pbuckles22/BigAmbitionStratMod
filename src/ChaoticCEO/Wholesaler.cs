@@ -239,6 +239,27 @@ namespace ChaoticCEO
                 || fixture.IndexOf("storagerack", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
+        /// <summary>A floor fixture that can show a product. Storage and the register do not.</summary>
+        public static bool IsSellingFixture(string? fixture)
+        {
+            if (string.IsNullOrEmpty(fixture) || IsStorageFixture(fixture))
+            {
+                return false;
+            }
+
+            if (fixture.IndexOf("cashregister", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return false;
+            }
+
+            return fixture.IndexOf("productpanel", StringComparison.OrdinalIgnoreCase) >= 0
+                || fixture.IndexOf("fridge", StringComparison.OrdinalIgnoreCase) >= 0
+                || fixture.IndexOf("display", StringComparison.OrdinalIgnoreCase) >= 0
+                || fixture.IndexOf("counter", StringComparison.OrdinalIgnoreCase) >= 0
+                || (fixture.IndexOf("rack", StringComparison.OrdinalIgnoreCase) >= 0
+                    && fixture.IndexOf("storage", StringComparison.OrdinalIgnoreCase) < 0);
+        }
+
         public static CoverPlan Cover(
             string? item,
             int currentDay,

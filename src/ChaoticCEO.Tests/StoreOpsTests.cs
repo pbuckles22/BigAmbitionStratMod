@@ -283,7 +283,7 @@ public class StoreOpsTests
     [Fact]
     public void StoreOps_items_without_a_cleaning_station_is_nofixtures_not_empty()
     {
-        // Harvest: 1.21.5 soak stamped GiftShop, shelf.room proved itemInstances, but
+        // Harvest: 1.21.6 soak stamped GiftShop, shelf.room proved itemInstances, but
         // Assign returned empty and TryOps permanently marked the watch — SkipTime never recovered.
         var none = StoreOps.AssignMissReason(null, new StoreFixtures(false, false, false));
         var incomplete = StoreOps.AssignMissReason(

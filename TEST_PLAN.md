@@ -1754,3 +1754,16 @@ Human check. New game. This slice adds the daily forensic columns and the progre
 4. Evidence: `telemetry.written`, `progress.written`, the latest `telemetry.csv` row, and same-day `spend.cash`, `block.named`, or `SILENT_NOOP` lines when present. Version marker: public `1.21.5`.
 
 Human PASS 2026-12-08 on 1.21.5. `mod.loaded version=1.21.5 build=3682`. Judge-Soak `status=pass reason=sales day=2 sales=1550.0 version=1.21.5`. `Check-SoakWall` `mean=11.47` `max=12.48` `rate=153`. Day 1 row `namedBlocks=2` matches two `block.named`. Day 2 row `cashGapAlerts=1` matches `spend.cash` `gap=-0.003`. Days 3–7 `gap=0` stay `cashGapAlerts=0`. No new soak fixture: the non-zero gap alert is the roll-up lock.
+
+## Story 18.6 - remote shelf
+
+Tier 1: `Nested_boxes_with_an_empty_display_stock_that_shelf`, `Three_identical_unmet_shelf_heals_pause_that_entity`, `A_paused_shelf_does_not_stop_a_different_entity`, `Nested_furniture_is_not_a_product_box`, `An_uncached_selling_fixture_still_has_display_cap_when_it_sells_the_box`. Chain: `cashier remote → shelf` (`Chain_cashier_remote_shelf`, quiet without the cashier, pause after three unmet heals).
+
+Human check. New game. This slice stocks the open address from nested boxes after the cashier is on. It does not stamp HireBoard. It does not open a second store.
+
+1. Start `python script/Judge-Soak.py --expect-version 1.21.6 --day-limit 6 --watch` first. Then start a new game. After the city loads, go outside the starter store and stay outside through day 6.
+2. Confirm `%LocalAppData%\ChaoticCEO\ceo.log` starts with `mod.loaded version=1.21.6`.
+3. **PASS if** Judge-Soak prints `status=pass reason=sales` and `python script/Check-SoakWall.py --expect-version 1.21.6` exits 0, and a `shelf.box` or `shelf.remote` line for the open store has `displayCap` greater than 0 when `boxes` or `units` are greater than 0. **FAIL if** the judge is not `status=pass reason=sales`, the wall check fails, `displayCap=0` while boxes of product are on hand, or a `HireBoard` line appears.
+4. Evidence: `hire.cashier` or `cashier.shift`, then `shelf.remote` (`displayCap`, `boxes`) or `shelf.box` (`displayCap`). A paused heal is `breaker.tripped slug=heal-strike-windup`. Version marker: public `1.21.6`.
+
+Human PASS 2026-12-08 on **1.21.6**. Judge-Soak `status=pass reason=sales day=2 sales=1556.0 version=1.21.6`. `Check-SoakWall` `mean=10.84` `max=13.06` (skipHeld; `skipActive=0`). Watch `day2_sec=13.1 day3_sec=10.0 day4_sec=10.0 day5_sec=12.1`. Day 2 `shelf.box` at 22 7th: cheapgift `displayCap=300 boxes=0`, cheapflower `displayCap=40 boxes=3`, sodacan `displayCap=120 boxes=1`, umbrella `displayCap=200 boxes=1`. Placed while outside. No HireBoard line. Regression: `test_skipHeld_is_the_wall_when_skipActive_stays_zero` and `test_skipHeld_mean_over_hwm_fails_when_the_skip_flag_stays_off`.

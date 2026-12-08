@@ -2172,6 +2172,11 @@ namespace ChaoticCEO
                     var hired = Cashier.Hire(rented, chosen, signed, already, GameApi.Live());
                     if (!hired.Hired)
                     {
+                        if (already)
+                        {
+                            RemoteShelfBridge.Live(localAppData, registration, current.Day, true);
+                        }
+
                         return "";
                     }
 
@@ -2186,6 +2191,7 @@ namespace ChaoticCEO
                         RemoteCashier.Note(localAppData, rented, current.Day, plan, employeeId);
                     }
 
+                    RemoteShelfBridge.Live(localAppData, registration, current.Day, true);
                     return recorded;
                 }
 

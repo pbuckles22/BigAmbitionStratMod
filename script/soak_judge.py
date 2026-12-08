@@ -336,13 +336,25 @@ def mean(values: list[float]) -> float:
 
 
 def day2_plus_wall_samples(parsed: ParsedLog) -> list[float]:
-    """Day 2+ wall seconds from the log. Prefer perf.summary skipActive."""
+    """Day 2+ wall seconds. Prefer skipActive when the skip flag actually armed.
+
+    A day that never sets the skip flag still records its wall in skipHeld.
+    All-zero skipActive must not average to a fake 0s pass.
+    """
     skip_active: list[float] = []
+    skip_held: list[float] = []
     for row in parsed.perf_summaries:
         day = _day(row)
-        if day < 2 or "skipActive" not in row:
+        if day < 2:
             continue
-        skip_active.append(_num(row, "skipActive"))
+        if "skipActive" in row:
+            skip_active.append(_num(row, "skipActive"))
+        if "skipHeld" in row:
+            skip_held.append(_num(row, "skipHeld"))
+    if skip_active and any(sample > 0 for sample in skip_active):
+        return skip_active
+    if skip_held and any(sample > 0 for sample in skip_held):
+        return skip_held
     if skip_active:
         return skip_active
 
