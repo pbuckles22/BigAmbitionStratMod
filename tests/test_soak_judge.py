@@ -370,13 +370,13 @@ def test_chain_transition_hold_to_sales_pass():
 def test_rearm_storm_fails_even_with_sales():
     """Harvest 18.2b.4b: immediate-refusal breaker trips — thrash is not a green soak."""
     log = """
-mod.loaded version=1.21.2.11 build=3682
-intro.started version=1.21.2.11 day=1 call=Intro.IntroCharacterCustomizer.StartGame
-time.advanced version=1.21.2.11 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
-time.rearm.storm version=1.21.2.11 day=2 count=3 windowSec=5.0 reason=immediate_stop_or_refusal
-spend.store version=1.21.2.11 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1404 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
+mod.loaded version=1.21.2.12 build=3682
+intro.started version=1.21.2.12 day=1 call=Intro.IntroCharacterCustomizer.StartGame
+time.advanced version=1.21.2.12 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
+time.rearm.storm version=1.21.2.12 day=2 count=3 windowSec=5.0 reason=immediate_stop_or_refusal
+spend.store version=1.21.2.12 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1404 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
 """.strip()
-    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.11")
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.12")
     assert result.status == "fail"
     assert result.reason == "rearm_storm"
 
@@ -419,13 +419,13 @@ spend.store version=1.21.2.3.1 day=2 street=ba:street_seventhavenue number=15 ki
 def test_single_day_wallSec_spike_does_not_fail():
     """18.2b.4c post-mortem: one Day 2+ spike over 13 is not slow_clock; average is."""
     log = """
-mod.loaded version=1.21.2.11 build=3682
-intro.started version=1.21.2.11 day=1 call=Intro.IntroCharacterCustomizer.StartGame
-time.advanced version=1.21.2.11 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
-spend.store version=1.21.2.11 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1268 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
-day.rolled version=1.21.2.11 day=3 wallSec=15.0
+mod.loaded version=1.21.2.12 build=3682
+intro.started version=1.21.2.12 day=1 call=Intro.IntroCharacterCustomizer.StartGame
+time.advanced version=1.21.2.12 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
+spend.store version=1.21.2.12 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1268 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
+day.rolled version=1.21.2.12 day=3 wallSec=15.0
 """.strip()
-    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.11")
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.12")
     assert result.status == "pass"
     assert result.reason == "sales"
 
@@ -460,34 +460,34 @@ day.rolled version=1.21.2.3.1 day=2 wallSec=230.0
 def test_skipActive_avg_over_hwm_fails_as_slow_clock():
     """18.2b.4c: Day 2+ perf.summary skipActive mean > 13 fails (log-native; no watch)."""
     log = """
-mod.loaded version=1.21.2.11 build=3682
-intro.started version=1.21.2.11 day=1 call=Intro.IntroCharacterCustomizer.StartGame
-time.advanced version=1.21.2.11 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
-spend.store version=1.21.2.11 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1268 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
+mod.loaded version=1.21.2.12 build=3682
+intro.started version=1.21.2.12 day=1 call=Intro.IntroCharacterCustomizer.StartGame
+time.advanced version=1.21.2.12 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
+spend.store version=1.21.2.12 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1268 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
 perf.summary day=1 skipActive=8.9 skipHeld=100 toggles=1 hitches=1 top=BizTick topMaxMs=1
 perf.summary day=2 skipActive=15.0 skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1
 perf.summary day=3 skipActive=15.0 skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1
 perf.summary day=4 skipActive=15.0 skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1
 """.strip()
-    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.11")
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.12")
     assert result.status == "fail"
     assert result.reason == "slow_clock"
 
 
 def test_skipActive_avg_under_hwm_passes_with_single_spike():
-    """Harvest 1.21.2.11: day3/day8 ~13 spikes, Day 2–11 mean ~10.7 — pass."""
+    """Harvest 1.21.2.12: day3/day8 ~13 spikes, Day 2–11 mean ~10.7 — pass."""
     log = """
-mod.loaded version=1.21.2.11 build=3682
-intro.started version=1.21.2.11 day=1 call=Intro.IntroCharacterCustomizer.StartGame
-time.advanced version=1.21.2.11 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
-spend.store version=1.21.2.11 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1268 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
+mod.loaded version=1.21.2.12 build=3682
+intro.started version=1.21.2.12 day=1 call=Intro.IntroCharacterCustomizer.StartGame
+time.advanced version=1.21.2.12 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
+spend.store version=1.21.2.12 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1268 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
 perf.summary day=1 skipActive=8.94 skipHeld=137.99 toggles=1 hitches=380 top=BizTick topMaxMs=708.2
 perf.summary day=2 skipActive=9.47 skipHeld=0 toggles=0 hitches=48 top=BizTick topMaxMs=802.9
 perf.summary day=3 skipActive=12.99 skipHeld=0 toggles=0 hitches=74 top=BizTick topMaxMs=861.4
 perf.summary day=4 skipActive=9.43 skipHeld=0 toggles=0 hitches=86 top=BizTick topMaxMs=792.39
 perf.summary day=5 skipActive=12.59 skipHeld=0 toggles=0 hitches=56 top=BizTick topMaxMs=954.14
 """.strip()
-    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.11")
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.12")
     assert result.status == "pass"
     assert result.reason == "sales"
     samples = judge.day2_plus_wall_samples(judge.parse_log(log))
@@ -498,14 +498,14 @@ perf.summary day=5 skipActive=12.59 skipHeld=0 toggles=0 hitches=56 top=BizTick 
 def test_skipActive_few_samples_do_not_fail_average_yet():
     """Need MinWallAvgSamples Day 2+ before average HWM arms."""
     log = """
-mod.loaded version=1.21.2.11 build=3682
-intro.started version=1.21.2.11 day=1 call=Intro.IntroCharacterCustomizer.StartGame
-time.advanced version=1.21.2.11 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
-spend.store version=1.21.2.11 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1268 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
+mod.loaded version=1.21.2.12 build=3682
+intro.started version=1.21.2.12 day=1 call=Intro.IntroCharacterCustomizer.StartGame
+time.advanced version=1.21.2.12 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
+spend.store version=1.21.2.12 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1268 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
 perf.summary day=2 skipActive=15.0 skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1
 perf.summary day=3 skipActive=15.0 skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1
 """.strip()
-    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.11")
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.12")
     assert result.status == "pass"
     assert result.reason == "sales"
 
@@ -527,11 +527,11 @@ def test_watch_day2_plus_avg_over_hwm():
 def test_chain_perf_summary_avg_wall_to_slow_clock():
     # Chain: mod.loaded → perf.summary Day 2+ → mean > 13 → slow_clock
     lines = [
-        "mod.loaded version=1.21.2.11 build=3682",
-        "intro.started version=1.21.2.11 day=1 call=Intro.IntroCharacterCustomizer.StartGame",
-        "time.advanced version=1.21.2.11 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+        "mod.loaded version=1.21.2.12 build=3682",
+        "intro.started version=1.21.2.12 day=1 call=Intro.IntroCharacterCustomizer.StartGame",
+        "time.advanced version=1.21.2.12 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
         (
-            "spend.store version=1.21.2.11 day=2 street=ba:street_seventhavenue number=15 "
+            "spend.store version=1.21.2.12 day=2 street=ba:street_seventhavenue number=15 "
             "kind=retail sales=900 goods=100 wages=0 rent=87 marketing=0 theft=0 "
             "license=0 ongoing=87 profit=713 check=713 gap=0"
         ),
@@ -542,7 +542,7 @@ def test_chain_perf_summary_avg_wall_to_slow_clock():
     parsed = judge.parse_log("\n".join(lines))
     samples = judge.day2_plus_wall_samples(parsed)
     assert judge.mean(samples) > judge.MaxDayWallSec
-    result = judge.judge_parsed(parsed, day_limit=6, expect_version="1.21.2.11")
+    result = judge.judge_parsed(parsed, day_limit=6, expect_version="1.21.2.12")
     assert result.status == "fail"
     assert result.reason == "slow_clock"
 
@@ -551,11 +551,11 @@ def test_wall_check_pass_and_report_from_temp_log(tmp_path):
     """Post-run: live-shaped .log on disk → wall_check pass (no checked-in log)."""
     log = "\n".join(
         [
-            "mod.loaded version=1.21.2.11 build=3682",
-            "intro.started version=1.21.2.11 day=1 call=Intro.IntroCharacterCustomizer.StartGame",
-            "time.advanced version=1.21.2.11 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+            "mod.loaded version=1.21.2.12 build=3682",
+            "intro.started version=1.21.2.12 day=1 call=Intro.IntroCharacterCustomizer.StartGame",
+            "time.advanced version=1.21.2.12 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
             (
-                "spend.store version=1.21.2.11 day=2 street=ba:street_seventhavenue number=22 "
+                "spend.store version=1.21.2.12 day=2 street=ba:street_seventhavenue number=22 "
                 "kind=retail sales=1638 goods=428 wages=0 rent=0 marketing=100 theft=0 "
                 "license=0 ongoing=100 profit=1109 check=1109 gap=0"
             ),
@@ -583,8 +583,8 @@ def test_wall_check_fails_when_day_mean_drifts_over_hwm(tmp_path):
     """Foundational drift: Day 2+ mean > 13 from a real .log path fails post-run."""
     log = "\n".join(
         [
-            "mod.loaded version=1.21.2.11 build=3682",
-            "time.advanced version=1.21.2.11 day=1 span=365d rate=153 reason=frame call=x",
+            "mod.loaded version=1.21.2.12 build=3682",
+            "time.advanced version=1.21.2.12 day=1 span=365d rate=153 reason=frame call=x",
             "perf.summary day=2 skipActive=15.0 skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1",
             "perf.summary day=3 skipActive=15.0 skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1",
             "perf.summary day=4 skipActive=15.0 skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1",
@@ -603,11 +603,11 @@ def test_chain_temp_log_judge_sales_then_wall_check(tmp_path):
     # Chain: temp ceo.log → judge sales → wall_check mean ≤ 13 → pass
     log = "\n".join(
         [
-            "mod.loaded version=1.21.2.11 build=3682",
-            "intro.started version=1.21.2.11 day=1 call=Intro.IntroCharacterCustomizer.StartGame",
-            "time.advanced version=1.21.2.11 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+            "mod.loaded version=1.21.2.12 build=3682",
+            "intro.started version=1.21.2.12 day=1 call=Intro.IntroCharacterCustomizer.StartGame",
+            "time.advanced version=1.21.2.12 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
             (
-                "spend.store version=1.21.2.11 day=2 street=ba:street_seventhavenue number=22 "
+                "spend.store version=1.21.2.12 day=2 street=ba:street_seventhavenue number=22 "
                 "kind=retail sales=1638 goods=428 wages=0 rent=0 marketing=100 theft=0 "
                 "license=0 ongoing=100 profit=1109 check=1109 gap=0"
             ),
@@ -620,7 +620,7 @@ def test_chain_temp_log_judge_sales_then_wall_check(tmp_path):
     path = tmp_path / "ceo.log"
     path.write_text(log, encoding="utf-8")
     text = path.read_text(encoding="utf-8")
-    sales = judge.judge_log(text, day_limit=6, expect_version="1.21.2.11")
+    sales = judge.judge_log(text, day_limit=6, expect_version="1.21.2.12")
     assert sales.status == "pass"
     assert sales.reason == "sales"
     parsed = judge.parse_log(text)

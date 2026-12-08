@@ -141,6 +141,21 @@ Tier 1: `IntroDismissTests` (one-shot Continue/Start; boot-scoped Already; chain
 
 Measured: Human PASS 2026-12-06 — Start Game → Day 1 (name + grey auto-clear). Full sales soak deferred (`slow_clock` / **18.2b.4**). `waiting_for_boot` + `version=missing` on watch before `mod.loaded` is expected, not a wrong-version fail.
 
+### 18.2b.3 — Main-menu Story + Easy + START GAME (1.21.2.12)
+
+Where: main menu → New Game options (Story / Easy / blue START GAME). Smoke to Day 1; full sales soak is not this story’s gate.
+
+1. Release-install this build. Restart Big Ambitions so `1.21.2.12` loads.
+2. From the main menu, click **New Game** once (leave Story / Easy / START GAME alone).
+3. Auto Story Mode → Easy → START GAME should fire, then character name + StartGame as before. Click grey CONTINUE yourself if it appears.
+4. **PASS if** you never have to click Story, Easy, or blue START GAME, and you reach Day 1 / customizer clear. **FAIL if** the New Game panel sticks, wrong difficulty, or no `intro.newgame`.
+5. Evidence: `intro.newgame … call=UI.MainMenu.StoryPanel.StartGame` then `intro.started` in `%LocalAppData%\ChaoticCEO\ceo.log`.
+6. Version marker: public `1.21.2.12`.
+
+Tier 1: `NewGameDismissTests` (Story/Easy/Start once; settle only after newgame; chain `main menu → Story → Easy → StartGame` and `newgame → customizer StartGame`). Command: `dotnet test` NewGameDismiss filter + IntroDismiss filter.
+
+Measured: Human PASS 2026-12-07 — `intro.newgame … call=UI.MainMenu.StoryPanel.StartGame` then `intro.started` on `1.21.2.12`; no click on Story/Easy/START GAME. Grey CONTINUE still manual (**18.2b.5** later).
+
 ### 18.2b.4a — Intro dismiss only (1.21.2.3.1)
 
 Where: main menu → new game. **Name + StartGame only** (grey CONTINUE / InstantClose rolled back after black-screen stutter on 1.21.2.3).
