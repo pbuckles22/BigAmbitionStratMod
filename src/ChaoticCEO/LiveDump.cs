@@ -3700,7 +3700,8 @@ namespace ChaoticCEO
 
         private static int ReadSpeed()
         {
-            var clock = UnityEngine.Object.FindObjectOfType<GameSpeedController>();
+            // Hitch #1: reuse the TimeAdvanceBridge cache — never Find every HUD refresh.
+            var clock = TimeAdvanceBridge.PlayerClock();
             if (clock == null)
             {
                 return TopBar.Clock(paused: false, rate: null);
@@ -3710,6 +3711,24 @@ namespace ChaoticCEO
             var paused = clock.Paused || now.paused;
             int? rate = paused ? null : System.Convert.ToInt32(now.speed);
             return TopBar.Clock(paused, rate);
+        }
+
+        public static string RecordPerf(string localAppData, string line)
+        {
+            if (string.IsNullOrEmpty(localAppData) || string.IsNullOrEmpty(line))
+            {
+                return "";
+            }
+
+            var path = LoadLog.CeoLogPath(localAppData);
+            var directory = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            File.AppendAllText(path, line + Environment.NewLine);
+            return line;
         }
 
         public static decimal Operating(GameInstance? current)

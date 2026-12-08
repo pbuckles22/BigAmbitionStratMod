@@ -8,6 +8,9 @@ namespace ChaoticCEO
 {
     public static class CashierBridge
     {
+        private static CashRegisterController[]? _registers;
+        private static float _registersAt;
+
         public static bool HasCashier(BuildingRegistration registration)
         {
             if (registration == null)
@@ -252,7 +255,7 @@ namespace ChaoticCEO
             CashRegisterController? match = null;
             CashRegisterController? only = null;
             var count = 0;
-            foreach (var station in Object.FindObjectsOfType<CashRegisterController>())
+            foreach (var station in CachedRegisters())
             {
                 if (station == null || !station.gameObject.activeInHierarchy)
                 {
@@ -280,6 +283,23 @@ namespace ChaoticCEO
             }
 
             return count == 1 ? only : null;
+        }
+
+        private static CashRegisterController[] CachedRegisters()
+        {
+            var now = Time.unscaledTime;
+            if (_registers != null && SceneCache.Fresh(now, _registersAt, SceneCache.DefaultTtlSec))
+            {
+                return _registers;
+            }
+
+            using (PerfProbe.Measure(TimingPhase.SceneScan))
+            {
+                _registers = Object.FindObjectsOfType<CashRegisterController>();
+            }
+
+            _registersAt = now;
+            return _registers ?? System.Array.Empty<CashRegisterController>();
         }
 
         private static void EnsureEmployeeType(CashRegisterController station)

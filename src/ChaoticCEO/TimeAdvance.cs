@@ -71,14 +71,32 @@ namespace ChaoticCEO
             return called && machineRunning;
         }
 
+        // Business Brain cadence while the fast path (clock / needs / hotkeys) stays on FrameTick.
+        public const float BusinessInterval = 3.0f;
+
         public static bool LeaveSkipAlone(bool skipping)
         {
-            return skipping;
+            return LeaveSkipAlone(skipping, clockHostile: true);
+        }
+
+        public static bool LeaveSkipAlone(bool skipping, bool clockHostile)
+        {
+            return skipping && clockHostile;
+        }
+
+        public static bool BusinessDue(float now, float nextAt)
+        {
+            return now >= nextAt;
+        }
+
+        public static float BusinessNext(float now)
+        {
+            return now + BusinessInterval;
         }
 
         public static bool MoveDelivery(bool replace, bool skipping)
         {
-            return replace && !LeaveSkipAlone(skipping);
+            return replace && !LeaveSkipAlone(skipping, clockHostile: true);
         }
 
         public static bool EscStops(bool escapeDown, bool skipping)

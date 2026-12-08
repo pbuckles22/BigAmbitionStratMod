@@ -855,6 +855,37 @@ public class TimeAdvanceTests
     }
 
     [Fact]
+    public void TimeAdvance_leave_skip_alone_only_defers_clock_hostile_work()
+    {
+        // Harvest 18.2b.4d: cleaner stuttered under FF while per-frame business scanned.
+        // LeaveSkipAlone must not pause hire/ops; only clock-hostile work yields.
+        Assert.True(TimeAdvance.LeaveSkipAlone(skipping: true, clockHostile: true));
+        Assert.False(TimeAdvance.LeaveSkipAlone(skipping: true, clockHostile: false));
+        Assert.False(TimeAdvance.LeaveSkipAlone(skipping: false, clockHostile: true));
+        Assert.False(TimeAdvance.LeaveSkipAlone(skipping: false, clockHostile: false));
+        Assert.Equal(3.0f, TimeAdvance.BusinessInterval);
+        Assert.False(TimeAdvance.BusinessDue(now: 0.5f, nextAt: 3.0f));
+        Assert.True(TimeAdvance.BusinessDue(now: 3.0f, nextAt: 3.0f));
+        Assert.True(TimeAdvance.BusinessDue(now: 3.1f, nextAt: 3.0f));
+        Assert.Equal(6.0f, TimeAdvance.BusinessNext(now: 3.0f), 3);
+    }
+
+    [Fact]
+    public void Chain_skipping_leave_skip_alone_defers_hostile_only()
+    {
+        // Chain: skipping → LeaveSkipAlone → hostile deferred
+        var skipping = true;
+        Assert.True(TimeAdvance.LeaveSkipAlone(skipping, clockHostile: true));
+        Assert.False(TimeAdvance.MoveDelivery(replace: true, skipping));
+        Assert.False(TimeAdvance.LeaveSkipAlone(skipping, clockHostile: false));
+        Assert.True(TimeAdvance.BusinessDue(now: 3.0f, nextAt: 3.0f));
+        Assert.False(TimeAdvance.BusinessDue(now: 1.0f, nextAt: TimeAdvance.BusinessNext(0f)));
+        skipping = false;
+        Assert.False(TimeAdvance.LeaveSkipAlone(skipping, clockHostile: true));
+        Assert.True(TimeAdvance.MoveDelivery(replace: true, skipping));
+    }
+
+    [Fact]
     public void Chain_green_pull_holds_the_date_while_the_skip_runs_and_esc_stops()
     {
         // Chain: open days → green pull → skip holds the date → Esc stops

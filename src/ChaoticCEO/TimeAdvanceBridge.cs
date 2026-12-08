@@ -14,6 +14,8 @@ namespace ChaoticCEO
 
         private static TimeMachine? _machine;
         private static GameSpeedController? _clock;
+        private static BedController[]? _beds;
+        private static float _bedsAt;
 
         public static bool DesiredOn => Gate.DesiredOn;
 
@@ -245,11 +247,19 @@ namespace ChaoticCEO
             return _machine;
         }
 
+        public static GameSpeedController? PlayerClock()
+        {
+            return Clock();
+        }
+
         private static GameSpeedController? Clock()
         {
             if (_clock == null)
             {
-                _clock = Object.FindObjectOfType<GameSpeedController>();
+                using (PerfProbe.Measure(TimingPhase.SceneScan))
+                {
+                    _clock = Object.FindObjectOfType<GameSpeedController>();
+                }
             }
 
             return _clock;
@@ -283,7 +293,7 @@ namespace ChaoticCEO
 
         private static void SleepBed()
         {
-            var beds = Object.FindObjectsOfType<BedController>();
+            var beds = Beds();
             if (beds == null || beds.Length == 0)
             {
                 return;
@@ -306,6 +316,23 @@ namespace ChaoticCEO
                     CrashTrace.Seen(ex, "TimeAdvanceBridge.SleepBed.1", "");
                 }
             }
+        }
+
+        private static BedController[] Beds()
+        {
+            var now = Time.unscaledTime;
+            if (_beds != null && SceneCache.Fresh(now, _bedsAt, SceneCache.DefaultTtlSec))
+            {
+                return _beds;
+            }
+
+            using (PerfProbe.Measure(TimingPhase.SceneScan))
+            {
+                _beds = Object.FindObjectsOfType<BedController>();
+            }
+
+            _bedsAt = now;
+            return _beds ?? System.Array.Empty<BedController>();
         }
     }
 }

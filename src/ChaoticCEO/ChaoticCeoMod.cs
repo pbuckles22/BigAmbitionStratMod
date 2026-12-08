@@ -38,8 +38,11 @@ namespace ChaoticCEO
         private readonly RivalTakeoverWatch _takeovers = new RivalTakeoverWatch();
         private bool _hooked;
         private bool _panelFailed;
+        private bool _panelReady;
         private string _localAppData = "";
         private float _nextTickTime;
+        private float _nextBusinessTime;
+        private float _lastUnscaled;
 
         public string[] RelativeAssetBundlePaths => Array.Empty<string>();
 
@@ -50,9 +53,22 @@ namespace ChaoticCEO
             SpendDump.Reset();
             Saga.Reset();
             BareOpen.Reset();
+            IntroBridge.Reset();
+            PerfProbe.Reset();
             LoadLog.StartSession(localAppData);
             CrashTrace.Bind(localAppData);
             _localAppData = localAppData;
+            _panelReady = false;
+            _lastUnscaled = 0f;
+            try
+            {
+                Application.SetStackTraceLogType(LogType.Log, StackTraceLogType.None);
+                Application.SetStackTraceLogType(LogType.Warning, StackTraceLogType.None);
+            }
+            catch (Exception)
+            {
+                // Hygiene only — never block load if the host rejects the call.
+            }
             Controls.OnResumeSkip = () =>
             {
                 TimeAdvanceBridge.Resume(_localAppData);
@@ -86,16 +102,26 @@ namespace ChaoticCEO
         private void OnFrame()
         {
             CrashTrace.Arm(_localAppData);
+            var now = Time.unscaledTime;
+            var delta = _lastUnscaled <= 0f ? 0f : now - _lastUnscaled;
+            _lastUnscaled = now;
+            PerfProbe.NoteSkip(TimeAdvanceBridge.Skipping(), delta);
+            PerfProbe.NoteHitch(Time.unscaledDeltaTime * 1000f);
+
             var day = CurrentDay();
-            Saga.Load(_localAppData, day);
             var pulse = CrashTrace.Pulse(day);
             CrashTrace.Begin();
             CrashTrace.Guard("Dump", pulse, DumpOnHotkey);
-            if (!_panelFailed)
+            if (!_panelFailed && !_panelReady)
             {
                 try
                 {
-                    PanelView.Ensure(_localAppData);
+                    using (PerfProbe.Measure(TimingPhase.PanelEnsure))
+                    {
+                        PanelView.Ensure(_localAppData);
+                    }
+
+                    _panelReady = true;
                     CrashTrace.Note("Panel", pulse);
                 }
                 catch (Exception ex)
@@ -108,64 +134,91 @@ namespace ChaoticCEO
             CrashTrace.Guard("Stop", pulse, StopOnHotkey);
             CrashTrace.Guard("Resume", pulse, ResumeOnHotkey);
             CrashTrace.Guard("Escape", pulse, StopOnEscape);
-            if (!FrameTick.Due(Time.unscaledTime, _nextTickTime))
+            if (!FrameTick.Due(now, _nextTickTime))
             {
                 return;
             }
 
-            _nextTickTime = FrameTick.Next(Time.unscaledTime);
-            CrashTrace.Guard("BeginGame", pulse, () => LiveDump.BeginGame(_localAppData));
-            CrashTrace.Guard("TryIntro", pulse, () => IntroBridge.Live(_localAppData));
-            CrashTrace.Guard("HoldNeeds", pulse, () => LiveDump.HoldNeeds(_needs, _localAppData));
-            CrashTrace.Guard("StaffHold", pulse, () => StaffHoldBridge.Hold(_staff, _localAppData));
-            CrashTrace.Guard("TryRent", pulse, () => LiveDump.TryRent(_rents, _localAppData));
-            string? layoutLine = null;
-            CrashTrace.Guard("TryLayout", pulse, () => layoutLine = LiveDump.TryLayout(_layouts, _localAppData));
-            if (SceneSettle.YieldAfterLoad(SceneSettle.LayoutLoadedLine(layoutLine)))
+            _nextTickTime = FrameTick.Next(now);
+            // Hitch #1: Saga.Load only on the fast tick — not every rendered frame.
+            Saga.Load(_localAppData, day);
+            // Fast path: clock / needs / intro — never starve TryTime for business scans.
+            using (PerfProbe.Measure(TimingPhase.FastTick))
+            {
+                CrashTrace.Guard("BeginGame", pulse, () => LiveDump.BeginGame(_localAppData));
+                CrashTrace.Guard("TryIntro", pulse, () => IntroBridge.Live(_localAppData));
+                CrashTrace.Guard("HoldNeeds", pulse, () => LiveDump.HoldNeeds(_needs, _localAppData));
+                CrashTrace.Guard("StaffHold", pulse, () => StaffHoldBridge.Hold(_staff, _localAppData));
+                CrashTrace.Guard("TryTime", pulse, () => LiveDump.TryTime(_time, _localAppData));
+            }
+
+            if (!TimeAdvance.BusinessDue(now, _nextBusinessTime))
             {
                 return;
             }
 
-            string? sceneLine = null;
-            CrashTrace.Guard(
-                "TrySceneLoad",
-                pulse,
-                () => sceneLine = LiveDump.TrySceneLoad(_sceneEnter, _ops, _localAppData));
-            if (SceneSettle.YieldAfterLoad(SceneSettle.LayoutLoadedLine(sceneLine)))
+            _nextBusinessTime = TimeAdvance.BusinessNext(now);
+            using (PerfProbe.Measure(TimingPhase.BizTick))
             {
-                return;
-            }
-
-            CrashTrace.Guard("TryOps", pulse, () => LiveDump.TryOps(_ops, _localAppData));
-            CrashTrace.Guard("TryCapacity", pulse, () => LiveDump.TryCapacity(_capacity, _localAppData));
-            CrashTrace.Guard("TryWholesaler", pulse, () => LiveDump.TryWholesaler(_contracts, _localAppData));
-            CrashTrace.Guard("TryCashier", pulse, () => LiveDump.TryCashier(_cashiers, _localAppData));
-            CrashTrace.Guard("Headcount", pulse, () => HeadcountBridge.Hold(_headcount, _localAppData));
-            CrashTrace.Guard("TryRestaff", pulse, () => LiveDump.TryRestaff(_cashiers, _localAppData));
-            CrashTrace.Guard("ReleaseCleaner", pulse, () => LiveDump.ReleaseCleaner(_cleaners, _mornings));
-            CrashTrace.Guard("TryCleaner", pulse, () => LiveDump.TryCleaner(_cleaners, _localAppData));
-            CrashTrace.Guard("TrySurvey", pulse, () => LiveDump.TrySurvey(_localAppData));
-            CrashTrace.Guard("TryCover", pulse, () => LiveDump.TryCover(_mornings, _localAppData));
-            CrashTrace.Guard("TryLoan", pulse, () => LiveDump.TryLoan(_loans, _localAppData));
-            CrashTrace.Guard("TryDemand", pulse, () => LiveDump.TryDemand(_demands, _localAppData));
-            CrashTrace.Guard("TryTax", pulse, () => LiveDump.TryTax(_taxes, _localAppData));
-            CrashTrace.Guard("TryTime", pulse, () => LiveDump.TryTime(_time, _localAppData));
-            CrashTrace.Guard("TryMarketing", pulse, () => LiveDump.TryMarketing(_marketing, _time, _localAppData));
-            CrashTrace.Guard("TryTakeover", pulse, () => LiveDump.TryTakeover(_marketing, _takeovers, _localAppData));
-            CrashTrace.Guard("BareOpen", pulse, () => LiveDump.WatchBare(_localAppData));
-            string? rolled = null;
-            CrashTrace.Guard("Roll", pulse, () => rolled = LiveDump.Roll(_days, _localAppData));
-            if (rolled != null)
-            {
-                CrashTrace.Guard("FillSlots", pulse, () => LiveDump.FillSlots(_slots, _localAppData));
-                CrashTrace.Guard("ConnectStores", pulse, () => LiveDump.ConnectStores(_stores, _localAppData));
-                CrashTrace.Guard("AssignPlans", pulse, () => LiveDump.AssignPlans(_plans, _localAppData));
-                CrashTrace.Guard("Restock", pulse, () => LiveDump.RestockWarehouses(_restock, _localAppData));
-                // Fit-out once per day roll — never per frame (scene scans stall the clock).
-                CrashTrace.Guard("TryFitOut", pulse, () => LiveDump.TryFitOut(_localAppData));
-                if (Autopilot.Enabled && !TimeAdvance.LeaveSkipAlone(TimeAdvanceBridge.Skipping()))
+                CrashTrace.Guard("TryRent", pulse, () => LiveDump.TryRent(_rents, _localAppData));
+                string? layoutLine = null;
+                CrashTrace.Guard("TryLayout", pulse, () => layoutLine = LiveDump.TryLayout(_layouts, _localAppData));
+                if (SceneSettle.YieldAfterLoad(SceneSettle.LayoutLoadedLine(layoutLine)))
                 {
-                    CrashTrace.Guard("RunAutopilot", pulse, () => LiveDump.RunAutopilot(_localAppData));
+                    return;
+                }
+
+                string? sceneLine = null;
+                CrashTrace.Guard(
+                    "TrySceneLoad",
+                    pulse,
+                    () => sceneLine = LiveDump.TrySceneLoad(_sceneEnter, _ops, _localAppData));
+                if (SceneSettle.YieldAfterLoad(SceneSettle.LayoutLoadedLine(sceneLine)))
+                {
+                    return;
+                }
+
+                CrashTrace.Guard("TryOps", pulse, () => LiveDump.TryOps(_ops, _localAppData));
+                CrashTrace.Guard("TryCapacity", pulse, () => LiveDump.TryCapacity(_capacity, _localAppData));
+                CrashTrace.Guard("TryWholesaler", pulse, () => LiveDump.TryWholesaler(_contracts, _localAppData));
+                // Hire/ops keep running on FF — LeaveSkipAlone is clock-hostile only.
+                CrashTrace.Guard("TryCashier", pulse, () => LiveDump.TryCashier(_cashiers, _localAppData));
+                CrashTrace.Guard("Headcount", pulse, () => HeadcountBridge.Hold(_headcount, _localAppData));
+                CrashTrace.Guard("TryRestaff", pulse, () => LiveDump.TryRestaff(_cashiers, _localAppData));
+                CrashTrace.Guard("ReleaseCleaner", pulse, () => LiveDump.ReleaseCleaner(_cleaners, _mornings));
+                CrashTrace.Guard("TryCleaner", pulse, () => LiveDump.TryCleaner(_cleaners, _localAppData));
+                CrashTrace.Guard("TrySurvey", pulse, () => LiveDump.TrySurvey(_localAppData));
+                CrashTrace.Guard("TryCover", pulse, () => LiveDump.TryCover(_mornings, _localAppData));
+                CrashTrace.Guard("TryLoan", pulse, () => LiveDump.TryLoan(_loans, _localAppData));
+                CrashTrace.Guard("TryDemand", pulse, () => LiveDump.TryDemand(_demands, _localAppData));
+                CrashTrace.Guard("TryTax", pulse, () => LiveDump.TryTax(_taxes, _localAppData));
+                CrashTrace.Guard("TryMarketing", pulse, () => LiveDump.TryMarketing(_marketing, _time, _localAppData));
+                CrashTrace.Guard("TryTakeover", pulse, () => LiveDump.TryTakeover(_marketing, _takeovers, _localAppData));
+                CrashTrace.Guard("BareOpen", pulse, () => LiveDump.WatchBare(_localAppData));
+                string? rolled = null;
+                CrashTrace.Guard("Roll", pulse, () => rolled = LiveDump.Roll(_days, _localAppData));
+                if (rolled != null)
+                {
+                    using (PerfProbe.Measure(TimingPhase.DayRoll))
+                    {
+                        CrashTrace.Guard("FillSlots", pulse, () => LiveDump.FillSlots(_slots, _localAppData));
+                        CrashTrace.Guard("ConnectStores", pulse, () => LiveDump.ConnectStores(_stores, _localAppData));
+                        CrashTrace.Guard("AssignPlans", pulse, () => LiveDump.AssignPlans(_plans, _localAppData));
+                        CrashTrace.Guard("Restock", pulse, () => LiveDump.RestockWarehouses(_restock, _localAppData));
+                        // Fit-out once per day roll — never per frame (scene scans stall the clock).
+                        CrashTrace.Guard("TryFitOut", pulse, () => LiveDump.TryFitOut(_localAppData));
+                        if (Autopilot.Enabled
+                            && !TimeAdvance.LeaveSkipAlone(TimeAdvanceBridge.Skipping(), clockHostile: true))
+                        {
+                            CrashTrace.Guard("RunAutopilot", pulse, () => LiveDump.RunAutopilot(_localAppData));
+                        }
+                    }
+
+                    var completed = day > 1 ? day - 1 : day;
+                    CrashTrace.Guard(
+                        "PerfSummary",
+                        pulse,
+                        () => LiveDump.RecordPerf(_localAppData, PerfProbe.FlushDaySummary(completed)));
                 }
             }
         }

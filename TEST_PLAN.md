@@ -150,6 +150,21 @@ Watch timing (script-only): `--watch` prints `soak.timing event=boot|day.rolled`
 
 Measured: Human PASS 2026-12-07 — `status=pass reason=sales day=2 sales=1484.0 version=1.21.2.3.1`; `soak.timing day1_sec=230.1 day2_sec=15.0 day3_sec=15.0 day4_sec=15.0 day5_sec=15.0 day1_to_day5_sec=290.2`. Stutter rare vs 1.21.2.3 black screen.
 
+### 18.2b.4d — LeaveSkipAlone + hitch #1 harden (1.21.2.8)
+
+Where: after city load, **outside** the starter store, under FastForward through at least day 2.
+
+1. Release-install this build. Restart Big Ambitions so `1.21.2.8` loads.
+2. **Start Judge-Soak `--watch` first** (`python script/Judge-Soak.py --expect-version 1.21.2.8 --day-limit 6 --watch`), then a **new game**.
+3. After city load: go outside and stay outside. Watch cleaner/NPC walk under SkipTime (stutter Y/N).
+4. **PASS if** walk under FF looks acceptable (no freeze-and-jump), Judge-Soak reaches sales or you waive sales for this mini, and `ceo.log` has at least one `perf.summary day=` after a day roll. **FAIL if** stutter is still as bad as pre-harden 4d, or no `perf.summary`. Day 2+ wall may still trip `slow_clock` (~15 s) until **4c** — quote the judge line either way. Do **not** start **4c** or **15.7** until stutter PASS.
+5. Evidence: `mod.loaded version=1.21.2.8`; `perf.summary day=` with `skipActive=` / `hitches=` / `top=`; optional `time.advanced`.
+6. Version marker: public `1.21.2.8`.
+
+Tier 1: `TimeAdvanceTests` (LeaveSkipAlone hostile-only + BusinessInterval 3.0s), `PerfProbeTests` (IntroScan settle, SceneCache TTL, slim `perf.summary`, chain `skipping → LeaveSkipAlone → IntroScan → PerfSummary`). Command: `dotnet test` suite + `python -m pytest -q tests/test_soak_judge.py`.
+
+Measured: Human PASS 2026-12-07 — stutter beautiful under FF; Judge-Soak `status=pass reason=sales day=2 sales=1500.0 version=1.21.2.8`; watch `day1_sec=253.8 day2_sec=12.0 day3_sec=10.1 day4_sec=10.0 day5_sec=13.1 day1_to_day5_sec=299.0` then `fail reason=slow_clock` (day5 HWM → **4c**). `perf.summary` day1–5; top=BizTick. `dotnet test` 1363; soak fixtures 38.
+
 ---
 
 ## Story checklists (archive)

@@ -10,6 +10,10 @@ namespace ChaoticCEO
 {
     public static class StoreOpsBridge
     {
+        private static object? _findCache;
+        private static System.Type? _findType;
+        private static float _findAt;
+
         public static bool Live(BuildingRegistration registration, StoreOpsPick? pick, out string reason, out StoreOpsCleaner? placed)
         {
             reason = "";
@@ -473,7 +477,7 @@ namespace ChaoticCEO
             var best = 25f;
             var count = 0;
             T? only = null;
-            foreach (var station in Object.FindObjectsOfType<T>())
+            foreach (var station in CachedFind<T>())
             {
                 if (station == null || !station.gameObject.activeInHierarchy)
                 {
@@ -503,7 +507,7 @@ namespace ChaoticCEO
         {
             T? only = null;
             var count = 0;
-            foreach (var station in Object.FindObjectsOfType<T>())
+            foreach (var station in CachedFind<T>())
             {
                 if (station == null || !station.gameObject.activeInHierarchy)
                 {
@@ -520,7 +524,7 @@ namespace ChaoticCEO
         private static int ActiveCount<T>() where T : Component
         {
             var count = 0;
-            foreach (var station in Object.FindObjectsOfType<T>())
+            foreach (var station in CachedFind<T>())
             {
                 if (station != null && station.gameObject.activeInHierarchy)
                 {
@@ -529,6 +533,28 @@ namespace ChaoticCEO
             }
 
             return count;
+        }
+
+        private static T[] CachedFind<T>() where T : Object
+        {
+            var now = Time.unscaledTime;
+            if (_findCache is T[] hit
+                && _findType == typeof(T)
+                && SceneCache.Fresh(now, _findAt, SceneCache.DefaultTtlSec))
+            {
+                return hit;
+            }
+
+            T[] found;
+            using (PerfProbe.Measure(TimingPhase.SceneScan))
+            {
+                found = Object.FindObjectsOfType<T>();
+            }
+
+            _findCache = found;
+            _findType = typeof(T);
+            _findAt = now;
+            return found;
         }
 
         private static List<ItemInstance> Items(BuildingRegistration registration)
