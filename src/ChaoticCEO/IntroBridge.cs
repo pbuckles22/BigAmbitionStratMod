@@ -11,8 +11,9 @@ namespace ChaoticCEO
         // Per panel appearance — reset when the object is gone so a second new game
         // in the same boot can dismiss again. Log Already is boot-scoped separately.
         private static bool _startedThisPanel;
+        private static bool _continuedThisPanel;
 
-        // Hitch #1: after StartGame and the customizer is gone, never Find again this boot.
+        // Hitch #1: after Continue (or the city is up with no grey panel), never Find again.
         private static bool _settled;
 
         // 18.2b.3: stop NewGamePanel / StoryPanel Finds after Story→Easy→StartGame.
@@ -24,6 +25,7 @@ namespace ChaoticCEO
         public static void Reset()
         {
             _startedThisPanel = false;
+            _continuedThisPanel = false;
             _settled = false;
             _newGameDone = false;
             _easySelected = false;
@@ -49,8 +51,7 @@ namespace ChaoticCEO
                 return newGameLine;
             }
 
-            // 18.2b.4a.1: name + StartGame only. Grey Continue / InstantClose parked
-            // (black screen / stutter after auto-dismiss).
+            // 18.2b.5: one Continue after StartGame. No Skip, InstantClose, or durationBetween.
             try
             {
                 using (PerfProbe.Measure(TimingPhase.IntroLive))
@@ -63,16 +64,64 @@ namespace ChaoticCEO
 
                     var alreadyStarted = _startedThisPanel
                         || IntroDismiss.Already(localAppData, "started");
-                    if (IntroScan.ShouldSettle(customizer != null, alreadyStarted))
+                    var alreadyContinued = _continuedThisPanel
+                        || IntroDismiss.Already(localAppData, "continued");
+                    IntroToGameTransition? grey = null;
+                    var textShown = false;
+                    if (customizer == null && alreadyStarted && !alreadyContinued)
+                    {
+                        using (PerfProbe.Measure(TimingPhase.SceneScan))
+                        {
+                            grey = Object.FindObjectOfType<IntroToGameTransition>();
+                        }
+
+                        if (grey != null)
+                        {
+                            textShown = GreyContinue.TextShown(MinTextAlpha(grey));
+                            if (GreyContinue.ShouldFinishText(true, textShown, alreadyContinued)
+                                && !GreyContinue.ShouldInstantClose()
+                                && !GreyContinue.TouchDuration())
+                            {
+                                grey.Skip();
+                                textShown = true;
+                            }
+                        }
+                    }
+
+                    if (IntroScan.ShouldSettle(customizer != null, alreadyStarted)
+                        && !GreyContinue.HoldFind(
+                            alreadyStarted,
+                            customizer != null,
+                            grey != null,
+                            alreadyContinued,
+                            CityReadyNow()))
                     {
                         _settled = true;
                         _startedThisPanel = false;
+                        _continuedThisPanel = false;
                         return null;
                     }
 
                     if (customizer == null)
                     {
                         _startedThisPanel = false;
+                        if (GreyContinue.ShouldContinue(
+                                alreadyStarted,
+                                grey != null,
+                                textShown,
+                                alreadyContinued)
+                            && !GreyContinue.ShouldInstantClose()
+                            && !GreyContinue.TouchDuration())
+                        {
+                            grey!.Continue();
+                            _continuedThisPanel = true;
+                            return IntroDismiss.Record(
+                                localAppData,
+                                day,
+                                "continued",
+                                GreyContinue.ContinueCall);
+                        }
+
                         return null;
                     }
 
@@ -190,6 +239,42 @@ namespace ChaoticCEO
                 "StartGame",
                 BindingFlags.Instance | BindingFlags.NonPublic);
             _startStory?.Invoke(story, null);
+        }
+
+        private static float MinTextAlpha(IntroToGameTransition grey)
+        {
+            var min = 1f;
+            var any = false;
+            foreach (Transform child in grey.transform)
+            {
+                var group = child.GetComponent<CanvasGroup>();
+                if (group == null)
+                {
+                    continue;
+                }
+
+                any = true;
+                if (group.alpha < min)
+                {
+                    min = group.alpha;
+                }
+            }
+
+            return any ? min : 0f;
+        }
+
+        private static bool CityReadyNow()
+        {
+            try
+            {
+                var screenUp = InstanceBehavior<UI.Load.LoadingScreen>.Instance != null;
+                return TimeAdvance.CityReady(UI.Load.LoadScene.isLoading, screenUp);
+            }
+            catch (System.Exception ex)
+            {
+                CrashTrace.Seen(ex, "IntroBridge.Live.6", "");
+                return false;
+            }
         }
 
         private static int CurrentDay()

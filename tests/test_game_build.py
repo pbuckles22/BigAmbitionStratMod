@@ -46,6 +46,12 @@ def test_GameBuild_locks_the_imgui_hash():
     assert row["hash"] == IMGUI_DLL
 
 
+def test_GameBuild_locks_the_uimodule_hash():
+    pins = game_build.read_pin(PIN_PATH.read_text(encoding="utf-8"))
+    row = next(item for item in pins if item["name"] == "UnityEngine.UIModule.dll")
+    assert row["hash"] == "cb320e62d957cf297a643ccd917ee78aa8f8c039fbf032805a9878e6d7acef61"
+
+
 def test_GameBuild_locks_build_3682():
     assert game_build.read_build(PIN_PATH.read_text(encoding="utf-8")) == "3682"
 

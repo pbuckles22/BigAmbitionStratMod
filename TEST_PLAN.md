@@ -50,7 +50,7 @@ It prints `ignore_bytes=…` and stays `pending` (`missing_log` / `waiting_for_b
 3. **Then** start a **new game** in Big Ambitions. The mod should auto-press CONTINUE (`intro.continued`) and START GAME after a random name (`intro.started`). Click only if a panel still sticks.
 4. **Go outside** the starter store (street or apartment). Stay outside through **day 6** — do not AFK inside the shop.
 5. **Clock:** confirm SkipTime is boosted (watcher fails `slow_clock` on `time.idle reason=slow`, a long `time.advanced` with `rate` below 60, or Day 2+ **mean** wall over **13.0 s** from `perf.summary skipActive=` — need ≥3 Day 2+ samples; one spike is OK; watch poll-span mean is fallback).
-6. **PASS if** the judge prints `status=pass reason=sales` and `version=` matches the ship (exit `0`). **FAIL if** `status=fail` (exit `1`), including `slow_clock`, `intro_continue`, or `intro_start`. **Pending** (`waiting_for_sales` / `missing_log`) means keep running.
+6. **PASS if** the judge prints `status=pass reason=sales` and `version=` matches the ship (exit `0`). **FAIL if** `status=fail` (exit `1`), including `slow_clock`, `intro_continue`, `intro_closed`, or `intro_start`. **Pending** (`waiting_for_sales` / `missing_log`) means keep running.
 7. **Post-run wall (foundational — no checked-in log):** after the soak has Day 2+ `perf.summary` lines, run:
 
 ```bash
@@ -200,6 +200,21 @@ Where: desk optional. Hard gate is hands-off soak. Story extras: outside stamp i
 Tier 1: `Starter_outside_stamp_logs_layout_stamped_not_layout_loaded`, `Starter_layout_loaded_only_after_has_items`, `CeoLedger_ingests_layout_stamped_for_scene_enter`, `SceneSettle_does_not_treat_layout_stamped_as_loaded`. Chain: `remote stamp → stamped ledger → scene load`. Command: `dotnet test` suite + `python -m pytest -q tests/test_soak_judge.py`.
 
 Measured: Human PASS 2026-12-08 — Judge-Soak `status=pass reason=sales day=2 sales=1325.0 version=1.21.2.13`; watch Day 2+ mean ~10.5; `Check-SoakWall` mean=10.76; `layout.stamped` then `layout.loaded` on `ba:street_seventhavenue` 30.
+
+### 18.2b.5 — Grey CONTINUE once (1.21.10.1)
+
+Where: main menu → new game. One Continue click after the character customizer. Skip, InstantClose, and the Uncle Fred text speed stay off. This is not the Skip / text fast-forward story.
+
+1. Release-install this build. Restart Big Ambitions so `1.21.10.1` loads. A session already on `1.21.10` has a dead CONTINUE button; quit that game.
+2. **Start Judge-Soak `--watch` first** (`python script/Judge-Soak.py --expect-version 1.21.10.1 --day-limit 6 --watch`), then a **new game**. Do not click grey CONTINUE.
+3. After the city loads: go outside the starter store and stay outside through day 6. Note stutter yes or no after Start Game and on the grey panel.
+4. **PASS if** the grey text leaves on its own, the screen does not stay black, SkipTime still runs (no `time.stopped reason=esc` from the intro), Judge-Soak prints `status=pass reason=sales`, and `python script/Check-SoakWall.py --expect-version 1.21.10.1` exits 0. **FAIL if** the grey panel stays, the CONTINUE button does nothing, the screen stays black, SkipTime dies during the intro, sales stay 0, or the Day 2+ wall mean is over 13.
+5. Evidence: `intro.started` then `intro.continued … call=Intro.IntroToGameTransition.Continue`. No `intro.closed`. Judge `status=` line and `soak.wall` mean.
+6. Version marker: public `1.21.10.1`.
+
+Tier 1: `GreyContinue_once_logs_intro_continued_without_skip`, `GreyContinue_holds_find_until_continued_or_city_without_panel`. Chain: `customizer StartGame → Continue once` and `main menu Story → Easy → StartGame → customizer StartGame → Continue once → scan settles`. Judge chain: `mod.loaded → intro.started → intro.continued → spend.store → judge`. Command: `dotnet test` and `python -m pytest -q`.
+
+Measured: Human PASS 2026-12-08 — Judge-Soak `status=pass reason=sales day=2 sales=1688.0 version=1.21.10.1`; `Check-SoakWall` mean=10.95 (max=12.67). Days 2–6 sales 1688, 1608, 1608, 1688, 1752 at 20 7th. `intro.continued` after `intro.started`. `time.stopped reason=esc` day=7 is the player stop. Prior gym sales=1608, wall mean=10.96.
 
 ### 18.2b.3 — Main-menu Story + Easy + START GAME (1.21.2.12)
 

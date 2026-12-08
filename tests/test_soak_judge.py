@@ -659,6 +659,54 @@ def test_chain_temp_log_judge_sales_then_wall_check(tmp_path):
     assert judge.mean(judge.day2_plus_wall_samples(parsed)) <= judge.MaxDayWallSec
 
 
+def test_sales_without_intro_continued_fails_after_reland():
+    """18.2b.5: Continue re-landed. Sales without intro.continued fails intro_continue."""
+    log = """
+mod.loaded version=1.21.10.1 build=3682
+intro.started version=1.21.10.1 day=1 call=Intro.IntroCharacterCustomizer.StartGame
+spend.store version=1.21.10.1 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1404 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
+""".strip()
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.10.1")
+    assert result.status == "fail"
+    assert result.reason == "intro_continue"
+
+
+def test_intro_closed_with_sales_fails_after_reland():
+    """InstantClose stays out. intro.closed blocks a sales pass."""
+    log = """
+mod.loaded version=1.21.10.1 build=3682
+intro.started version=1.21.10.1 day=1 call=Intro.IntroCharacterCustomizer.StartGame
+intro.continued version=1.21.10.1 day=1 call=Intro.IntroToGameTransition.Continue
+intro.closed version=1.21.10.1 day=1 call=UI.Monologues.MonologueUI.InstantClose
+spend.store version=1.21.10.1 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1404 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
+""".strip()
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.10.1")
+    assert result.status == "fail"
+    assert result.reason == "intro_closed"
+
+
+def test_chain_start_continue_sales():
+    # Chain: mod.loaded → intro.started → intro.continued → spend.store → judge
+    lines = [
+        "mod.loaded version=1.21.10.1 build=3682",
+        "intro.started version=1.21.10.1 day=1 call=Intro.IntroCharacterCustomizer.StartGame",
+        "intro.continued version=1.21.10.1 day=1 call=Intro.IntroToGameTransition.Continue",
+        (
+            "spend.store version=1.21.10.1 day=2 street=ba:street_seventhavenue number=15 "
+            "kind=retail sales=1404 goods=366 wages=0 rent=0 marketing=100 theft=0 "
+            "license=0 ongoing=100 profit=937 check=937 gap=0"
+        ),
+    ]
+    parsed = judge.parse_log("\n".join(lines))
+    assert parsed.intro_started
+    assert parsed.intro_continued
+    assert not parsed.intro_closed
+    result = judge.judge_parsed(parsed, day_limit=6, expect_version="1.21.10.1")
+    assert result.status == "pass"
+    assert result.reason == "sales"
+    assert result.max_sales == 1404.0
+
+
 def test_sales_with_intro_started_only_passes():
     """Grey CONTINUE parked — started alone is enough for the intro gate."""
     log = """
@@ -679,6 +727,19 @@ spend.store version=1.21.2.3.1 day=2 street=ba:street_seventhavenue number=15 ki
     result = judge.judge_log(log, day_limit=6, expect_version="1.21.2.3.1")
     assert result.status == "fail"
     assert result.reason == "intro_start"
+
+
+def test_older_version_ignores_intro_closed():
+    """InstantClose fail starts at 1.21.10.1. Earlier ships keep a sales pass."""
+    log = """
+mod.loaded version=1.21.9.2 build=3682
+intro.started version=1.21.9.2 day=1 call=Intro.IntroCharacterCustomizer.StartGame
+intro.closed version=1.21.9.2 day=1 call=UI.Monologues.MonologueUI.InstantClose
+spend.store version=1.21.9.2 day=2 street=ba:street_seventhavenue number=15 kind=retail sales=1404 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
+""".strip()
+    result = judge.judge_log(log, day_limit=6, expect_version="1.21.9.2")
+    assert result.status == "pass"
+    assert result.reason == "sales"
 
 
 def test_older_version_sales_pass_without_intro_lines():

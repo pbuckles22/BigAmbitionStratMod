@@ -24,8 +24,9 @@ is not blocked by interior fade.
 when sales exist — thrash is not a green soak.
 
 Intro (1.21.2.2+): sales pass requires intro.started (character customizer StartGame).
-Missing it fails intro_start. Grey CONTINUE / InstantClose are parked (stutter);
-intro.continued is not required until that path re-lands.
+Missing it fails intro_start. From 1.21.10 (18.2b.5) a sales pass also requires
+intro.continued (one Continue, no Skip). Missing it fails intro_continue.
+intro.closed (InstantClose) fails intro_closed.
 
 Watch timing: Judge-Soak --watch stamps wall-clock on mod.loaded and each
 day.rolled. day1_to_day5_sec is boot → day.rolled day=6 (days 1–5 finished).
@@ -71,6 +72,7 @@ class ParsedLog:
     perf_summaries: list[dict[str, str]] = field(default_factory=list)
     intro_continued: bool = False
     intro_started: bool = False
+    intro_closed: bool = False
 
 
 @dataclass(frozen=True)
@@ -260,6 +262,10 @@ def parse_log(text: str) -> ParsedLog:
 
         if line.startswith("intro.continued "):
             parsed.intro_continued = True
+            continue
+
+        if line.startswith("intro.closed "):
+            parsed.intro_closed = True
             continue
 
         if line.startswith("intro.started "):
@@ -504,6 +510,11 @@ def _intro_gate_applies(version: str) -> bool:
     return _version_parts(version) >= (1, 21, 2, 2)
 
 
+def _continue_gate_applies(version: str) -> bool:
+    """Grey Continue re-landed at public 1.21.10 (18.2b.5)."""
+    return _version_parts(version) >= (1, 21, 10)
+
+
 def judge_parsed(
     parsed: ParsedLog,
     day_limit: int = 6,
@@ -553,6 +564,15 @@ def judge_parsed(
             version,
         )
 
+    if _continue_gate_applies(version) and parsed.intro_closed:
+        return Judgment(
+            "fail",
+            "intro_closed",
+            parsed.max_day,
+            parsed.max_sales,
+            version,
+        )
+
     if _frame0_cleaner_miss(parsed):
         return Judgment(
             "fail",
@@ -589,6 +609,14 @@ def judge_parsed(
             return Judgment(
                 "fail",
                 "intro_start",
+                parsed.first_sales_day,
+                parsed.first_sales,
+                version,
+            )
+        if _continue_gate_applies(version) and not parsed.intro_continued:
+            return Judgment(
+                "fail",
+                "intro_continue",
                 parsed.first_sales_day,
                 parsed.first_sales,
                 version,

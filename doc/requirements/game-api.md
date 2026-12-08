@@ -42,7 +42,7 @@ Build 3682.
 | pack shelf | ItemInstance.ConvertToCargoInstance + ICargoHolder.AddToCargo |
 | course completed | EducationHelper.HasCompletedDiploma |
 | course take | EducationHelper.Command_CompleteCourse |
-| new-game intro continue | Intro.IntroToGameTransition.Continue (durationBetween=0; InstantClose on MonologueUI when up) |
+| new-game intro continue | Intro.IntroToGameTransition.Skip once to finish the fade, then Continue once (LoadGame). No durationBetween write. No MonologueUI.InstantClose. Continue while the text is still hidden sets isLoading and the button dies. |
 | new-game character start | Intro.IntroCharacterCustomizer.StartGame after NamePicker.SetRandomName |
 | new-game Easy start | NewGamePanel.ShowPanel(StoryMode) → StoryPanel.SelectOption(0=Easy) → StoryPanel.StartGame (`intro.newgame`) |
 
