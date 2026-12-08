@@ -1,0 +1,25 @@
+mod.loaded version=1.21.2.9 build=3682
+intro.started version=1.21.2.9 day=1 call=Intro.IntroCharacterCustomizer.StartGame
+time.advanced version=1.21.2.9 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
+spend.store version=1.21.2.9 day=1 street=ba:street_seventhavenue number=22 kind=retail sales=0 goods=0 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=-100 check=-100 gap=0
+perf.summary day=1 skipActive=8.94 skipHeld=137.99 toggles=1 hitches=380 top=BizTick topMaxMs=708.2
+spend.store version=1.21.2.9 day=2 street=ba:street_seventhavenue number=22 kind=retail sales=1638 goods=428.7843 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=1109.216 check=1109.2157 gap=0.0003
+perf.summary day=2 skipActive=9.47 skipHeld=0 toggles=0 hitches=48 top=BizTick topMaxMs=802.9
+spend.store version=1.21.2.9 day=3 street=ba:street_seventhavenue number=22 kind=retail sales=1998 goods=520.1448 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=1377.855 check=1377.8552 gap=-0.0002
+perf.summary day=3 skipActive=12.99 skipHeld=0 toggles=0 hitches=74 top=BizTick topMaxMs=861.4
+spend.store version=1.21.2.9 day=4 street=ba:street_seventhavenue number=22 kind=retail sales=2001 goods=521.0929 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=1379.907 check=1379.9071 gap=-0.0001
+perf.summary day=4 skipActive=9.43 skipHeld=0 toggles=0 hitches=86 top=BizTick topMaxMs=792.39
+spend.store version=1.21.2.9 day=5 street=ba:street_seventhavenue number=22 kind=retail sales=2097 goods=547.1266 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=1449.873 check=1449.8734 gap=-0.0004
+perf.summary day=5 skipActive=12.59 skipHeld=0 toggles=0 hitches=56 top=BizTick topMaxMs=954.14
+spend.store version=1.21.2.9 day=6 street=ba:street_seventhavenue number=22 kind=retail sales=1934 goods=501.5051 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=1332.495 check=1332.4949 gap=0.0001
+perf.summary day=6 skipActive=9.93 skipHeld=0 toggles=0 hitches=68 top=BizTick topMaxMs=805.48
+spend.store version=1.21.2.9 day=7 street=ba:street_seventhavenue number=22 kind=retail sales=0 goods=0 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=-100 check=-100 gap=0
+perf.summary day=7 skipActive=9.9 skipHeld=0 toggles=0 hitches=87 top=BizTick topMaxMs=715.78
+spend.store version=1.21.2.9 day=8 street=ba:street_seventhavenue number=22 kind=retail sales=2021 goods=526.8333 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=1494.167 check=1494.1667 gap=0.0003
+perf.summary day=8 skipActive=13.03 skipHeld=0 toggles=0 hitches=127 top=BizTick topMaxMs=858.14
+spend.store version=1.21.2.9 day=9 street=ba:street_seventhavenue number=22 kind=retail sales=1612 goods=423.529 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=1188.471 check=1188.471 gap=0
+perf.summary day=9 skipActive=9.86 skipHeld=0 toggles=0 hitches=91 top=BizTick topMaxMs=741
+spend.store version=1.21.2.9 day=10 street=ba:street_seventhavenue number=22 kind=retail sales=1609 goods=421.8606 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=1187.139 check=1187.1394 gap=-0.0004
+perf.summary day=10 skipActive=9.86 skipHeld=0 toggles=0 hitches=42 top=BizTick topMaxMs=808.72
+spend.store version=1.21.2.9 day=11 street=ba:street_seventhavenue number=22 kind=retail sales=1704 goods=448.9674 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=1255.033 check=1255.0326 gap=0.0004
+perf.summary day=11 skipActive=10.23 skipHeld=2.79 toggles=1 hitches=135 top=BizTick topMaxMs=790.85

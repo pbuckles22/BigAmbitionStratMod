@@ -742,9 +742,92 @@ public class TimeAdvanceTests
     {
         // Harvest: 6× GameSpeed moved 1494 → 1494. Sleep runs the time machine on timeSpeedCurve.
         Assert.Equal(180f, TimeAdvance.SleepRate(new[] { 5f, 180f, 40f }));
-        Assert.Equal(SleepSkip.FallbackRate, TimeAdvance.SleepRate(null));
-        Assert.Equal(SleepSkip.FallbackRate, TimeAdvance.SleepRate(new[] { 0f, float.NaN }));
         Assert.Equal(SleepSkip.MaxRate, TimeAdvance.SleepRate(new[] { 525600f }));
+    }
+
+    [Fact]
+    public void TimeAdvance_sleep_rate_floors_crawl_curve_at_fallback()
+    {
+        // Harvest 18.2b.4c: Normal/crawl curve tops (1–5) logged rate below MinSoakRate.
+        Assert.True(TimeAdvance.SleepRate(new[] { 1f, 5f }) >= SleepSkip.FallbackRate);
+        Assert.True(TimeAdvance.SleepRate(new[] { 15f }) >= SleepSkip.FallbackRate);
+        Assert.True(TimeAdvance.SleepRate(null) >= SleepSkip.FallbackRate);
+        Assert.True(TimeAdvance.SleepRate(new[] { 0f, float.NaN }) >= SleepSkip.FallbackRate);
+        Assert.True(TimeAdvance.SleepRate(new[] { SleepSkip.FallbackRate }) >= SleepSkip.FallbackRate);
+    }
+
+    [Fact]
+    public void TimeAdvance_sleep_rate_floors_tip_fifteen_sec_day_to_wall_hwm()
+    {
+        // Harvest 18.2b.4a: Day 2+ wall ~15 s ⇒ effective ~96 min/s. Pin must make DayWallSec ≤ 13.
+        Assert.Equal(13f, TimeAdvance.MaxDayWallSec);
+        var tipCrawl = TimeAdvance.SleepRate(new[] { 40f, 96f, 72f });
+        Assert.True(tipCrawl >= SleepSkip.FallbackRate);
+        Assert.True(TimeAdvance.DayWallSec(tipCrawl) <= TimeAdvance.MaxDayWallSec);
+        Assert.True(TimeAdvance.SleepRate(new[] { 1f, 5f }) >= TimeAdvance.MinRateForWall);
+        Assert.True(TimeAdvance.DayWallSec(TimeAdvance.SleepRate(new[] { 1f, 5f })) <= TimeAdvance.MaxDayWallSec);
+    }
+
+    [Fact]
+    public void Chain_curve_sample_sleep_rate_wall_hwm_time_advanced()
+    {
+        // Chain: curve sample → SleepRate ≥ 60 → wall ≤ 13 → time.advanced
+        var samples = new[] { 1f, 5f, 96f };
+        var rate = TimeAdvance.SleepRate(samples);
+        Assert.True(rate >= SleepSkip.FallbackRate);
+        Assert.True(TimeAdvance.DayWallSec(rate) <= TimeAdvance.MaxDayWallSec);
+
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-time-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var line = TimeAdvance.RecordSynced(dir.FullName, 2, "start", "frame", rate);
+            Assert.Contains("time.advanced ", line);
+            Assert.Contains("span=365d", line);
+            Assert.Contains(
+                "rate=" + Math.Round(rate).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                line);
+            Assert.True(Math.Round(rate) >= SleepSkip.FallbackRate);
+            Assert.True(TimeAdvance.DayWallSec((float)Math.Round(rate)) <= TimeAdvance.MaxDayWallSec);
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void TimeAdvance_day_wall_sec_locks_min_rate_and_zero_rate()
+    {
+        // Missing unit after 4c floor: MinRateForWall is exactly the HWM; rate 0 is infinite wall.
+        Assert.Equal(TimeAdvance.MaxDayWallSec, TimeAdvance.DayWallSec(TimeAdvance.MinRateForWall));
+        Assert.True(float.IsPositiveInfinity(TimeAdvance.DayWallSec(0f)));
+        Assert.Equal(180f, TimeAdvance.SleepRate(new[] { 5f, 180f, 40f }));
+    }
+
+    [Fact]
+    public void Chain_city_ready_skip_start_crawl_rate_time_advanced()
+    {
+        // Chain: city ready → SleepSkip start → crawl SleepRate → wall ≤ 13 → time.advanced
+        var skip = new SleepSkip();
+        var save = new object();
+        var city = TimeAdvance.CityReady(loadFlag: false, screenUp: false);
+        Assert.True(city);
+        Assert.Equal("start", skip.Sync(city, save, allowed: true, running: false));
+        var rate = TimeAdvance.SleepRate(new[] { 1f, 5f });
+        Assert.True(rate >= SleepSkip.FallbackRate);
+        Assert.True(TimeAdvance.DayWallSec(rate) <= TimeAdvance.MaxDayWallSec);
+
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-time-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var line = TimeAdvance.RecordSynced(dir.FullName, 1, "start", "frame", rate);
+            Assert.StartsWith("time.advanced version=" + LoadLog.Version, line);
+            Assert.Contains("rate=" + Math.Round(rate).ToString(System.Globalization.CultureInfo.InvariantCulture), line);
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
     }
 
     [Fact]

@@ -371,7 +371,22 @@ namespace ChaoticCEO
             return AppendOnce(localAppData, line);
         }
 
+        // One in-game day in minutes. Pin rate must cover MaxDayWallSec (judge HWM).
+        public const float DayMinutes = 1440f;
+
+        // Matches soak_judge.MaxDayWallSec — Day 2+ wall over this fails slow_clock.
+        public const float MaxDayWallSec = 13f;
+
+        public static float MinRateForWall => DayMinutes / MaxDayWallSec;
+
+        public static float DayWallSec(float rate)
+        {
+            return rate > 0f ? DayMinutes / rate : float.PositiveInfinity;
+        }
+
         // Minutes per real second. Sleep runs the time machine on timeSpeedCurve; its top value is sleep's speed.
+        // A readable Normal/crawl curve still floors at FallbackRate and MinRateForWall so soak
+        // never logs rate below MinSoakRate and theoretical Day 2+ wall stays ≤ MaxDayWallSec.
         public static float SleepRate(float[]? curveSamples)
         {
             var best = 0f;
@@ -386,7 +401,18 @@ namespace ChaoticCEO
                 }
             }
 
-            return best > 0f ? Math.Min(best, SleepSkip.MaxRate) : SleepSkip.FallbackRate;
+            var picked = best > 0f ? Math.Min(best, SleepSkip.MaxRate) : SleepSkip.FallbackRate;
+            if (picked < SleepSkip.FallbackRate)
+            {
+                picked = SleepSkip.FallbackRate;
+            }
+
+            if (picked < MinRateForWall)
+            {
+                picked = MinRateForWall;
+            }
+
+            return picked;
         }
 
         public static string RecordIdle(string localAppData, int day, string? reason)

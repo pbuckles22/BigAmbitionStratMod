@@ -49,7 +49,7 @@ It prints `ignore_bytes=…` and stays `pending` (`missing_log` / `waiting_for_b
 
 3. **Then** start a **new game** in Big Ambitions. The mod should auto-press CONTINUE (`intro.continued`) and START GAME after a random name (`intro.started`). Click only if a panel still sticks.
 4. **Go outside** the starter store (street or apartment). Stay outside through **day 6** — do not AFK inside the shop.
-5. **Clock:** confirm SkipTime is boosted (watcher fails `slow_clock` on `time.idle reason=slow`, a long `time.advanced` with `rate` below 60, or Day 2+ wall over **13.0 s** via `day.rolled wallSec=` / watch poll span — vanilla SkipTime HWM).
+5. **Clock:** confirm SkipTime is boosted (watcher fails `slow_clock` on `time.idle reason=slow`, a long `time.advanced` with `rate` below 60, or Day 2+ **mean** wall over **13.0 s** from `perf.summary skipActive=` — need ≥3 Day 2+ samples; one spike is OK; watch poll-span mean is fallback).
 6. **PASS if** the judge prints `status=pass reason=sales` and `version=` matches the ship (exit `0`). **FAIL if** `status=fail` (exit `1`), including `slow_clock`, `intro_continue`, or `intro_start`. **Pending** (`waiting_for_sales` / `missing_log`) means keep running.
 7. Evidence: the judge line. Secondary: `spend.store` / `store.health` in `%LocalAppData%\ChaoticCEO\ceo.log`.
 8. Version marker: the public version under test.
@@ -164,6 +164,23 @@ Where: after city load, **outside** the starter store, under FastForward through
 Tier 1: `TimeAdvanceTests` (LeaveSkipAlone hostile-only + BusinessInterval 3.0s), `PerfProbeTests` (IntroScan settle, SceneCache TTL, slim `perf.summary`, chain `skipping → LeaveSkipAlone → IntroScan → PerfSummary`). Command: `dotnet test` suite + `python -m pytest -q tests/test_soak_judge.py`.
 
 Measured: Human PASS 2026-12-07 — stutter beautiful under FF; Judge-Soak `status=pass reason=sales day=2 sales=1500.0 version=1.21.2.8`; watch `day1_sec=253.8 day2_sec=12.0 day3_sec=10.1 day4_sec=10.0 day5_sec=13.1 day1_to_day5_sec=299.0` then `fail reason=slow_clock` (day5 HWM → **4c**). `perf.summary` day1–5; top=BizTick. `dotnet test` 1363; soak fixtures 38.
+
+### 18.2b.4c — SleepRate floor + Day 2+ mean wall HWM (1.21.2.9)
+
+Where: new game, outside starter store through day 6 (watch optional after sales; log `perf.summary` is enough for mean wall).
+
+1. Release-install **1.21.2.9**. Restart so that version loads.
+2. **Start Judge-Soak `--watch` first** (`python script/Judge-Soak.py --expect-version 1.21.2.9 --day-limit 6 --watch`), then a **new game**.
+3. Go outside; stay outside through day 6.
+4. **PASS if** `status=pass reason=sales`, `time.advanced rate` ≥ 60, and Day 2+ **mean** `perf.summary skipActive` ≤ 13 (≥3 samples). **FAIL if** mean > 13, rate &lt; 60, or sales fail. One day ~13 is OK.
+5. Evidence: `mod.loaded version=1.21.2.9`; `time.advanced … rate=`; `perf.summary day=` lines; judge `status=` line.
+6. Version marker: public `1.21.2.9`.
+
+Tier 1: `TimeAdvanceTests` SleepRate floor + wall helpers; soak fixtures mean HWM / single-spike OK. Command: `dotnet test` + `python -m pytest -q tests/test_soak_judge.py`.
+
+Post-mortem 2026-12-07: first soak sales=1268 then single-day watch 13.1 failed old HWM; continued run Day 2–11 `skipActive` mean **10.73 s** (spikes 12.99 / 13.03) — FF working; gate reframed to mean.
+
+Measured: Human PASS 2026-12-07 (trusted log) — `status=pass reason=sales day=2 sales=1638.0 version=1.21.2.9`; rate=153; Day 2–11 mean ~10.7. Regression: `tests/fixtures/soak_1.21.2.9_day2_to_11.txt` + `test_chain_fixture_log_mod_rate_sales_mean_wall_pass`. Soak fixtures 43; `dotnet test` 1368.
 
 ---
 

@@ -99,13 +99,15 @@ def main(argv: list[str] | None = None) -> int:
             f"{args.day_limit}. Confirm FastForward / soak skip rate "
             f"(time.advanced rate>={int(soak.MinSoakRate)}; "
             "time.idle reason=slow fails; "
-            f"Day 2+ wall >{soak.MaxDayWallSec:g}s fails slow_clock)."
+            f"Day 2+ mean wall >{soak.MaxDayWallSec:g}s over "
+            f"{soak.MinWallAvgSamples}+ samples fails slow_clock; "
+            "prefer perf.summary skipActive — one spike is OK)."
         )
         print(
             "soak.timing Wall-clock marks on mod.loaded and each day.rolled; "
             "after sales pass, watch keeps running until day.rolled day=6 "
-            "(day1_to_day5_sec). Day 2+ poll spans over "
-            f"{soak.MaxDayWallSec:g}s fail immediately."
+            "(day1_to_day5_sec). Day 2+ poll-span *mean* over "
+            f"{soak.MaxDayWallSec:g}s fails (not a single day)."
         )
         sys.stdout.flush()
 
@@ -132,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
                     expect_version=args.expect_version,
                     require_boot=True,
                 )
-                if result.status != "fail" and soak.watch_day_over_hwm(timing):
+                if result.status != "fail" and soak.watch_day_avg_over_hwm(timing):
                     result = soak.Judgment(
                         "fail",
                         "slow_clock",

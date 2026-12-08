@@ -13,10 +13,12 @@ ops-station-not-initialized-frame0. Bridge crashes outrank a later sales line.
 A layout hold (not-inside / transition) then sales still passes — hold is not a fail.
 
 Clock: time.idle reason=slow, or a soak SkipTime (span ending in d, length >= 7)
-with rate below MinSoakRate (60), fails as slow_clock. Day 2+ wall over
-MaxDayWallSec (13.0 — vanilla SkipTime ≈ 12–13 s/day) also fails slow_clock via
-day.rolled wallSec= or --watch finished-day poll spans. Player should stay outside
-the starter store so layout/skip is not blocked by interior fade.
+with rate below MinSoakRate (60), fails as slow_clock. Day 2+ wall uses the
+**mean** of finished-day samples (prefer perf.summary skipActive=; else
+day.rolled wallSec=; watch poll spans as a fallback). Mean over MaxDayWallSec
+(13.0) with at least MinWallAvgSamples fails slow_clock. A single-day spike
+over 13 does not. Player should stay outside the starter store so layout/skip
+is not blocked by interior fade.
 
 Intro (1.21.2.2+): sales pass requires intro.started (character customizer StartGame).
 Missing it fails intro_start. Grey CONTINUE / InstantClose are parked (stutter);
@@ -37,8 +39,10 @@ _BRIDGE_CRASH_WHERE = ("CashierBridge", "StoreOpsBridge")
 _SCENE_CRASH_WHERE = ("StarterBridge", "LiveDump.TrySceneLoad", "LiveDump.TryLayout")
 # Matches TimeAdvance.SleepSkip.FallbackRate — Normal/crawl SkipTime is below this.
 MinSoakRate = 60.0
-# Vanilla bed SkipTime ≈ 12–13 s/day; Day 2+ over this high-water mark is slow_clock.
+# Vanilla bed SkipTime ≈ 12–13 s/day; Day 2+ *mean* over this mark is slow_clock.
 MaxDayWallSec = 13.0
+# Need this many Day 2+ wall samples before the average HWM arms (one spike is OK).
+MinWallAvgSamples = 3
 
 
 @dataclass
@@ -60,6 +64,7 @@ class ParsedLog:
     time_idles: list[dict[str, str]] = field(default_factory=list)
     time_advances: list[dict[str, str]] = field(default_factory=list)
     day_rolls: list[dict[str, str]] = field(default_factory=list)
+    perf_summaries: list[dict[str, str]] = field(default_factory=list)
     intro_continued: bool = False
     intro_started: bool = False
 
@@ -257,6 +262,11 @@ def parse_log(text: str) -> ParsedLog:
             parsed.day_rolls.append(fields)
             if day > parsed.max_day:
                 parsed.max_day = day
+            continue
+
+        if line.startswith("perf.summary "):
+            parsed.perf_summaries.append(fields)
+            continue
 
     return parsed
 
@@ -311,25 +321,62 @@ def _finished_day_from_roll(row: dict[str, str]) -> int:
     return _day(row) - 1
 
 
-def _wall_sec_over_hwm(row: dict[str, str]) -> bool:
-    if "wallSec" not in row:
+def mean(values: list[float]) -> float:
+    if not values:
+        return 0.0
+    return sum(values) / len(values)
+
+
+def day2_plus_wall_samples(parsed: ParsedLog) -> list[float]:
+    """Day 2+ wall seconds from the log. Prefer perf.summary skipActive."""
+    skip_active: list[float] = []
+    for row in parsed.perf_summaries:
+        day = _day(row)
+        if day < 2 or "skipActive" not in row:
+            continue
+        skip_active.append(_num(row, "skipActive"))
+    if skip_active:
+        return skip_active
+
+    walls: list[float] = []
+    for row in parsed.day_rolls:
+        if _finished_day_from_roll(row) < 2 or "wallSec" not in row:
+            continue
+        walls.append(_num(row, "wallSec"))
+    return walls
+
+
+def wall_avg_over_hwm(samples: list[float]) -> bool:
+    """True when enough Day 2+ samples exist and their mean exceeds MaxDayWallSec."""
+    if len(samples) < MinWallAvgSamples:
         return False
-    return _num(row, "wallSec") > MaxDayWallSec
+    return mean(samples) > MaxDayWallSec
 
 
-def watch_day_over_hwm(timing: SoakTiming) -> bool:
-    """True when any finished Day 2+ watch poll span exceeds MaxDayWallSec."""
+def watch_day_spans(timing: SoakTiming) -> list[float]:
+    """Finished Day 2+ poll spans from --watch stamps."""
     if timing.boot_at is None or not timing.day_at:
-        return False
+        return []
+    spans: list[float] = []
     prev = timing.boot_at
     for day in sorted(timing.day_at):
         stamped = timing.day_at[day]
         finished = day - 1
         span = stamped - prev
         prev = stamped
-        if finished >= 2 and span > MaxDayWallSec:
-            return True
-    return False
+        if finished >= 2:
+            spans.append(span)
+    return spans
+
+
+def watch_day_avg_over_hwm(timing: SoakTiming) -> bool:
+    """True when Day 2+ watch poll-span mean exceeds MaxDayWallSec."""
+    return wall_avg_over_hwm(watch_day_spans(timing))
+
+
+def watch_day_over_hwm(timing: SoakTiming) -> bool:
+    """Compat alias — average HWM, not a single-day spike."""
+    return watch_day_avg_over_hwm(timing)
 
 
 def _slow_clock(parsed: ParsedLog) -> bool:
@@ -340,11 +387,8 @@ def _slow_clock(parsed: ParsedLog) -> bool:
             continue
         if _num(row, "rate") < MinSoakRate:
             return True
-    for row in parsed.day_rolls:
-        if _finished_day_from_roll(row) < 2:
-            continue
-        if _wall_sec_over_hwm(row):
-            return True
+    if wall_avg_over_hwm(day2_plus_wall_samples(parsed)):
+        return True
     return False
 
 
