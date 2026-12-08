@@ -119,7 +119,7 @@ public class WinRunTests
     public void Open_stage_one_candidates_new_save_day_loop_suppresses_open_while_pending()
     {
         // Harvest: days 2–8 kept autopilot.action kind=open while rent never finished a site.
-        var offers = Starter.StageOne();
+        var offers = Starter.Catalog();
         var owned = new Dictionary<string, int> { ["specialty"] = 1 };
         var pending = Open.StageOneCandidates(offers, owned, pendingOpen: "ba:businesstype_giftshop");
         var ready = Open.StageOneCandidates(offers, owned, pendingOpen: "");
@@ -127,7 +127,7 @@ public class WinRunTests
         Assert.Empty(pending);
         Assert.False(Open.Decide(1, pending, truckLoadFraction: 0m).Chosen);
         Assert.True(Open.Decide(1, ready, truckLoadFraction: 0m).Chosen);
-        Assert.Equal("ba:businesstype_giftshop", Open.Decide(1, ready, truckLoadFraction: 0m).Type);
+        Assert.Equal("ba:businesstype_gym", Open.Decide(1, ready, truckLoadFraction: 0m).Type);
     }
 
     [Fact]
@@ -158,7 +158,7 @@ public class WinRunTests
         };
         var openFirst = WinRun.Next(
             stage: 1,
-            opens: Open.StageOneCandidates(Starter.StageOne(), new Dictionary<string, int>(), ""),
+            opens: Open.StageOneCandidates(Starter.Catalog(), new Dictionary<string, int>(), ""),
             pendingOpen: "",
             sites,
             cash: 20_000m,
@@ -166,7 +166,7 @@ public class WinRunTests
             money: MoneyPick.None(),
             run: RunPick.None());
         Assert.Equal("open", openFirst.Kind);
-        Assert.Equal("ba:businesstype_giftshop", openFirst.Detail);
+        Assert.Equal("ba:businesstype_gym", openFirst.Detail);
 
         WinRun.NotePending(openFirst.Detail);
         var whereNext = WinRun.Next(

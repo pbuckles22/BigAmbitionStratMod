@@ -123,6 +123,37 @@ public class StarterTests
     }
 
     [Fact]
+    public void Stage_one_opens_a_gym_on_a_six_to_ten_schedule_and_signs_no_contract()
+    {
+        var api = GameApi.Live();
+        var chosen = Starter.Choose(Starter.Catalog(), alreadyOpen: false, api);
+        var signed = Wholesaler.Sign(
+            new BuildingRent("ba:street_seventhavenue", 15, true, api.Call("rent")),
+            chosen,
+            Wholesaler.StageOne(),
+            alreadySigned: false,
+            api);
+
+        Assert.True(chosen.Loaded);
+        Assert.Equal("ba:businesstype_gym", chosen.BusinessType);
+        Assert.Equal("GymWholesalers", chosen.Layout);
+        Assert.Equal("Starter Gym", chosen.Name);
+        Assert.Equal(6, chosen.OpenFrom);
+        Assert.Equal(22, chosen.OpenTo);
+        Assert.False(Modes.SignsContract(chosen.BusinessType));
+        Assert.False(signed.Signed);
+        Assert.Equal("", Wholesaler.ContractType(chosen.BusinessType, "ba:businesstype_giftshop"));
+        Assert.True(Open.StageOneType(chosen.BusinessType));
+        var opened = Open.Decide(1, Open.StageOneCandidates(Starter.Catalog(), null, ""), 0m);
+        Assert.Equal(chosen.BusinessType, opened.Type);
+        var gift = Starter.Choose(Starter.Catalog(), alreadyOpen: false, api, "ba:businesstype_giftshop");
+        Assert.Equal("ba:businesstype_giftshop", gift.BusinessType);
+        Assert.Equal("GiftShopWholesalers", gift.Layout);
+        Assert.Equal(8, gift.OpenFrom);
+        Assert.Equal(16, gift.OpenTo);
+    }
+
+    [Fact]
     public void An_empty_lot_loads_the_gift_shop_starter()
     {
         var chosen = Starter.Choose(
@@ -241,6 +272,65 @@ public class StarterTests
             Assert.DoesNotContain("layout.loaded", stamped);
             Assert.Contains(stamped, File.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
             Assert.Contains(loaded, File.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
+        }
+        finally
+        {
+            CeoLedger.Clear();
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void Chain_rent_stage_one_gym_stamp_ops_then_skip_without_a_contract()
+    {
+        // Chain: rent → stage-one gym → stamp → ops → no contract → skip
+        var dir = Directory.CreateDirectory(
+            Path.Combine(Path.GetTempPath(), "ceo-gym-opener-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            CeoLedger.Clear();
+            var api = GameApi.Live();
+            var rent = Rent.Choose(
+                new[] { new RentLot("ba:street_seventhavenue", 15, 40m) },
+                cash: 15000m,
+                anyRented: false,
+                api);
+            var rentLine = Rent.Record(dir.FullName, rent, 1);
+            var pick = Starter.Choose(Starter.Catalog(), alreadyOpen: false, api);
+            var stamped = Starter.Stamp(dir.FullName, pick, rent, 1);
+            var fixtures = StoreFixtures.FromNames(new[]
+            {
+                "ba:itemname_cleaningstation",
+                "ba:itemname_uniformlocker",
+                "ba:itemname_fitnessplanningboard",
+                "ba:itemname_publicshower",
+                "ba:itemname_gymlockers",
+            });
+            var assigned = StoreOps.Assign(pick, StoreOps.Opening(), fixtures, api);
+            var opsLine = StoreOps.Record(dir.FullName, assigned, rent, 1);
+            var signed = Wholesaler.Sign(rent, pick, Wholesaler.StageOne(), alreadySigned: false, api);
+            var needsContract = TimeAdvance.NeedsContract(pick.BusinessType);
+            var opened = TimeAdvance.StarterOpeningDone(
+                layout: stamped.StartsWith("layout.stamped ", StringComparison.Ordinal),
+                ops: opsLine.StartsWith("ops.assigned ", StringComparison.Ordinal),
+                contract: signed.Signed,
+                needsContract: needsContract);
+
+            Assert.Contains("building.rented ", rentLine);
+            Assert.Equal("ba:businesstype_gym", pick.BusinessType);
+            Assert.Equal("GymWholesalers", pick.Layout);
+            Assert.Contains("open=6-22", stamped);
+            Assert.Contains("type=ba:businesstype_gym", stamped);
+            Assert.Equal("Cleaner", assigned.Cleaner);
+            Assert.Equal("", assigned.Guard);
+            Assert.Contains("ops.assigned ", opsLine);
+            Assert.False(signed.Signed);
+            Assert.False(needsContract);
+            Assert.Equal("", TimeAdvance.OpeningHoldReason(true, true, signed.Signed, needsContract));
+            Assert.True(opened);
+            Assert.True(TimeAdvance.SkipAllowed(day: 1, dayReady: true, openingDone: opened, settled: true));
+            Assert.True(Modes.Standard(pick.BusinessType).Chosen);
+            Assert.Equal("ba:itemname_gymcovercharge", Modes.Standard(pick.BusinessType).Item);
         }
         finally
         {

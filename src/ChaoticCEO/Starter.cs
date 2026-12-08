@@ -67,6 +67,18 @@ namespace ChaoticCEO
             };
         }
 
+        /// <summary>Store #1. Gym wins. Goods stay available for a later explicit open.</summary>
+        public static IReadOnlyList<StarterOffer> Catalog()
+        {
+            return new[]
+            {
+                new StarterOffer("ba:businesstype_gym", "GymWholesalers", 80m),
+                new StarterOffer("ba:businesstype_giftshop", "GiftShopWholesalers", 40m),
+                new StarterOffer("ba:businesstype_florist", "FloristWholesalers", 25m),
+                new StarterOffer("ba:businesstype_fastfoodrestaurant", "FastFoodKabob", 30m),
+            };
+        }
+
         public static StarterPick Choose(
             IReadOnlyList<StarterOffer>? offers,
             bool alreadyOpen,
@@ -88,14 +100,15 @@ namespace ChaoticCEO
                     return new StarterPick(known, "", "", false, call, 0, 0);
                 }
 
+                Hours(known, out var knownFrom, out var knownTo);
                 return new StarterPick(
                     known,
                     modeLayout,
                     StoreName(known),
                     true,
                     call,
-                    8,
-                    16);
+                    knownFrom,
+                    knownTo);
             }
 
             if (alreadyOpen || offers == null || call.Length == 0)
@@ -131,14 +144,15 @@ namespace ChaoticCEO
                 layout = winner.Layout;
             }
 
+            Hours(winner.BusinessType, out var openFrom, out var openTo);
             return new StarterPick(
                 winner.BusinessType,
                 layout,
                 StoreName(winner.BusinessType),
                 true,
                 call,
-                8,
-                16);
+                openFrom,
+                openTo);
         }
 
         public static string Stamp(string localAppData, StarterPick? pick, BuildingRent? rent, int day)
@@ -257,7 +271,21 @@ namespace ChaoticCEO
         {
             return businessType == "ba:businesstype_giftshop"
                 || businessType == "ba:businesstype_florist"
-                || businessType == "ba:businesstype_fastfoodrestaurant";
+                || businessType == "ba:businesstype_fastfoodrestaurant"
+                || businessType == "ba:businesstype_gym";
+        }
+
+        private static void Hours(string businessType, out int openFrom, out int openTo)
+        {
+            if (businessType == "ba:businesstype_gym")
+            {
+                openFrom = 6;
+                openTo = 22;
+                return;
+            }
+
+            openFrom = 8;
+            openTo = 16;
         }
 
         private static string StoreName(string businessType)

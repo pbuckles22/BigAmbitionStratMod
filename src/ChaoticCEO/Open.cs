@@ -64,7 +64,8 @@ namespace ChaoticCEO
         {
             return type == "ba:businesstype_giftshop"
                 || type == "ba:businesstype_florist"
-                || type == "ba:businesstype_fastfoodrestaurant";
+                || type == "ba:businesstype_fastfoodrestaurant"
+                || type == "ba:businesstype_gym";
         }
 
         public static OpenPick Decide(
@@ -132,12 +133,13 @@ namespace ChaoticCEO
                     ownedByFamily.TryGetValue(family, out owned);
                 }
 
+                var signs = Modes.SignsContract(offer.BusinessType);
                 rows.Add(
                     new OpenCandidate(
                         offer.BusinessType,
-                        "goods",
+                        signs ? "goods" : "service",
                         offer.DailyProfit,
-                        wholesalerSells: true,
+                        wholesalerSells: signs,
                         family,
                         owned,
                         familyHasWarehouse: false));
@@ -159,7 +161,12 @@ namespace ChaoticCEO
 
             if (stage <= 1)
             {
-                return StageOneType(candidate.Type) && candidate.WholesalerSells;
+                if (!StageOneType(candidate.Type))
+                {
+                    return false;
+                }
+
+                return !Modes.SignsContract(candidate.Type) || candidate.WholesalerSells;
             }
 
             if (busy)

@@ -352,7 +352,7 @@ public class ModesTests
     }
 
     [Fact]
-    public void Stage_one_open_cannot_be_a_hairdresser_an_office_or_a_gym()
+    public void Stage_one_open_is_a_gym_and_still_cannot_be_a_hairdresser_or_an_office()
     {
         var busy = Open.Decide(
             1,
@@ -371,7 +371,6 @@ public class ModesTests
             {
                 Service(Hair, "service", 200m),
                 Service(Law, "office", 180m),
-                Service(Gym, "service", 150m),
             },
             Open.TruckBusy + 0.01m);
         var loaded = Starter.Choose(
@@ -386,11 +385,13 @@ public class ModesTests
             GameApi.Live());
 
         Assert.True(busy.Chosen);
-        Assert.Equal(Gift, busy.Type);
+        Assert.Equal(Gym, busy.Type);
         Assert.False(onlyModes.Chosen);
         Assert.Equal("", onlyModes.Type);
-        Assert.Equal(Gift, loaded.BusinessType);
-        Assert.Equal("GiftShopWholesalers", loaded.Layout);
+        Assert.Equal(Gym, loaded.BusinessType);
+        Assert.Equal("GymWholesalers", loaded.Layout);
+        Assert.Equal(6, loaded.OpenFrom);
+        Assert.Equal(22, loaded.OpenTo);
     }
 
     [Fact]
@@ -437,7 +438,6 @@ public class ModesTests
                 Goods(Gift, "specialty", 40m),
                 Service(Hair, "service", 200m),
                 Service(Law, "office", 180m),
-                Service(Gym, "service", 150m),
             },
             Open.TruckBusy + 0.01m);
         var mode = Modes.Of(opened.Type);
@@ -484,30 +484,29 @@ public class ModesTests
     }
 
     [Fact]
-    public void Chain_an_empty_lot_loads_the_gift_shop_the_open_chose()
+    public void Chain_an_empty_lot_loads_the_gym_the_stage_one_catalog_chose()
     {
         // Chain: open → mode → G2 → fit-out → bill
-        var opened = Open.Decide(
-            1,
-            new[]
-            {
-                Goods(Gift, "specialty", 40m),
-                Service(Hair, "service", 200m),
-            },
-            Open.TruckBusy + 0.01m);
+        var opened = Open.Decide(1, Open.StageOneCandidates(Starter.Catalog(), null, ""), 0m);
         var loaded = Starter.Choose(
-            Starter.StageOne(),
+            Starter.Catalog(),
             alreadyOpen: false,
             GameApi.Live(),
             "ba:businesstype_empty");
         var quote = Modes.Standard(loaded.BusinessType);
+        var health = StoreHealth.Assess(Facts(loaded.BusinessType, workstations: Modes.DeskFloor(loaded.BusinessType)));
 
-        Assert.Equal(Gift, opened.Type);
+        Assert.Equal(Gym, opened.Type);
         Assert.Equal(opened.Type, loaded.BusinessType);
-        Assert.Equal(BusinessMode.Retail, Modes.Of(loaded.BusinessType));
-        Assert.Equal("GiftShopWholesalers", loaded.Layout);
+        Assert.Equal(BusinessMode.Workstation, Modes.Of(loaded.BusinessType));
+        Assert.True(health.Stocked);
+        Assert.Equal("GymWholesalers", loaded.Layout);
+        Assert.Equal(6, loaded.OpenFrom);
+        Assert.Equal(22, loaded.OpenTo);
         Assert.True(loaded.Loaded);
-        Assert.False(quote.Chosen);
+        Assert.True(quote.Chosen);
+        Assert.Equal("ba:itemname_gymcovercharge", quote.Item);
+        Assert.False(Modes.SignsContract(loaded.BusinessType));
     }
 
     [Fact]

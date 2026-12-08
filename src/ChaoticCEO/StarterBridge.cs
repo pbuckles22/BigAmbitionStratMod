@@ -114,7 +114,7 @@ namespace ChaoticCEO
             var size = new BuildingSizeInfo(registration);
             BusinessLayoutSetHelper.GetAllBusinessLayoutSets();
             var offers = new List<StarterOffer>();
-            foreach (var offer in Starter.StageOne())
+            foreach (var offer in Starter.Catalog())
             {
                 if (BusinessLayoutSetHelper.GetOrLoadBusinessLayoutSet(
                     offer.BusinessType,

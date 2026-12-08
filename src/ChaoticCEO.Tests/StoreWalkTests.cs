@@ -319,6 +319,63 @@ public class StoreWalkTests
     }
 
     [Fact]
+    public void Staff_present_on_frame_1_is_not_unstaffed()
+    {
+        // Harvest: day-2 walkin.missed reason=unstaffed staff=2 while bodies were present.
+        var morning = StoreWalk.Morning(Stocked(), openStores: 1, mornings: 1);
+        var spot = StoreWalk.Spot(morning, frame: 1, staffBefore: 0, staffAfter: 2, walkable: true);
+
+        Assert.Equal(0, spot.Despawn);
+        Assert.NotEqual("unstaffed", spot.Reason);
+        Assert.True(spot.Passed);
+        Assert.Contains("walkin.checked ", spot.Line);
+        Assert.Contains("staff=2", spot.Line);
+    }
+
+    [Fact]
+    public void Chain_shelf_box_ready_then_frame_1_staff_that_arrive_are_checked()
+    {
+        // Chain: shelf box → one store ready → walk-in
+        var dir = Directory.CreateDirectory(
+            Path.Combine(Path.GetTempPath(), "ceo-store-walk-present-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var shelfLine = StorageShelf.BoxLine(
+                new ShelfStock(Gift, units: 250, displayCap: 40, boxSize: 100),
+                day: 2,
+                street: "ba:street_seventhavenue",
+                number: 30);
+            StoreWalk.Append(dir.FullName, shelfLine);
+            var wall = new ShelfSpot(995.5f, 54.5f, 90f, width: 2.97f, depth: 0.50f);
+            var recorded = StoreWalk.Open(
+                dir.FullName,
+                shelfLine,
+                openStores: 1,
+                mornings: 1,
+                frame: 1,
+                staffBefore: 0,
+                staffAfter: 2,
+                floor: OpenRoom(994f, 1002f, 52f, 58f),
+                seats: new[] { wall, Facing(wall) });
+            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+
+            Assert.Contains("shelf.box ", shelfLine);
+            Assert.Contains("store.ready ", recorded);
+            Assert.Contains("walkin.checked ", recorded);
+            Assert.Contains("staff=2", recorded);
+            Assert.DoesNotContain("reason=unstaffed", text);
+            Assert.True(
+                text.IndexOf("store.ready ", StringComparison.Ordinal)
+                < text.IndexOf("walkin.checked ", StringComparison.Ordinal));
+        }
+        finally
+        {
+            CeoLedger.Clear();
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
     public void An_unstaffed_walk_in_does_not_pass()
     {
         var morning = StoreWalk.Morning(Stocked(), openStores: 1, mornings: 1);
@@ -505,7 +562,10 @@ public class StoreWalkTests
             anyRented: false,
             api);
         Rent.Record(dir, rented, 4);
-        var pick = Starter.Choose(Starter.StageOne(), alreadyOpen: false, api);
+        var pick = Starter.Choose(
+            new[] { new StarterOffer("ba:businesstype_giftshop", "GiftShopWholesalers", 40m) },
+            alreadyOpen: false,
+            api);
         var opsLine = RemoteOps.Open(
             dir,
             rented,

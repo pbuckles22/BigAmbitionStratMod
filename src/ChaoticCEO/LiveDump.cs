@@ -1027,7 +1027,7 @@ namespace ChaoticCEO
                 return StoreOps.Miss(localAppData, StoreOps.Assign(null, null, null), rented, current.Day, "noitems");
             }
 
-            var chosen = Starter.Choose(Starter.StageOne(), alreadyOpen: false, GameApi.Live());
+            var chosen = Starter.Choose(Starter.StageOne(), alreadyOpen: false, GameApi.Live(), registration.businessTypeName);
             var fixtures = StoreOpsBridge.Fixtures(registration);
             var assigned = StoreOps.Assign(
                 chosen,
@@ -1120,7 +1120,7 @@ namespace ChaoticCEO
             }
 
             var rented = new BuildingRent(street, number, true, "");
-            var chosen = Starter.Choose(Starter.StageOne(), alreadyOpen: false, GameApi.Live());
+            var chosen = Starter.Choose(Starter.StageOne(), alreadyOpen: false, GameApi.Live(), registration.businessTypeName);
             var already = CapacityBridge.AlreadyMatched(localAppData, street, number);
             var matched = Capacity.Match(rented, chosen, already, GameApi.Live());
             if (!matched.Matched)
@@ -1170,7 +1170,7 @@ namespace ChaoticCEO
             }
 
             var rented = new BuildingRent(street, number, true, "");
-            var chosen = Starter.Choose(Starter.StageOne(), alreadyOpen: false, GameApi.Live());
+            var chosen = Starter.Choose(Starter.StageOne(), alreadyOpen: false, GameApi.Live(), registration.businessTypeName);
             var already = WholesalerBridge.HasContract(street, number);
             var signed = Wholesaler.Sign(rented, chosen, Wholesaler.StageOne(), already, GameApi.Live());
             if (!signed.Signed)
@@ -1224,7 +1224,7 @@ namespace ChaoticCEO
             }
 
             var rented = new BuildingRent(street, number, true, "");
-            var chosen = Starter.Choose(Starter.StageOne(), alreadyOpen: false, GameApi.Live());
+            var chosen = Starter.Choose(Starter.StageOne(), alreadyOpen: false, GameApi.Live(), registration.businessTypeName);
             var signed = Wholesaler.Sign(
                 rented,
                 chosen,
@@ -2075,7 +2075,7 @@ namespace ChaoticCEO
                         return NamedBlock.Record(localAppData, current.Day, "fitout", "no-items", street, number);
                     }
 
-                    var chosen = Starter.Choose(Starter.StageOne(), alreadyOpen: false, GameApi.Live());
+                    var chosen = Starter.Choose(Starter.StageOne(), alreadyOpen: false, GameApi.Live(), registration.businessTypeName);
                     var fixtures = StoreOpsBridge.Fixtures(registration);
                     var assigned = StoreOps.Assign(
                         chosen,
@@ -2118,7 +2118,7 @@ namespace ChaoticCEO
 
                 case "capacity":
                 {
-                    var chosen = Starter.Choose(Starter.StageOne(), alreadyOpen: false, GameApi.Live());
+                    var chosen = Starter.Choose(Starter.StageOne(), alreadyOpen: false, GameApi.Live(), registration.businessTypeName);
                     var already = CapacityBridge.AlreadyMatched(localAppData, street, number);
                     var matched = Capacity.Match(rented, chosen, already, GameApi.Live());
                     if (!matched.Matched)
@@ -2136,7 +2136,7 @@ namespace ChaoticCEO
 
                 case "contract":
                 {
-                    var chosen = Starter.Choose(Starter.StageOne(), alreadyOpen: false, GameApi.Live());
+                    var chosen = Starter.Choose(Starter.StageOne(), alreadyOpen: false, GameApi.Live(), registration.businessTypeName);
                     var already = WholesalerBridge.HasContract(street, number);
                     var signed = Wholesaler.Sign(rented, chosen, Wholesaler.StageOne(), already, GameApi.Live());
                     if (!signed.Signed)
@@ -2159,7 +2159,7 @@ namespace ChaoticCEO
 
                 case "cashier":
                 {
-                    var chosen = Starter.Choose(Starter.StageOne(), alreadyOpen: false, GameApi.Live());
+                    var chosen = Starter.Choose(Starter.StageOne(), alreadyOpen: false, GameApi.Live(), registration.businessTypeName);
                     var signed = Wholesaler.Sign(
                         rented,
                         chosen,
@@ -3175,7 +3175,7 @@ namespace ChaoticCEO
             var slots = Garage(current);
             var stage = Stage.Read(current.Day, cash, needs, plans, holds, slots);
             var opens = Open.StageOneCandidates(
-                Starter.StageOne(),
+                Starter.Catalog(),
                 OwnedByFamily(current),
                 WinRun.PendingOpen);
             var health = OwnedStoreHealth(current);

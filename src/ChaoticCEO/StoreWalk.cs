@@ -101,9 +101,14 @@ namespace ChaoticCEO
 
             var before = staffBefore < 0 ? 0 : staffBefore;
             var after = staffAfter < 0 ? 0 : staffAfter;
-            if (before <= 0)
+            if (before <= 0 && after <= 0)
             {
                 return Miss(morning, 0, walkable, after, "unstaffed");
+            }
+
+            if (before <= 0)
+            {
+                before = after;
             }
 
             var despawn = before > after ? before - after : 0;
