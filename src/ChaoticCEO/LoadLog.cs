@@ -6,7 +6,7 @@ namespace ChaoticCEO
 {
     public static class LoadLog
     {
-        public const string Version = "1.21.2.12";
+        public const string Version = "1.21.2.13";
         public const string PinnedBuild = "3682";
         public const string ModId = "ChaoticCEO";
         public const int HistoryLimit = 200;
@@ -99,6 +99,7 @@ namespace ChaoticCEO
                     || raw.StartsWith("staff.applied ", StringComparison.Ordinal)
                     || raw.StartsWith("building.offered ", StringComparison.Ordinal)
                     || raw.StartsWith("building.rented ", StringComparison.Ordinal)
+                    || raw.StartsWith("layout.stamped ", StringComparison.Ordinal)
                     || raw.StartsWith("layout.loaded ", StringComparison.Ordinal)
                     || raw.StartsWith("layout.cloned ", StringComparison.Ordinal)
                     || raw.StartsWith("ops.assigned ", StringComparison.Ordinal)

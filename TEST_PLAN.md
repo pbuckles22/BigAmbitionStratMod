@@ -141,6 +141,21 @@ Tier 1: `IntroDismissTests` (one-shot Continue/Start; boot-scoped Already; chain
 
 Measured: Human PASS 2026-12-06 — Start Game → Day 1 (name + grey auto-clear). Full sales soak deferred (`slow_clock` / **18.2b.4**). `waiting_for_boot` + `version=missing` on watch before `mod.loaded` is expected, not a wrong-version fail.
 
+### 18.2c — Honest layout.stamped vs layout.loaded (1.21.2.13)
+
+Where: desk optional. Hard gate is hands-off soak. Story extras: outside stamp is `layout.stamped` (not `layout.loaded`); scene load logs `layout.loaded` only after fixtures.
+
+1. Release-install this build. Restart so `1.21.2.13` loads.
+2. **Start Judge-Soak `--watch` first** (`python script/Judge-Soak.py --expect-version 1.21.2.13 --day-limit 6 --watch`), then a **new game**.
+3. After city load: go outside and stay outside through day 6.
+4. **PASS if** Judge-Soak `status=pass reason=sales` and `Check-SoakWall.py --expect-version 1.21.2.13` exits 0, and the log has `layout.stamped … call=BuildingRegistration.Stamp` before `layout.loaded … LoadBusinessLayoutSet` for that lot. **FAIL if** outside stamp logs `layout.loaded`, sales=0, or wall mean > 13.
+5. Evidence: `layout.stamped`, then `layout.loaded`, then sales; judge `status=` line.
+6. Version marker: public `1.21.2.13`.
+
+Tier 1: `Starter_outside_stamp_logs_layout_stamped_not_layout_loaded`, `Starter_layout_loaded_only_after_has_items`, `CeoLedger_ingests_layout_stamped_for_scene_enter`, `SceneSettle_does_not_treat_layout_stamped_as_loaded`. Chain: `remote stamp → stamped ledger → scene load`. Command: `dotnet test` suite + `python -m pytest -q tests/test_soak_judge.py`.
+
+Measured: Human PASS 2026-12-08 — Judge-Soak `status=pass reason=sales day=2 sales=1325.0 version=1.21.2.13`; watch Day 2+ mean ~10.5; `Check-SoakWall` mean=10.76; `layout.stamped` then `layout.loaded` on `ba:street_seventhavenue` 30.
+
 ### 18.2b.3 — Main-menu Story + Easy + START GAME (1.21.2.12)
 
 Where: main menu → New Game options (Story / Easy / blue START GAME). Smoke to Day 1; full sales soak is not this story’s gate.

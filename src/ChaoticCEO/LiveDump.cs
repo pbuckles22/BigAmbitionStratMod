@@ -830,12 +830,6 @@ namespace ChaoticCEO
             }
 
             var rented = new BuildingRent(street, number, true, GameApi.Live().Call("clone"));
-            var hold = StarterBridge.HoldSlug(rented);
-            if (hold.Length > 0)
-            {
-                return NamedBlock.Record(localAppData, current.Day, "layout", hold, street, number);
-            }
-
             StarterPick chosen;
             try
             {
@@ -866,13 +860,8 @@ namespace ChaoticCEO
                 return Starter.Miss(localAppData, chosen, rented, current.Day);
             }
 
-            if (!StarterBridge.Live(registration, chosen, entered: true, insideReady: true))
+            if (!StarterBridge.Live(registration, chosen, entered: false, insideReady: false))
             {
-                if (StarterBridge.TypeLanded(registration, chosen))
-                {
-                    return NamedBlock.Record(localAppData, current.Day, "layout", "waiting", street, number);
-                }
-
                 return Starter.Miss(localAppData, chosen, rented, current.Day);
             }
 
@@ -887,7 +876,7 @@ namespace ChaoticCEO
                 () =>
                 {
                     QuoteBill(localAppData, registration, chosen, current.Day);
-                    return Starter.Record(localAppData, chosen, rented, current.Day);
+                    return Starter.Stamp(localAppData, chosen, rented, current.Day);
                 });
         }
 
@@ -956,12 +945,17 @@ namespace ChaoticCEO
                 return NamedBlock.Record(localAppData, current.Day, "layout", "scene-miss", street, number);
             }
 
-            if (StoreOpsBridge.HasItems(registration) && ops != null)
+            if (!StoreOpsBridge.HasItems(registration))
+            {
+                return NamedBlock.Record(localAppData, current.Day, "layout", "waiting", street, number);
+            }
+
+            if (ops != null)
             {
                 ops.Clear();
             }
 
-            return NamedBlock.Record(localAppData, current.Day, "layout", "scene-load", street, number);
+            return Starter.Record(localAppData, chosen, rented, current.Day, hasItems: true);
         }
 
         public static string? TryOps(StoreOpsWatch watch, string localAppData)

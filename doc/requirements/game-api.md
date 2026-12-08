@@ -9,6 +9,7 @@ Build 3682.
 | price | Buildings.Office.Headquarters.PricingManagerPlan.SetPrice |
 | delivery | UI.Smartphone.Apps.BizMan.LogisticsManagers.LogisticsManagerPlanUI.AddDestination |
 | clone | BusinessLayoutSets.BusinessLayoutSetHelper.LoadBusinessLayoutSet |
+| stamp | BuildingRegistration.Stamp |
 | truck buy | Buildings.ContractVehicleForSale.Order |
 | slot assign | Entities.VehicleSlot.AssignVehicle |
 | hire | Helpers.EmployeeHelper.HireCandidate |

@@ -124,4 +124,19 @@ public class SceneEnterTests
         Assert.Equal("hold", pulse);
         Assert.False(SceneEnter.MayLoad(pulse));
     }
+
+    [Fact]
+    public void SceneSettle_does_not_treat_layout_stamped_as_loaded()
+    {
+        Assert.False(SceneSettle.LayoutLoadedLine(
+            "layout.stamped version=" + LoadLog.Version
+                + " day=1 street=ba:street_seventhavenue number=15"
+                + " type=ba:businesstype_giftshop layout=GiftShopWholesalers open=8-16"
+                + " call=BuildingRegistration.Stamp"));
+        Assert.True(SceneSettle.LayoutLoadedLine(
+            "layout.loaded version=" + LoadLog.Version
+                + " day=1 street=ba:street_seventhavenue number=15"
+                + " type=ba:businesstype_giftshop layout=GiftShopWholesalers open=8-16"
+                + " call=BusinessLayoutSets.BusinessLayoutSetHelper.LoadBusinessLayoutSet"));
+    }
 }

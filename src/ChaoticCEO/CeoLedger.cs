@@ -48,7 +48,8 @@ namespace ChaoticCEO
                 return;
             }
 
-            if (line.StartsWith("layout.loaded ", StringComparison.Ordinal))
+            if (line.StartsWith("layout.stamped ", StringComparison.Ordinal)
+                || line.StartsWith("layout.loaded ", StringComparison.Ordinal))
             {
                 if (TryParsePlace(line, out var street, out var number))
                 {

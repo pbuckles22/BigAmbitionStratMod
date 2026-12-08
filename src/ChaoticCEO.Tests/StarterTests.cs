@@ -135,4 +135,116 @@ public class StarterTests
         Assert.Equal("GiftShopWholesalers", chosen.Layout);
         Assert.False(Starter.Hold(chosen));
     }
+
+    [Fact]
+    public void Starter_outside_stamp_logs_layout_stamped_not_layout_loaded()
+    {
+        var dir = Directory.CreateDirectory(
+            Path.Combine(Path.GetTempPath(), "ceo-starter-stamp-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            CeoLedger.Clear();
+            var api = GameApi.Live();
+            var pick = Starter.Choose(Starter.StageOne(), alreadyOpen: false, api);
+            var rent = new BuildingRent("ba:street_seventhavenue", 15, true, api.Call("rent"));
+            var stamped = Starter.Stamp(dir.FullName, pick, rent, 1);
+            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+
+            Assert.StartsWith("layout.stamped version=" + LoadLog.Version, stamped);
+            Assert.Contains("street=ba:street_seventhavenue", stamped);
+            Assert.Contains("number=15", stamped);
+            Assert.Contains("type=ba:businesstype_giftshop", stamped);
+            Assert.Contains("layout=GiftShopWholesalers", stamped);
+            Assert.Contains("open=8-16", stamped);
+            Assert.Contains("call=BuildingRegistration.Stamp", stamped);
+            Assert.DoesNotContain("layout.loaded", text);
+            Assert.DoesNotContain("LoadBusinessLayoutSet", stamped);
+            Assert.Equal("", Starter.Record(dir.FullName, pick, rent, 1, hasItems: false));
+            Assert.DoesNotContain("layout.loaded", File.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
+        }
+        finally
+        {
+            CeoLedger.Clear();
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void Starter_layout_loaded_only_after_has_items()
+    {
+        var dir = Directory.CreateDirectory(
+            Path.Combine(Path.GetTempPath(), "ceo-starter-loaded-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            CeoLedger.Clear();
+            var api = GameApi.Live();
+            var pick = Starter.Choose(Starter.StageOne(), alreadyOpen: false, api);
+            var rent = new BuildingRent("ba:street_seventhavenue", 15, true, api.Call("rent"));
+            Assert.Equal("", Starter.Record(dir.FullName, pick, rent, 1, hasItems: false));
+            Assert.False(File.Exists(LoadLog.CeoLogPath(dir.FullName)));
+
+            var loaded = Starter.Record(dir.FullName, pick, rent, 1, hasItems: true);
+            Assert.StartsWith("layout.loaded version=" + LoadLog.Version, loaded);
+            Assert.Contains("call=BusinessLayoutSets.BusinessLayoutSetHelper.LoadBusinessLayoutSet", loaded);
+            Assert.Contains(loaded, File.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
+        }
+        finally
+        {
+            CeoLedger.Clear();
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void Chain_remote_stamp_stamped_ledger_scene_load()
+    {
+        // Chain: remote stamp → stamped ledger → scene load
+        var dir = Directory.CreateDirectory(
+            Path.Combine(Path.GetTempPath(), "ceo-stamp-chain-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            CeoLedger.Clear();
+            var api = GameApi.Live();
+            var rent = Rent.Choose(
+                new[] { new RentLot("ba:street_seventhavenue", 15, 40m) },
+                cash: 15000m,
+                anyRented: false,
+                api);
+            var rentLine = Rent.Record(dir.FullName, rent, 1);
+            var pick = Starter.Choose(Starter.StageOne(), alreadyOpen: false, api);
+            var stamped = Starter.Stamp(dir.FullName, pick, rent, 1);
+
+            Assert.Contains("building.rented ", rentLine);
+            Assert.StartsWith("layout.stamped ", stamped);
+            Assert.Contains("call=BuildingRegistration.Stamp", stamped);
+            Assert.True(CeoLedger.TryLayout(dir.FullName, out var street, out var number, out var skipped));
+            Assert.Equal(rent.Street, street);
+            Assert.Equal(rent.Number, number);
+            Assert.False(skipped);
+
+            var pulse = SceneEnter.Pulse(
+                insideReady: true,
+                typed: true,
+                hasItems: false,
+                attempted: false);
+            Assert.Equal("load", pulse);
+            Assert.True(SceneEnter.MayLoad(pulse));
+
+            var loaded = Starter.Record(dir.FullName, pick, rent, 1, hasItems: true);
+            Assert.StartsWith("layout.loaded ", loaded);
+            Assert.Contains("call=" + pick.Call, loaded);
+            Assert.True(CeoLedger.TryLayout(dir.FullName, out street, out number, out skipped));
+            Assert.Equal(rent.Street, street);
+            Assert.Equal(rent.Number, number);
+            Assert.False(skipped);
+            Assert.DoesNotContain("layout.loaded", stamped);
+            Assert.Contains(stamped, File.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
+            Assert.Contains(loaded, File.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
+        }
+        finally
+        {
+            CeoLedger.Clear();
+            Directory.Delete(dir.FullName, true);
+        }
+    }
 }

@@ -141,9 +141,39 @@ namespace ChaoticCEO
                 16);
         }
 
-        public static string Record(string localAppData, StarterPick? pick, BuildingRent? rent, int day)
+        public static string Stamp(string localAppData, StarterPick? pick, BuildingRent? rent, int day)
         {
             if (pick == null || !pick.Loaded || rent == null || !rent.Rented)
+            {
+                return "";
+            }
+
+            var call = GameApi.Live().Call("stamp");
+            if (call.Length == 0)
+            {
+                return "";
+            }
+
+            var line = "layout.stamped version=" + LoadLog.Version
+                + " day=" + day.ToString(CultureInfo.InvariantCulture)
+                + " street=" + rent.Street
+                + " number=" + rent.Number.ToString(CultureInfo.InvariantCulture)
+                + " type=" + pick.BusinessType
+                + " layout=" + pick.Layout
+                + " open=" + pick.OpenFrom.ToString(CultureInfo.InvariantCulture)
+                + "-" + pick.OpenTo.ToString(CultureInfo.InvariantCulture)
+                + " call=" + call;
+            return AppendOnce(localAppData, line);
+        }
+
+        public static string Record(
+            string localAppData,
+            StarterPick? pick,
+            BuildingRent? rent,
+            int day,
+            bool hasItems = true)
+        {
+            if (!hasItems || pick == null || !pick.Loaded || rent == null || !rent.Rented)
             {
                 return "";
             }
