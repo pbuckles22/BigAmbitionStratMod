@@ -126,6 +126,38 @@ public class SceneEnterTests
     }
 
     [Fact]
+    public void SceneEnter_done_needs_layout_furniture_not_debris()
+    {
+        // Harvest: 1.21.3.2 — empty Starter Gift shell, shelf.room from a thin footprint,
+        // SceneEnter pulse=done, LoadBusinessLayoutSet never ran (black outside, no POS).
+        Assert.False(StoreOps.IsLayoutFurniture(null));
+        Assert.False(StoreOps.IsLayoutFurniture(""));
+        Assert.False(StoreOps.IsLayoutFurniture("ba:itemname_door"));
+        Assert.False(StoreOps.IsLayoutFurniture("ba:itemname_wallpanel"));
+        Assert.True(StoreOps.IsLayoutFurniture("ba:itemname_cleaningstation"));
+        Assert.True(StoreOps.IsLayoutFurniture("ba:itemname_cashregister"));
+        Assert.True(StoreOps.IsLayoutFurniture("ba:itemname_shoppingbasketstack"));
+        Assert.True(StoreOps.IsLayoutFurniture("ba:itemname_productpanel"));
+
+        Assert.Equal(
+            "load",
+            SceneEnter.Pulse(insideReady: true, typed: true, hasItems: false, attempted: false));
+        Assert.Equal(
+            "done",
+            SceneEnter.Pulse(insideReady: true, typed: true, hasItems: true, attempted: false));
+    }
+
+    [Fact]
+    public void SceneEnter_watch_retries_load_after_clear()
+    {
+        var watch = new SceneEnterWatch();
+        Assert.Equal("load", watch.Next(insideReady: true, typed: true, hasItems: false));
+        Assert.Equal("idle", watch.Next(insideReady: true, typed: true, hasItems: false));
+        watch.Clear();
+        Assert.Equal("load", watch.Next(insideReady: true, typed: true, hasItems: false));
+    }
+
+    [Fact]
     public void SceneSettle_does_not_treat_layout_stamped_as_loaded()
     {
         Assert.False(SceneSettle.LayoutLoadedLine(

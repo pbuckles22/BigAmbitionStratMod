@@ -932,11 +932,13 @@ namespace ChaoticCEO
 
             if (Starter.Hold(chosen) || !chosen.Loaded)
             {
+                watch.Clear();
                 return NamedBlock.Record(localAppData, current.Day, "layout", "no-pick", street, number);
             }
 
             if (!StarterBridge.Live(registration, chosen, entered: true, insideReady: true))
             {
+                watch.Clear();
                 if (StarterBridge.TypeLanded(registration, chosen))
                 {
                     return NamedBlock.Record(localAppData, current.Day, "layout", "waiting", street, number);
@@ -947,6 +949,7 @@ namespace ChaoticCEO
 
             if (!StoreOpsBridge.HasItems(registration))
             {
+                watch.Clear();
                 return NamedBlock.Record(localAppData, current.Day, "layout", "waiting", street, number);
             }
 
@@ -1025,18 +1028,34 @@ namespace ChaoticCEO
             }
 
             var chosen = Starter.Choose(Starter.StageOne(), alreadyOpen: false, GameApi.Live());
+            var fixtures = StoreOpsBridge.Fixtures(registration);
             var assigned = StoreOps.Assign(
                 chosen,
                 StoreOps.Opening(),
-                StoreOpsBridge.Fixtures(registration),
+                fixtures,
                 GameApi.Live());
-            if (!assigned.Assigned)
+            var assignMiss = StoreOps.AssignMissReason(assigned, fixtures);
+            if (assignMiss.Length > 0)
             {
+                if (StoreOps.Retry(assignMiss))
+                {
+                    watch.Note();
+                    if (watch.Waiting())
+                    {
+                        return NamedBlock.Record(localAppData, current.Day, "ops", "waiting", street, number);
+                    }
+                }
+
                 watch.Mark(current);
-                return StoreOps.Miss(localAppData, assigned, rented, current.Day, "empty");
+                return StoreOps.Miss(localAppData, assigned, rented, current.Day, assignMiss);
             }
 
-            var live = StoreOpsBridge.Live(registration, assigned, out var reason, out var placed);
+            string reason;
+            StoreOpsCleaner? placed;
+            var entered = StarterBridge.Inside(rented);
+            var live = entered
+                ? StoreOpsBridge.Live(registration, assigned, out reason, out placed)
+                : StoreOpsBridge.LiveRemote(registration, assigned, out reason, out placed);
             StoreOps.CleanerLine(localAppData, rented, current.Day, placed);
             if (!live)
             {
@@ -1332,6 +1351,34 @@ namespace ChaoticCEO
                     + " "
                     + building.StreetNumber.ToString(CultureInfo.InvariantCulture);
                 progress = bare ? FitOutProgress.Bare() : row;
+            }
+
+            var opsPlace = FitOut.PlaceNeedingOps(sites);
+            if (opsPlace.Length > 0 && opsPlace != place)
+            {
+                foreach (var building in current.BuildingRegistrations)
+                {
+                    if (building == null
+                        || !building.RentedByPlayer
+                        || string.IsNullOrEmpty(building.StreetName)
+                        || building.StreetNumber <= 0)
+                    {
+                        continue;
+                    }
+
+                    var candidate = building.StreetName
+                        + " "
+                        + building.StreetNumber.ToString(CultureInfo.InvariantCulture);
+                    if (candidate != opsPlace)
+                    {
+                        continue;
+                    }
+
+                    target = building;
+                    place = opsPlace;
+                    progress = FitProgress(localAppData, building);
+                    break;
+                }
             }
 
             var owned = OwnedStoreHealth(current);
@@ -1924,9 +1971,13 @@ namespace ChaoticCEO
         {
             var street = building.StreetName ?? "";
             var number = building.StreetNumber;
-            var layout = StoreOpsBridge.HasItems(building)
-                || !string.IsNullOrEmpty(building.BusinessName);
-            var ops = StoreOpsBridge.HasCleaner(building);
+            // Stamp alone (BusinessName) is not layout for FitOut — need fixtures (layout.loaded path).
+            var layout = StoreOpsBridge.HasItems(building);
+            var ops = Cleaner.OnStation(
+                StoreStaff.FromShifts(
+                    ReadStaffShifts(building),
+                    building.warnedLastHourAboutNoEmployee).CleanerStaffed,
+                StoreOpsBridge.HasCleaner(building));
             var capacity = CapacityBridge.AlreadyMatched(localAppData, street, number);
             var contract = !Modes.SignsContract(building.businessTypeName)
                 || WholesalerBridge.HasContract(street, number);
@@ -2015,17 +2066,30 @@ namespace ChaoticCEO
                     }
 
                     var chosen = Starter.Choose(Starter.StageOne(), alreadyOpen: false, GameApi.Live());
+                    var fixtures = StoreOpsBridge.Fixtures(registration);
                     var assigned = StoreOps.Assign(
                         chosen,
                         StoreOps.Opening(),
-                        StoreOpsBridge.Fixtures(registration),
+                        fixtures,
                         GameApi.Live());
-                    if (!assigned.Assigned)
+                    var assignMiss = StoreOps.AssignMissReason(assigned, fixtures);
+                    if (assignMiss.Length > 0)
                     {
-                        return StoreOps.Miss(localAppData, assigned, rented, current.Day, "empty");
+                        if (StoreOps.Retry(assignMiss))
+                        {
+                            return NamedBlock.Record(localAppData, current.Day, "fitout", "waiting", street, number);
+                        }
+
+                        return StoreOps.Miss(localAppData, assigned, rented, current.Day, assignMiss);
                     }
 
-                    if (!StoreOpsBridge.Live(registration, assigned, out var reason, out var placed))
+                    string reason;
+                    StoreOpsCleaner? placed;
+                    var entered = StarterBridge.Inside(rented);
+                    var live = entered
+                        ? StoreOpsBridge.Live(registration, assigned, out reason, out placed)
+                        : StoreOpsBridge.LiveRemote(registration, assigned, out reason, out placed);
+                    if (!live)
                     {
                         if (reason == "ops-station-not-initialized-frame0")
                         {
@@ -3507,18 +3571,45 @@ namespace ChaoticCEO
                     }
 
                     var itemId = shift.itemInstanceId ?? "";
-                    if (shift.type == WorkShiftType.Cleaning || cleanerStations.Contains(itemId))
+                    var kind = RemoteOps.ShiftKind(
+                        ShiftItemName(building, itemId, cleanerStations),
+                        shift.type == WorkShiftType.Cleaning);
+                    if (kind.Length == 0)
                     {
-                        rows.Add(new StaffShift(shift.employeeId, itemId, StaffShift.Cleaner));
+                        continue;
                     }
-                    else
-                    {
-                        rows.Add(new StaffShift(shift.employeeId, itemId, StaffShift.Register));
-                    }
+
+                    rows.Add(new StaffShift(shift.employeeId, itemId, kind));
                 }
             }
 
             return rows;
+        }
+
+        private static string ShiftItemName(
+            BuildingRegistration building,
+            string itemId,
+            HashSet<string> cleanerStations)
+        {
+            if (cleanerStations.Contains(itemId))
+            {
+                return "ba:itemname_cleaningstation";
+            }
+
+            if (building?.itemInstances == null || itemId.Length == 0)
+            {
+                return "";
+            }
+
+            foreach (var item in building.itemInstances.Values)
+            {
+                if (item != null && item.id == itemId)
+                {
+                    return item.itemName ?? "";
+                }
+            }
+
+            return "";
         }
 
         private static IReadOnlyList<string> PlacedNames(BuildingRegistration building)

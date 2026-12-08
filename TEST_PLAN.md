@@ -141,6 +141,21 @@ Tier 1: `IntroDismissTests` (one-shot Continue/Start; boot-scoped Already; chain
 
 Measured: Human PASS 2026-12-06 — Start Game → Day 1 (name + grey auto-clear). Full sales soak deferred (`slow_clock` / **18.2b.4**). `waiting_for_boot` + `version=missing` on watch before `mod.loaded` is expected, not a wrong-version fail.
 
+### 18.3 — Remote cleaner (1.21.3.2)
+
+Where: desk optional. Hard gate is hands-off soak. Story extras: `LiveRemote`; `nofixtures` wait; `HasItems` = layout furniture only (not debris); scene-load retries after miss; no paper `ApplyFixtures`.
+
+1. Release-install this build. Restart so `1.21.3.2` loads.
+2. **Start Judge-Soak `--watch` first** (`python script/Judge-Soak.py --expect-version 1.21.3.2 --day-limit 6 --watch`), then a **new game**.
+3. After city load: **walk into Store #1 once** and wait until shelves/register appear (`layout.loaded`). Outside through the door must not stay a black void. Then go outside and stay outside through day 6.
+4. **PASS if** Judge-Soak `status=pass reason=sales` and `Check-SoakWall.py --expect-version 1.21.3.2` exits 0, with `ops.cleaner shift=true`. **FAIL if** empty Starter Gift shell + black outside, no `layout.loaded`, sales=0, or click/highlight dies.
+5. Evidence: `layout.stamped` → `layout.loaded` → `ops.assigned` / `ops.cleaner`; judge `status=` line.
+6. Version marker: public `1.21.3.2`.
+
+Tier 1: `SceneEnter_done_needs_layout_furniture_not_debris`; `SceneEnter_watch_retries_load_after_clear`; `StoreOps_…nofixtures…`; `RemoteOpsTests`. Chain: `open rent → remote stamp → ops remote`. Command: merge-ready + soak pytest.
+
+Measured: Human FAIL 2026-12-08 on **1.21.3** (`ops.missed empty`) and **1.21.3.1** (empty shell / black outside). Human PASS 2026-12-08 on **1.21.3.2** — Judge-Soak `status=pass reason=sales day=2 sales=1794.0 version=1.21.3.2`; watch wall mean=11.01; `layout.stamped` → `layout.loaded` → `ops.cleaner shift=true`; walk out/in click OK.
+
 ### 18.2d — Day-1 rent settle + SkipTime hold (1.21.2.14)
 
 Where: desk optional. Hard gate is hands-off soak. Story extras: one-tick yield after `building.rented` before `TryLayout`; day-1 skip holds until opening (`layout.loaded` → ops → contract for retail; Gym/Office skip contract). Not `hire.cashier`. Closes parent **18.2** / **16.1**.

@@ -284,9 +284,63 @@ namespace ChaoticCEO
             return reason == "notstarted"
                 || reason == "ops-station-not-initialized-frame0"
                 || reason == "nostation"
+                || reason == "nofixtures"
                 || reason == "nolocker"
                 || reason == "nouniform"
                 || reason == "nocharacter";
+        }
+
+        /// <summary>
+        /// Opening assign with items but no cleaning station is incomplete fixtures — wait.
+        /// Harvest: 1.21.3 soak `layout.stamped` then `ops.missed reason=empty` permanently marked the watch.
+        /// </summary>
+        public static string AssignMissReason(StoreOpsPick? assigned, StoreFixtures? fixtures)
+        {
+            if (assigned != null && assigned.Assigned)
+            {
+                return "";
+            }
+
+            if (fixtures == null || !fixtures.CleaningStation)
+            {
+                return "nofixtures";
+            }
+
+            return "empty";
+        }
+
+        /// <summary>
+        /// Layout furniture names only — not doors/walls/debris.
+        /// Harvest: 1.21.3.1 empty shell; debris lit HasItems and skipped LoadBusinessLayoutSet.
+        /// </summary>
+        public static bool IsLayoutFurniture(string? itemName)
+        {
+            if (string.IsNullOrEmpty(itemName))
+            {
+                return false;
+            }
+
+            if (itemName == "ba:itemname_cleaningstation"
+                || itemName == "ba:itemname_securityguardlocker"
+                || itemName == "ba:itemname_uniformlocker"
+                || itemName == "ba:itemname_shoppingbasket"
+                || itemName == "ba:itemname_shoppingbasketstack")
+            {
+                return true;
+            }
+
+            if (itemName.IndexOf("cashregister", System.StringComparison.OrdinalIgnoreCase) >= 0
+                || itemName.IndexOf("checkout", System.StringComparison.OrdinalIgnoreCase) >= 0
+                || itemName.IndexOf("productpanel", System.StringComparison.OrdinalIgnoreCase) >= 0
+                || itemName.IndexOf("storagerack", System.StringComparison.OrdinalIgnoreCase) >= 0
+                || itemName.IndexOf("shelf", System.StringComparison.OrdinalIgnoreCase) >= 0
+                || itemName.IndexOf("fridge", System.StringComparison.OrdinalIgnoreCase) >= 0
+                || itemName.IndexOf("shoppingbasket", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return true;
+            }
+
+            return false;
         }
 
         public static string UniformReason(bool locker, bool saveReady, string? presetId, bool dressed)

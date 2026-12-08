@@ -270,12 +270,38 @@ public class StoreOpsTests
     {
         Assert.True(StoreOps.Retry("notstarted"));
         Assert.True(StoreOps.Retry("nostation"));
+        Assert.True(StoreOps.Retry("nofixtures"));
         Assert.True(StoreOps.Retry("nouniform"));
         Assert.True(StoreOps.Retry("nocharacter"));
         Assert.False(StoreOps.Retry("exception"));
         Assert.False(StoreOps.Retry("noemployee"));
+        Assert.False(StoreOps.Retry("empty"));
         Assert.False(StoreOps.Retry(""));
         Assert.False(StoreOps.Retry(null));
+    }
+
+    [Fact]
+    public void StoreOps_items_without_a_cleaning_station_is_nofixtures_not_empty()
+    {
+        // Harvest: 1.21.3.2 soak stamped GiftShop, shelf.room proved itemInstances, but
+        // Assign returned empty and TryOps permanently marked the watch — SkipTime never recovered.
+        var none = StoreOps.AssignMissReason(null, new StoreFixtures(false, false, false));
+        var incomplete = StoreOps.AssignMissReason(
+            StoreOps.Assign(null, null, null),
+            new StoreFixtures(false, true, true));
+        var ready = StoreOps.AssignMissReason(
+            new StoreOpsPick(true, "Cleaner", "", false, "c", "", ""),
+            StoreFixtures.GiftShopWholesalers());
+        var emptyWithStation = StoreOps.AssignMissReason(
+            StoreOps.Assign(null, null, null),
+            StoreFixtures.GiftShopWholesalers());
+
+        Assert.Equal("nofixtures", none);
+        Assert.Equal("nofixtures", incomplete);
+        Assert.Equal("", ready);
+        Assert.Equal("empty", emptyWithStation);
+        Assert.True(StoreOps.Retry(none));
+        Assert.False(StoreOps.Retry(emptyWithStation));
     }
 
     [Fact]
