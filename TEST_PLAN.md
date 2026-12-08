@@ -141,6 +141,21 @@ Tier 1: `IntroDismissTests` (one-shot Continue/Start; boot-scoped Already; chain
 
 Measured: Human PASS 2026-12-06 — Start Game → Day 1 (name + grey auto-clear). Full sales soak deferred (`slow_clock` / **18.2b.4**). `waiting_for_boot` + `version=missing` on watch before `mod.loaded` is expected, not a wrong-version fail.
 
+### 18.4 — Remote cashier (1.21.4)
+
+Where: desk optional. Hard gate is hands-off soak. Story extras: `CashierBridge.LiveRemote`; outside hire writes open-day shifts; closed-day / stale purge; headcount keeps one cashier per building; register still sells (not only `g3=true`).
+
+1. Release-install this build. Restart so `1.21.4` loads.
+2. **Start Judge-Soak `--watch` first** (`python script/Judge-Soak.py --expect-version 1.21.4 --day-limit 6 --watch`), then a **new game**.
+3. After city load: go outside and stay outside through day 6 (walk-in once only if layout needs it for this tip).
+4. **PASS if** Judge-Soak `status=pass reason=sales` and `Check-SoakWall.py --expect-version 1.21.4` exits 0, with `hire.cashier` and `cashier.shift person=false` while outside. **FAIL if** sales=0, `hire.missed`, or Employees never shows a cashier for the open store.
+5. Evidence: `ops.assigned` → `hire.cashier` → `cashier.shift`; judge `status=` line.
+6. Version marker: public `1.21.4`.
+
+Tier 1: `RemoteCashierTests`; headcount per-building keep. Chain: `remote layout → ops remote → cashier remote`. Command: merge-ready + soak pytest.
+
+Measured: Human PASS 2026-12-08 on **1.21.4** — Judge-Soak `status=pass reason=sales day=2 sales=1131.0 version=1.21.4`; watch `day1_sec=273.7` then Day 2–6 ~10–13 s; `Check-SoakWall` mean=10.90; `hire.cashier` day 1 after `ops.assigned` (scene path after walk-in; `cashier.shift` not required when Inside).
+
 ### 18.3 — Remote cleaner (1.21.3.2)
 
 Where: desk optional. Hard gate is hands-off soak. Story extras: `LiveRemote`; `nofixtures` wait; `HasItems` = layout furniture only (not debris); scene-load retries after miss; no paper `ApplyFixtures`.
