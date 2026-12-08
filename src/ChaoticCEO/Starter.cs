@@ -185,13 +185,15 @@ namespace ChaoticCEO
             StarterPick? pick,
             BuildingRent? rent,
             int day,
-            bool hasItems = true)
+            bool hasItems = true,
+            string? call = null)
         {
             if (!hasItems || pick == null || !pick.Loaded || rent == null || !rent.Rented)
             {
                 return "";
             }
 
+            var named = string.IsNullOrEmpty(call) ? pick.Call : call;
             var line = "layout.loaded version=" + LoadLog.Version
                 + " day=" + day.ToString(CultureInfo.InvariantCulture)
                 + " street=" + rent.Street
@@ -200,7 +202,7 @@ namespace ChaoticCEO
                 + " layout=" + pick.Layout
                 + " open=" + pick.OpenFrom.ToString(CultureInfo.InvariantCulture)
                 + "-" + pick.OpenTo.ToString(CultureInfo.InvariantCulture)
-                + " call=" + pick.Call;
+                + " call=" + named;
             return AppendOnce(localAppData, line);
         }
 

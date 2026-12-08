@@ -220,7 +220,7 @@ namespace ChaoticCEO
 
                     if (employee.HasSkill(Cleaner.Skill))
                     {
-                        seats.Add(new HeadcountSeat(employee.id, Cleaner.Skill, hourly, scheduled, building));
+                        seats.Add(new HeadcountSeat(employee.id, Cleaner.Skill, hourly, scheduled, building, ShiftOf(employee)));
                     }
                 }
                 catch (System.Exception ex)
@@ -253,6 +253,61 @@ namespace ChaoticCEO
             catch (System.Exception ex)
             {
                 CrashTrace.Seen(ex, "HeadcountBridge.Building.1", "");
+                return "";
+            }
+        }
+
+        private static string ShiftOf(EmployeeInstance employee)
+        {
+            try
+            {
+                var current = SaveGameManager.Current;
+                if (current?.BuildingRegistrations == null || string.IsNullOrEmpty(employee.id))
+                {
+                    return "";
+                }
+
+                var label = "";
+                foreach (var building in current.BuildingRegistrations)
+                {
+                    var registration = building as BuildingRegistration;
+                    if (registration?.scheduleDays == null)
+                    {
+                        continue;
+                    }
+
+                    foreach (var day in registration.scheduleDays)
+                    {
+                        if (day?.workShifts == null)
+                        {
+                            continue;
+                        }
+
+                        foreach (var shift in day.workShifts)
+                        {
+                            if (shift == null || shift.employeeId != employee.id)
+                            {
+                                continue;
+                            }
+
+                            var next = GymShifts.Label(new GymWindow(shift.startingHour, shift.endingHour));
+                            if (label.Length == 0)
+                            {
+                                label = next;
+                            }
+                            else if (label != next)
+                            {
+                                return "";
+                            }
+                        }
+                    }
+                }
+
+                return label;
+            }
+            catch (System.Exception ex)
+            {
+                CrashTrace.Seen(ex, "HeadcountBridge.ShiftOf.1", "");
                 return "";
             }
         }

@@ -20,6 +20,7 @@ namespace ChaoticCEO
         private readonly ConnectWatch _stores = new ConnectWatch();
         private readonly PlanWatch _plans = new PlanWatch();
         private readonly RestockWatch _restock = new RestockWatch();
+        private readonly OutsideWatch _outside = new OutsideWatch();
         private readonly RentWatch _rents = new RentWatch();
         private readonly StarterWatch _layouts = new StarterWatch();
         private readonly SceneEnterWatch _sceneEnter = new SceneEnterWatch();
@@ -163,6 +164,7 @@ namespace ChaoticCEO
             _nextBusinessTime = TimeAdvance.BusinessNext(now);
             using (PerfProbe.Measure(TimingPhase.BizTick))
             {
+                CrashTrace.Guard("TryExit", pulse, () => LiveDump.TryExit(_outside, _localAppData));
                 string? rentLine = null;
                 CrashTrace.Guard("TryRent", pulse, () => rentLine = LiveDump.TryRent(_rents, _localAppData));
                 if (SceneSettle.YieldAfterRent(SceneSettle.BuildingRentedLine(rentLine)))

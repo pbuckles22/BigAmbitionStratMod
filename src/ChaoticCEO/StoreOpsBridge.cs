@@ -14,7 +14,14 @@ namespace ChaoticCEO
         private static System.Type? _findType;
         private static float _findAt;
 
-        public static bool Live(BuildingRegistration registration, StoreOpsPick? pick, out string reason, out StoreOpsCleaner? placed)
+        public static bool Live(
+            BuildingRegistration registration,
+            StoreOpsPick? pick,
+            out string reason,
+            out StoreOpsCleaner? placed,
+            string? localAppData = null,
+            BuildingRent? rent = null,
+            int day = 0)
         {
             reason = "";
             placed = null;
@@ -46,7 +53,7 @@ namespace ChaoticCEO
                     return false;
                 }
 
-                return true;
+                return StaffShifts(registration, localAppData, rent, day, out reason);
             }
             catch (System.Exception ex)
             {
@@ -56,7 +63,14 @@ namespace ChaoticCEO
             }
         }
 
-        public static bool LiveRemote(BuildingRegistration registration, StoreOpsPick? pick, out string reason, out StoreOpsCleaner? placed)
+        public static bool LiveRemote(
+            BuildingRegistration registration,
+            StoreOpsPick? pick,
+            out string reason,
+            out StoreOpsCleaner? placed,
+            string? localAppData = null,
+            BuildingRent? rent = null,
+            int day = 0)
         {
             reason = "";
             placed = null;
@@ -107,7 +121,7 @@ namespace ChaoticCEO
                 }
 
                 if (plan.HireGuard
-                    && !HireOnto(registration, "SecurityGuard", false, plan.GuardItemId, WorkShiftType.Default, out reason, out _, out _))
+                    && !HireOnto(registration, "SecurityGuard", false, plan.GuardItemId, WorkShiftType.Default, "", out reason, out _, out _))
                 {
                     return false;
                 }
@@ -115,7 +129,7 @@ namespace ChaoticCEO
                 var cleanerName = "Cleaner";
                 var cleanerEmployee = ScheduledId(registration, plan.CleanerItemId, WorkShiftType.Cleaning);
                 if (plan.HireCleaner
-                    && !HireOnto(registration, "Cleaning", true, plan.CleanerItemId, WorkShiftType.Cleaning, out reason, out cleanerEmployee, out cleanerName))
+                    && !HireOnto(registration, "Cleaning", true, plan.CleanerItemId, WorkShiftType.Cleaning, "", out reason, out cleanerEmployee, out cleanerName))
                 {
                     return false;
                 }
@@ -131,7 +145,7 @@ namespace ChaoticCEO
                         StoreOps.UnstartedType("Cleaner"));
                 }
 
-                return true;
+                return StaffShifts(registration, localAppData, rent, day, out reason);
             }
             catch (System.Exception ex)
             {
@@ -425,43 +439,7 @@ namespace ChaoticCEO
                 return;
             }
 
-            employee.assignedAddress = registration.Address;
-            foreach (var day in registration.scheduleDays)
-            {
-                if (day?.workShifts == null)
-                {
-                    continue;
-                }
-
-                var listed = false;
-                foreach (var shift in day.workShifts)
-                {
-                    if (shift != null
-                        && shift.itemInstanceId == station.ItemInstance.id
-                        && shift.employeeId == employee.id)
-                    {
-                        listed = true;
-                        break;
-                    }
-                }
-
-                if (listed)
-                {
-                    continue;
-                }
-
-                day.AddWorkShift(new WorkShift
-                {
-                    startingHour = 8,
-                    endingHour = 16,
-                    employeeId = employee.id,
-                    itemInstanceId = station.ItemInstance.id,
-                    type = kind,
-                });
-            }
-
-            employee.UpdateWeeklyHoursAndDays(registration.scheduleDays);
-            employee.UpdateAssignedWorkStationItems();
+            ScheduleOnItem(registration, station.ItemInstance.id, employee, kind);
         }
 
         private static ThirdPersonCharacter? Spawn(Component station)
@@ -684,13 +662,14 @@ namespace ChaoticCEO
             bool cleaner,
             string itemId,
             WorkShiftType kind,
+            string name,
             out string reason,
             out string employeeId,
             out string employeeName)
         {
             reason = "";
             employeeId = "";
-            employeeName = cleaner ? "Cleaner" : "Guard";
+            employeeName = name.Length > 0 ? name : cleaner ? "Cleaner" : "Guard";
             EmployeeInstance? hired = null;
             var kept = cleaner && HeadcountBridge.Blocks(Cleaner.Skill);
             if (kept)
@@ -742,7 +721,8 @@ namespace ChaoticCEO
             BuildingRegistration registration,
             string itemId,
             EmployeeInstance employee,
-            WorkShiftType kind)
+            WorkShiftType kind,
+            GymWindow? only = null)
         {
             if (registration.scheduleDays == null
                 || string.IsNullOrEmpty(itemId)
@@ -752,6 +732,7 @@ namespace ChaoticCEO
             }
 
             employee.assignedAddress = registration.Address;
+            var windows = GymShifts.Assign(OpenWindows(registration), only);
             foreach (var day in registration.scheduleDays)
             {
                 if (day?.workShifts == null)
@@ -759,35 +740,279 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                var listed = false;
-                foreach (var shift in day.workShifts)
+                foreach (var window in windows)
                 {
-                    if (shift != null
-                        && shift.itemInstanceId == itemId
-                        && shift.employeeId == employee.id)
+                    if (Listed(day, itemId, employee.id, window))
                     {
-                        listed = true;
-                        break;
+                        continue;
                     }
-                }
 
-                if (listed)
-                {
-                    continue;
+                    day.AddWorkShift(new WorkShift
+                    {
+                        startingHour = window.From,
+                        endingHour = window.To,
+                        employeeId = employee.id,
+                        itemInstanceId = itemId,
+                        type = kind,
+                    });
                 }
-
-                day.AddWorkShift(new WorkShift
-                {
-                    startingHour = RemoteOps.StartHour,
-                    endingHour = RemoteOps.EndHour,
-                    employeeId = employee.id,
-                    itemInstanceId = itemId,
-                    type = kind,
-                });
             }
 
             employee.UpdateWeeklyHoursAndDays(registration.scheduleDays);
             employee.UpdateAssignedWorkStationItems();
+        }
+
+        private static bool StaffShifts(
+            BuildingRegistration registration,
+            string? localAppData,
+            BuildingRent? rent,
+            int day,
+            out string reason)
+        {
+            reason = "";
+            var windows = OpenWindows(registration);
+            if (registration.businessTypeName != "ba:businesstype_gym" || windows.Count < 2)
+            {
+                return CoverTrainer(registration, localAppData, rent, day, out reason);
+            }
+
+            var cleaningId = ItemId(registration, "ba:itemname_cleaningstation");
+            if (cleaningId.Length > 0)
+            {
+                foreach (var window in windows)
+                {
+                    if (window == null || Covered(registration, cleaningId, window))
+                    {
+                        continue;
+                    }
+
+                    if (!HireWindow(
+                        registration,
+                        "Cleaning",
+                        cleaningId,
+                        WorkShiftType.Cleaning,
+                        "Cleaner",
+                        window,
+                        out reason))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            var boardId = ItemId(registration, GymShifts.BoardItem);
+            if (boardId.Length == 0)
+            {
+                return true;
+            }
+
+            foreach (var window in windows)
+            {
+                if (window == null || Covered(registration, boardId, window))
+                {
+                    continue;
+                }
+
+                if (!HireWindow(
+                    registration,
+                    GymShifts.TrainerSkill,
+                    boardId,
+                    WorkShiftType.Default,
+                    "Trainer",
+                    window,
+                    out reason))
+                {
+                    return false;
+                }
+            }
+
+            if (ScheduledId(registration, boardId, WorkShiftType.Default).Length > 0)
+            {
+                GymShifts.Record(localAppData ?? "", rent, day, GymShifts.Pair(windows));
+            }
+
+            return true;
+        }
+
+        private static bool HireWindow(
+            BuildingRegistration registration,
+            string skill,
+            string itemId,
+            WorkShiftType kind,
+            string name,
+            GymWindow window,
+            out string reason)
+        {
+            reason = "";
+            var hired = Create(skill);
+            if (hired == null)
+            {
+                reason = "noemployee";
+                return false;
+            }
+
+            hired.assignedAddress = registration.Address;
+            EmployeeHelper.HireCandidate(hired);
+            if (hired.characterData != null && string.IsNullOrEmpty(hired.characterData.name))
+            {
+                hired.characterData.name = name;
+            }
+
+            ScheduleOnItem(registration, itemId, hired, kind, window);
+            if (string.IsNullOrEmpty(hired.id))
+            {
+                reason = "noemployee";
+                return false;
+            }
+
+            return true;
+        }
+
+        private static bool Covered(BuildingRegistration registration, string itemId, GymWindow window)
+        {
+            if (registration.scheduleDays == null || string.IsNullOrEmpty(itemId))
+            {
+                return false;
+            }
+
+            foreach (var day in registration.scheduleDays)
+            {
+                if (day?.workShifts == null)
+                {
+                    continue;
+                }
+
+                foreach (var shift in day.workShifts)
+                {
+                    if (shift != null
+                        && shift.itemInstanceId == itemId
+                        && shift.startingHour == window.From
+                        && shift.endingHour == window.To
+                        && !string.IsNullOrEmpty(shift.employeeId))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private static bool CoverTrainer(
+            BuildingRegistration registration,
+            string? localAppData,
+            BuildingRent? rent,
+            int day,
+            out string reason)
+        {
+            reason = "";
+            if (registration.businessTypeName != "ba:businesstype_gym")
+            {
+                return true;
+            }
+
+            var boardId = ItemId(registration, GymShifts.BoardItem);
+            if (boardId.Length == 0)
+            {
+                return true;
+            }
+
+            var existing = ScheduledId(registration, boardId, WorkShiftType.Default);
+            if (existing.Length == 0)
+            {
+                if (!HireOnto(
+                    registration,
+                    GymShifts.TrainerSkill,
+                    false,
+                    boardId,
+                    WorkShiftType.Default,
+                    "Trainer",
+                    out reason,
+                    out _,
+                    out _))
+                {
+                    return false;
+                }
+            }
+            else
+            {
+                var hired = FindEmployee(existing);
+                if (hired != null)
+                {
+                    ScheduleOnItem(registration, boardId, hired, WorkShiftType.Default);
+                }
+            }
+
+            if (ScheduledId(registration, boardId, WorkShiftType.Default).Length > 0)
+            {
+                GymShifts.Record(localAppData ?? "", rent, day, GymShifts.Pair(OpenWindows(registration)));
+            }
+
+            return true;
+        }
+
+        private static IReadOnlyList<GymWindow> OpenWindows(BuildingRegistration registration)
+        {
+            var from = RemoteOps.StartHour;
+            var to = RemoteOps.EndHour;
+            if (registration.scheduleDays != null)
+            {
+                foreach (var day in registration.scheduleDays)
+                {
+                    if (day == null || !day.isOpen || day.openingHourSlots == null || day.openingHourSlots.Count == 0)
+                    {
+                        continue;
+                    }
+
+                    var slot = day.openingHourSlots[0];
+                    if (slot == null)
+                    {
+                        continue;
+                    }
+
+                    from = slot.startingHour;
+                    to = slot.endingHour;
+                    break;
+                }
+            }
+
+            return GymShifts.Split(from, to);
+        }
+
+        private static bool Listed(ScheduleDay day, string itemId, string employeeId, GymWindow window)
+        {
+            foreach (var shift in day.workShifts)
+            {
+                if (shift != null
+                    && shift.itemInstanceId == itemId
+                    && shift.employeeId == employeeId
+                    && shift.startingHour == window.From
+                    && shift.endingHour == window.To)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static EmployeeInstance? FindEmployee(string id)
+        {
+            var current = SaveGameManager.Current;
+            if (current?.EmployeeInstances == null || id.Length == 0)
+            {
+                return null;
+            }
+
+            foreach (var employee in current.EmployeeInstances)
+            {
+                if (employee != null && employee.id == id)
+                {
+                    return employee;
+                }
+            }
+
+            return null;
         }
 
         private static string ScheduledId(BuildingRegistration registration, string itemId, WorkShiftType kind)

@@ -157,6 +157,11 @@ namespace ChaoticCEO
 
             if (!entered)
             {
+                if (RemoteLayout.Decide(StoreOpsBridge.HasItems(registration), TypeLanded(registration, pick)) == "insert")
+                {
+                    Insert(registration, pick);
+                }
+
                 return TypeLanded(registration, pick);
             }
 
@@ -171,6 +176,41 @@ namespace ChaoticCEO
             catch (System.Exception ex)
             {
                 CrashTrace.Seen(ex, "StarterBridge.Live.1", "");
+                return false;
+            }
+        }
+
+        public static bool Insert(BuildingRegistration registration, StarterPick pick)
+        {
+            if (registration == null || pick == null || !pick.Loaded)
+            {
+                return false;
+            }
+
+            if (StoreOpsBridge.HasItems(registration))
+            {
+                return true;
+            }
+
+            try
+            {
+                var size = new BuildingSizeInfo(registration);
+                var set = BusinessLayoutSetHelper.GetOrLoadBusinessLayoutSet(
+                    pick.BusinessType,
+                    size,
+                    pick.Layout,
+                    false);
+                if (set == null)
+                {
+                    return false;
+                }
+
+                BusinessLayoutSetHelper.InsertLayoutSet(registration, set, false, false);
+                return StoreOpsBridge.HasItems(registration);
+            }
+            catch (System.Exception ex)
+            {
+                CrashTrace.Seen(ex, "StarterBridge.Insert.1", "");
                 return false;
             }
         }

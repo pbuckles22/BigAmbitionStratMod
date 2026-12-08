@@ -200,7 +200,7 @@ Starts after Epic **8**. Public versions `1.16.COUNTER`. **Superseded product pa
 - **10.6** `[ ]` Stage 3 — factories + export + tax shelter war chest (audit Part C Stage 3→4). **Out:** Special wars.
 - **10.7** `[ ]` Stage 4 → **Special Rival win**. Sequential Ingrid → Thierry → Jessica → Huang; pre-war cinema rules; loss-leader war pricing; never buy bleeders; log `rival.defeated` / product win on fourth surrender. **Out:** LLM / RL. `$100M` soak is not this exit.
 
-**Next (product):** Epic **18** gym opener is in progress (**18.7**). Then Option C + war. **14.21–14.26** need peacetime/war split before coding. **10.4** stays stashed until rewritten.
+**Next (product):** Epic **18** gym opener is shipped (**18.7** / **1.21.9.2**). Next is grey Continue (**18.2b.5**). Then Option C + war. **14.21–14.26** need peacetime/war split before coding. **10.4** stays stashed until rewritten.
 
 ## Epic 14 — Live readings
 
@@ -278,7 +278,7 @@ Starts after Epic **8**. Public versions `1.16.COUNTER`. **Superseded product pa
 
 **Status:** in progress. Parallel to `origin/main`. Tip starts at **1.18.7.1** (`0f5f9ea`) where new-game sales still work. Public versions `1.21.COUNTER`. Crawl parity is **18.5**. Merge to `main` still needs **CMPH**. Each story branches from the last **PASS** tip. Age/wage shells: [TECH_DEBT.md](TECH_DEBT.md).
 
-**Does not stop for the bible rewrite.** Epic 18 proves open → staff → sales → SkipTime. Product opener becomes **Gym** when that story ships; until then gift-shop soak may continue. Day-1 hold and G1–G5 must become **polymorphic** (Gym/Office need no wholesaler contract; Installation Firm bookings must not block SkipTime overnight — MOD_PLAN_AUDIT §2.1).
+**Does not stop for the bible rewrite.** Epic 18 proves open → staff → sales → SkipTime. Product opener is **Gym** (**18.7**). Day-1 hold and G1–G5 must become **polymorphic** (Gym/Office need no wholesaler contract; Installation Firm bookings must not block SkipTime overnight — MOD_PLAN_AUDIT §2.1).
 
 **Hard gate (every ship, new game only — not a continue save):**
 
@@ -318,8 +318,8 @@ If a story fails: stop and bisect **inside that story’s commit range** only. D
 - **18.4** `[x]` Re-land remote cashier (`7970c3d`, was 1.19.3.1 / **16.3**). `CashierBridge.LiveRemote` + open-day shifts + per-building headcount. Same gate + register still sells (not only `g3=true`). Version **1.21.4**. Human PASS 2026-12-08: Judge-Soak `status=pass reason=sales day=2 sales=1131.0 version=1.21.4`; `Check-SoakWall` mean=10.90. Marks **16.3**.
 - **18.5** `[x]` Re-land telemetry forensics (`7efb04b`, was 1.20.1 / **15.12**). Daily row adds forensic counts; the closed day is sealed on roll; `Report-Progress.py` scopes to the active save day. Version **1.21.5**. Human PASS 2026-12-08: Judge-Soak `status=pass reason=sales day=2 sales=1550.0 version=1.21.5`; `Check-SoakWall` mean=11.47. Day 1 `namedBlocks=2`. Day 2 `cashGapAlerts=1` (`gap=-0.003`). Chain: `spend.blocked → block.named → SILENT_NOOP → daily roll-up`.
 - **18.6** `[x]` Resume **16.4** from the green tip (shelf only; no HireBoard stamp). Same gate + `displayCap` > 0 when boxes exist. Version 1.21.6. Human PASS 2026-12-08: Judge-Soak `status=pass reason=sales day=2 sales=1556.0 version=1.21.6`; `Check-SoakWall` mean=10.84 (skipHeld; skipActive stayed 0). Day 2 `shelf.box` displayCap 300/40/120/200 at 22 7th. Marks **16.4**.
-- **18.7** `[~]` Gym opener. Store #1 catalog is `GymWholesalers`, Mon–Sat 6–22, no wholesaler. Version **1.21.8**. Human PASS 2026-12-08: Judge-Soak `status=pass reason=sales day=2 sales=1664.0 version=1.21.8`; `Check-SoakWall` mean=10.71. Days 2–6 sales 1664, 1584, 1584, 1664, 1728 at 26 7th. Day 7 sales 0 (Sunday closed). **Still open:** two 8-hour shifts (6–14 and 14–22), one cleaner and one trainer on each. The 8–16 cleaner does not clear the fitness-board alert. **Out:** drink-fridge logistics. Chain: `rent → gym catalog → stamp → ops → skip`.
+- **18.7** `[x]` Gym opener. Store #1 catalog is `GymWholesalers`, Mon–Sat 6–22, no wholesaler. Two shifts, 6–14 and 14–22, one cleaner and one `ba:skill_gymtrainer` on each (four people, 48 hours). Street fit-out via `InsertLayoutSet` and one `ExitFromBuilding`. Version **1.21.9.2**. Human PASS 2026-12-08: Judge-Soak `status=pass reason=sales day=2 sales=1608.0 version=1.21.9.2`; `Check-SoakWall` mean=10.96. Days 2–6 sales 1608, 1584, 1584, 1608, 1688 at 15 7th. Day 7 Sunday sales 0. `headcount.held cleaners=2` from day 2. **Out:** drink-fridge logistics. Chain: `rent → gym catalog → shifts → one cleaner per window`.
 
-**Next:** Rest of **18.7** (cleaner and trainer shifts) when asked. Grey intro later: **18.2b.5** / **18.2b.6**. **15.7** still gated (BizTick). Dirty **4b** stash obsolete — do not pop wholesale. Crawl parity is in. Merge to `main` still needs **CMPH**. Crawl tip advances with **CPP**. Then Option C hardening + Special-war Brain per START_TO_WIN.
+**Next:** Grey intro **18.2b.5** when asked (**18.2b.6** after that). **15.7** still gated (BizTick). Dirty **4b** stash obsolete — do not pop wholesale. Crawl parity is in. Merge to `main` still needs **CMPH**. Crawl tip advances with **CPP**. Then Option C hardening + Special-war Brain per START_TO_WIN.
 
 Operating model: `.cursor/rules/` ship commands (UCPH, CPP, CMPH, SWAT), human check, plan-coordinate versioning, long-run harvest, integration chain. Keep this file in sync with AGENT_HANDOFF *Current state* and `doc/requirements/`.

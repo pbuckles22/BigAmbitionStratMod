@@ -799,6 +799,64 @@ namespace ChaoticCEO
             return Saga.After(localAppData, success(), day);
         }
 
+        public static string? TryExit(OutsideWatch watch, string localAppData)
+        {
+            if (watch == null || string.IsNullOrEmpty(localAppData) || !InCity())
+            {
+                return null;
+            }
+
+            var loadFlag = false;
+            var screenUp = false;
+            try
+            {
+                loadFlag = UI.Load.LoadScene.isLoading;
+            }
+            catch (Exception ex)
+            {
+                CrashTrace.Seen(ex, "LiveDump.TryExit.1", "");
+                loadFlag = true;
+            }
+
+            try
+            {
+                screenUp = InstanceBehavior<UI.Load.LoadingScreen>.Instance != null;
+            }
+            catch (Exception ex)
+            {
+                CrashTrace.Seen(ex, "LiveDump.TryExit.2", "");
+                screenUp = true;
+            }
+
+            if (!OutsideSpawn.ShouldExit(
+                BuildingManager.IsInsideBuilding,
+                loadFlag,
+                screenUp,
+                watch.Requested))
+            {
+                return null;
+            }
+
+            try
+            {
+                var manager = InstanceBehavior<BuildingManager>.Instance;
+                if (manager == null || manager.enteringBuilding || manager.exitingBuilding)
+                {
+                    return null;
+                }
+
+                manager.ExitFromBuilding(0, false);
+                watch.Mark();
+                var day = SaveGameManager.Current == null ? 0 : SaveGameManager.Current.Day;
+                return OutsideSpawn.Record(localAppData, day);
+            }
+            catch (Exception ex)
+            {
+                CrashTrace.Seen(ex, "LiveDump.TryExit.3", "");
+                return null;
+            }
+        }
+
         public static string? TryLayout(StarterWatch watch, string localAppData)
         {
             if (watch == null || string.IsNullOrEmpty(localAppData) || !InCity())
@@ -876,7 +934,19 @@ namespace ChaoticCEO
                 () =>
                 {
                     QuoteBill(localAppData, registration, chosen, current.Day);
-                    return Starter.Stamp(localAppData, chosen, rented, current.Day);
+                    var stamped = Starter.Stamp(localAppData, chosen, rented, current.Day);
+                    if (StoreOpsBridge.HasItems(registration))
+                    {
+                        return Starter.Record(
+                            localAppData,
+                            chosen,
+                            rented,
+                            current.Day,
+                            true,
+                            RemoteLayout.InsertCall);
+                    }
+
+                    return stamped;
                 });
         }
 
@@ -1054,8 +1124,8 @@ namespace ChaoticCEO
             StoreOpsCleaner? placed;
             var entered = StarterBridge.Inside(rented);
             var live = entered
-                ? StoreOpsBridge.Live(registration, assigned, out reason, out placed)
-                : StoreOpsBridge.LiveRemote(registration, assigned, out reason, out placed);
+                ? StoreOpsBridge.Live(registration, assigned, out reason, out placed, localAppData, rented, current.Day)
+                : StoreOpsBridge.LiveRemote(registration, assigned, out reason, out placed, localAppData, rented, current.Day);
             StoreOps.CleanerLine(localAppData, rented, current.Day, placed);
             if (!live)
             {
@@ -2097,8 +2167,8 @@ namespace ChaoticCEO
                     StoreOpsCleaner? placed;
                     var entered = StarterBridge.Inside(rented);
                     var live = entered
-                        ? StoreOpsBridge.Live(registration, assigned, out reason, out placed)
-                        : StoreOpsBridge.LiveRemote(registration, assigned, out reason, out placed);
+                        ? StoreOpsBridge.Live(registration, assigned, out reason, out placed, localAppData, rented, current.Day)
+                        : StoreOpsBridge.LiveRemote(registration, assigned, out reason, out placed, localAppData, rented, current.Day);
                     if (!live)
                     {
                         if (reason == "ops-station-not-initialized-frame0")

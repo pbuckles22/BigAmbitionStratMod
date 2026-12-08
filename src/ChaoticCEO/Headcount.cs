@@ -12,12 +12,18 @@ namespace ChaoticCEO
         }
 
         public HeadcountSeat(string id, string skill, decimal hourly, bool scheduled, string building)
+            : this(id, skill, hourly, scheduled, building, "")
+        {
+        }
+
+        public HeadcountSeat(string id, string skill, decimal hourly, bool scheduled, string building, string shift)
         {
             Id = id ?? "";
             Skill = skill ?? "";
             Hourly = hourly;
             Scheduled = scheduled;
             Building = building ?? "";
+            Shift = shift ?? "";
         }
 
         public string Id { get; }
@@ -29,6 +35,8 @@ namespace ChaoticCEO
         public bool Scheduled { get; }
 
         public string Building { get; }
+
+        public string Shift { get; }
     }
 
     public sealed class HeadcountRole
@@ -143,6 +151,12 @@ namespace ChaoticCEO
             var drop = new List<string>();
             foreach (var group in Groups(seats))
             {
+                if (SplitShifts(group))
+                {
+                    KeepShifts(day, group, drop, ref keep, ref best);
+                    continue;
+                }
+
                 HeadcountSeat? local = null;
                 foreach (var seat in group)
                 {
@@ -173,6 +187,53 @@ namespace ChaoticCEO
             }
 
             return new HeadcountRole(day, seats.Count, day > 0 && seats.Count == 0, day > 0 ? keep : "", drop);
+        }
+
+        private static bool SplitShifts(List<HeadcountSeat> group)
+        {
+            foreach (var seat in group)
+            {
+                if (seat != null && seat.Shift.Length > 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static void KeepShifts(
+            int day,
+            List<HeadcountSeat> group,
+            List<string> drop,
+            ref string keep,
+            ref HeadcountSeat? best)
+        {
+            var kept = new HashSet<string>(System.StringComparer.Ordinal);
+            foreach (var seat in group)
+            {
+                if (seat == null)
+                {
+                    continue;
+                }
+
+                var ownShift = seat.Scheduled && seat.Shift.Length > 0 && kept.Add(seat.Shift);
+                if (ownShift)
+                {
+                    if (best == null || Prefer(seat, best))
+                    {
+                        best = seat;
+                        keep = seat.Id;
+                    }
+
+                    continue;
+                }
+
+                if (day > 0 && seat.Id.Length > 0)
+                {
+                    drop.Add(seat.Id);
+                }
+            }
         }
 
         private static List<List<HeadcountSeat>> Groups(List<HeadcountSeat> seats)

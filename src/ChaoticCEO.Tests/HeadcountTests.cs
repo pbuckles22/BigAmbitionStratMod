@@ -231,9 +231,30 @@ namespace ChaoticCEO.Tests
             Assert.Empty(Headcount.Extra(cashier, cleaner));
         }
 
-        private static HeadcountSeat Seat(string id, string skill, decimal hourly, bool scheduled, string building = "")
+        [Fact]
+        public void Headcount_two_gym_shift_cleaners_both_stay()
         {
-            return new HeadcountSeat(id, skill, hourly, scheduled, building);
+            var roster = new[]
+            {
+                Seat("morning", Cleaner.Skill, 0m, scheduled: true, "ba:street_seventhavenue 20", "6-14"),
+                Seat("evening", Cleaner.Skill, 0m, scheduled: true, "ba:street_seventhavenue 20", "14-22"),
+                Seat("blank", Cleaner.Skill, 0m, scheduled: false, "ba:street_seventhavenue 20", ""),
+                Seat("gift-a", Cleaner.Skill, 0m, scheduled: true, "ba:street_ninthavenue 15", ""),
+                Seat("gift-b", Cleaner.Skill, 0m, scheduled: false, "ba:street_ninthavenue 15", ""),
+            };
+            var cleaner = Headcount.Cleaner(Headcount.Cashier(8, roster), roster);
+
+            Assert.Equal(5, cleaner.Count);
+            Assert.DoesNotContain("morning", cleaner.Drop);
+            Assert.DoesNotContain("evening", cleaner.Drop);
+            Assert.Contains("blank", cleaner.Drop);
+            Assert.DoesNotContain("gift-a", cleaner.Drop);
+            Assert.Contains("gift-b", cleaner.Drop);
+        }
+
+        private static HeadcountSeat Seat(string id, string skill, decimal hourly, bool scheduled, string building = "", string shift = "")
+        {
+            return new HeadcountSeat(id, skill, hourly, scheduled, building, shift);
         }
     }
 }
