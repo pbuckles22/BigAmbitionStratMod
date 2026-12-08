@@ -8,6 +8,9 @@ Preferred order (no multitasking):
 Watch mode ignores bytes already in ceo.log when you start. It waits for a
 new mod.loaded (this soak), then judges only that session. One evidence file.
 
+After a sales verdict, prints soak.wall from perf.summary Day 2+ mean (live
+log). Full post-run hard fail on pending samples: script/Check-SoakWall.py.
+
 Examples:
   python script/Judge-Soak.py --expect-version 1.18.7.1 --day-limit 6 --watch
   python script/Judge-Soak.py --expect-version 1.18.7.1 --day-limit 6
@@ -58,6 +61,23 @@ def _new_text(path: Path, baseline: int) -> tuple[str, int]:
     return chunk.decode("utf-8", errors="replace"), baseline
 
 
+def _session_text(path: Path, watch_text: str, watching: bool) -> str:
+    if watching:
+        return watch_text
+    if not path.is_file():
+        return ""
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+def _print_wall(soak, text: str) -> object:
+    if "mod.loaded " not in (text or ""):
+        return None
+    body = soak.session_from_last_boot(text)
+    parsed = soak.parse_log(body)
+    print(soak.format_wall_report(parsed))
+    return soak.wall_check(parsed)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Judge ChaoticCEO soak outcome from ceo.log")
     parser.add_argument("--log", type=Path, default=None, help="ceo.log path")
@@ -101,7 +121,8 @@ def main(argv: list[str] | None = None) -> int:
             "time.idle reason=slow fails; "
             f"Day 2+ mean wall >{soak.MaxDayWallSec:g}s over "
             f"{soak.MinWallAvgSamples}+ samples fails slow_clock; "
-            "prefer perf.summary skipActive — one spike is OK)."
+            "prefer perf.summary skipActive — one spike is OK). "
+            "After sales, run Check-SoakWall.py on the same ceo.log."
         )
         print(
             "soak.timing Wall-clock marks on mod.loaded and each day.rolled; "
@@ -162,7 +183,8 @@ def main(argv: list[str] | None = None) -> int:
         if result.status == "fail":
             if args.watch:
                 print(soak.format_timing(timing, through_day=timing_through))
-                sys.stdout.flush()
+            _print_wall(soak, _session_text(path, watch_text, args.watch))
+            sys.stdout.flush()
             return 1
 
         if result.status == "pass":
@@ -178,7 +200,16 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 if args.watch:
                     print(soak.format_timing(timing, through_day=timing_through))
+                wall = _print_wall(soak, _session_text(path, watch_text, args.watch))
+                if wall is not None and wall.status == "fail":
+                    print(
+                        soak.format_judgment(wall).replace(
+                            "soak.judge", "soak.wall.judge", 1
+                        )
+                    )
                     sys.stdout.flush()
+                    return 1
+                sys.stdout.flush()
                 return 0
 
         if not args.watch:

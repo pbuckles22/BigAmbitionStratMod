@@ -16,6 +16,7 @@
 
 | Branch | Role |
 |--------|------|
+| **`feature/18.2b.4c-wall-post-run`** | **18.2b.4c** post-run `Check-SoakWall.py` on live `ceo.log` (no checked-in soak logs). Kept after CPP. |
 | **`feature/18.2b.4c-sleep-rate`** | **18.2b.4c** ship **1.21.2.9**. Mean HWM + SleepRate floor. Trusted-log PASS 2026-12-07. Kept after CPP. |
 | **`feature/18.2b.4d-leave-skip-alone`** | **18.2b.4d** ship **1.21.2.8**. Stutter+sales PASS 2026-12-07. Kept after CPP. |
 | **`feature/18.2b.4e-day1-hold`** | **18.2b.4e** ship **1.21.2.7**. HWM waived 2026-12-07. Kept after CPP. |

@@ -51,13 +51,21 @@ It prints `ignore_bytes=…` and stays `pending` (`missing_log` / `waiting_for_b
 4. **Go outside** the starter store (street or apartment). Stay outside through **day 6** — do not AFK inside the shop.
 5. **Clock:** confirm SkipTime is boosted (watcher fails `slow_clock` on `time.idle reason=slow`, a long `time.advanced` with `rate` below 60, or Day 2+ **mean** wall over **13.0 s** from `perf.summary skipActive=` — need ≥3 Day 2+ samples; one spike is OK; watch poll-span mean is fallback).
 6. **PASS if** the judge prints `status=pass reason=sales` and `version=` matches the ship (exit `0`). **FAIL if** `status=fail` (exit `1`), including `slow_clock`, `intro_continue`, or `intro_start`. **Pending** (`waiting_for_sales` / `missing_log`) means keep running.
-7. Evidence: the judge line. Secondary: `spend.store` / `store.health` in `%LocalAppData%\ChaoticCEO\ceo.log`.
-8. Version marker: the public version under test.
+7. **Post-run wall (foundational — no checked-in log):** after the soak has Day 2+ `perf.summary` lines, run:
+
+```bash
+python script/Check-SoakWall.py --expect-version <public-version>
+```
+
+That reads the live `%LocalAppData%\ChaoticCEO\ceo.log`, prints `soak.wall … mean=… samples=…`, and fails if Day 2+ mean drifts over **13.0 s** or rate &lt; 60. Tier 1 locks this with **temp** `.log` files (never commit a soak log).
+8. Evidence: judge line + `soak.wall` line. Secondary: `spend.store` / `perf.summary` in `ceo.log`.
+9. Version marker: the public version under test.
 
 One-shot after day 6 (if you forgot `--watch`):
 
 ```bash
 python script/Judge-Soak.py --expect-version <public-version> --day-limit 6
+python script/Check-SoakWall.py --expect-version <public-version>
 ```
 
 Hard agent rule: [.cursor/rules/soak-outcome-gate.mdc](.cursor/rules/soak-outcome-gate.mdc).
@@ -180,7 +188,7 @@ Tier 1: `TimeAdvanceTests` SleepRate floor + wall helpers; soak fixtures mean HW
 
 Post-mortem 2026-12-07: first soak sales=1268 then single-day watch 13.1 failed old HWM; continued run Day 2–11 `skipActive` mean **10.73 s** (spikes 12.99 / 13.03) — FF working; gate reframed to mean.
 
-Measured: Human PASS 2026-12-07 (trusted log) — `status=pass reason=sales day=2 sales=1638.0 version=1.21.2.9`; rate=153; Day 2–11 mean ~10.7. Regression: `tests/fixtures/soak_1.21.2.9_day2_to_11.txt` + `test_chain_fixture_log_mod_rate_sales_mean_wall_pass`. Soak fixtures 43; `dotnet test` 1368.
+Measured: Human PASS 2026-12-07 (trusted live log) — `status=pass reason=sales day=2 sales=1638.0 version=1.21.2.9`; rate=153; Day 2–11 mean ~10.7. Post-run: `Check-SoakWall.py` on live `ceo.log` (Tier 1 uses temp logs only — do not check in soak logs).
 
 ---
 

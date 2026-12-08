@@ -533,23 +533,86 @@ def test_chain_perf_summary_avg_wall_to_slow_clock():
     assert result.reason == "slow_clock"
 
 
-def test_chain_fixture_log_mod_rate_sales_mean_wall_pass():
-    # Chain: fixture ceo.log → mod.loaded → rate ≥ 60 → sales → Day 2+ mean ≤ 13 → pass
-    # Harvest 18.2b.4c trusted soak: sales=1638; Day 2–11 mean ~10.7 with day3/8 spikes.
-    path = REPO / "tests" / "fixtures" / "soak_1.21.2.9_day2_to_11.txt"
-    log = path.read_text(encoding="utf-8")
-    parsed = judge.parse_log(log)
-    assert parsed.version == "1.21.2.9"
-    rates = [float(row.get("rate", "0") or 0) for row in parsed.time_advances]
-    assert any(rate >= judge.MinSoakRate for rate in rates)
-    samples = judge.day2_plus_wall_samples(parsed)
-    assert len(samples) >= judge.MinWallAvgSamples
-    assert max(samples) > judge.MaxDayWallSec  # spike present
-    assert judge.mean(samples) <= judge.MaxDayWallSec
-    result = judge.judge_parsed(parsed, day_limit=6, expect_version="1.21.2.9")
-    assert result.status == "pass"
-    assert result.reason == "sales"
-    assert result.max_sales >= 1638.0
+def test_wall_check_pass_and_report_from_temp_log(tmp_path):
+    """Post-run: live-shaped .log on disk → wall_check pass (no checked-in log)."""
+    log = "\n".join(
+        [
+            "mod.loaded version=1.21.2.9 build=3682",
+            "intro.started version=1.21.2.9 day=1 call=Intro.IntroCharacterCustomizer.StartGame",
+            "time.advanced version=1.21.2.9 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+            (
+                "spend.store version=1.21.2.9 day=2 street=ba:street_seventhavenue number=22 "
+                "kind=retail sales=1638 goods=428 wages=0 rent=0 marketing=100 theft=0 "
+                "license=0 ongoing=100 profit=1109 check=1109 gap=0"
+            ),
+            "perf.summary day=1 skipActive=8.94 skipHeld=137.99 toggles=1 hitches=1 top=BizTick topMaxMs=1",
+            "perf.summary day=2 skipActive=9.47 skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1",
+            "perf.summary day=3 skipActive=12.99 skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1",
+            "perf.summary day=4 skipActive=9.43 skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1",
+            "perf.summary day=5 skipActive=12.59 skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1",
+            "perf.summary day=8 skipActive=13.03 skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1",
+        ]
+    )
+    path = tmp_path / "ceo.log"
+    path.write_text(log, encoding="utf-8")
+    parsed = judge.parse_log(path.read_text(encoding="utf-8"))
+    report = judge.format_wall_report(parsed)
+    assert "soak.wall status=pass" in report
+    assert "mean=" in report
+    wall = judge.wall_check(parsed)
+    assert wall.status == "pass"
+    assert wall.reason == "wall"
+    assert max(judge.day2_plus_wall_samples(parsed)) > judge.MaxDayWallSec
+
+
+def test_wall_check_fails_when_day_mean_drifts_over_hwm(tmp_path):
+    """Foundational drift: Day 2+ mean > 13 from a real .log path fails post-run."""
+    log = "\n".join(
+        [
+            "mod.loaded version=1.21.2.9 build=3682",
+            "time.advanced version=1.21.2.9 day=1 span=365d rate=153 reason=frame call=x",
+            "perf.summary day=2 skipActive=15.0 skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1",
+            "perf.summary day=3 skipActive=15.0 skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1",
+            "perf.summary day=4 skipActive=15.0 skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1",
+        ]
+    )
+    path = tmp_path / "ceo.log"
+    path.write_text(log, encoding="utf-8")
+    parsed = judge.parse_log(path.read_text(encoding="utf-8"))
+    wall = judge.wall_check(parsed)
+    assert wall.status == "fail"
+    assert wall.reason == "slow_clock"
+    assert "soak.wall status=fail" in judge.format_wall_report(parsed)
+
+
+def test_chain_temp_log_judge_sales_then_wall_check(tmp_path):
+    # Chain: temp ceo.log → judge sales → wall_check mean ≤ 13 → pass
+    log = "\n".join(
+        [
+            "mod.loaded version=1.21.2.9 build=3682",
+            "intro.started version=1.21.2.9 day=1 call=Intro.IntroCharacterCustomizer.StartGame",
+            "time.advanced version=1.21.2.9 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+            (
+                "spend.store version=1.21.2.9 day=2 street=ba:street_seventhavenue number=22 "
+                "kind=retail sales=1638 goods=428 wages=0 rent=0 marketing=100 theft=0 "
+                "license=0 ongoing=100 profit=1109 check=1109 gap=0"
+            ),
+            "perf.summary day=2 skipActive=9.47 skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1",
+            "perf.summary day=3 skipActive=12.99 skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1",
+            "perf.summary day=4 skipActive=9.43 skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1",
+            "perf.summary day=5 skipActive=10.23 skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1",
+        ]
+    )
+    path = tmp_path / "ceo.log"
+    path.write_text(log, encoding="utf-8")
+    text = path.read_text(encoding="utf-8")
+    sales = judge.judge_log(text, day_limit=6, expect_version="1.21.2.9")
+    assert sales.status == "pass"
+    assert sales.reason == "sales"
+    parsed = judge.parse_log(text)
+    wall = judge.wall_check(parsed)
+    assert wall.status == "pass"
+    assert judge.mean(judge.day2_plus_wall_samples(parsed)) <= judge.MaxDayWallSec
 
 
 def test_sales_with_intro_started_only_passes():

@@ -353,6 +353,83 @@ def wall_avg_over_hwm(samples: list[float]) -> bool:
     return mean(samples) > MaxDayWallSec
 
 
+def soak_rates(parsed: ParsedLog) -> list[float]:
+    """Rates from long soak SkipTime lines (span days >= 7)."""
+    rates: list[float] = []
+    for row in parsed.time_advances:
+        if _span_days(row.get("span", "")) < 7:
+            continue
+        rates.append(_num(row, "rate"))
+    return rates
+
+
+def wall_check(
+    parsed: ParsedLog,
+    max_mean: float = MaxDayWallSec,
+    min_samples: int = MinWallAvgSamples,
+    min_rate: float = MinSoakRate,
+) -> Judgment:
+    """Post-run foundational clock check against a real ceo.log session.
+
+    Reads perf.summary skipActive (Day 2+) and time.advanced rate. Fails when
+    the Day 2+ mean drifts over max_mean, rate is below min_rate, or samples
+    are too few to judge. A single-day spike alone does not fail.
+    """
+    version = parsed.version
+    rates = soak_rates(parsed)
+    if rates and min(rates) < min_rate:
+        return Judgment("fail", "slow_clock", parsed.max_day, parsed.max_sales, version)
+
+    samples = day2_plus_wall_samples(parsed)
+    if len(samples) < min_samples:
+        return Judgment(
+            "pending",
+            "wall_samples",
+            parsed.max_day,
+            parsed.max_sales,
+            version,
+        )
+
+    avg = mean(samples)
+    if avg > max_mean:
+        return Judgment("fail", "slow_clock", parsed.max_day, parsed.max_sales, version)
+
+    return Judgment("pass", "wall", parsed.max_day, parsed.max_sales, version)
+
+
+def format_wall_report(parsed: ParsedLog) -> str:
+    """Human/agent line: Day 2+ wall samples from the log (post-run / soak)."""
+    samples = day2_plus_wall_samples(parsed)
+    rates = soak_rates(parsed)
+    rate_bit = f" rate={min(rates):g}" if rates else " rate=missing"
+    if not samples:
+        return (
+            f"soak.wall status=pending reason=no_samples n=0 mean=missing"
+            f"{rate_bit} max_mean={MaxDayWallSec:g} version={parsed.version or 'missing'}"
+        )
+
+    avg = mean(samples)
+    status = "pass"
+    reason = "wall"
+    if len(samples) < MinWallAvgSamples:
+        status = "pending"
+        reason = "wall_samples"
+    elif avg > MaxDayWallSec:
+        status = "fail"
+        reason = "slow_clock"
+    elif rates and min(rates) < MinSoakRate:
+        status = "fail"
+        reason = "slow_clock"
+
+    sample_txt = ",".join(f"{s:g}" for s in samples)
+    return (
+        f"soak.wall status={status} reason={reason} n={len(samples)} "
+        f"mean={avg:.2f} max={max(samples):g} samples={sample_txt}"
+        f"{rate_bit} max_mean={MaxDayWallSec:g} "
+        f"version={parsed.version or 'missing'}"
+    )
+
+
 def watch_day_spans(timing: SoakTiming) -> list[float]:
     """Finished Day 2+ poll spans from --watch stamps."""
     if timing.boot_at is None or not timing.day_at:
