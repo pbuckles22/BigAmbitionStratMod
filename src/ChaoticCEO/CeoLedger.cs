@@ -8,6 +8,7 @@ namespace ChaoticCEO
     {
         private static Step _rent;
         private static Step _layout;
+        private static Step _openingLayout;
         private static Step _ops;
         private static Step _contract;
         private static Step _cashier;
@@ -18,6 +19,7 @@ namespace ChaoticCEO
         {
             _rent = default;
             _layout = default;
+            _openingLayout = default;
             _ops = default;
             _contract = default;
             _cashier = default;
@@ -45,15 +47,26 @@ namespace ChaoticCEO
             if (line.StartsWith("layout.skipped ", StringComparison.Ordinal))
             {
                 _layout = Step.Skip();
+                _openingLayout = Step.Skip();
                 return;
             }
 
-            if (line.StartsWith("layout.stamped ", StringComparison.Ordinal)
-                || line.StartsWith("layout.loaded ", StringComparison.Ordinal))
+            if (line.StartsWith("layout.stamped ", StringComparison.Ordinal))
             {
                 if (TryParsePlace(line, out var street, out var number))
                 {
                     _layout = Step.Place(street, number);
+                }
+
+                return;
+            }
+
+            if (line.StartsWith("layout.loaded ", StringComparison.Ordinal))
+            {
+                if (TryParsePlace(line, out var street, out var number))
+                {
+                    _layout = Step.Place(street, number);
+                    _openingLayout = Step.Place(street, number);
                 }
 
                 return;
@@ -116,6 +129,17 @@ namespace ChaoticCEO
             return TryLayout(out street, out number, out skipped);
         }
 
+        public static bool TryOpeningLayout(out string street, out int number, out bool skipped)
+        {
+            return Read(_openingLayout, out street, out number, out skipped);
+        }
+
+        public static bool TryOpeningLayout(string localAppData, out string street, out int number, out bool skipped)
+        {
+            Ensure(localAppData);
+            return TryOpeningLayout(out street, out number, out skipped);
+        }
+
         public static bool TryOps(out string street, out int number, out bool skipped)
         {
             return Read(_ops, out street, out number, out skipped);
@@ -157,6 +181,12 @@ namespace ChaoticCEO
                 return;
             }
 
+            _rent = default;
+            _layout = default;
+            _openingLayout = default;
+            _ops = default;
+            _contract = default;
+            _cashier = default;
             _path = path;
             _hydrated = true;
             if (!File.Exists(path))

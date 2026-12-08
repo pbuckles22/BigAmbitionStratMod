@@ -2,6 +2,7 @@ using ChaoticCEO;
 
 namespace ChaoticCEO.Tests;
 
+[Collection(nameof(CeoLedgerState))]
 public class TimeAdvanceTests
 {
     [Fact]
@@ -584,6 +585,58 @@ public class TimeAdvanceTests
     }
 
     [Fact]
+    public void TimeAdvance_day1_opening_layout_needs_loaded_not_stamped()
+    {
+        // Harvest 18.2d / 18.2c: outside stamp is not opening done; hold until layout.loaded.
+        CeoLedger.Clear();
+        try
+        {
+            CeoLedger.Ingest(
+                "building.rented version=" + LoadLog.Version
+                    + " day=1 street=ba:street_seventhavenue number=22 call=x");
+            Assert.True(CeoLedger.TryRent(out _, out _));
+            Assert.False(CeoLedger.TryOpeningLayout(out _, out _, out _));
+            Assert.Equal(
+                "layout",
+                TimeAdvance.OpeningHoldReason(
+                    layout: CeoLedger.TryOpeningLayout(out _, out _, out var layoutSkip) && !layoutSkip,
+                    ops: false,
+                    contract: false));
+            Assert.False(TimeAdvance.SkipAllowed(day: 1, dayReady: true, openingDone: false));
+
+            CeoLedger.Ingest(
+                "layout.stamped version=" + LoadLog.Version
+                    + " day=1 street=ba:street_seventhavenue number=22"
+                    + " type=ba:businesstype_giftshop layout=GiftShopWholesalers open=8-16"
+                    + " call=BuildingRegistration.Stamp");
+            Assert.True(CeoLedger.TryLayout(out var street, out var number, out var stampedSkip));
+            Assert.Equal("ba:street_seventhavenue", street);
+            Assert.Equal(22, number);
+            Assert.False(stampedSkip);
+            Assert.False(CeoLedger.TryOpeningLayout(out _, out _, out _));
+            Assert.Equal(
+                "layout",
+                TimeAdvance.Day1SkipHoldReason(
+                    layout: false, ops: false, contract: false, settleFrames: 0));
+
+            CeoLedger.Ingest(
+                "layout.loaded version=" + LoadLog.Version
+                    + " day=1 street=ba:street_seventhavenue number=22"
+                    + " type=ba:businesstype_giftshop layout=GiftShopWholesalers open=8-16"
+                    + " call=BusinessLayoutSets.BusinessLayoutSetHelper.LoadBusinessLayoutSet");
+            Assert.True(CeoLedger.TryOpeningLayout(out street, out number, out layoutSkip));
+            Assert.Equal("ba:street_seventhavenue", street);
+            Assert.Equal(22, number);
+            Assert.False(layoutSkip);
+            Assert.Equal("ops", TimeAdvance.OpeningHoldReason(layout: true, ops: false, contract: false));
+        }
+        finally
+        {
+            CeoLedger.Clear();
+        }
+    }
+
+    [Fact]
     public void TimeAdvance_gym_or_office_day1_skip_does_not_wait_on_contract()
     {
         // Harvest 18.2b.4e / MOD_PLAN_AUDIT: Gym/Office opening is layout → ops (+ settle); no wholesaler.
@@ -684,12 +737,12 @@ public class TimeAdvanceTests
             Assert.False(TimeAdvance.SkipAllowed(day: 1, dayReady: true, openingDone: false));
             CeoLedger.Ingest("layout.loaded version=" + LoadLog.Version + " day=1 street=ba:street_seventhavenue number=22 type=g layout=Gift call=y");
             Assert.Equal("ops", TimeAdvance.OpeningHoldReason(
-                layout: CeoLedger.TryLayout(out _, out _, out var layoutSkip) && !layoutSkip,
+                layout: CeoLedger.TryOpeningLayout(out _, out _, out var layoutSkip) && !layoutSkip,
                 ops: false,
                 contract: false));
             CeoLedger.Ingest("ops.assigned version=" + LoadLog.Version + " day=1 street=ba:street_seventhavenue number=22 cleaner=Cleaner guard= uniforms=false cleanerCall=x guardCall= uniformsCall=");
             CeoLedger.Ingest("contract.signed version=" + LoadLog.Version + " day=1 street=ba:street_seventhavenue number=22 wholesale=ba:street_firststreet 37 call=z");
-            var layout = CeoLedger.TryLayout(out _, out _, out layoutSkip) && !layoutSkip;
+            var layout = CeoLedger.TryOpeningLayout(out _, out _, out layoutSkip) && !layoutSkip;
             var ops = CeoLedger.TryOps(out _, out _, out var opsSkip) && !opsSkip;
             var contract = CeoLedger.TryContract(out _, out _, out var contractSkip) && !contractSkip;
             Assert.False(CeoLedger.TryCashier(out _, out _, out _));
@@ -714,7 +767,7 @@ public class TimeAdvanceTests
             Assert.False(TimeAdvance.NeedsContract(gym));
             CeoLedger.Ingest("layout.loaded version=" + LoadLog.Version
                 + " day=1 street=ba:street_firststreet number=10 type=" + gym + " layout=Gym call=y");
-            var layout = CeoLedger.TryLayout(out _, out _, out var layoutSkip) && !layoutSkip;
+            var layout = CeoLedger.TryOpeningLayout(out _, out _, out var layoutSkip) && !layoutSkip;
             Assert.True(layout);
             Assert.Equal("ops", TimeAdvance.OpeningHoldReason(
                 layout, ops: false, contract: false, needsContract: TimeAdvance.NeedsContract(gym)));

@@ -141,6 +141,21 @@ Tier 1: `IntroDismissTests` (one-shot Continue/Start; boot-scoped Already; chain
 
 Measured: Human PASS 2026-12-06 — Start Game → Day 1 (name + grey auto-clear). Full sales soak deferred (`slow_clock` / **18.2b.4**). `waiting_for_boot` + `version=missing` on watch before `mod.loaded` is expected, not a wrong-version fail.
 
+### 18.2d — Day-1 rent settle + SkipTime hold (1.21.2.14)
+
+Where: desk optional. Hard gate is hands-off soak. Story extras: one-tick yield after `building.rented` before `TryLayout`; day-1 skip holds until opening (`layout.loaded` → ops → contract for retail; Gym/Office skip contract). Not `hire.cashier`. Closes parent **18.2** / **16.1**.
+
+1. Release-install this build. Restart so `1.21.2.14` loads.
+2. **Start Judge-Soak `--watch` first** (`python script/Judge-Soak.py --expect-version 1.21.2.14 --day-limit 6 --watch`), then a **new game**.
+3. After city load: go outside and stay outside through day 6.
+4. **PASS if** Judge-Soak `status=pass reason=sales` and `Check-SoakWall.py --expect-version 1.21.2.14` exits 0. **FAIL if** sales=0, wall mean > 13, or SkipTime arms before opening (`time.advanced` with no prior `time.held` layout/ops/contract/settle on day 1).
+5. Evidence: `building.rented` then later layout; `time.held` opening reasons; judge `status=` line.
+6. Version marker: public `1.21.2.14`.
+
+Tier 1: `SceneSettle_yields_same_tick_after_rent_so_layout_waits_a_frame`, `TimeAdvance_day1_opening_layout_needs_loaded_not_stamped`, `CeoLedger_opening_layout_skip_clears_loaded`. Chain: `rent → settle tick → layout → SkipAllowed` and `stamped → scene enter → opening hold`. Command: merge-ready + `python -m pytest -q tests/test_soak_judge.py`.
+
+Measured: Human PASS 2026-12-08 — Judge-Soak `status=pass reason=sales day=2 sales=1765.0 version=1.21.2.14`; watch Day 2+ mean ~11.3; `Check-SoakWall` mean=11.00.
+
 ### 18.2c — Honest layout.stamped vs layout.loaded (1.21.2.13)
 
 Where: desk optional. Hard gate is hands-off soak. Story extras: outside stamp is `layout.stamped` (not `layout.loaded`); scene load logs `layout.loaded` only after fixtures.

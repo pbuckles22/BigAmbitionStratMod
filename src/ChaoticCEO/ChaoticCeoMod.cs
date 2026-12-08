@@ -160,7 +160,13 @@ namespace ChaoticCEO
             _nextBusinessTime = TimeAdvance.BusinessNext(now);
             using (PerfProbe.Measure(TimingPhase.BizTick))
             {
-                CrashTrace.Guard("TryRent", pulse, () => LiveDump.TryRent(_rents, _localAppData));
+                string? rentLine = null;
+                CrashTrace.Guard("TryRent", pulse, () => rentLine = LiveDump.TryRent(_rents, _localAppData));
+                if (SceneSettle.YieldAfterRent(SceneSettle.BuildingRentedLine(rentLine)))
+                {
+                    return;
+                }
+
                 string? layoutLine = null;
                 CrashTrace.Guard("TryLayout", pulse, () => layoutLine = LiveDump.TryLayout(_layouts, _localAppData));
                 if (SceneSettle.YieldAfterLoad(SceneSettle.LayoutLoadedLine(layoutLine)))

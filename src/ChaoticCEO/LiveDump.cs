@@ -1781,7 +1781,7 @@ namespace ChaoticCEO
                 return TimeAdvance.SkipAllowed(day, dayReady, openingDone: true, settled: true);
             }
 
-            var layout = CeoLedger.TryLayout(localAppData, out var street, out var number, out var layoutSkip)
+            var layout = CeoLedger.TryOpeningLayout(localAppData, out var street, out var number, out var layoutSkip)
                 && !layoutSkip;
             var ops = CeoLedger.TryOps(localAppData, out _, out _, out var opsSkip) && !opsSkip;
             var signed = CeoLedger.TryContract(localAppData, out _, out _, out var contractSkip) && !contractSkip;
