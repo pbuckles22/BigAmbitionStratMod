@@ -138,10 +138,10 @@ When shipping: update **PM_PLAN**, **doc/PROJECT_STATUS.md**, and **Current stat
 
 ## Current state
 
-- **Product:** Version **1.21.2.3.1** Epic **18** (**18.2b.4p** Day 2+ wall HWM **13 s** on tip; DLL still **18.2b.4a**). Ladder: [PM_PLAN.md](PM_PLAN.md). Doctrine: [TEST_PLAN.md](TEST_PLAN.md).
-- **On:** `feature/18-soak-outcome-judge` @ `ff7aa4f` (CPP after **18.2b.4p**; not merged to `main`). https://github.com/pbuckles22/BigAmbitionStratMod
-- **Next:** **18.2b.4c** (restore SkipTime Day 2+ ≤ **13 s**), then **4e → 4d → locked 4b → 4f**, then **18.2b.3**, then **18.2c** / **18.2d**. No paper `ApplyFixtures`. **14.21** waits.
-- **Blockers:** Tip ~15 s/day will fail HWM until **4c**. Grey Continue / InstantClose parked. Dirty **4b** WIP stashed (`wip 18.2b.4b interrupt-rearm before HWM protect`); do not pop wholesale. Do not merge crawl to `main` until **18.5** + **CMPH**. Use **CPP** after each mini PASS. Empty `doc/gemini/dropzone` breaks pytest save gate until a ledger `.hsg` is restored.
+- **Product:** Version **1.21.2.7** Epic **18** crawl. Canon: [doc/requirements/START_TO_WIN.md](doc/requirements/START_TO_WIN.md) + [doc/requirements/MOD_PLAN_AUDIT.md](doc/requirements/MOD_PLAN_AUDIT.md). Ladder: [PM_PLAN.md](PM_PLAN.md). Doctrine: [TEST_PLAN.md](TEST_PLAN.md). Win = four Special Rivals dead (not `$100M`).
+- **On:** `feature/18-soak-outcome-judge` (CPP tip; not merged to `main`). https://github.com/pbuckles22/BigAmbitionStratMod
+- **Next:** **18.2b.4d** (hostile-only + 3s cadence) → **4c** (≤13 s) → locked **4b** → **4f**, then **18.2b.3**, **18.2c** / **18.2d**. Epic 18 plumbing continues under Gym-aware hold rules. No paper `ApplyFixtures`.
+- **Blockers:** Day 2+ wall ~15 s fails HWM until **4c**. Cleaner/NPC stutter under FF until **4d**. Grey Continue / InstantClose parked. Dirty **4b** WIP stashed — do not pop wholesale. Do not merge crawl to `main` until **18.5** + **CMPH**. Use **CPP** after each mini PASS.
 
 ## Run and test
 

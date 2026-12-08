@@ -1230,11 +1230,10 @@ namespace ChaoticCEO
             {
                 if (Cashier.Retry(reason))
                 {
+                    // Keep Due — FastForward must not stop background hire retries.
                     watch.Note();
-                    if (watch.Waiting())
-                    {
-                        return null;
-                    }
+                    Cashier.Miss(localAppData, hired, current.Day, reason);
+                    return null;
                 }
 
                 watch.Mark(current);
@@ -1767,7 +1766,7 @@ namespace ChaoticCEO
                 return TimeAdvance.RecordCare(localAppData, care, current.Day);
             }
 
-            var allowed = Autopilot.Enabled && ReadyToSkip(localAppData, current.Day);
+            var allowed = Autopilot.Enabled && ReadyToSkip(localAppData, current.Day, watch);
             var action = TimeAdvanceBridge.Sync(localAppData, allowed, "frame");
             if ((action == "start" || TimeAdvanceBridge.Skipping()) && !watch.Waiting(current.Day))
             {
@@ -1780,10 +1779,40 @@ namespace ChaoticCEO
         private static bool _loanScanned;
         private static bool _loanLogged;
 
-        private static bool ReadyToSkip(string localAppData, int day)
+        private static bool ReadyToSkip(string localAppData, int day, TimeAdvanceWatch watch)
         {
-            _ = localAppData;
-            return TimeAdvance.ReadyToSkip(saveHasLoan: false, logRecorded: false, day);
+            var dayReady = TimeAdvance.ReadyToSkip(saveHasLoan: false, logRecorded: false, day);
+            if (!dayReady || day > 1)
+            {
+                return TimeAdvance.SkipAllowed(day, dayReady, openingDone: true, settled: true);
+            }
+
+            var layout = CeoLedger.TryLayout(localAppData, out var street, out var number, out var layoutSkip)
+                && !layoutSkip;
+            var ops = CeoLedger.TryOps(localAppData, out _, out _, out var opsSkip) && !opsSkip;
+            var signed = CeoLedger.TryContract(localAppData, out _, out _, out var contractSkip) && !contractSkip;
+            var needsContract = true;
+            var current = SaveGameManager.Current;
+            if (layout && current != null)
+            {
+                var building = FindRented(current, street, number);
+                if (building != null)
+                {
+                    needsContract = TimeAdvance.NeedsContract(building.businessTypeName);
+                }
+            }
+
+            var openingDone = TimeAdvance.StarterOpeningDone(layout, ops, signed, needsContract);
+            watch.NoteOpening(openingDone);
+            var holdReason = TimeAdvance.Day1SkipHoldReason(
+                layout, ops, signed, watch.OpeningSettleFrames, needsContract);
+            var settled = TimeAdvance.OpeningSettled(openingDone, watch.OpeningSettleFrames);
+            if (holdReason.Length > 0)
+            {
+                TimeAdvance.RecordHeld(localAppData, day, holdReason);
+            }
+
+            return TimeAdvance.SkipAllowed(day, dayReady, openingDone, settled);
         }
 
         private static bool HasLoan(string localAppData)

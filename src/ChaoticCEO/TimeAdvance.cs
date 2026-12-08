@@ -179,6 +179,91 @@ namespace ChaoticCEO
             return day >= 1;
         }
 
+        // Day-1 SkipTime waits on layout → ops → contract (retail), then a short settle so stations
+        // can Start. Gym/Office skip the contract wait. Cashier is not a skip gate.
+        public const int OpeningSettleFrames = 30;
+
+        public static bool NeedsContract(string? businessType)
+        {
+            return Modes.SignsContract(businessType);
+        }
+
+        public static bool ContractReady(bool signed, bool needsContract)
+        {
+            return !needsContract || signed;
+        }
+
+        public static bool StarterOpeningDone(bool layout, bool ops, bool contract, bool needsContract = true)
+        {
+            return layout && ops && ContractReady(contract, needsContract);
+        }
+
+        public static string OpeningHoldReason(bool layout, bool ops, bool contract, bool needsContract = true)
+        {
+            if (!layout)
+            {
+                return "layout";
+            }
+
+            if (!ops)
+            {
+                return "ops";
+            }
+
+            if (!ContractReady(contract, needsContract))
+            {
+                return "contract";
+            }
+
+            return "";
+        }
+
+        public static bool OpeningSettled(bool openingDone, int settleFrames)
+        {
+            return openingDone && settleFrames >= OpeningSettleFrames;
+        }
+
+        public static string Day1SkipHoldReason(
+            bool layout,
+            bool ops,
+            bool contract,
+            int settleFrames,
+            bool needsContract = true)
+        {
+            var opening = OpeningHoldReason(layout, ops, contract, needsContract);
+            if (opening.Length > 0)
+            {
+                return opening;
+            }
+
+            if (!OpeningSettled(openingDone: true, settleFrames))
+            {
+                return "settle";
+            }
+
+            return "";
+        }
+
+        public static bool SkipAllowed(int day, bool dayReady, bool openingDone)
+        {
+            return SkipAllowed(day, dayReady, openingDone, settled: true);
+        }
+
+        public static bool SkipAllowed(int day, bool dayReady, bool openingDone, bool settled)
+        {
+            if (!dayReady)
+            {
+                return false;
+            }
+
+            if (day <= 1)
+            {
+                return openingDone && settled;
+            }
+
+            return true;
+        }
+
         public static bool CityReady(bool loadFlag, bool screenUp)
         {
             return !loadFlag && !screenUp;
@@ -294,6 +379,19 @@ namespace ChaoticCEO
             }
 
             var line = "time.idle version=" + LoadLog.Version
+                + " day=" + day.ToString(CultureInfo.InvariantCulture)
+                + " reason=" + reason;
+            return AppendOnce(localAppData, line);
+        }
+
+        public static string RecordHeld(string localAppData, int day, string? reason)
+        {
+            if (string.IsNullOrEmpty(reason))
+            {
+                return "";
+            }
+
+            var line = "time.held version=" + LoadLog.Version
                 + " day=" + day.ToString(CultureInfo.InvariantCulture)
                 + " reason=" + reason;
             return AppendOnce(localAppData, line);
@@ -539,10 +637,13 @@ namespace ChaoticCEO
         private int? _boostDay;
         private bool _armed;
         private int _idle;
+        private int _openingSettle = -1;
 
         public bool Armed => _armed;
 
         public int IdleFrames => _idle;
+
+        public int OpeningSettleFrames => _openingSettle < 0 ? 0 : _openingSettle;
 
         public bool Bind(object? save)
         {
@@ -556,7 +657,25 @@ namespace ChaoticCEO
             _armed = false;
             _idle = 0;
             _boostDay = null;
+            _openingSettle = -1;
             return true;
+        }
+
+        public void NoteOpening(bool openingDone)
+        {
+            if (!openingDone)
+            {
+                _openingSettle = -1;
+                return;
+            }
+
+            if (_openingSettle < 0)
+            {
+                _openingSettle = 0;
+                return;
+            }
+
+            _openingSettle++;
         }
 
         public void Arm()

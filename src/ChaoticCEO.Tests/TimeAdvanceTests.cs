@@ -559,6 +559,185 @@ public class TimeAdvanceTests
     }
 
     [Fact]
+    public void TimeAdvance_holds_day1_skip_until_starter_opening_without_cashier()
+    {
+        // Harvest: SkipTime started before layout; scene load + morning work stalled the overlay.
+        // Harvest 18.2b.4e: hire.cashier never landed outside → must not gate SkipAllowed.
+        Assert.False(TimeAdvance.StarterOpeningDone(layout: false, ops: false, contract: false));
+        Assert.False(TimeAdvance.StarterOpeningDone(layout: true, ops: true, contract: false));
+        Assert.True(TimeAdvance.StarterOpeningDone(layout: true, ops: true, contract: true));
+        Assert.Equal("layout", TimeAdvance.OpeningHoldReason(layout: false, ops: false, contract: false));
+        Assert.Equal("ops", TimeAdvance.OpeningHoldReason(layout: true, ops: false, contract: false));
+        Assert.Equal("contract", TimeAdvance.OpeningHoldReason(layout: true, ops: true, contract: false));
+        Assert.Equal("", TimeAdvance.OpeningHoldReason(layout: true, ops: true, contract: true));
+        Assert.False(TimeAdvance.SkipAllowed(day: 1, dayReady: true, openingDone: false));
+        Assert.True(TimeAdvance.SkipAllowed(day: 1, dayReady: true, openingDone: true));
+        Assert.True(TimeAdvance.SkipAllowed(day: 2, dayReady: true, openingDone: false));
+        Assert.False(TimeAdvance.SkipAllowed(day: 1, dayReady: false, openingDone: true));
+        Assert.False(TimeAdvance.SkipAllowed(day: 1, dayReady: true, openingDone: true, settled: false));
+        Assert.True(TimeAdvance.SkipAllowed(day: 1, dayReady: true, openingDone: true, settled: true));
+        Assert.Equal("settle", TimeAdvance.Day1SkipHoldReason(layout: true, ops: true, contract: true, settleFrames: 0));
+        Assert.Equal("", TimeAdvance.Day1SkipHoldReason(
+            layout: true, ops: true, contract: true, settleFrames: TimeAdvance.OpeningSettleFrames));
+        Assert.False(TimeAdvance.OpeningSettled(openingDone: true, settleFrames: 0));
+        Assert.True(TimeAdvance.OpeningSettled(openingDone: true, settleFrames: TimeAdvance.OpeningSettleFrames));
+    }
+
+    [Fact]
+    public void TimeAdvance_gym_or_office_day1_skip_does_not_wait_on_contract()
+    {
+        // Harvest 18.2b.4e / MOD_PLAN_AUDIT: Gym/Office opening is layout → ops (+ settle); no wholesaler.
+        Assert.False(Modes.SignsContract("ba:businesstype_gym"));
+        Assert.False(Modes.SignsContract("ba:businesstype_lawfirm"));
+        Assert.True(Modes.SignsContract("ba:businesstype_giftshop"));
+        Assert.False(TimeAdvance.NeedsContract("ba:businesstype_gym"));
+        Assert.False(TimeAdvance.NeedsContract("ba:businesstype_lawfirm"));
+        Assert.True(TimeAdvance.NeedsContract("ba:businesstype_giftshop"));
+
+        Assert.False(TimeAdvance.ContractReady(signed: false, needsContract: true));
+        Assert.True(TimeAdvance.ContractReady(signed: false, needsContract: false));
+        Assert.True(TimeAdvance.ContractReady(signed: true, needsContract: true));
+
+        Assert.True(TimeAdvance.StarterOpeningDone(layout: true, ops: true, contract: false, needsContract: false));
+        Assert.False(TimeAdvance.StarterOpeningDone(layout: true, ops: true, contract: false, needsContract: true));
+        Assert.Equal("", TimeAdvance.OpeningHoldReason(layout: true, ops: true, contract: false, needsContract: false));
+        Assert.Equal("contract", TimeAdvance.OpeningHoldReason(layout: true, ops: true, contract: false, needsContract: true));
+        Assert.Equal("ops", TimeAdvance.OpeningHoldReason(layout: true, ops: false, contract: false, needsContract: false));
+        Assert.Equal("settle", TimeAdvance.Day1SkipHoldReason(
+            layout: true, ops: true, contract: false, settleFrames: 0, needsContract: false));
+        Assert.Equal("", TimeAdvance.Day1SkipHoldReason(
+            layout: true,
+            ops: true,
+            contract: false,
+            settleFrames: TimeAdvance.OpeningSettleFrames,
+            needsContract: false));
+        Assert.True(TimeAdvance.SkipAllowed(
+            day: 1,
+            dayReady: true,
+            openingDone: TimeAdvance.StarterOpeningDone(true, true, false, needsContract: false),
+            settled: true));
+    }
+
+    [Fact]
+    public void TimeAdvance_day1_skip_releases_without_cashier_and_logs_time_held()
+    {
+        // Harvest 18.2b.4e: layout/ops/contract enough; no hire.cashier required.
+        var opened = TimeAdvance.StarterOpeningDone(layout: true, ops: true, contract: true);
+        Assert.True(opened);
+        Assert.True(TimeAdvance.SkipAllowed(day: 1, dayReady: true, openingDone: opened));
+        Assert.Equal("contract", TimeAdvance.OpeningHoldReason(layout: true, ops: true, contract: false));
+
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-held-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var held = TimeAdvance.RecordHeld(dir.FullName, 1, "contract");
+            var again = TimeAdvance.RecordHeld(dir.FullName, 1, "contract");
+            Assert.Equal(
+                "time.held version=" + LoadLog.Version + " day=1 reason=contract",
+                held);
+            Assert.Equal(held, again);
+            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("time.held ")));
+            Assert.Equal("", TimeAdvance.RecordHeld(dir.FullName, 1, ""));
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void Chain_opening_skip_allowed_without_cashier()
+    {
+        // Chain: opening → SkipAllowed without cashier
+        Assert.True(TimeAdvance.ReadyToSkip(saveHasLoan: false, logRecorded: false, day: 1));
+        Assert.Equal("layout", TimeAdvance.OpeningHoldReason(layout: false, ops: false, contract: false));
+        Assert.False(TimeAdvance.SkipAllowed(day: 1, dayReady: true, openingDone: false));
+
+        Assert.Equal("ops", TimeAdvance.OpeningHoldReason(layout: true, ops: false, contract: false));
+        Assert.Equal("contract", TimeAdvance.OpeningHoldReason(layout: true, ops: true, contract: false));
+        var opened = TimeAdvance.StarterOpeningDone(layout: true, ops: true, contract: true);
+        Assert.True(opened);
+        Assert.True(TimeAdvance.SkipAllowed(day: 1, dayReady: true, openingDone: opened, settled: true));
+        // Cashier is not part of opening — day 1 still allows skip after settle.
+        Assert.True(TimeAdvance.SkipAllowed(day: 1, dayReady: true, openingDone: true, settled: true));
+        Assert.True(TimeAdvance.SkipAllowed(day: 2, dayReady: true, openingDone: false));
+        var clock = new TimeAdvanceWatch();
+        clock.NoteOpening(openingDone: true);
+        Assert.Equal(0, clock.OpeningSettleFrames);
+        Assert.Equal("settle", TimeAdvance.Day1SkipHoldReason(true, true, true, clock.OpeningSettleFrames));
+        for (var i = 0; i < TimeAdvance.OpeningSettleFrames; i++)
+        {
+            clock.NoteOpening(openingDone: true);
+        }
+
+        Assert.True(TimeAdvance.OpeningSettled(true, clock.OpeningSettleFrames));
+        Assert.Equal("", TimeAdvance.Day1SkipHoldReason(true, true, true, clock.OpeningSettleFrames));
+    }
+
+    [Fact]
+    public void Chain_ledger_layout_ops_contract_then_skip_allowed()
+    {
+        // Chain: layout.loaded → ops.assigned → contract.signed → SkipAllowed (no hire.cashier)
+        CeoLedger.Clear();
+        try
+        {
+            Assert.False(TimeAdvance.SkipAllowed(day: 1, dayReady: true, openingDone: false));
+            CeoLedger.Ingest("layout.loaded version=" + LoadLog.Version + " day=1 street=ba:street_seventhavenue number=22 type=g layout=Gift call=y");
+            Assert.Equal("ops", TimeAdvance.OpeningHoldReason(
+                layout: CeoLedger.TryLayout(out _, out _, out var layoutSkip) && !layoutSkip,
+                ops: false,
+                contract: false));
+            CeoLedger.Ingest("ops.assigned version=" + LoadLog.Version + " day=1 street=ba:street_seventhavenue number=22 cleaner=Cleaner guard= uniforms=false cleanerCall=x guardCall= uniformsCall=");
+            CeoLedger.Ingest("contract.signed version=" + LoadLog.Version + " day=1 street=ba:street_seventhavenue number=22 wholesale=ba:street_firststreet 37 call=z");
+            var layout = CeoLedger.TryLayout(out _, out _, out layoutSkip) && !layoutSkip;
+            var ops = CeoLedger.TryOps(out _, out _, out var opsSkip) && !opsSkip;
+            var contract = CeoLedger.TryContract(out _, out _, out var contractSkip) && !contractSkip;
+            Assert.False(CeoLedger.TryCashier(out _, out _, out _));
+            var opened = TimeAdvance.StarterOpeningDone(layout, ops, contract);
+            Assert.True(opened);
+            Assert.True(TimeAdvance.SkipAllowed(day: 1, dayReady: true, openingDone: opened, settled: true));
+        }
+        finally
+        {
+            CeoLedger.Clear();
+        }
+    }
+
+    [Fact]
+    public void Chain_gym_layout_ops_then_skip_allowed_without_contract()
+    {
+        // Chain: layout.loaded → ops.assigned → SkipAllowed without contract (Gym)
+        CeoLedger.Clear();
+        try
+        {
+            var gym = "ba:businesstype_gym";
+            Assert.False(TimeAdvance.NeedsContract(gym));
+            CeoLedger.Ingest("layout.loaded version=" + LoadLog.Version
+                + " day=1 street=ba:street_firststreet number=10 type=" + gym + " layout=Gym call=y");
+            var layout = CeoLedger.TryLayout(out _, out _, out var layoutSkip) && !layoutSkip;
+            Assert.True(layout);
+            Assert.Equal("ops", TimeAdvance.OpeningHoldReason(
+                layout, ops: false, contract: false, needsContract: TimeAdvance.NeedsContract(gym)));
+            CeoLedger.Ingest("ops.assigned version=" + LoadLog.Version
+                + " day=1 street=ba:street_firststreet number=10 cleaner=Cleaner guard= uniforms=false cleanerCall=x guardCall= uniformsCall=");
+            var ops = CeoLedger.TryOps(out _, out _, out var opsSkip) && !opsSkip;
+            var signed = CeoLedger.TryContract(out _, out _, out var contractSkip) && !contractSkip;
+            Assert.False(signed);
+            Assert.False(CeoLedger.TryCashier(out _, out _, out _));
+            var needsContract = TimeAdvance.NeedsContract(gym);
+            Assert.True(TimeAdvance.ContractReady(signed, needsContract));
+            var opened = TimeAdvance.StarterOpeningDone(layout, ops, signed, needsContract);
+            Assert.True(opened);
+            Assert.Equal("", TimeAdvance.OpeningHoldReason(layout, ops, signed, needsContract));
+            Assert.True(TimeAdvance.SkipAllowed(day: 1, dayReady: true, openingDone: opened, settled: true));
+        }
+        finally
+        {
+            CeoLedger.Clear();
+        }
+    }
+
+    [Fact]
     public void TimeAdvance_sleep_rate_is_the_top_of_the_sleep_curve()
     {
         // Harvest: 6× GameSpeed moved 1494 → 1494. Sleep runs the time machine on timeSpeedCurve.

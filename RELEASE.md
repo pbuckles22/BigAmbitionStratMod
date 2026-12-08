@@ -1,5 +1,7 @@
 ## Release / merge discipline (lightweight)
 
+**Product goal:** ChaoticCEO autopilot/advisor plays Big Ambitions 1.0 from a new game to permanently eliminating the four **Special Rivals** (Ingrid, Jessica, Thierry, Huang) via legitimate business decisions — see [doc/requirements/START_TO_WIN.md](doc/requirements/START_TO_WIN.md) and [doc/requirements/MOD_PLAN_AUDIT.md](doc/requirements/MOD_PLAN_AUDIT.md). Net-worth `$100M` is not the win. Three modes (FF Auto, 1x Auto, Advisor) share one Brain.
+
 Keep releases/merges boring and reversible.
 
 ### Merge-ready (minimum)
@@ -18,9 +20,9 @@ Document your real gate in `AGENT_HANDOFF.md` and `TEST_PLAN.md`, then treat it 
 
 Scheme: `MAJOR.EPIC.COUNTER` plus optional `.FIX`. The counter is ships inside the epic, not the story id. Never go backwards. See [doc/VERSIONING.md](doc/VERSIONING.md).
 
-Current public version: **1.18.4**. Ledger log lines in `script/statement_ledger.py` stay **1.2.2**. When an epic runs after a higher-numbered epic, the **EPIC** segment is `max(shipped_epic) + 1` (see [doc/VERSIONING.md](doc/VERSIONING.md)).
+Current public crawl tip: **1.21.2.7** (Epic **18**). Ledger log lines in `script/statement_ledger.py` stay **1.2.2**. When an epic runs after a higher-numbered epic, the **EPIC** segment is `max(shipped_epic) + 1` (see [doc/VERSIONING.md](doc/VERSIONING.md)).
 
-This product cuts epic releases: yes, a GitHub Release on SWAT after that close is on `main`. Do not upload to a store until a product doc says it is distributable. Local `+BUILD` stays gitignored in `build_number.txt`. The mod informational version is `1.16.5.6+N`.
+This product cuts epic releases: yes, a GitHub Release on SWAT after that close is on `main`. Do not upload to a store until a product doc says it is distributable. Local `+BUILD` stays gitignored in `build_number.txt`.
 
 ### Rollback
 

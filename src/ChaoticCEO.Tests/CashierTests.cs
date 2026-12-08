@@ -58,6 +58,26 @@ public class CashierTests
     }
 
     [Fact]
+    public void Cashier_retryable_miss_keeps_watch_due_under_skip()
+    {
+        // Harvest 18.2b.4e: hire.missed reason=notstarted then Mark killed Due → cashiers=0 forever under SkipTime.
+        // Retryable reasons must leave Due true so background hire continues while FastForward runs.
+        var watch = new CashierWatch();
+        var save = new object();
+        Assert.True(watch.Due(save));
+        for (var i = 0; i < 60; i++)
+        {
+            Assert.True(Cashier.Retry("notstarted"));
+            watch.Note();
+            // Production path: return null without Mark on Retry.
+            Assert.True(watch.Due(save));
+        }
+
+        watch.Mark(save);
+        Assert.False(watch.Due(save));
+    }
+
+    [Fact]
     public void Cashier_a_gift_shop_register_is_self_service()
     {
         Assert.Equal("SelfServiceEmployee", Cashier.RegisterType("SelfService"));

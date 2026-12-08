@@ -1,5 +1,8 @@
 # Continuous Monitoring & Self-Heal Strategy — Day 1 to Stage 4 Compounding (Exhaustive Engineering Spec)
 
+> **SUPERSEDED on conflict (2026-12-07):** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) are canon. Gift-first / $100M win / war MinViablePrice forever / buy bleeding rivals / ContestedPeaceCap=3 do not override those files.
+
+
 ## 1. Executive Monitor Path (Always-On Closed-Loop Architecture)
 
 The continuous monitor is the **Andon Cord** of the autopilot. It guarantees that the empire never expands on top of broken stores, never rents a 4th or 15th bare lot while Store #2 is still unfurnished, never floods Store #1 with oversized wholesaler deliveries, and never spends below the 7-day cash reserve.

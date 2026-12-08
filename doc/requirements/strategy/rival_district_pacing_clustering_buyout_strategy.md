@@ -1,5 +1,8 @@
 # Rival District Pacing, Street Clustering & Stage-4 Buyout Strategy (Exhaustive Engineering Spec)
 
+> **SUPERSEDED on conflict (2026-12-07):** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) are canon. Gift-first / $100M win / war MinViablePrice forever / buy bleeding rivals / ContestedPeaceCap=3 do not override those files.
+
+
 ## 1. Executive Conflict Diagnosis: `ClusterMin = 2` vs. Rival Aggression Thresholds
 
 Comparing `overall_growth_strategy_stage_1_to_4.md` against `pricing_profit_margin_neighborhood_competition_strategy.md` reveals a direct strategic collision:

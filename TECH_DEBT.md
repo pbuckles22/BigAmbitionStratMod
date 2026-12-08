@@ -43,8 +43,11 @@ These left the backlog because a story now has the exit.
 
 (Isolated + workaround + revisit trigger. No story.)
 
+- **Canon docs (2026-12-07):** Product win and progression live in [doc/requirements/START_TO_WIN.md](doc/requirements/START_TO_WIN.md) + [doc/requirements/MOD_PLAN_AUDIT.md](doc/requirements/MOD_PLAN_AUDIT.md). Older `strategy/` specs that still say gift-first / `$100M` / war MinViablePrice forever / buy bleeding rivals are **superseded** until rewritten page-by-page.
+- **Option C hire gate:** Advisor/1x = human Rolodex + Business School; FF = Custom Unlock All Contacts + paid/time-gated courses. Audit Part A must verify 15.10/13.4 before expanding automation. Revisit when LegitimateCourseRunner ships.
+- **Needs / Staff / Sick holds in production:** Forbidden by No-Cheats (MOD_PLAN_AUDIT). Quarantine DevTestHarnessOnly; replace with HR/Headhunter/paid survival. Revisit with **14.10**.
 - **Main-menu Easy + START GAME** (Story Mode difficulty card): feasible via `UI.MainMenu.NewGamePanel` / `startButton`. Parked as **PM_PLAN 18.2b.3** (**18.2b.1** intro PASS landed). Workaround: click Easy + START GAME once.
-- **SkipTime / soak clock slow again** after intro ship: `time.idle reason=slow` / rate below 60. Parked as **PM_PLAN 18.2b.4**. Blocks full Judge-Soak sales until fixed.
+- **SkipTime / soak clock slow again** after intro ship: `time.idle reason=slow` / rate below 60 / Day 2+ wall ~14–15 s. Parked as **PM_PLAN 18.2b.4** (**4e/4d/4c**). Sales can pass while `slow_clock` fails.
 - CreateAI starter shells still sell with My Employees showing role stubs `Cashier`/`Cleaner`, age **0**, and wage **$0.00**. That is unpaid labor: `spend.store` often shows `wages=0` while the store profits. Prefer job-board candidates or a safe Stamp (`CalculateHourlyWageForSkill`, `ageInDays` ≥ one year). Do not invent a second cashier/cleaner. **Revisit after crawl parity (**18.5**) and further main-branch progress** — not during **18.1–18.6**. Unfinished HireBoard WIP in `stash@{0}` is reference only; rewrite against the green tip later (small **18.7** or a later owner story). Real HR wage policy stays **14.10** / **7.9**. Confirmed again on **1.21.2** soak (screenshot + `wages=0` through day 7).
 - `Telemetry.Record` reads the whole `ceo.log` on each day roll to find that day's summary and heals. Revisit when a day roll gets slow.
 - The Epic 3 header says the mod CSV is diffed against the ledger CSV for the same day. Stories 3.3–3.5 lock the mod dump. The human check compared counts. Revisit if a later epic needs that diff as a test.

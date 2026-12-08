@@ -1,3 +1,14 @@
 # Requirements
 
-Put your product, UI/UX, and design requirements here (e.g. `product.md`, `ui-ux.md`, `design.md`). Skills and rules reference `doc/requirements/` when present.
+## Canon (read first)
+
+| File | Role |
+| --- | --- |
+| [START_TO_WIN.md](START_TO_WIN.md) | **Product bible** — Day 0 → four Special Rivals eliminated |
+| [MOD_PLAN_AUDIT.md](MOD_PLAN_AUDIT.md) | **Engineering redlines** — Option C, Gym/Epic 18, Pricing Manager, No-Cheats, Stage gates |
+| [strategy.md](strategy.md) | One-sentence testable rules (must not contradict the two above) |
+| [strategy/](strategy/) | Long engineering specs — superseded on conflict with the canon pair |
+| [game-api.md](game-api.md) | Recorded vs unverified game calls |
+| [game-build.md](game-build.md) | Managed DLL pin |
+
+Skills and rules reference `doc/requirements/` when present.

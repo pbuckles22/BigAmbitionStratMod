@@ -1,5 +1,8 @@
 # Pricing, Profit Margin & Neighborhood Competition Strategy (Exhaustive Engineering Spec)
 
+> **SUPERSEDED on conflict (2026-12-07):** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) are canon. Gift-first / $100M win / war MinViablePrice forever / buy bleeding rivals / ContestedPeaceCap=3 do not override those files.
+
+
 ## 1. Executive Summary: The 4 Laws of Autonomous Pricing in *Big Ambitions*
 
 1. **Competition Is Strictly Neighborhood-Scoped (`Neighborhood` $\times$ `ItemName`):**

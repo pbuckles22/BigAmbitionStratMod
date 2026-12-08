@@ -8,7 +8,7 @@
 
 ## Summary
 
-**BigAmbitionStratMod** — Crawl tip **1.21.2.3.1** DLL + **18.2b.4p** judge HWM **13 s/day** (days 2–5 still ~15 s until **4c**). Grey Continue / InstantClose parked. Next **18.2b.4c**, then **4e → 4d → locked 4b → 4f**. `origin/main` untouched until crawl parity (**18.5**) + **CMPH**. Age/wage shells TECH_DEBT Accept for now. Rules: [requirements/strategy.md](requirements/strategy.md).
+**BigAmbitionStratMod** — Product canon locked 2026-12-07: [requirements/START_TO_WIN.md](requirements/START_TO_WIN.md) + [requirements/MOD_PLAN_AUDIT.md](requirements/MOD_PLAN_AUDIT.md) (Special Rival win, Gym-first, Option C hire gate, serial wars). Crawl tip **1.21.2.7** (day-1 hold; HWM waived for park) + judge HWM **13 s/day**. Next **18.2b.4d → 4c → 4b → 4f**. Epic 18 infrastructure continues. `origin/main` untouched until crawl parity (**18.5**) + **CMPH**. Rules: [requirements/strategy.md](requirements/strategy.md).
 
 ---
 
@@ -16,10 +16,11 @@
 
 | Branch | Role |
 |--------|------|
+| **`feature/18.2b.4e-day1-hold`** | **18.2b.4e** ship **1.21.2.7**. HWM waived 2026-12-07. Kept after CPP. |
 | **`feature/18.2b.4p-day-wall-hwm`** | **18.2b.4p** judge Day 2+ wall HWM **13 s**. Kept after CPP. |
 | **`feature/18.2b.4a-intro-dismiss`** | **18.2b.4a** ship **1.21.2.3.1**. Human PASS 2026-12-07. Kept after CPP. |
 | **`feature/18.2b-inside-ready`** | Prior product tip @ `948c9ea` / **1.21.2.1**. |
-| **`feature/18-soak-outcome-judge`** | Epic **18** parallel tip (includes **18.2b.4a**). Not merged to `main`. |
+| **`feature/18-soak-outcome-judge`** | Epic **18** parallel tip (includes **18.2b.4e**). Not merged to `main`. |
 | **`feature/18.2b4-skip-time`** | Abandoned WIP clock branch; ideas in `stash@{0}` — do not pop wholesale. |
 | **`feature/18.1-saga-bare-open`** | **18.1** saga + bare-open. Version 1.21.1. Human PASS 2026-12-05. Kept after CPP. |
 | **`feature/18.0-profit-baseline`** | Epic 18 docs baseline. Product tip `0f5f9ea` / 1.18.7.1. Kept. |
@@ -163,7 +164,7 @@
 
 ## Next up (maintainers)
 
-- Epic **18**: **18.0.1** parked on `feature/18-soak-outcome-judge`. **18.1** when asked. Leave `origin/main` alone until **18.5** + **CMPH**.
+- Epic **18**: resume **18.2b.4d** → **4c** → locked **4b** → **4f**, then **18.2b.3** / **18.2c** / **18.2d**. Parallel tip `feature/18-soak-outcome-judge`. Leave `origin/main` alone until **18.5** + **CMPH**.
 - Variants: merge upstream when AgenticTemplate skills/rules change
 - **Promote life lessons → templates / user-global** (see below) after crawl parity or on a docs-only SWAT slice — do not wait for a perfect BA-specific rewrite
 

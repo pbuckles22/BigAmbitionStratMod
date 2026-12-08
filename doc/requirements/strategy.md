@@ -1,36 +1,48 @@
 # Strategy rulebook
 
-The autopilot plays a brand-new game with no hands on the keyboard and keeps running after the milestone. Each rule below is one testable sentence. A rule that names a threshold uses the name in bold. The number after it is the starting value. A story that changes one of those numbers locks that number with a Tier 1 test. Epic 8 does not search every named threshold. The longer notes live in [strategy/](strategy/). Those files are rules. Their sample code is not the mod.
+**Canon:** [START_TO_WIN.md](START_TO_WIN.md) (product bible) and [MOD_PLAN_AUDIT.md](MOD_PLAN_AUDIT.md) (engineering redlines) outrank this file and everything under [strategy/](strategy/) on conflict. Each rule below is one testable sentence. A named threshold uses bold; a story that changes it locks it with a Tier 1 test. Longer notes live in [strategy/](strategy/) — their sample code is not the mod.
 
 ## Win and boundary
 
-- **Win:** net worth of **WinNetWorth** = $100,000,000. The first crossing logs `win.reached` once, with day and net worth, and the autopilot keeps running. An owner-approved target from the Epic 8 stage sim may replace that number. Changing the number needs the owner’s OK and an edit here.
-- **Horizon:** **SimHorizonDays** = 365 is the Epic 8 window for scoring policies. It is not an in-game stop.
+- **Win:** all four **Special Rivals** permanently surrendered (weekly income under **RivalSurrenderIncome** = $2,000 during war, or zero trading businesses left). The roster is Ingrid Schneider (Garment District), Jessica Johnson (Hell's Kitchen), Thierry Laurent Moreau (Murray Hill), Huang Guo (Midtown). Log product win once on the fourth surrender; Autopilot may keep running until the human stops.
+- **Non-win:** the ~15 respawning minor rivals, Uncle Fred, Richard, and net worth **WinNetWorth** = $100,000,000 are not the product win (WinNetWorth may remain a logged milestone only).
+- **Districts:** seven neighborhoods. **Safe** (unlimited trading businesses): Lower Manhattan, Industry City, The Hamptons. **Contested:** the four Special home districts above.
+- **Peace cap:** a Contested district holds at most **ContestedPeaceCap** = 2 trading businesses (>=1 sale/day) until that Special is the active war target. The **3rd** trading business starts war. Headquarters, warehouses, factories, and unopened bare leases do not count.
+- **War escalation:** **3** = war, **4** = price attacks, **6** = expansion attacks (40-day lock), **8-9** = employee poaching.
+- **Serial wars only:** Ingrid -> Thierry -> Jessica -> Huang. Never two Special wars at once.
+- **War pricing:** peacetime never prices under **MinViablePrice**; war mode may set targeted SKUs to $0.01–$1 inside an empire war-loss budget, then clear overrides on surrender.
+- **War buyouts:** never buy a bleeding rival store (except possibly their last business); cinema/theater business buys are pre-war while still at <=2 in their home district, or use the 40-day expansion trap.
+- **Modes:** Fast-Forward Auto, Regular-Speed Auto, and Human + Advisor share one Brain. Clock/needs/Esc stay on the fast tick; business decides run on a **BusinessCadenceSec** = 3.0 real-time cadence.
+- **Hire gate (Option C):** Advisor/1x never auto-unlocks contacts or auto-completes courses — emit human tasks. Headless FF uses Custom Unlock All Contacts plus paid/time-gated course completion and fee/delay hiring. A Day 1-2 unmanned starter Gym bridge is allowed.
+- **No-Cheats:** production Brain profiles ban Needs Hold, Staff Hold, and Sick Hold (DevTestHarnessOnly only).
+- **Horizon:** **SimHorizonDays** = 365 is the Epic 8 scoring window only. It is not an in-game stop.
 - **Calibration:** a sim fit at or before day **1000** and stepped to day **1014** stays within **CalibrateTol** = 20% relative empire profit of the real ledger at day 1014.
-- **Noise:** seeded **DemandNoise** = 0.10 scales sales, **RivalNoise** = 0.05 is the fraction of sales lost, and **HireNoise** = 0.10 scales wages. The Monte Carlo window is **SimHorizonDays**.
-- **Policy:** compare curve sets over **SimHorizonDays**. Keep the best median whose worst stays within **PolicyWorstTol** = 0.98 of that policy’s own median.
-- **Stage sim:** run the four stages from day 1 over **SimHorizonDays** through the Epic 9 decides, with the named thresholds. Report whether **WinNetWorth** is reached at the median and at the worst. Tune keeps the best median that still passes **PolicyWorstTol**.
-- **Continuous:** After the milestone the autopilot stays in Stage 4, compounding and self-healing, until Autopilot is turned off or F10 is pressed.
-- **Boundary:** the mod acts through game-state and command calls only. Those calls rent, load a layout, sign or drop a wholesaler contract, hire, train, meet a demand, write plans, set store ops, take a loan, pay taxes, buy, decline a takeover, and advance time. It does not walk, drive, or push a hand cart.
+- **Noise:** seeded **DemandNoise** = 0.10 scales sales, **RivalNoise** = 0.05 is the fraction of sales lost, and **HireNoise** = 0.10 scales wages.
+- **Policy:** compare curve sets over **SimHorizonDays**. Keep the best median whose worst stays within **PolicyWorstTol** = 0.98 of that policy's own median.
+- **Stage sim:** run the four stages from day 1 over **SimHorizonDays**; report whether the Special-Rival win path is reachable at the median and worst (legacy WinNetWorth reporting is optional).
+- **Continuous:** After the fourth Special surrender the autopilot stays in Stage 4 until Autopilot is turned off or F10 is pressed.
+- **Boundary:** the mod acts through game-state and command calls only (rent, layout, contracts when needed, hire, train, plans, ops, loan, tax, buy, decline takeover, advance time). It does not walk, drive, or push a hand cart; FF uses Option C abstractions instead of walking.
 - **Calls:** a call the autopilot uses is listed in [game-api.md](game-api.md) as recorded. An unverified call is a discovery story, not code.
 - **Game updates:** a game build whose Managed DLL hashes differ from [game-build.md](game-build.md) halts the autopilot with `autopilot.halted reason=pin`.
 
 ## Stages
 
-The stage is a pure decision, `Stage.Decide(day, cash, goodsStores, suppliedStores, warehouses, emptySlots, plans)`. The autopilot never runs a stage’s actions before that stage’s gate passes. A later stage keeps every rule of the earlier ones unless it says otherwise. Stage 4 passes when cash is at least **Stage4Cash**, at least one goods store is open, supplied stores equal goods stores, and empty slots are 0. Zero goods stores stays Stage 1. Stage 4 does not end at **WinNetWorth**.
+The stage is a pure decision. The autopilot never runs a stage's actions before that stage's gate passes. Gates below supersede the old goods-count / $100M exits (see MOD_PLAN_AUDIT Part C). Zero owned businesses stays Stage 1.
 
-| Stage | Gate in | Supply | Stores and layouts | People and fleet |
+| Stage | Gate in | Supply / engine | Stores and layouts | People and fleet |
 | --- | --- | --- | --- | --- |
-| 1 Bootstrap | New game | Wholesaler `DeliveryContract` to each store | Rent low-rent small lots. Open high-margin goods stores (gift, florist, fast food) from a starter layout | Cashiers hired directly. Loan funds stores 1 to 3 |
-| 2 First HQ and warehouse | Cash at least **Stage2Cash** = $150,000 and at least **Stage2Stores** = 3 goods stores | One single-family warehouse. Stores of that family move from contracts to a logistics plan | Clone the best layout of that type and building size. Insurance starts at Bronze | Rent HQ. Logistics manager, purchasing agent, HR manager, headhunter, pricing plan. Truck 1 and driver 1 |
-| 3 Scale | A warehouse plan is live and at least **Stage3Supplied** = 5 stores are on it | One family per warehouse, two trucks per warehouse | Street clusters. Services and offices when trucks are busy | Fill every garage slot. Managers scale by ratio |
-| 4 Real estate | Cash at least **Stage4Cash** = $2,000,000, at least one goods store, supplied stores equal goods stores, and empty slots are 0. Stays on after **WinNetWorth** | Same, with rebalancing | Buy buildings by payback | Training to full skill |
+| 1 Gym foundation | New game + Basic HR path | No mandatory wholesaler for Gym/Office | Starter **15-cap Gym** first; safe-district Gym density; <=2 trading per contested | Unmanned Gym bridge Days 1-2 allowed; then trainers = ceil(cap/20) + part-time cleaner |
+| 2 HQ + safe scale | Gym proven + cash for HQ course/lease | HQ automation before mass retail | Gyms + zero-logistics Offices across safe districts | HR, Headhunter, **1 Pricing Manager per district**, then Logistics/Purchasing as retail starts |
+| 3 Industrial war chest | HQ live + safe scaling | Import hub + Big-3 factories + nightly factory->importer export; 60-day real-estate tax shelter | Blueprinted retail after logistics; factories/WH/HQ never count toward war trigger | LM per WH/factory; PA per importer; Monday 08:00 import cash protected |
+| 4 Special wars | Funded war budget (~$300k–$500k/day safe profit target) | Same | Sequential Special liquidation per START_TO_WIN Phase 6 | Poach defenses before 6-8 contested stores |
 
 ## 1. What business to open
 
-- The type with the larger expected daily gross profit wins. That profit is the sum over its items of (retail price − wholesale cost) × daily units, minus rent and wages. Ties keep the later type.
-- Stage 1 opens only goods types whose stock a wholesaler sells. Gift shop, florist, and fast food are the starting list. An electronics store stays closed while the factory pipeline is off. Factory-locked phones, earbuds, headphones, and the smartwatch are not ordered.
-- When filled garage slots carry more than **TruckBusy** = 85% of their daily cargo, the next opening is a service or office business (law, web, graphics, hair, gym). Offices and a gym have no shelves and no delivery contract. A hairdresser stocks `ba:itemname_haircareproduct` only.
+- **Stage 1 opener:** a **Gym** (15-cap A1/A2/A3) wins over inventory-heavy goods until HQ automation exists (START_TO_WIN Phase 2).
+- After the Gym foundation, the type with the larger expected daily gross profit wins. That profit is the sum over its items of (retail price − wholesale cost) × daily units, minus rent and wages. Ties keep the later type.
+- Goods retail (gift, florist, fast food, clothing, etc.) opens only after HQ/logistics can feed it (START_TO_WIN Phases 3–4). An electronics / expensive jewelry / expensive clothing / smartphone line stays closed while the matching factory pipeline is off.
+- Offices (law, web, graphics, travel, event) need no warehouse or truck. A hairdresser stocks `ba:itemname_haircareproduct` only. A gym has no delivery contract.
+- When filled garage slots carry more than **TruckBusy** = 85% of their daily cargo, prefer service or office openings over more truck-fed goods.
 - A new goods family needs a warehouse for that family before Stage 3 opens a second store of it.
 - **Store readiness before expansion:** do not emit `open` or `where` while `PendingOpen` is set, or while any currently owned business fails the Store Readiness Gate (G1–G5). Store 1 has no prior store to check. Store N+1 waits until stores 1…N are Ready. Stage promotions use the same gate on every owned goods store.
 
@@ -48,15 +60,15 @@ Every owned business must pass all five before expansion or stage promotion:
 
 Stage 1 → 2 also needs **HealthyGoodsStores** ≥ **Stage2Stores**, liquid cash ≥ **Stage2Cash**, and positive empire daily profit large enough to carry HQ + warehouse overhead. Stage 2+ warehouse handover keeps wholesaler contracts live until warehouse stock covers **RefillDays**.
 
-### Live stage exits (Epic 10 ships)
+### Live stage exits (Epic 10 ships — aligned to START_TO_WIN / MOD_PLAN_AUDIT)
 
 | Story | Done when | Out of scope |
 | --- | --- | --- |
-| **10.3** | Store #1 G1–G5 true; `ready=true` for **ProfitProofDays**; stall pause when remedies exhaust | Store #2+, warehouse, `$100M` |
-| **10.4** | Prior Ready → live rent + fit-out; 3 healthy goods stores. Waits on **14.2**, **14.3**, and **14.4** | HQ / warehouse, offices, tax |
-| **10.5** | Stage2Cash + HealthyGoodsStores≥3; warehouse+truck+managers; wholesaler until stock ≥ **RefillDays**; then connect | Clusters / buy |
-| **10.6** | ≥5 healthy supplied; **ClusterMin**; **TruckBusy** → service/office; Close after **FixDays**+**RedDays** | Real-estate buy |
-| **10.7** | Stage4Cash + all Ready + emptySlots=0; live buy by payback; `win.reached` once | LLM / RL |
+| **10.3** | Store #1 is a ready **15-cap Gym** (G1–G5 polymorphic; no wholesaler contract required); `ready=true` for **ProfitProofDays**; stall pause when remedies exhaust | Mass franchise, HQ |
+| **10.4** | Safe-district Gym/Office density + ContestedPeaceCap respected; prior Ready before next open. Waits rewrite vs gift-three-store exit | HQ / warehouse until Stage 2 gate |
+| **10.5** | HQ live: Headhunter + mutually training HRs + **1 Pricing Manager per active district**; Gyms/Offices scaling in safe districts; Contested ≤2 | Factories / Special wars |
+| **10.6** | Big-3 factory + export path + tax-shelter war chest; funded loss-leader budget | Special wars |
+| **10.7** | Sequential Special Rival kills (Ingrid → Thierry → Jessica → Huang); product win on fourth surrender | LLM / RL; `$100M` is not this exit |
 
 ### Stall rule
 
@@ -69,7 +81,7 @@ A gate that stays false for **StuckDays** = 3 open days runs that gate’s *If f
 - A tie keeps the later building.
 - A building over the cash reserve is not a choice.
 - The next lot waits until the open stores have proved themselves. If a few days of profit cover it, wait. Otherwise one loan covers the shortfall. Driveability, marketing, and building size wait until there is more money.
-- A neighborhood on wholesaler supply holds at most **WholesalerDistrictMax** = 3 businesses. Store 4 goes to another neighborhood. After that family’s importer is running, the cap is **PreGoldDistrictMax** = 7 until Gold insurance is on, then the cap is off.
+- A Contested Special home district holds at most **ContestedPeaceCap** = 2 trading businesses until that rival is the active war target; the 3rd starts war. Safe districts have no trading cap. (Legacy **WholesalerDistrictMax** = 3 / **PreGoldDistrictMax** = 7 are superseded for Special pacing.)
 
 ## 3. Which layout
 
@@ -105,16 +117,14 @@ A gate that stays false for **StuckDays** = 3 open days runs that gate’s *If f
 
 ## 7. Managers
 
-- Stage 2 has one logistics manager, one purchasing agent, one HR manager, one headhunter, and one pricing plan.
-- A missing pricing plan is created on the headquarters before a person or a price is assigned to it (story 11.0).
-- Staff plan targets are written through the staff-plan call (story 7.9).
-- After that:
-  - one logistics manager and one purchasing agent per warehouse
-  - one HR manager per **HrSpan** = 25 employees, until the game’s HR capacity read replaces that span
-  - one headhunter per **HuntSpan** = 5 open roles
-- A manager capacity is read from the game, not guessed. Until that read is recorded, **HrSpan** stays 25.
-- A plan without an assigned person counts as missing.
-- Stage 2 insurance starts at **Bronze**. **Gold** is on before any district reaches **RivalPoachAttackThreshold** = 8 businesses. A health, wage, or hours demand is met by the plan. A bonus does not clear it.
+- Hire HQ roles in order: HR → Headhunter → Pricing → Logistics → Purchasing (START_TO_WIN Phase 3).
+- **Pricing Manager:** strictly **1 per district** (max **7** citywide). Runs daily at 08:00 across all owned businesses in that district. Never undercuts below market price; leaves manual overrides alone; auto-applies the +30% monopoly bonus when trained. Hire low-skill and HR-train to 100%.
+- **HR Manager:** read live Build 3682 capacity (reported ~50 staff at 100% skill; +2%/day passive training). Pair at least two HRs so HQ can mutually train. Never spend HR training capacity on Factory Workers (skill does not change factory output).
+- **Headhunter:** typically covers **2** HR Managers (read live UI slots). Auto-replace ON for resignations and poaches. Enable demand dealbreakers.
+- Logistics: **1 Logistics Manager per warehouse or factory**. Purchasing: **1 Purchasing Agent per importer contract**.
+- Hospital Health Insurance (Bronze→Gold) once an HR supervises ≥10 workers; **Gold** before Contested store counts that unlock poaching (**RivalPoachAttackThreshold** = 8).
+- Staff plan targets are written through the staff-plan call (story 7.9). A plan without an assigned person counts as missing.
+- A manager capacity is read from the game, not hardcoded, once that live read is recorded.
 
 ## 8. Money
 
