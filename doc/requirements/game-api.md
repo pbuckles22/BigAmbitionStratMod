@@ -6,12 +6,12 @@ Build 3682.
 
 1. Decompile all game DLLs after a patch: `powershell -File script/Decompile-GameDll.ps1 -All` → `.decompiled/` (gitignored; searchable via `rg <pattern> .decompiled`).
 2. Check runtime Addressables data in `doc/gemini/cache/runtime-data.json` (opt-in dumper, Epic 19.1.1).
-3. Keep all `BigAmbitions.dll` calls in `*Bridge.cs` / `LiveDump.cs` / `GameApi` adapters; pure decision classes stay Unity-free.
+3. Keep all `BigAmbitions.dll` calls in `*Bridge.cs` / `LiveDump.cs` / `GameApi` adapters; pure decision classes stay Unity-free. `BridgeBoundaryTests` (Epic 19.3.1) enforces this: only `*Bridge.cs`, `LiveDump.cs`, `ChaoticCeoMod.cs`, `GameApi.cs`, and `PanelView.cs` may import game namespaces. Files on the named `Debt` list (`ClosePress.cs`, `RedoPress.cs`, `SpendDump.cs`) are the 19.3.2 split queue. Remove an entry when its file moves its game calls into a bridge.
 4. Log every adopted game method below.
 
 | action | call |
 | --- | --- |
-| suitable building type | Helpers.BusinessTypeHelper.GetSuitableBuildingType(string businessTypeName) |
+| suitable building type | Helpers.BusinessTypeHelper.GetSuitableBuildingType(string businessTypeName). Wrapped by `BusinessTypeBridge.SuitableBuildingType` (19.3.1, behavior-neutral; used by the runtime dump). Unknown names return `ba:buildingtype_special`. |
 | close | Helpers.BusinessHelper.ShutdownBusiness |
 | buy | BizManPresentation.SendBuyBuildingOffer |
 | price | Buildings.Office.Headquarters.PricingManagerPlan.SetPrice |
