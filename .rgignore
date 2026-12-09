@@ -1,0 +1,2 @@
+# Allow ripgrep / Cursor Grep to search local decompiled game code while git ignores it.
+!.decompiled/

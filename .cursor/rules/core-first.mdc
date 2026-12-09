@@ -1,0 +1,24 @@
+---
+description: Core-first game API discovery and Tier 1 headless boundary
+alwaysApply: true
+---
+
+# Core-First Rule (Game API before custom logic)
+
+Before writing any game-domain filter, lookup, calculation, or action in `src/ChaoticCEO/`:
+
+1. **Search the decompiled game source first:**
+   - Local gitignored decompilation lives in `.decompiled/` (17 `BigAmbitions*.dll` assemblies; regenerate after any game patch with `powershell -File script/Decompile-GameDll.ps1 -All`).
+   - Search with `rg <pattern> .decompiled` (uses `.rgignore` to include `.decompiled/`).
+   - Check the UI or manager that already does the job (e.g., `CityMapFilters`, `Helpers.*`, `Buildings.*`, `*Manager`, `*Controller`).
+2. **Verify runtime Addressable data:**
+   - C# DLLs hold lookup logic and `*LegacyMap` keys, not Unity Addressables asset values.
+   - Check `doc/gemini/cache/runtime-data.json` (generated on demand via the opt-in dumper in Epic 19.1.1) for live `BusinessTypes`, `BuildingTypes`, and asset properties.
+3. **Call the game, don't reinvent it:**
+   - If the game has a callable helper, call it rather than duplicating the rule.
+   - If the game has no callable helper, mirror its exact predicate and cite the game class/method in a code comment.
+4. **Protect the Tier 1 headless boundary (CRITICAL):**
+   - Pure decision classes (`Where.cs`, `Rent.cs`, `StoreHealth.cs`, `StoreLot.cs`, etc.) **must stay 100% Unity-free** and accept plain values/DTOs only so the 1,500+ Tier 1 headless tests keep running without Unity.
+   - All `BigAmbitions.dll` calls stay strictly inside `*Bridge.cs`, `LiveDump.cs`, or an internal `GameApi` adapter called by bridges.
+5. **Log adopted APIs:**
+   - Record every newly adopted game method, its signature/role, and which bridge wraps it in `doc/requirements/game-api.md`.
