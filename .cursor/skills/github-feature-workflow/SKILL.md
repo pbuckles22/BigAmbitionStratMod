@@ -18,7 +18,7 @@ description: >-
 - **Do** treat **green merge-ready command** plus project test discipline ([tester](../tester/SKILL.md), [TEST_TDD.md](../TEST_TDD.md), [code-quality-gate](../code-quality-gate/SKILL.md) when relevant) as **merge-ready / commit-ready**.
 - **If** the user says they want a PR, GitHub review, or external reviewers: then describe or open the PR as they asked.
 
-**Completion mental model:** one branch ≈ one purpose → merge-ready green → **commit** → **push the feature branch**. If they said **CMPH** (or WRAP / land / merge to main / ship to main), merge to `main` and push in that same close-out. Do not ask again. **CMPH** keeps the branch. **CMPHD** deletes it. Otherwise stop. No roundabout "please open a PR" unless they chose that path. See [wrap-on-command.mdc](../../rules/wrap-on-command.mdc).
+**Completion mental model:** one branch ≈ one purpose → merge-ready green → **commit** → **push the feature branch**. If they said **CMPH** (or WRAP / land / merge to main / ship to main), merge to `main` and push in that same close-out. Do not ask again. **CMPH** keeps the branch. Never delete a branch unless the user explicitly says “delete”. Otherwise stop. No roundabout "please open a PR" unless they chose that path. See [wrap-on-command.mdc](../../rules/wrap-on-command.mdc).
 
 ## When to apply
 
@@ -63,7 +63,7 @@ When 1–4 are green: **commit** and **push the feature branch**. That is the **
 4. **Gate before commit:** meet **[Exit criteria before commit](#exit-criteria-before-commit-ship-bar)**; your merge-ready command is the all-in-one gate here.
 5. **Commit:** clear, imperative subject line; body only if context helps (what/why, not noise). One logical commit per slice is fine; multiple small commits are fine if they tell a story.
 6. **Push:** `git push -u origin <branch>` (first time); later `git push` on that branch.
-7. **Stop before `main` unless CMPH:** The push is the feature branch only until they say **CMPH**, WRAP, land, or ship to main. Then merge in that same close-out ([no-auto-merge-main.mdc](../../rules/no-auto-merge-main.mdc)): `git checkout main && git pull && git merge <branch> && git push origin main`, then the handoff note and three-line chat pointer in [handoff-v2.mdc](../../rules/handoff-v2.mdc). **Do not** nudge them toward opening a PR by default. **Keep** the feature branch unless they typed **CMPHD**.
+7. **Stop before `main` unless CMPH:** The push is the feature branch only until they say **CMPH**, WRAP, land, or ship to main. Then merge in that same close-out ([no-auto-merge-main.mdc](../../rules/no-auto-merge-main.mdc)): `git checkout main && git pull && git merge <branch> && git push origin main`, then the handoff note and three-line chat pointer in [handoff-v2.mdc](../../rules/handoff-v2.mdc). **Do not** nudge them toward opening a PR by default. **Keep** the feature branch. Never delete it unless they explicitly say “delete”.
 8. **Verify CI after push** (when GitHub Actions or equivalent exist): agents do **not** receive GitHub email notifications. After pushing to `main` (or any branch with CI), confirm the remote run — do not treat local merge-ready alone as ship-complete.
 
    ```bash
@@ -77,7 +77,7 @@ When 1–4 are green: **commit** and **push the feature branch**. That is the **
 
    Local tests can pass while CI fails (different OS, env vars, path semantics). Fix and push again until CI is green before declaring the slice done.
 
-9. **After merge to `main`:** checkout `main`, `git pull`. **Keep** local and remote unless they typed **CMPHD** (the **D** means delete). Record the land sha in `doc/PROJECT_STATUS.md`. See [doc/git/Feature_Branch_Archaeology.md](../../../doc/git/Feature_Branch_Archaeology.md).
+9. **After merge to `main`:** checkout `main`, `git pull`. **Keep** local and remote. Delete only when the user explicitly says “delete”. Record the land sha in `doc/PROJECT_STATUS.md`. See [doc/git/Feature_Branch_Archaeology.md](../../../doc/git/Feature_Branch_Archaeology.md).
 10. **Update product state** if scope shipped: [PM_PLAN.md](../../PM_PLAN.md) and your product plan — not only git history.
 
 **PR (explicit opt-in only):** If and only if the user asked for a PR or GitHub review, add a PR with a short title and note merge-ready green. Otherwise skip PR language entirely.

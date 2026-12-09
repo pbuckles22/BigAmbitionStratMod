@@ -10,7 +10,7 @@ alwaysApply: true
 **Do not merge to `main` until both:**
 
 1. **CMPH work is done** (or executing this turn). Full list: [wrap-on-command.mdc](wrap-on-command.mdc).
-2. **Permission this conversation** — **CMPH**, **CMPHD**, WRAP, “land it”, “merge to main”, or “ship to main”.
+2. **Permission this conversation** — **CMPH**, WRAP, “land it”, “merge to main”, or “ship to main”.
 
 After they grant (2), do not ask “merge to main?” again. Still finish (1) before the merge.
 
@@ -20,8 +20,8 @@ Agents **may** commit and **may** `git push -u origin <feature-branch>` after th
 
 Any of these in this conversation, for the **current** ship:
 
-- **CMPH** / **CMPHD** / WRAP / “land it” / “merge to main” / “ship to main”
-- **CMPHD** = the same land as **CMPH**, then delete local and remote. **CMPH** (no **D**) never deletes.
+- **CMPH** / WRAP / “land it” / “merge to main” / “ship to main”
+- **CMPH** never deletes a branch. Branches are deleted only when the user explicitly says “delete” (user-global rule `git-branch-deletion.mdc`).
 
 **UCPH** is not merge permission. It is the feature branch only. **CPP** merges only into the Epic **18** parallel tip — still not `main`.
 
@@ -40,4 +40,4 @@ Docs-only and rules-only slices have no human runtime check. Do not invent one. 
 
 ## After both gates
 
-Follow AGENT_HANDOFF → *Git workflow*: merge locally to `main`, push `origin main`. **Keep** the feature branch unless they typed **CMPHD**. Record the land sha in `doc/PROJECT_STATUS.md`. See [doc/git/Feature_Branch_Archaeology.md](../../doc/git/Feature_Branch_Archaeology.md).
+Follow AGENT_HANDOFF → *Git workflow*: merge locally to `main`, push `origin main`. **Keep** the feature branch. Never delete it. Record the land sha in `doc/PROJECT_STATUS.md`. See [doc/git/Feature_Branch_Archaeology.md](../../doc/git/Feature_Branch_Archaeology.md).

@@ -11,17 +11,16 @@ Close-out words name the **work**. Green tests are not permission.
 
 | Command | Permission to | What the agent does |
 |---------|---------------|---------------------|
-| **UCPH** | Park WIP on the **feature branch** (no `main`) | After the human check **PASS** (or an explicit waive): confirm evidence, harvest if needed, merge-ready gate, truth docs, **commit**, **`git push -u origin <feature-branch>`**, handoff note per [handoff-v2.mdc](handoff-v2.mdc). Chat is the three-line pointer. Does **not** merge, delete the branch, or run reviewer skills. |
-| **CPP** | Park on the story branch **and** advance the **parallel tip** (no `main`) | Same truth/docs/tests/commit as UCPH on the story branch, then **merge that branch into the Epic 18 parallel tip** (`feature/18-soak-outcome-judge` until renamed), **push both**, handoff. Does **not** merge `main`, delete the story branch, or run reviewer skills. |
+| **UCPH** | Park WIP on the **feature branch** (no `main`) | After the human check **PASS** (or an explicit waive): confirm evidence, harvest if needed, merge-ready gate, truth docs, **commit**, **`git push -u origin <feature-branch>`**, handoff note per [handoff-v2.mdc](handoff-v2.mdc). Chat is the three-line pointer. Does **not** merge, delete any branch, or run reviewer skills. |
+| **CPP** | Park on the story branch **and** advance the **parallel tip** (no `main`) | Same truth/docs/tests/commit as UCPH on the story branch, then **merge that branch into the Epic 18 parallel tip** (`feature/18-soak-outcome-judge` until renamed), **push both**, handoff. Does **not** merge `main`, delete any branch, or run reviewer skills. |
 | **CMPH** | Land this ship on `main` | Same truth, docs, and tests as UCPH, then **merge to `main`** and **push `origin main`**. **Keep** the feature branch. Does **not** run reviewer skills. |
-| **CMPHD** | Land on `main` and **delete** the feature branch | Same as CMPH, then delete local and remote. Only this command (or an explicit “delete the branch”) may delete. |
 | **SWAT** | Close the epic | code-reviewer; dead-code-remover when that skill is available; tech-debt-evaluator; security-reviewer only if the epic touched credentials, logging, networking, or files; merge-ready gate; then [epic-close.mdc](epic-close.mdc). Does **not** merge a mid-epic story by itself. |
 
 **UCPH** = update docs, commit, push the feature branch, handoff. Synonyms: “park the branch”, “docs commit push handoff”. **Not** merge permission.
 
 **CPP** = commit, merge into the **parallel** crawl tip, push both. Epic **18** only until crawl lands. **Not** merge permission for `main`.
 
-**WRAP** / “land it” / “merge to main” / “ship to main” = **CMPH** (keep the branch). **CMPHD** = the same land, then delete. After they say it, do not ask “merge?” again.
+**WRAP** / “land it” / “merge to main” / “ship to main” = **CMPH** (keep the branch). After they say it, do not ask “merge?” again. No ship command deletes a branch. Branches are deleted only when the user explicitly says “delete” (user-global rule `git-branch-deletion.mdc`).
 
 **Do not merge** until both are true: the CMPH work above is done or running this turn, **and** they granted CMPH permission this conversation. See [no-auto-merge-main.mdc](no-auto-merge-main.mdc).
 
