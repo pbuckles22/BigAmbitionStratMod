@@ -1031,6 +1031,50 @@ namespace ChaoticCEO
             return Starter.Record(localAppData, chosen, rented, current.Day, hasItems: true);
         }
 
+        public static void TryAgency(string localAppData)
+        {
+            if (string.IsNullOrEmpty(localAppData) || !InCity())
+            {
+                return;
+            }
+
+            var current = SaveGameManager.Current;
+            if (current?.BuildingRegistrations == null)
+            {
+                return;
+            }
+
+            foreach (var building in current.BuildingRegistrations)
+            {
+                if (building == null
+                    || !building.RentedByPlayer
+                    || string.IsNullOrEmpty(building.StreetName)
+                    || building.StreetNumber <= 0)
+                {
+                    continue;
+                }
+
+                var type = building.businessTypeName ?? "";
+                if (type.Length == 0 || type == BareLease.EmptyType)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    StoreOpsBridge.Deliver(
+                        building,
+                        localAppData,
+                        new BuildingRent(building.StreetName, building.StreetNumber, true, ""),
+                        current.Day);
+                }
+                catch (System.Exception ex)
+                {
+                    CrashTrace.Seen(ex, "LiveDump.TryAgency", building.StreetName ?? "");
+                }
+            }
+        }
+
         public static string? TryOps(StoreOpsWatch watch, string localAppData)
         {
             if (watch == null || string.IsNullOrEmpty(localAppData) || !InCity())
@@ -1313,6 +1357,11 @@ namespace ChaoticCEO
 
             if (!ApplyCashier(registration, rented, hired, out var reason, out var plan, out var employeeId))
             {
+                if (reason == "agency")
+                {
+                    return "";
+                }
+
                 if (Cashier.Retry(reason))
                 {
                     // Keep Due — FastForward must not stop background hire retries.

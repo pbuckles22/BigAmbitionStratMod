@@ -29,26 +29,66 @@ public class MoneyDecideTests
     }
 
     [Fact]
-    public void Money_decide_stage_one_takes_the_largest_loan_under_loan_cover()
+    public void Money_decide_stage_one_takes_a_shortfall_loan_under_loan_cover()
     {
         var pick = Money.Decide(
             1,
-            cash: 1_000m,
+            cash: 1_200m,
             dailyCost: 10m,
             projectedDailyProfit: 200m,
             offers: new[]
             {
                 new LoanOffer(1_000m, 80),
-                new LoanOffer(2_000m, 100),
-                new LoanOffer(3_000m, 120),
+                new LoanOffer(14_000m, 100),
+                new LoanOffer(40_000m, 100),
             },
             loan: null,
             bestPaybackRate: 0.1m);
 
+        Assert.Equal(Money.Stage1StoreNeed, 15_000m);
+        Assert.Equal(5, Money.SelfFundDays);
         Assert.True(pick.Chosen);
         Assert.Equal("loan", pick.Action);
-        Assert.Equal(2_000m, pick.Amount);
+        Assert.Equal(14_000m, pick.Amount);
         Assert.Equal(100, pick.DailyPayment);
+    }
+
+    [Fact]
+    public void Money_decide_skips_a_loan_when_cash_already_covers_stage_one()
+    {
+        var pick = Money.Decide(
+            1,
+            cash: 18_000m,
+            dailyCost: 0m,
+            projectedDailyProfit: 1_600m,
+            offers: new[]
+            {
+                new LoanOffer(40_000m, 100),
+            },
+            loan: null,
+            bestPaybackRate: 0.1m);
+
+        Assert.False(pick.Chosen);
+        Assert.Equal("", pick.Action);
+    }
+
+    [Fact]
+    public void Money_decide_waits_when_five_days_of_profit_cover_the_shortfall()
+    {
+        var pick = Money.Decide(
+            1,
+            cash: 10_000m,
+            dailyCost: 0m,
+            projectedDailyProfit: 1_200m,
+            offers: new[]
+            {
+                new LoanOffer(5_000m, 50),
+            },
+            loan: null,
+            bestPaybackRate: 0.1m);
+
+        Assert.False(pick.Chosen);
+        Assert.Equal("", pick.Action);
     }
 
     [Fact]

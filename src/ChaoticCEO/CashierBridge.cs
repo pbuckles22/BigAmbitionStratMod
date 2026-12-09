@@ -201,9 +201,24 @@ namespace ChaoticCEO
                     return true;
                 }
 
-                var hired = station.employeeInstance
-                    ?? station.GetAIEmployeeInstance()
-                    ?? EmployeeHelper.CreateAIEmployeeInstance(Cashier.Skill);
+                EmployeeInstance? hired = station.employeeInstance;
+                if (hired == null)
+                {
+                    if (HeadcountBridge.Blocks(Cashier.Skill))
+                    {
+                        hired = HeadcountBridge.Find(Cashier.Skill);
+                        if (hired == null)
+                        {
+                            reason = "over";
+                            return false;
+                        }
+                    }
+                    else if (!TakeFee(registration, Cashier.Skill, "register", ref hired, out reason))
+                    {
+                        return false;
+                    }
+                }
+
                 if (hired == null)
                 {
                     reason = "noemployee";
@@ -213,26 +228,6 @@ namespace ChaoticCEO
                 if (hired.characterData != null && string.IsNullOrEmpty(hired.characterData.name))
                 {
                     hired.characterData.name = Cashier.RoleName;
-                }
-
-                if (station.employeeInstance == null)
-                {
-                    if (HeadcountBridge.Blocks(Cashier.Skill))
-                    {
-                        var kept = HeadcountBridge.Find(Cashier.Skill);
-                        if (kept == null)
-                        {
-                            reason = "over";
-                            return false;
-                        }
-
-                        hired = kept;
-                    }
-                    else
-                    {
-                        hired.assignedAddress = registration.Address;
-                        EmployeeHelper.HireCandidate(hired);
-                    }
                 }
 
                 Schedule(registration, station, hired);
@@ -547,7 +542,21 @@ namespace ChaoticCEO
                 return false;
             }
 
-            var hired = EmployeeHelper.CreateAIEmployeeInstance(Cashier.Skill);
+            EmployeeInstance? hired = null;
+            if (HeadcountBridge.Blocks(Cashier.Skill))
+            {
+                hired = HeadcountBridge.Find(Cashier.Skill);
+                if (hired == null)
+                {
+                    reason = "over";
+                    return false;
+                }
+            }
+            else if (!TakeFee(registration, Cashier.Skill, "register", ref hired, out reason))
+            {
+                return false;
+            }
+
             if (hired == null)
             {
                 reason = "noemployee";
@@ -557,23 +566,6 @@ namespace ChaoticCEO
             if (hired.characterData != null && string.IsNullOrEmpty(hired.characterData.name))
             {
                 hired.characterData.name = Cashier.RoleName;
-            }
-
-            if (HeadcountBridge.Blocks(Cashier.Skill))
-            {
-                var kept = HeadcountBridge.Find(Cashier.Skill);
-                if (kept == null)
-                {
-                    reason = "over";
-                    return false;
-                }
-
-                hired = kept;
-            }
-            else
-            {
-                hired.assignedAddress = registration.Address;
-                EmployeeHelper.HireCandidate(hired);
             }
 
             WriteShifts(registration, item.id, hired);
@@ -901,25 +893,10 @@ namespace ChaoticCEO
                 }
             }
 
-            var hired = EmployeeHelper.CreateAIEmployeeInstance(Cashier.Skill);
-            if (hired == null)
-            {
-                reason = "noemployee";
-                return null;
-            }
-
-            if (hired.characterData != null && string.IsNullOrEmpty(hired.characterData.name))
-            {
-                hired.characterData.name = Cashier.RoleName;
-            }
-
-            return TakeCashier(registration, hired, out reason);
+            return TakeCashier(registration, out reason);
         }
 
-        private static EmployeeInstance? TakeCashier(
-            BuildingRegistration registration,
-            EmployeeInstance created,
-            out string reason)
+        private static EmployeeInstance? TakeCashier(BuildingRegistration registration, out string reason)
         {
             reason = "";
             if (!RemoteCashier.Recruit(true, CashiersHere(registration)))
@@ -934,8 +911,17 @@ namespace ChaoticCEO
                 return kept;
             }
 
-            created.assignedAddress = registration.Address;
-            EmployeeHelper.HireCandidate(created);
+            EmployeeInstance? created = null;
+            if (!TakeFee(registration, Cashier.Skill, "register", ref created, out reason) || created == null)
+            {
+                return null;
+            }
+
+            if (created.characterData != null && string.IsNullOrEmpty(created.characterData.name))
+            {
+                created.characterData.name = Cashier.RoleName;
+            }
+
             if (string.IsNullOrEmpty(created.id) || FindEmployee(created.id) == null)
             {
                 reason = "roster";
@@ -943,6 +929,29 @@ namespace ChaoticCEO
             }
 
             return created;
+        }
+
+        private static bool TakeFee(
+            BuildingRegistration registration,
+            string skill,
+            string seat,
+            ref EmployeeInstance? hired,
+            out string reason)
+        {
+            hired = AgencyHireBridge.Claim("", registration, skill, seat);
+            if (hired != null)
+            {
+                reason = "";
+                return true;
+            }
+
+            AgencyHireBridge.Ready("", registration, skill, seat, out reason, candidates: 1);
+            if (reason.Length == 0)
+            {
+                reason = "agency";
+            }
+
+            return false;
         }
 
         private static int CashiersHere(BuildingRegistration registration)

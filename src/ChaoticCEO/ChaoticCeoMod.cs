@@ -191,6 +191,7 @@ namespace ChaoticCEO
                 }
 
                 CrashTrace.Guard("TryOps", pulse, () => LiveDump.TryOps(_ops, _localAppData));
+                CrashTrace.Guard("TryAgency", pulse, () => LiveDump.TryAgency(_localAppData));
                 CrashTrace.Guard("TryCapacity", pulse, () => LiveDump.TryCapacity(_capacity, _localAppData));
                 CrashTrace.Guard("TryWholesaler", pulse, () => LiveDump.TryWholesaler(_contracts, _localAppData));
                 // Hire/ops keep running on FF — LeaveSkipAlone is clock-hostile only.
