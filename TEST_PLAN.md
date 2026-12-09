@@ -1869,3 +1869,18 @@ Human check. New game. You should already be on the street. Do not walk into the
 2. Confirm `%LocalAppData%\ChaoticCEO\ceo.log` starts with `mod.loaded version=1.21.9.2 build=3682`.
 3. Open My Employees. **PASS if** you are on the street without leaving a building yourself, the gym has four employees (two Cleaner, two Trainer) at 48 hours per week, Judge-Soak prints `status=pass reason=sales`, `python script/Check-SoakWall.py --expect-version 1.21.9.2` exits 0, the log has `player.outside`, `layout.loaded` with `call=BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet` before you enter, `shift.planned` for `from=6 to=14` and `from=14 to=22` with `role=Cleaner` and `role=ba:skill_gymtrainer`, and from day 2 `headcount.held` shows `cleaners=2`. **FAIL if** you have to walk out, the gym stays empty until you walk in, fast-forward never starts, My Employees shows two people at 96 hours, the judge is not `status=pass reason=sales`, or the wall check fails.
 4. Evidence: `player.outside`, then `layout.loaded` `call=…InsertLayoutSet`, then four `shift.planned` lines, then day 2 `headcount.held cleaners=2`. Version marker: public `1.21.9.2`.
+
+## Story 10.4a - unique store names
+
+Tier 1: `StoreNameTests` (`A_gift_shop_in_hells_kitchen_ends_with_the_neighborhood_initials`, `Two_stores_in_one_neighborhood_on_different_streets_keep_different_names`, `A_blank_neighborhood_keeps_the_address_and_no_initials`, `A_zero_number_drops_the_address_and_keeps_the_initials`, `An_unknown_business_type_has_no_name`, `Initials_read_the_neighborhood_words`, `Chain_open_rent_stage_one_pick_then_a_distinct_name`). Chain: `rent → stage 1 pick → business name`. Name = base name + address + neighborhood initials (`Starter Gift 9AV15 HK`). Stamped in `StarterBridge.Stamp` from `registration.Neighborhood` and the registration street and number. One `store.named` line per distinct name in `ceo.log`. Regression: the Tier 1 suite stays. Special case: the live stamp is only the game-side write, so the headless tests do not reach it. Human check covers that.
+
+Human check. New game. Store #1 only. Two stores is not this check.
+
+1. Start `python script/Judge-Soak.py --expect-version 1.22.1 --day-limit 6 --watch` first. Then start a new game. After the city loads, stay outside the starter store.
+2. Confirm `%LocalAppData%\ChaoticCEO\ceo.log` starts with `mod.loaded version=1.22.1 build=3682`.
+3. Open the store's name in My Business or on the sign. **PASS if** the name reads like `Starter Gift 7AV20 GD` (base, address, neighborhood initials) and the log has one `store.named` with the same `name=` (spaces as underscores). Judge-Soak prints `status=pass reason=sales`, and `python script/Check-SoakWall.py --expect-version 1.22.1` exits 0. **FAIL if** the name is still a bare `Starter Gift` or `Starter Gym` with no address and no initials, there is no `store.named`, the judge is not `status=pass reason=sales`, or the wall check fails.
+4. Evidence: `store.named version=1.22.1 day=1 street=… number=… name=Starter_…_…_…`, then `layout.loaded` for the same street and number. Version marker: public `1.22.1`.
+
+Not this check: a second store name. Store #2 names are verified at 10.4 after the gate passes.
+
+Human PASS 2026-12-09 on **1.22.1**. Name on the BizMan sign and in the log: `Starter Gym 7AV30 TH` (`store.named … street=ba:street_seventhavenue number=30 name=Starter_Gym_7AV30_TH`). Measured: Judge-Soak `soak.judge status=pass reason=sales day=2 sales=1688.0 version=1.22.1`; `Check-SoakWall` `soak.wall status=pass reason=wall n=5 mean=11.03 max=12.81 max_mean=13 version=1.22.1`. Day 2 to day 6 sales 1688, 1648, 1648, 1688, 1752 at 30 7th.
