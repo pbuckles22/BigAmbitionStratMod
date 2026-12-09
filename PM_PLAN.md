@@ -341,7 +341,7 @@ Establish a repeatable decompiled-DLL and runtime-data workflow for `BigAmbition
 
 - **19.0.1** `[x]` Full DLL decompilation pipeline & search config. `.decompiled/` in `.gitignore`, `!.decompiled/` in `.rgignore`, `script/Decompile-GameDll.ps1 -All` decompiles all 17 `BigAmbitions*.dll` assemblies (2,544 C# files). Docs/tooling-only; no version bump.
 - **19.0.2** `[x]` Core-first rule & API registry. `.cursor/rules/core-first.mdc` active; Epic 19 registered in `PM_PLAN.md`; `doc/requirements/game-api.md` updated with Core-First workflow and `Helpers.BusinessTypeHelper.GetSuitableBuildingType`. Docs/tooling-only; no version bump.
-- **19.2.1** `[ ]` Read-only audit: Inspection & Bridge layer (`LiveDump.cs`, `*Bridge.cs`) → `doc/audit/core-first-audit.md`.
+- **19.2.1** `[x]` Read-only audit: Inspection & Bridge layer (`LiveDump.cs`, `*Bridge.cs`) → `doc/audit/core-first-audit.md`.
 - **19.2.2** `[ ]` Read-only audit: Location & Property logic (`Where.cs`, `Rent.cs`, `StoreLot.cs`) → `doc/audit/core-first-audit.md`.
 - **19.2.3** `[ ]` Read-only audit: Store Operations & Logistics (`StoreHealth.cs`, `Supply.cs`, `Layout.cs`) → `doc/audit/core-first-audit.md`.
 - **19.2.4** `[ ]` Read-only audit: Magic strings & hardcoded thresholds across `src/ChaoticCEO/` → `doc/audit/core-first-audit.md`.
