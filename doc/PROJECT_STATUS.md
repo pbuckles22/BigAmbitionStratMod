@@ -160,7 +160,7 @@
 | **`feature/chain-prefix`** | Kept after CMPH (template history) |
 | **`feature/handoff-receiver-framing`** | Kept after CMPH (template history) |
 
-**Last land:** `6ca446f` on `main`. Version 1.17.11.10. Branch `feature/14.9-second-pod` kept. Repo: https://github.com/pbuckles22/BigAmbitionStratMod.
+**Last land:** `7d4ca61` on `main`. Version 1.21.14.3. Branches `feature/18-soak-outcome-judge` and `feature/18.10-agency-hire-fees` kept. Repo: https://github.com/pbuckles22/BigAmbitionStratMod.
 
 ---
 
