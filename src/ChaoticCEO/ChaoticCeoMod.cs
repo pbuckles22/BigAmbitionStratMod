@@ -52,7 +52,7 @@ namespace ChaoticCEO
         {
             var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             CrashTrace.Reset();
-            SpendDump.Reset();
+            SpendDumpBridge.Reset();
             Saga.Reset();
             BareOpen.Reset();
             StoreWalkBridge.Reset();

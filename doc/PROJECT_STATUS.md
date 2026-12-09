@@ -2,7 +2,7 @@
 
 **Human-readable current state.** Keep in sync with [AGENT_HANDOFF.md](../AGENT_HANDOFF.md) → *Current state* when milestones ship.
 
-**Last updated:** 2026-12-09 (19.3.1 ship 1.23.2, Judge PASS, CMPH)
+**Last updated:** 2026-12-09 (19.3.2 ship 1.23.3, Judge PASS, CMPH)
 
 ---
 
@@ -16,6 +16,7 @@
 
 | Branch | Role |
 |--------|------|
+| **`feature/19.3.2-split-debt-files`** | **19.3.2** ship **1.23.3**. `ClosePress`/`RedoPress`/`SpendDump` game calls moved into `CloseBridge.cs`, `RedoBridge.cs`, `SpendDumpBridge.cs`; `BridgeBoundaryTests.Debt` empty. Gate: `dotnet test` 1558/1558; pytest 103 passed / 12 skipped; Release `1.23.3+955`. Human + Judge PASS 2026-12-09: `status=pass reason=sales day=2 sales=1688.0 version=1.23.3`; `Check-SoakWall` exit 0 mean=11.15. Land `<LAND_SHA>` on `main`. Kept after CMPH. |
 | **`feature/19.1.1-runtime-dumper`** | **19.1.1** ship **1.23.1**. Opt-in F7 runtime Addressables dump (`runtime-data.json`, `runtime.dumped`), never on `mod.loaded`. Human PASS 2026-12-09; Judge-Soak `status=pass reason=sales day=2 sales=1688.0 version=1.23.1`; `Check-SoakWall` mean=10.88. Gate: pytest 103 passed / 12 skipped; `dotnet test` 1555/1555; Release build 0 warnings. Land `c77c0aa` on `main`. Kept after CMPH. |
 | **`feature/19.3.1-bridge-boundary`** | **19.3.1** ship **1.23.2**. `BusinessTypeBridge` pilot, `BridgeBoundaryTests` guard (red with empty debt, green with 3 named debt files). Gate: `dotnet test` 1558/1558; pytest 103 passed / 12 skipped; Release `1.23.2+953`. Human + Judge PASS 2026-12-09: `status=pass reason=sales day=2 sales=1688.0 version=1.23.2`; `Check-SoakWall` mean=10.98. Land `cb0e3ab` on `main`. Kept after CMPH. |
 | **`feature/rules-branch-deletion`** | Rules only, no product change, no version bump, no human check. Removes `CMPHD` and every branch-delete wording from the ship rules and skills. No ship command deletes a branch; delete only on an explicit user “delete”. Mirrored in user-global `git-branch-deletion.mdc`. Gate: pytest 103 passed / 12 skipped; `dotnet test` 1551/1551. Land `2278d0a` on `main`. Kept after CMPH. |

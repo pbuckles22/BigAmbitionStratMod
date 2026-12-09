@@ -2895,7 +2895,7 @@ namespace ChaoticCEO
             ReadStores(current, needs, sales);
             var parts = ReadCost(current);
             DailyCost.Record(localAppData, DailyCost.Line(current.Day, Cash(current), parts));
-            foreach (var spend in SpendDump.Lines(current))
+            foreach (var spend in SpendDumpBridge.Lines(current))
             {
                 DailyCost.Record(localAppData, spend);
             }
