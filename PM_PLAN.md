@@ -342,7 +342,7 @@ Establish a repeatable decompiled-DLL and runtime-data workflow for `BigAmbition
 - **19.0.1** `[x]` Full DLL decompilation pipeline & search config. `.decompiled/` in `.gitignore`, `!.decompiled/` in `.rgignore`, `script/Decompile-GameDll.ps1 -All` decompiles all 17 `BigAmbitions*.dll` assemblies (2,544 C# files). Docs/tooling-only; no version bump.
 - **19.0.2** `[x]` Core-first rule & API registry. `.cursor/rules/core-first.mdc` active; Epic 19 registered in `PM_PLAN.md`; `doc/requirements/game-api.md` updated with Core-First workflow and `Helpers.BusinessTypeHelper.GetSuitableBuildingType`. Docs/tooling-only; no version bump.
 - **19.2.1** `[x]` Read-only audit: Inspection & Bridge layer (`LiveDump.cs`, `*Bridge.cs`) → `doc/audit/core-first-audit.md`.
-- **19.2.2** `[ ]` Read-only audit: Location & Property logic (`Where.cs`, `Rent.cs`, `StoreLot.cs`) → `doc/audit/core-first-audit.md`.
+- **19.2.2** `[x]` Read-only audit: Location & Property logic (`Where.cs`, `Rent.cs`, `StoreLot.cs`) → `doc/audit/core-first-audit.md`. `StoreLot.cs` does not exist; `RentLot` in `Rent.cs` audited in its place. Findings: live rent sets $0 via `Command_RentBuilding(0f, 0f)` (unverified in save); live `Where` inputs hardcoded; district caps unenforced and superseded. Docs-only; no version bump.
 - **19.2.3** `[ ]` Read-only audit: Store Operations & Logistics (`StoreHealth.cs`, `Supply.cs`, `Layout.cs`) → `doc/audit/core-first-audit.md`.
 - **19.2.4** `[ ]` Read-only audit: Magic strings & hardcoded thresholds across `src/ChaoticCEO/` → `doc/audit/core-first-audit.md`.
 - **Gate:** Pop stashed **10.4** and pass **1.22.2.4** new-game soak before Phase 1, 3, or 4.
