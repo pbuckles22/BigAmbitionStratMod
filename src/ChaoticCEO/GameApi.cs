@@ -91,6 +91,7 @@ namespace ChaoticCEO
                 ["loan repay"] = "LoanEntryUi.PayOffLoan",
                 ["employee demand"] = "Entities.EmployeeInstance.GiveBonus",
                 ["facility place"] = "ItemHelper.InitializeNewInstance+BuildingRegistration.AddItemInstanceToBuilding+GameManager.ChangeMoneySafe",
+                ["course pay"] = "GameManager.ChangeMoneySafe",
                 ["taxes pay"] = "Helpers.TaxHelper.PayCurrentTaxes",
                 ["taxes back"] = "Helpers.TaxHelper.PayBackTaxes",
                 ["time advance"] = "Timemachine.TimeMachine.SkipTime",

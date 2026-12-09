@@ -206,6 +206,7 @@ namespace ChaoticCEO
                 }
 
                 BusinessLayoutSetHelper.InsertLayoutSet(registration, set, false, false);
+                DeliveryPadBridge.Trim(registration);
                 return StoreOpsBridge.HasItems(registration);
             }
             catch (System.Exception ex)

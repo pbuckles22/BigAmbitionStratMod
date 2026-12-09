@@ -1337,11 +1337,12 @@ namespace ChaoticCEO
 
         private static string? ReleaseCourse(
             string localAppData,
-            int day,
+            GameInstance current,
             string street,
             int number,
             string gate)
         {
+            var day = current.Day;
             var needed = CourseGate.Record(localAppData, gate, day, street, number);
             var enrolled = CourseTake.Enroll(gate, day, street, number);
             if (!enrolled.Enroll)
@@ -1349,13 +1350,21 @@ namespace ChaoticCEO
                 return needed;
             }
 
-            if (!CourseBridge.Complete(enrolled.Course))
+            var line = CourseRunBridge.Apply(
+                localAppData,
+                enrolled.Course,
+                day,
+                current.Hour,
+                Cash(current),
+                street,
+                number,
+                Autopilot.Enabled);
+            if (line.StartsWith("course.taken "))
             {
-                return needed;
+                return null;
             }
 
-            CourseTake.Record(localAppData, enrolled);
-            return null;
+            return line.Length == 0 ? needed : line;
         }
 
         public static string? TryFitOut(string localAppData)
@@ -1479,7 +1488,7 @@ namespace ChaoticCEO
                 {
                     var held = ReleaseCourse(
                         localAppData,
-                        current.Day,
+                        current,
                         bareBuilding.StreetName ?? "",
                         bareBuilding.StreetNumber,
                         barePick.Gate);
@@ -1542,7 +1551,7 @@ namespace ChaoticCEO
 
                 var held = ReleaseCourse(
                     localAppData,
-                    current.Day,
+                    current,
                     target.StreetName ?? "",
                     target.StreetNumber,
                     pick.Gate);
@@ -1679,6 +1688,46 @@ namespace ChaoticCEO
             }
 
             return line;
+        }
+
+        public static string? TryDeliveryPad(string localAppData)
+        {
+            if (string.IsNullOrEmpty(localAppData) || !InCity())
+            {
+                return null;
+            }
+
+            var current = SaveGameManager.Current;
+            if (current?.BuildingRegistrations == null)
+            {
+                return null;
+            }
+
+            string? written = null;
+            foreach (var building in current.BuildingRegistrations)
+            {
+                if (building == null
+                    || !building.RentedByPlayer
+                    || !DeliveryPad.Copies(building.businessTypeName)
+                    || string.IsNullOrEmpty(building.StreetName)
+                    || building.StreetNumber <= 0
+                    || DeliveryPad.Kept(localAppData, building.StreetName, building.StreetNumber))
+                {
+                    continue;
+                }
+
+                DeliveryPadBridge.Ensure(building, out var spots, out var trucks, out var dropped, out var placed);
+                if (spots != 1 || trucks != 1)
+                {
+                    continue;
+                }
+
+                written = DeliveryPad.Record(
+                    localAppData,
+                    DeliveryPad.Line(current.Day, building.StreetName, building.StreetNumber, spots, trucks, dropped, placed));
+            }
+
+            return written;
         }
 
         public static string? TryTax(TaxBillWatch watch, string localAppData)

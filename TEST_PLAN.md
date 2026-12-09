@@ -231,6 +231,21 @@ Tier 1: `FacilityDemand_places_a_water_cooler_and_does_not_pay_a_bonus`, `Facili
 
 Measured: Human PASS 2026-12-08 — cooler inside the gym at 20 7th. Judge-Soak `status=pass reason=sales day=2 sales=1688.0 version=1.21.12.1`. `Check-SoakWall` mean=10.98 (max=12.78). Days 2–6 sales 1688, 1608, 1608, 1688, 1752. `facility.placed` day 3 price=130. Day 7 Sunday sales 0. Prior sales=1688, wall mean=10.94.
 
+### 18.9 — Legitimate course (1.21.13)
+
+Where: a new game, outside the starter gym. This slice stops a free instant diploma. It does not rent a second lot, so the starter gym will not log `course.taken`. Agency hire fees are later.
+
+1. Release-install this build. Restart Big Ambitions so `1.21.13` loads.
+2. **Start Judge-Soak `--watch` first** (`python script/Judge-Soak.py --expect-version 1.21.13 --day-limit 6 --watch`), then a **new game**.
+3. After the city loads: go outside the starter gym and stay outside through day 6.
+4. **PASS if** Judge-Soak prints `status=pass reason=sales` and `python script/Check-SoakWall.py --expect-version 1.21.13` exits 0. **FAIL if** sales stay 0, the Day 2+ wall mean is over 13, or `mod.loaded` is not `1.21.13`.
+5. Evidence: the starter gym has no `course.taken`. A later bare lot that is blocked logs `course.missed` (`reason=cash`, `reason=hours`, or `reason=price`) or `course.attend` when autopilot is off. A completed course logs `course.taken` with `price=` and `call=EducationHelper.Command_CompleteCourse`.
+6. Version marker: public `1.21.13`.
+
+Tier 1: `CourseRun_pays_basic_hr_inside_school_hours`, `CourseRun_holds_when_cash_is_short`, `CourseRun_holds_when_the_lesson_runs_past_close`, `CourseRun_holds_when_the_catalog_price_is_zero`, `CourseRun_advisor_attends_and_does_not_complete`, `CourseRun_advisor_attends_even_when_the_catalog_price_is_zero`. Chain: `course.needed → enroll → course.paid → retry`, `course.needed → enroll → course.attend → gate`, and `course.needed → enroll → course.missed → gate`.
+
+Measured: Human PASS 2026-12-08 — Judge-Soak `status=pass reason=sales day=2 sales=1608.0 version=1.21.13.5`; `Check-SoakWall` n=27 mean=11.22 max=12.94. Days 2–6 sales 1608, 1584, 1584, 1608, 1688 at 15 7th. `delivery.kept` day=1 spots=1 trucks=1 dropped=2 placed=2. `facility.placed` day=3 price=130. Day 7 Sunday sales 0. Human: blueprint pads. Prior 1.21.13 sales=1712, wall mean=11.29.
+
 ### 18.2b.5 — Grey CONTINUE once (1.21.10.1)
 
 Where: main menu → new game. One Continue click after the character customizer. Skip, InstantClose, and the Uncle Fred text speed stay off. This is not the Skip / text fast-forward story.

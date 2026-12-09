@@ -8,7 +8,7 @@
 
 ## Summary
 
-**BigAmbitionStratMod** — Product canon locked 2026-12-07: [requirements/START_TO_WIN.md](requirements/START_TO_WIN.md) + [requirements/MOD_PLAN_AUDIT.md](requirements/MOD_PLAN_AUDIT.md) (Special Rival win, Gym-first, Option C hire gate, serial wars). Crawl tip **1.21.12.1** (**18.8** water cooler placed inside the gym: sales PASS, wall mean 10.98). Crawl parity is in. `origin/main` still waits on **CMPH**. Rules: [requirements/strategy.md](requirements/strategy.md).
+**BigAmbitionStratMod** — Product canon locked 2026-12-07: [requirements/START_TO_WIN.md](requirements/START_TO_WIN.md) + [requirements/MOD_PLAN_AUDIT.md](requirements/MOD_PLAN_AUDIT.md) (Special Rival win, Gym-first, Option C hire gate, serial wars). Crawl tip **1.21.13.5** (**18.9** paid course plus blueprint delivery pads: sales 1608, wall mean 11.22). Crawl parity is in. `origin/main` still waits on **CMPH**. Rules: [requirements/strategy.md](requirements/strategy.md).
 
 ---
 
@@ -16,6 +16,7 @@
 
 | Branch | Role |
 |--------|------|
+| **`feature/18.9-legitimate-course`** | **18.9** ship **1.21.13.5**. Paid course gate and blueprint hand truck plus delivery square for every business. Human PASS 2026-12-08. Kept after CPP. |
 | **`feature/18.8-facility-demand`** | **18.8** ship **1.21.12.1**. Water cooler bought and placed inside the gym. Human PASS 2026-12-08. Kept after CPP. |
 | **`feature/18.2b.6-grey-crawl`** | **18.2b.6** ship **1.21.11**. One Skip, then `durationBetween=0` when the fade still crawls. Human PASS 2026-12-08. Kept after CPP. |
 | **`feature/18.2b.5-grey-continue`** | **18.2b.5** ship **1.21.10.1**. Skip finishes the fade, then one Continue. Human PASS 2026-12-08. Kept after CPP. |
@@ -182,7 +183,7 @@
 
 ## Next up (maintainers)
 
-- Epic **18**: **18.8** closed (**1.21.12.1**). Next is Option C hardening when asked. Parallel tip `feature/18-soak-outcome-judge`. Crawl parity is in. Leave `origin/main` alone until **CMPH**.
+- Epic **18**: **18.9** closed (**1.21.13.5**). Next is agency hire fees when asked. Parallel tip `feature/18-soak-outcome-judge`. Crawl parity is in. Leave `origin/main` alone until **CMPH**.
 - Variants: merge upstream when AgenticTemplate skills/rules change
 - **Promote life lessons → templates / user-global** (see below) after crawl parity or on a docs-only SWAT slice — do not wait for a perfect BA-specific rewrite
 

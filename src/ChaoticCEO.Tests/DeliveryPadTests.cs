@@ -1,0 +1,147 @@
+using ChaoticCEO;
+using System.IO;
+
+namespace ChaoticCEO.Tests;
+
+public class DeliveryPadTests
+{
+    [Fact]
+    public void DeliveryPad_keeps_one_spot_and_one_hand_truck_station()
+    {
+        var drop = DeliveryPad.Drop(new[]
+        {
+            DeliveryPad.Spot,
+            "ba:itemname_treadmill",
+            DeliveryPad.Truck,
+        });
+
+        Assert.Empty(drop);
+        Assert.Equal("", DeliveryPad.Missing(1, 1));
+    }
+
+    [Fact]
+    public void DeliveryPad_drops_a_second_copy_and_names_a_missing_hand_truck()
+    {
+        var drop = DeliveryPad.Drop(new[]
+        {
+            DeliveryPad.Spot,
+            DeliveryPad.Spot,
+            DeliveryPad.Truck,
+            DeliveryPad.Truck,
+        });
+
+        Assert.Equal(new[] { 1, 3 }, drop);
+        Assert.Equal(DeliveryPad.Truck, DeliveryPad.Missing(1, 0));
+        Assert.Equal(DeliveryPad.Spot, DeliveryPad.Missing(0, 1));
+        Assert.Equal(90f, DeliveryPad.Yaw(0.7071068f, 0f, 0.7071068f, 0f), 1);
+        Assert.Equal(0f, DeliveryPad.Yaw(1f, 0f, 0f, 0f), 1);
+    }
+
+    [Fact]
+    public void DeliveryPad_copies_the_blueprint_offset_from_the_treadmill()
+    {
+        DeliveryPad.At(998.785f, 9.475f, 997.76f, 2.5f, 1007.76f, 2.5f, 0f, out var x, out var z);
+
+        Assert.Equal(1008.785f, x, 3);
+        Assert.Equal(9.475f, z, 3);
+    }
+
+    [Fact]
+    public void DeliveryPad_leaves_a_lone_hand_truck_when_there_is_no_spot()
+    {
+        var drop = DeliveryPad.Drop(new[] { DeliveryPad.Truck });
+
+        Assert.Empty(drop);
+    }
+
+    [Fact]
+    public void Chain_gym_catalog_keeps_one_delivery_pad()
+    {
+        // Chain: rent → gym catalog → one delivery spot and one hand truck
+        var api = GameApi.Live();
+        var rent = Rent.Choose(
+            new[] { new RentLot("ba:street_seventhavenue", 22, 40m) },
+            cash: 15000m,
+            anyRented: false,
+            api);
+        var pick = Starter.Choose(Starter.Catalog(), alreadyOpen: false, api);
+        var pads = new[] { DeliveryPad.Spot, DeliveryPad.Truck };
+        var drop = DeliveryPad.Drop(pads);
+
+        Assert.True(rent.Rented);
+        Assert.Equal(22, rent.Number);
+        Assert.Equal("ba:businesstype_gym", pick.BusinessType);
+        Assert.Equal("GymWholesalers", pick.Layout);
+        Assert.Empty(drop);
+        Assert.Equal("", DeliveryPad.Missing(1, 1));
+        Assert.Equal(DeliveryPad.Spot, pads[0]);
+        Assert.Equal(DeliveryPad.Truck, pads[1]);
+    }
+
+    [Fact]
+    public void Chain_gym_catalog_places_the_blueprint_delivery_square_and_hand_truck()
+    {
+        // Chain: rent → gym catalog → blueprint delivery spot and hand truck
+        var api = GameApi.Live();
+        var rent = Rent.Choose(
+            new[] { new RentLot("ba:street_seventhavenue", 15, 40m) },
+            cash: 15000m,
+            anyRented: false,
+            api);
+        var pick = Starter.Choose(Starter.Catalog(), alreadyOpen: false, api);
+        DeliveryPad.At(998.785f, 9.475f, 997.76f, 2.5f, 997.76f, 2.5f, 0f, out var spotX, out var spotZ);
+        DeliveryPad.At(996.902f, 9.138f, 997.76f, 2.5f, 997.76f, 2.5f, 0f, out var truckX, out var truckZ);
+
+        Assert.True(rent.Rented);
+        Assert.Equal(15, rent.Number);
+        Assert.Equal("GymWholesalers", pick.Layout);
+        Assert.Equal(998.785f, spotX, 3);
+        Assert.Equal(9.475f, spotZ, 3);
+        Assert.Equal(996.902f, truckX, 3);
+        Assert.Equal(9.138f, truckZ, 3);
+        Assert.True(DeliveryPad.Near(spotX, spotZ, 998.785f, 9.475f));
+        Assert.False(DeliveryPad.Near(truckX, truckZ, spotX, spotZ));
+    }
+
+    [Fact]
+    public void Chain_rent_florist_catalog_copies_the_blueprint_pads()
+    {
+        // Chain: rent → florist catalog → blueprint delivery spot and hand truck
+        var api = GameApi.Live();
+        var rent = Rent.Choose(
+            new[] { new RentLot("ba:street_seventhavenue", 15, 40m) },
+            cash: 15000m,
+            anyRented: false,
+            api);
+        var pick = Starter.Choose(Starter.Catalog(), alreadyOpen: false, api, "ba:businesstype_florist");
+
+        Assert.True(rent.Rented);
+        Assert.Equal("ba:businesstype_florist", pick.BusinessType);
+        Assert.Equal("FloristWholesalers", pick.Layout);
+        Assert.True(pick.Loaded);
+        Assert.True(DeliveryPad.Copies(pick.BusinessType));
+        Assert.True(DeliveryPad.Copies("ba:businesstype_giftshop"));
+        Assert.True(DeliveryPad.Copies("ba:businesstype_fastfoodrestaurant"));
+        Assert.False(DeliveryPad.Copies(""));
+    }
+
+    [Fact]
+    public void DeliveryPad_old_kept_line_does_not_block_a_new_build()
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-pad-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var folder = Path.Combine(dir.FullName, LoadLog.ModId);
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(
+                Path.Combine(folder, "ceo.log"),
+                "delivery.kept version=1.21.13.1 day=17 street=ba:street_seventhavenue number=20 spots=1 trucks=1 dropped=0 placed=0\n");
+
+            Assert.False(DeliveryPad.Kept(dir.FullName, "ba:street_seventhavenue", 20));
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+}
