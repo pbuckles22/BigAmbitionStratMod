@@ -217,4 +217,120 @@ Boundary: all 3 files import only `System.*` (`StoreHealth.cs` and `Supply.cs` u
 
 ## 4. Magic Strings & Hardcoded Thresholds (`src/ChaoticCEO/`) — Story 19.2.4
 
-*(Pending Story 19.2.4)*
+Audited all 148 `.cs` files in `src/ChaoticCEO/` for three things: `"ba:..."` game-data literals, `const` thresholds and aliases, and inline comparisons against numbers in the decision files. Read-only; no code changed.
+
+**Scan scope:** about 226 `"ba:"` literal sites across 39 files. About 130 `const` numeric declarations across 60 files. The pure decision files (`Where`, `Money`, `Prices`, `Restock`, `Playbook`) have no inline numeric thresholds beyond `0` and `1` guards. Their thresholds are all named constants.
+
+### Inventory & Classification
+
+| Class | Count | Status | Key Notes |
+| --- | --- | --- | --- |
+| Duplicate `"ba:"` literals for the same game id | ~12 ids | **Duplicated** | Cleaning station (~10 sites), warehouse type (~9), `"ba:gameevent_itemcargochanged"` (8), gym type, empty type, cleaner skill. |
+| Business-type → mode / product / fee switches | 6 files | **Duplicated; vanilla owns it** | `Modes.cs`, `Layout.cs`, `Starter.cs`, `Supply.cs`, `StoreFamily.cs`, `Wholesaler.cs`. Partly covered by 19.2.3. |
+| Pure-file constants | ~130 | **OK (named)** | `Stage`, `Money`, `Prices`, `Close`, `TaxPolicy`, `StageThresholds` bundle. |
+| Cross-class constant copies that must agree | 7 pairs | **Drift risk** | See Finding 3. |
+| Fixture-name substring matches | ~10 | **Fragile** | `Wholesaler.cs` (see Finding 4). |
+| Hardcoded prices, addresses, and capacities | ~8 | **Unverified vs game** | Storage shelf and rack price, Hampton address, capacity numbers. |
+| Log slugs and evidence strings | many | **Exempt (contract)** | `no-rent`, `cashier.replaced`, `status=pass` etc. are the evidence vocabulary that `script/soak_judge.py` reads. Keep them literal, with a single const per slug as a Wave 2 option. |
+
+### Detailed Findings
+
+#### 1. Win and gate thresholds that canon disowns (High)
+- `TopBar.WinNetWorth = 100000000m` (`src/ChaoticCEO/TopBar.cs:10`) feeds `Win.Milestone` (`Win.cs:11`) and both StageSim gates (`StageSim.cs:339-340`).
+- PM_PLAN says `$100M` is **not** the win. Product win is the fourth Special Rival surrender (**10.7**), and **10.1** notes `Win.Record` must be retargeted. The number is still live in code and in `StageThresholds.Starting` (`StageThresholds.cs:132`).
+- **Action:** Retarget in **10.7**. Do not tune the `$100M` number further.
+
+#### 2. Cluster threshold has three values under similar names (High, intentional but unsafe)
+- `Where.ClusterMin = 2` (`Where.cs:67`): the site pick (10.4 spec, `ClusterMin` = 2).
+- `Layout.ClusterMinimum = 3` (`Layout.cs:92`): the clone rule (5.4: "a count below 3 does not qualify").
+- `Advisor.ClusterMinimum = 3` (`Advisor.cs:89`): advice grouping.
+- Only `Where.ClusterMin` is bundled in `StageThresholds`. The other two are not sweepable.
+- **Action:** Keep the values, since each matches its spec. Rename to name the rule (`SiteClusterMin`, `CloneClusterMin`, `AdviceClusterMin`) and add one Tier 1 test per value so a future edit cannot merge them silently.
+
+#### 3. Constant copies that must agree (Medium)
+| Concept | Copies | Notes |
+| --- | --- | --- |
+| Reserve days (7) | `Money.cs:31`, `Audit.cs:322` | `StageThresholds` feeds `Money`; `Audit` uses its own copy. |
+| Heal cap (10) | `Audit.cs:318`, `SupplyNight.cs:22` | Two independent caps. |
+| Heal strike max (3) | `Audit.cs:320`, `RemoteShelf.cs:55` | Two independent caps. |
+| Close list limit (10) | `Advisor.cs:87`, `Overlay.cs:34` | Plus `Roadshow.cs:29` `Top = 10`. |
+| Payback max (365) | `RealEstate.cs:56`, `RivalTakeover.cs:39` | `Run.cs:94` reads RivalTakeover, `StageThresholds.cs:153` reads RealEstate. Two sources for one concept. |
+| Remote hours 8–16 | `RemoteCashier.cs:98-100`, `RemoteOps.cs:46-48` | Same window, two constants. |
+| Hampton Supplies address (`ba:street_seventhavenue`, 13) | `StorageShelf.cs:108-110`, `StorageRack.cs:18-20` | Same store, two constants. |
+| Cleaner skill | `StoreOps.cs:388` (`CleanerSkill`), `Cleaner.cs:59` (`Skill`) | Same id. |
+| Day-2+ wall ceiling (13.0 s) | `TimeAdvance.cs:416`, `script/soak_judge.py:48` | Cross-language mirror. Keep both in step. |
+
+- **Action:** One const per concept in a shared place (`StageThresholds` or a new `GameIds`), and one Tier 1 test that asserts the copies match.
+
+#### 4. Fixture-name substring matching (Medium)
+- `Wholesaler.cs:192-260` classifies fixtures with `IndexOf("cashregister")`, `"storageshelf"`, `"storagerack"`, `"productpanel"`, `"fridge"`, `"display"`, `"counter"`, and `"rack"` (excluding `"storage"`).
+- Any new fixture whose name contains `display` or `counter` will be counted as selling space. The game's own fixture type or the item's `ba:` id is the correct key.
+- **Action:** Find the game's fixture classification (candidate: the item's cargo or fixture type on the building) and cite it in `game-api.md`. Until then, lock the current matches with a Tier 1 table test so a rename is caught.
+
+#### 5. Business-type lists copied in several places (Medium)
+- Goods/gift/florist/fast-food/gym set appears twice: `Open.cs:65-68` and `Starter.cs:457-460`.
+- The starter offer table lists giftshop, florist, and fast-food at `Starter.cs:65-67` and again at `Starter.cs:77-79` (the Catalog, with gym added at 76).
+- Mode switch (`Modes.cs:31-39`, `106-114`, `249-257`) repeats the same service/office type list.
+- `Layout.Names` (`Layout.cs:310-326`) repeats the type list again (19.2.3 finding 4).
+- **Action:** One `BusinessTypes` static with `IsSelling`, `IsService`, and `IsOffice` helpers, fed from `BusinessTypeHelper` where the game has it.
+
+#### 6. Warehouse and HQ type literal repeated (Medium)
+- `"ba:businesstype_warehouse"`: `LiveDump.cs:2810, 3219, 3608`, `Close.cs:142`, `SpendMath.cs:205`, `RedoPress.cs:353, 448`.
+- `"ba:businesstype_headquarters"`: `AgencyHireBridge.cs:535`, `SpendMath.cs:204`, `RedoPress.cs:322`, `Close.cs:137` (also the bare `"hq"` at `Close.cs:137`).
+- **Action:** One const each in `BusinessTypes`. Covered by Finding 5's helper.
+
+#### 7. Hardcoded service fee item names and product lists (Medium)
+- `Modes.cs:218-227` returns the fee item per business type as a literal (`ba:itemname_haircuttingfee`, `hourlylawyerfee`, `hourlyprogrammerfee`, `hourlygraphicdesignerfee`, `gymcovercharge`).
+- `Modes.cs:17-21` and `Supply.cs:359-407, 492-495` hardcode hair-care and styling product ids (19.2.3 finding 3).
+- **Action:** Check these against `BusinessTypeHelper.GetAllProducts` and the fee lookup in vanilla before replacing (core-first rule). Do not replace blind.
+
+#### 8. Prices, addresses, and capacities not verified against game (Medium)
+- Storage shelf and rack price `1200` in `StorageShelf.cs:59`, `StorageRack.cs:10`, and `GoodsReconcile.cs:80` (`FurniturePrice`). Three copies of one number.
+- `StorageShelf.UnitCapacity = 100` (`StorageShelf.cs:68`) is used for buy math (14.9.1). `StorageRack.UnitCap = 200` (`StorageRack.cs:12`) differs. `Wholesaler.StandCap = 100` (`Wholesaler.cs:81`) and `RegisterCap = 1000` (`Wholesaler.cs:88`) are design numbers.
+- **Not checked in this pass:** whether any of these match the game's item or fixture data. Use `doc/gemini/cache/runtime-data.json` (19.1.1) before the next buy-math change.
+- **Action:** Verify against vanilla item data. Collapse the three `1200` copies into one `StorageItemPrices` const.
+
+#### 9. `TaxPolicy.EstimatedTaxRate = 0.25m` is a guess (Medium)
+- `TaxPolicy.cs:29`. The `.decompiled` search for `TaxRate`, `taxRate`, and `TaxPercent` found no vanilla rate constant.
+- The live tax path already calls `TaxHelper` (`TaxBillBridge.cs`). The reserve (14.11) should use the real bill when the game has one, and only use the estimate before the first bill.
+- **Action:** Locate the vanilla rate in `TaxHelper` or `Tax*` classes. Record the result in `game-api.md`.
+
+#### 10. Hardcoded gate facts in a test-only path (Low, latent)
+- `DisplayStock.Assess` (`DisplayStock.cs:150-163`) passes a fixed address `"ba:street_seventhavenue 22"`, `registerStaffed: true`, `cleanerStaffed: true`, `staffSatisfaction: 100f`, and `scheduledOpen: false`.
+- Only `DisplayStock.Gate(DisplayMorning)` reaches it, and the only callers are `DisplayStockTests.cs`. The live path (`LiveDump.cs:340`) calls `DisplayStock.Morning` and does not call `Gate`.
+- Same class as 19.2.3 finding 1. If `Gate` is wired live, it inherits fabricated staffing.
+- **Action:** Keep test-only. Add a comment that the facts are fixed, or pass the real facts in when a live caller appears.
+
+#### 11. Stage numbers and magic counts (Low)
+- Stage literals: `Open.cs:162` (`stage <= 1`), `Open.cs:177` (`stage >= 3`), `Layout.cs:109` (`stage >= 2`).
+- `Wholesaler.cs:159` uses `item == PaperBag ? 1 : 2` as a sample count, and `Wholesaler.cs:164` uses `stands <= 1`.
+- **Action:** Name the stage (`Stage.Starter`, `Stage.Scale`) and the sample count in one place. Behavior unchanged.
+
+#### 12. Stage gates not yet re-read against canon (Low, pending)
+- `Stage.cs:7-13`: `Stage2Cash = 150000`, `Stage2Stores = 3`, `Stage3Supplied = 5`, `Stage4Cash = 2000000`.
+- 14.1 says the named thresholds change only in the story that ships them, so no change now. Re-read against START_TO_WIN in the story that next touches stage gates.
+
+#### 13. Casing and prefix checks disagree (Low)
+- `Starter.cs:347` checks `"ba:"` with `Ordinal`. `CourseGate.cs:51` checks it with `OrdinalIgnoreCase`.
+- **Action:** Pick one and add a Tier 1 case.
+
+#### 14. Hour and frame windows (Low, spec-sourced)
+- Hours: `AgencyHire.cs:81-85` (8, 17, 8), `CourseRun.cs:60-62` (6, 20), `RemoteCashier.cs:98-100` and `RemoteOps.cs:46-48` (8, 16). These match PM_PLAN specs (06:00–20:00 course, 08:00–17:00 agency).
+- Vanilla store hours come from `BuildingHelper.GetTodaySchedule` (19.2.3 finding 1). These fixed windows are for the mod's own staffing, not the store schedule.
+- Frame counts: `TimeAdvance.cs:65`, `234`, `627` (30), `StoreOps.cs:280` (300). These are timing, not game values. Leave them.
+
+### Tier 1 Boundary Check
+- Named constants and the `"ba:"` literals in the pure files (`Modes.cs`, `Layout.cs`, `Starter.cs`, `Supply.cs`, `StoreFamily.cs`, `Wholesaler.cs`, `Advisor.cs`, `StorageShelf.cs`, `GoodsReconcile.cs`) are strings and numbers. None imports `UnityEngine` or `BigAmbitions`. **Boundary: INTACT.**
+- No pure file reads a game API. The game ids are copied, not called. That is why Findings 5–7 are duplicated data, not boundary breaks.
+
+### Recommended mini-wins (not started; Phase 1 and 3 are gated)
+1. **Wave 2 (constants only):** Create one `BusinessTypes` static (Findings 5–6) and one `GameIds` static (Finding 3, `"ba:gameevent_itemcargochanged"`, cleaning station, cleaner skill). Behavior-neutral. Tier 1 asserts every copy equals its const.
+2. **Wave 2 (constants only):** Collapse the three `1200` prices and the Hampton address into one place (Findings 3 and 8). Keep values.
+3. **Wave 2 (naming):** Rename the three cluster thresholds (Finding 2) with one Tier 1 test per value.
+4. **Wave 1 (read-only lookup, gated):** Check fee items and product lists against `BusinessTypeHelper` (Finding 7) and the tax rate against `TaxHelper` (Finding 9). Record in `game-api.md` first.
+5. **Wave 3 (behavior, soak gate):** Replace the estimated tax rate with the real bill (Finding 9). Retarget `Win.Milestone` off `$100M` in **10.7** (Finding 1).
+6. **Do not swap:** Keep `StageSim` and stage gate values until their stories ship (Finding 12).
+
+Each Wave 2 item changes `src/ChaoticCEO/`. Per PM_PLAN 19.4, each mini-win needs one commit, Tier 1, a version bump, and Judge-Soak PASS. The audit itself is docs-only, so no bump.
+
+**Measured:** none this turn (read-only audit; no runtime session).
