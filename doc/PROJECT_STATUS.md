@@ -16,6 +16,7 @@
 
 | Branch | Role |
 |--------|------|
+| **`feature/10.4a-store-names`** | **10.4a** ship **1.22.1**. Unique store names: base + address + neighborhood initials (`Starter Gym 7AV30 TH`), `store.named` in `ceo.log`. Human PASS 2026-12-09; Judge-Soak `status=pass reason=sales` sales=1688. Kept after CMPH. |
 | **`feature/18.10-agency-hire-fees`** | **18.10** ship **1.21.14.3**. Agency hire fees, real campaigns, full-time trainers, parallel skills. Human PASS 2026-12-09. Kept after CMPH. |
 | **`feature/18.9-legitimate-course`** | **18.9** ship **1.21.13.5**. Paid course gate and blueprint hand truck plus delivery square for every business. Human PASS 2026-12-08. Kept after CPP. |
 | **`feature/18.8-facility-demand`** | **18.8** ship **1.21.12.1**. Water cooler bought and placed inside the gym. Human PASS 2026-12-08. Kept after CPP. |

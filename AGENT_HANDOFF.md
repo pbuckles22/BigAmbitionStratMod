@@ -138,7 +138,7 @@ When shipping: update **PM_PLAN**, **doc/PROJECT_STATUS.md**, and **Current stat
 
 ## Current state
 
-- **Product:** Version **1.21.14.3** Epic **18** closed. Canon: [doc/requirements/START_TO_WIN.md](doc/requirements/START_TO_WIN.md) + [doc/requirements/MOD_PLAN_AUDIT.md](doc/requirements/MOD_PLAN_AUDIT.md). Ladder: [PM_PLAN.md](PM_PLAN.md). Doctrine: [TEST_PLAN.md](TEST_PLAN.md). Win = four Special Rivals dead (not `$100M`).
+- **Product:** Version **1.22.1** (10.4a unique store names, Human + Judge PASS 2026-12-09). Epic **18** closed at 1.21.14.3. Canon: [doc/requirements/START_TO_WIN.md](doc/requirements/START_TO_WIN.md) + [doc/requirements/MOD_PLAN_AUDIT.md](doc/requirements/MOD_PLAN_AUDIT.md). Ladder: [PM_PLAN.md](PM_PLAN.md). Doctrine: [TEST_PLAN.md](TEST_PLAN.md). Win = four Special Rivals dead (not `$100M`).
 - **On:** `origin/main` (Epic 18 reconciled via `-s ours` Option A against old 1.19.x–1.20.1 main track; `feature/18-soak-outcome-judge` and `feature/18.10-agency-hire-fees` kept). https://github.com/pbuckles22/BigAmbitionStratMod
 - **Next:** Next epic or story when asked (15.7 gated; war needs peacetime/war split first; unique store naming from `8f331d2` deferred to **10.4**). No paper `ApplyFixtures`. No HireBoard stamp. Drink logistics is later.
 - **Blockers:** **15.7** still gated (BizTick, not I/O). Dirty **4b** stash obsolete — do not pop wholesale. SWAT follow-ups in [TECH_DEBT.md](TECH_DEBT.md) → *Do first (SWAT Epic 18)*, including static bridge state not reset on a second new game in one boot.

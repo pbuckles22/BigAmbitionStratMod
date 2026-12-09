@@ -220,7 +220,13 @@ namespace ChaoticCEO
         {
             try
             {
-                registration.BusinessName = pick.Name;
+                var name = Starter.BusinessName(
+                    pick.BusinessType,
+                    registration.Neighborhood,
+                    registration.StreetName,
+                    registration.StreetNumber);
+                var stored = name.Length == 0 ? pick.Name : name;
+                registration.BusinessName = stored;
                 registration.businessTypeName = pick.BusinessType;
                 registration.Layout = pick.Layout;
                 registration.scheduleDays = Week(pick.OpenFrom, pick.OpenTo);
@@ -229,6 +235,12 @@ namespace ChaoticCEO
                 if (current != null)
                 {
                     registration.creationDay = current.Day;
+                    Starter.RecordName(
+                        System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData),
+                        current.Day,
+                        registration.StreetName,
+                        registration.StreetNumber,
+                        stored);
                 }
 
                 return true;
