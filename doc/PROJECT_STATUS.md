@@ -16,7 +16,7 @@
 
 | Branch | Role |
 |--------|------|
-| **`feature/core-first-0.1-decompile-pipeline`** | **Epic 19 Phase 0** (19.0.1 decompile pipeline, 19.0.2 core-first rule and API registry). Docs/tooling only: `.decompiled/` (gitignored, 17 `BigAmbitions*.dll`, 2,544 files), `.rgignore`, `script/Decompile-GameDll.ps1 -All`, `.cursor/rules/core-first.mdc`, `doc/requirements/game-api.md`. No `src/` change, no version bump, no human check. Gate: pytest 103 passed / 12 skipped; `dotnet test` 1551/1551. Kept after CMPH. |
+| **`feature/core-first-0.1-decompile-pipeline`** | **Epic 19 Phase 0** (19.0.1 decompile pipeline, 19.0.2 core-first rule and API registry). Docs/tooling only: `.decompiled/` (gitignored, 17 `BigAmbitions*.dll`, 2,544 files), `.rgignore`, `script/Decompile-GameDll.ps1 -All`, `.cursor/rules/core-first.mdc`, `doc/requirements/game-api.md`. No `src/` change, no version bump, no human check. Gate: pytest 103 passed / 12 skipped; `dotnet test` 1551/1551. Land `7f586da` on `main`. Kept after CMPH. |
 | **`feature/10.4a-store-names`** | **10.4a** ship **1.22.1**. Unique store names: base + address + neighborhood initials (`Starter Gym 7AV30 TH`), `store.named` in `ceo.log`. Human PASS 2026-12-09; Judge-Soak `status=pass reason=sales` sales=1688. Land `5d20b5a` on `main`. Kept after CMPH. |
 | **`feature/18.10-agency-hire-fees`** | **18.10** ship **1.21.14.3**. Agency hire fees, real campaigns, full-time trainers, parallel skills. Human PASS 2026-12-09. Kept after CMPH. |
 | **`feature/18.9-legitimate-course`** | **18.9** ship **1.21.13.5**. Paid course gate and blueprint hand truck plus delivery square for every business. Human PASS 2026-12-08. Kept after CPP. |
