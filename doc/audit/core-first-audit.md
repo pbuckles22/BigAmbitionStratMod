@@ -161,7 +161,57 @@ Boundary: `Where.cs` and `Rent.cs` import only `System.*`. No `UnityEngine` or `
 
 ## 3. Store Operations & Logistics (`StoreHealth.cs`, `Supply.cs`, `Layout.cs`) — Story 19.2.3
 
-*(Pending Story 19.2.3)*
+Audited 3 files (`StoreHealth.cs`, `Supply.cs`, `Layout.cs`) and their live feed callers in `LiveDump.cs` and `StarterBridge.cs`.
+
+Boundary: all 3 files import only `System.*` (`StoreHealth.cs` and `Supply.cs` use `System.IO`; `Layout.cs` uses only `System` and `System.Collections.Generic`). No `UnityEngine` or `BigAmbitions` reference. **Tier 1 boundary: INTACT.**
+
+### Inventory & Classification
+
+| File | Role | Status | Key Notes |
+| --- | --- | --- | --- |
+| `StoreHealth.cs` | G1–G5 health gate (`StoreHealth.Assess`), `StoreHeal.Decide`, `StoreHealthGate.ExpansionAllowed` | **Pure (OK) / Live feed fabricates 2 inputs** | Pure gate logic is clean. `LiveDump` hardcodes `scheduledOpen: !bare` and synthesizes `satisfaction` as `100f`/`0f` instead of reading schedule or employee satisfaction. Also has static `_seen` cache and direct `File.AppendAllText`. |
+| `Supply.cs` | Stage supply pick (`Supply.Decide`), daily gap/hub forecast (`Supply.List` / `FromDump`), building-to-need extraction | **Pure + Magic Strings / Duplicated Product Lookup** | Hardcodes `"ba:businesstype_hairdresser"` and `"ba:itemname_haircareproduct"` because `LiveDump.ReadStore` reads `retailPrices` instead of `BusinessTypeHelper.GetAllProducts`. `Supply.Collect` is test-only and dumps whole-family item lists. |
+| `Layout.cs` | Stage 2+ golden layout pick (`Layout.Decide`), street-cluster clone (`Layout.Lock`), size-to-blueprint table | **Pure / Heavy Metadata Duplication** | Hardcodes 9 business types, 13 blueprint names, and their size-code matrix (`Layout.Names`, `Layout.Fits`) instead of querying `BusinessLayoutSetHelper`. Only called by `StageSim.cs` and tests; live morning fit-out uses `StarterBridge.Offers`. |
+
+### Detailed Findings
+
+#### 1. `LiveDump` fabricates `scheduledOpen` and `StaffSatisfaction` for `StoreHealth` (High)
+- **`scheduledOpen` ignores the store's schedule:** `LiveDump.cs:3715` passes `scheduledOpen: !bare` without checking `BuildingHelper.GetTodaySchedule(building)?.isOpen` (used by vanilla `BusinessHelper.IsBusinessOpen` at `.decompiled/BigAmbitions/Helpers/BusinessHelper.cs:1315-1338`). On a scheduled closed day (e.g., Sunday), `g4` (`selling`) is only masked from failing by `CompletedDaySales` falling back to yesterday's orders (`LiveDump.cs:3685-3691`); on day 1 or after two closed days, a closed store falsely fails `g4`.
+- **`StaffSatisfaction` is a synthetic boolean:** `LiveDump.SenseStaff` (`LiveDump.cs:3728-3742`) computes `satisfaction = register && cleaner && !building.warnedLastHourAboutNoEmployee ? 100f : 0f;`. It never reads real `EmployeeInstance.satisfaction` (used in vanilla `EmployeeOverlay.cs:89`) or `registration.satisfaction` (`BusinessHelper.cs:859-866`). As a result, `StoreHealthGate.SatisfactionFloor = 50f` (`StoreHealth.cs:504`) cannot detect unhappy staff (e.g., 30% satisfaction still passes `g3=true`).
+
+#### 2. `LiveDump.FixtureCargo` vs. `BuildingHelper.CountTotalResourcesInStock` — Do NOT blindly swap (Medium, guardrail)
+- `LiveDump.FixtureCargo` / `CollectCargoAmounts` (`LiveDump.cs:3841-3887`) walks `building.itemInstances.Values` → `cargoInstances` → `nestedCargoInstances` and feeds `StoreHealth.CountCargoAmounts`.
+- Vanilla `BuildingHelper.CountTotalResourcesInStock` (`.decompiled/BigAmbitions/Helpers/BuildingHelper.cs:301-345`) does **not** walk `nestedCargoInstances` (boxes inside storage/display shelves), and it **does** add cargo inside parked `VehicleInstances` at that address.
+- **Assessment:** Keep `LiveDump.FixtureCargo` for `StoreHealth` G2 checks (remote shelves store boxes in `nestedCargoInstances` per 16.4/18.6, and parked trucks are not shelf stock). Do not replace with `CountTotalResourcesInStock` without verifying nested-box semantics.
+
+#### 3. `Supply.cs` hardcodes product rules that vanilla `BusinessTypeHelper` owns (Medium)
+- `Supply.cs:359, 405-408, 492-495` hardcode `"ba:businesstype_hairdresser"` and `"ba:itemname_haircareproduct"` to work around `LiveDump.ReadStore` (`LiveDump.cs:88-97`) reading `building.retailPrices` (which omits service consumables and unpriced items).
+- Vanilla `BusinessTypeHelper.GetAllProducts(businessTypeName)`, `GetPrimaryProducts(businessTypeName)`, and `GetPrimaryRetailProducts(businessTypeName)` (`.decompiled/BigAmbitions/Helpers/BusinessTypeHelper.cs:150-163`) provide the authoritative product list per business type.
+- `Supply.PlayerStore` (`Supply.cs:308-316`) duplicates player-building filtering because `LiveDump.ReadStores` (`LiveDump.cs:66-77`) scans all `current.BuildingRegistrations` instead of calling `BuildingHelper.GetPlayerBuildingRegistrations`.
+- `Supply.Collect` (`Supply.cs:398-421`) maps `StoreFamily.For(businessType)` → `Advisor.Items(family)` (every item in the family, not the store's actual SKUs). It has **no live caller** (`src/ChaoticCEO.Tests/SupplyTests.cs` only).
+
+#### 4. `Layout.cs` duplicates vanilla `BusinessLayoutSetHelper` size/blueprint metadata (Medium)
+- `Layout.Names` (`Layout.cs:306-331`) and `Layout.Fits` (`Layout.cs:333-359`) hardcode 9 `"ba:businesstype_*"` strings, 13 blueprint names, and their exact building size-code compatibility (`"A1"`, `"A2"`, `"C1"`, `"C2"`, `"D2"`, `"A3"`, `"J1"`, `"K1"`). Any game patch that adds a layout or building size silently drifts.
+- Vanilla `BusinessLayoutSetHelper.GetAllBusinessLayoutSets()` and `GetOrLoadBusinessLayoutSet(businessTypeName, new BuildingSizeInfo(registration), layout, warnIfNotFound: false)` (`.decompiled/BigAmbitions/BusinessLayoutSets/BusinessLayoutSetHelper.cs:59-99`) own this mapping.
+- `StarterBridge.Offers` (`StarterBridge.cs:112-130`) already queries `GetOrLoadBusinessLayoutSet` for live fit-out. `Layout.Decide` is only called by `StageSim.cs:542` and tests; `Layout.Lock` and `StoreHeal.Decide` have **no live callers** in `src/ChaoticCEO/` (tests only).
+- **Bridge opportunity (Phase 1/3):** The runtime Addressables dumper (**19.1.1**) can export the real `(businessType, size, layout)` table into `runtime-data.json` so even headless `StageSim` / Tier 1 tests stay synced with Build 3682 without hardcoding `Fits(...)`.
+
+#### 5. Static mutable state & file I/O inside pure files (Low)
+- `StoreHealth._seen` (`StoreHealth.cs:99`) is a static string cache that is never reset on a second new game in the same boot (same class of SWAT Epic 18 tech debt tracked in `TECH_DEBT.md`).
+- `StoreHealth.Record` (`StoreHealth.cs:368-387`) writes `ceo.log` directly with `File.AppendAllText`, and `Supply.ReadStops` / `ReadHolds` (`Supply.cs:787-853`) read CSVs via `File.ReadAllLines`. Both stay Unity-free, so the Tier 1 boundary holds.
+
+### Tier 1 Boundary Check
+- `StoreHealth.cs`, `Supply.cs`, `Layout.cs`: System-only usings. **Intact.**
+- Same architectural pattern as 19.2.2: the pure decision math is clean and well-tested, while the silent bugs (`scheduledOpen: !bare`, synthetic `100f`/`0f` satisfaction, `retailPrices`-only product reads) sit in the `LiveDump` feed layer.
+
+### Recommended mini-wins (not started; Phase 1 and 3 are gated)
+1. **Wave 1 (Low-risk read-only lookup):** In `LiveDump.cs`, feed `scheduledOpen` from `BuildingHelper.GetTodaySchedule(building)?.isOpen ?? false` instead of `!bare`.
+2. **Wave 1 (Low-risk read-only lookup):** In `LiveDump.ReadStores`, iterate `BuildingHelper.GetPlayerBuildingRegistrations()` and feed `Supply.FromBuilding` product lists from `BusinessTypeHelper.GetAllProducts(building.businessTypeName)` (removing the need for the hairdresser hardcode in live play).
+3. **Wave 3 (Medium-risk behavior change — soak gate):** Replace `LiveDump.SenseStaff`'s synthetic `100f`/`0f` satisfaction with real employee satisfaction readings so `StoreHealthGate.SatisfactionFloor = 50f` actually works.
+4. **Reset static state:** Clear `StoreHealth._seen` on save/session reset alongside the SWAT Epic 18 static-bridge reset debt.
+5. **Do not swap:** Keep `LiveDump.FixtureCargo` (nested boxes) rather than blindly adopting `BuildingHelper.CountTotalResourcesInStock`.
+
+**Measured:** none this turn (read-only audit; no runtime session).
 
 ---
 
