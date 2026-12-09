@@ -61,7 +61,7 @@ namespace ChaoticCEO
 
                 result.Add(new RuntimeBusinessTypeDto(
                     data.businessTypeName ?? name,
-                    data.suitableBuildingType ?? "",
+                    BusinessTypeBridge.SuitableBuildingType(name),
                     data.courseRequired.ToString(),
                     data.spawnCustomers,
                     data.hasEntranceFee,
