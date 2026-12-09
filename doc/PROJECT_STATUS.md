@@ -8,7 +8,7 @@
 
 ## Summary
 
-**BigAmbitionStratMod** — Product canon locked 2026-12-07: [requirements/START_TO_WIN.md](requirements/START_TO_WIN.md) + [requirements/MOD_PLAN_AUDIT.md](requirements/MOD_PLAN_AUDIT.md) (Special Rival win, Gym-first, Option C hire gate, serial wars). Crawl tip **1.21.13.5** (**18.9** paid course plus blueprint delivery pads: sales 1608, wall mean 11.22). Crawl parity is in. `origin/main` still waits on **CMPH**. Rules: [requirements/strategy.md](requirements/strategy.md).
+**BigAmbitionStratMod** — Product canon locked 2026-12-07: [requirements/START_TO_WIN.md](requirements/START_TO_WIN.md) + [requirements/MOD_PLAN_AUDIT.md](requirements/MOD_PLAN_AUDIT.md) (Special Rival win, Gym-first, Option C hire gate, serial wars). Crawl tip build **1.21.14.3** (**18.10** agency hire fees closed on Judge-Soak PASS 2026-12-09). **18.9** closed at **1.21.13.5**. Crawl parity is in. `origin/main` still waits on **CMPH**. Rules: [requirements/strategy.md](requirements/strategy.md).
 
 ---
 
@@ -183,7 +183,7 @@
 
 ## Next up (maintainers)
 
-- Epic **18**: **18.9** closed (**1.21.13.5**). Next is agency hire fees when asked. Parallel tip `feature/18-soak-outcome-judge`. Crawl parity is in. Leave `origin/main` alone until **CMPH**.
+- Epic **18**: **18.10** agency hire fees closed on `feature/18.10-agency-hire-fees` at **1.21.14.3** (Judge-Soak PASS 2026-12-09). **18.9** closed at **1.21.13.5**. Parallel tip `feature/18-soak-outcome-judge`. Crawl parity is in. Leave `origin/main` alone until **CMPH**.
 - Variants: merge upstream when AgenticTemplate skills/rules change
 - **Promote life lessons → templates / user-global** (see below) after crawl parity or on a docs-only SWAT slice — do not wait for a perfect BA-specific rewrite
 

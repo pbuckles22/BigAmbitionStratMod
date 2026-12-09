@@ -92,6 +92,7 @@ namespace ChaoticCEO
                 ["employee demand"] = "Entities.EmployeeInstance.GiveBonus",
                 ["facility place"] = "ItemHelper.InitializeNewInstance+BuildingRegistration.AddItemInstanceToBuilding+GameManager.ChangeMoneySafe",
                 ["course pay"] = "GameManager.ChangeMoneySafe",
+                ["agency pay"] = "GameManager.ChangeMoneySafe",
                 ["taxes pay"] = "Helpers.TaxHelper.PayCurrentTaxes",
                 ["taxes back"] = "Helpers.TaxHelper.PayBackTaxes",
                 ["time advance"] = "Timemachine.TimeMachine.SkipTime",

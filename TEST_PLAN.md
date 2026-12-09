@@ -233,7 +233,7 @@ Measured: Human PASS 2026-12-08 — cooler inside the gym at 20 7th. Judge-Soak 
 
 ### 18.9 — Legitimate course (1.21.13)
 
-Where: a new game, outside the starter gym. This slice stops a free instant diploma. It does not rent a second lot, so the starter gym will not log `course.taken`. Agency hire fees are later.
+Where: a new game, outside the starter gym. This slice stops a free instant diploma. It does not rent a second lot, so the starter gym will not log `course.taken`.
 
 1. Release-install this build. Restart Big Ambitions so `1.21.13` loads.
 2. **Start Judge-Soak `--watch` first** (`python script/Judge-Soak.py --expect-version 1.21.13 --day-limit 6 --watch`), then a **new game**.
@@ -245,6 +245,21 @@ Where: a new game, outside the starter gym. This slice stops a free instant dipl
 Tier 1: `CourseRun_pays_basic_hr_inside_school_hours`, `CourseRun_holds_when_cash_is_short`, `CourseRun_holds_when_the_lesson_runs_past_close`, `CourseRun_holds_when_the_catalog_price_is_zero`, `CourseRun_advisor_attends_and_does_not_complete`, `CourseRun_advisor_attends_even_when_the_catalog_price_is_zero`. Chain: `course.needed → enroll → course.paid → retry`, `course.needed → enroll → course.attend → gate`, and `course.needed → enroll → course.missed → gate`.
 
 Measured: Human PASS 2026-12-08 — Judge-Soak `status=pass reason=sales day=2 sales=1608.0 version=1.21.13.5`; `Check-SoakWall` n=27 mean=11.22 max=12.94. Days 2–6 sales 1608, 1584, 1584, 1608, 1688 at 15 7th. `delivery.kept` day=1 spots=1 trucks=1 dropped=2 placed=2. `facility.placed` day=3 price=130. Day 7 Sunday sales 0. Human: blueprint pads. Prior 1.21.13 sales=1712, wall mean=11.29.
+
+### Agency hire fees (18.10 / 1.21.14.3)
+
+**Human PASS 2026-12-09** on `1.21.14.3`: `Judge-Soak status=pass reason=sales day=2 sales=1688.0`, `Check-SoakWall` exit 0 (mean=10.74). Gym trainers and cleaners ordered in parallel on day 1 and hired on day 2. Special case: none.
+
+Where: a new game, outside the starter gym. This slice pays a real agency campaign and hires from Candidates. Same-skill seats share one campaign. The gym can sell unmanned on days 1–2. Stage-1 money must not grab a fat loan when cash is already fine.
+
+1. Release-install this build. Restart Big Ambitions so `1.21.14.1` loads.
+2. **Start Judge-Soak `--watch` first** (`python script/Judge-Soak.py --expect-version 1.21.14.1 --day-limit 6 --watch`), then a **new game**.
+3. After the city loads: go outside the starter gym and stay outside through day 6.
+4. **PASS if** Judge-Soak prints `status=pass reason=sales` for version `1.21.14.1`, `Check-SoakWall` exits 0, `ceo.log` has `agency.ordered` with a price and `candidates=` before later `agency.hired`, My Employees shows real ages/wages (not Age 0 / $0), and no fat Stage-1 loan when cash already covers the gym. **FAIL if** the judge fails, Age 0 / $0 AI staff are the only hires, candidates sit forever unhired while the gym stays unstaffed past a rush window, or autopilot takes ~$40k with ~$15k+ cash on hand.
+5. Evidence: `agency.ordered … candidates=`, then `agency.hired … call=Helpers.EmployeeHelper.HireCandidate`. Optional `course.taken course=basic-hr` first. No `autopilot.action … loan 40000` when cash ≥ Stage1StoreNeed.
+6. Version marker: public `1.21.14.1`.
+
+Tier 1: `AgencyHire_rush_wins_when_cash_covers_both_speeds`, `AgencyHire_orders_a_batch_for_two_seats_of_the_same_skill`, `AgencyHire_slow_search_when_cash_covers_only_the_ten_day_fee`, `AgencyHire_holds_when_cash_cannot_cover_the_slow_fee`, `AgencyHire_holds_outside_weekday_agency_hours`, `AgencyHire_advisor_attends_and_does_not_order`, `Money_decide_skips_a_loan_when_cash_already_covers_stage_one`. Chain: `course.paid → agency fee → hire`, `course.paid → agency fee → hire held`, `course.paid → agency hours → hire held`, and `course.paid → agency campaign → hire held`.
 
 ### 18.2b.5 — Grey CONTINUE once (1.21.10.1)
 

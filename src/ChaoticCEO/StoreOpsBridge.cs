@@ -14,6 +14,8 @@ namespace ChaoticCEO
         private static System.Type? _findType;
         private static float _findAt;
 
+        private static string _log = "";
+
         public static bool Live(
             BuildingRegistration registration,
             StoreOpsPick? pick,
@@ -25,6 +27,7 @@ namespace ChaoticCEO
         {
             reason = "";
             placed = null;
+            _log = localAppData ?? "";
             if (registration == null || pick == null || !pick.Assigned)
             {
                 reason = "empty";
@@ -37,7 +40,12 @@ namespace ChaoticCEO
                 {
                     if (!Place(registration, "ba:itemname_cleaningstation", "Cleaning", cleaner: true, out reason))
                     {
-                        return false;
+                        if (reason != "agency")
+                        {
+                            return false;
+                        }
+
+                        reason = "";
                     }
 
                     placed = ReadCleaner(registration);
@@ -45,7 +53,12 @@ namespace ChaoticCEO
 
                 if (pick.Guard.Length > 0 && !Place(registration, "ba:itemname_securityguardlocker", "SecurityGuard", cleaner: false, out reason))
                 {
-                    return false;
+                    if (reason != "agency")
+                    {
+                        return false;
+                    }
+
+                    reason = "";
                 }
 
                 if (pick.Uniforms && !Uniforms(registration, out reason))
@@ -74,6 +87,7 @@ namespace ChaoticCEO
         {
             reason = "";
             placed = null;
+            _log = localAppData ?? "";
             if (registration == null || pick == null || !pick.Assigned)
             {
                 reason = "empty";
@@ -123,7 +137,12 @@ namespace ChaoticCEO
                 if (plan.HireGuard
                     && !HireOnto(registration, "SecurityGuard", false, plan.GuardItemId, WorkShiftType.Default, "", out reason, out _, out _))
                 {
-                    return false;
+                    if (reason != "agency")
+                    {
+                        return false;
+                    }
+
+                    reason = "";
                 }
 
                 var cleanerName = "Cleaner";
@@ -131,7 +150,12 @@ namespace ChaoticCEO
                 if (plan.HireCleaner
                     && !HireOnto(registration, "Cleaning", true, plan.CleanerItemId, WorkShiftType.Cleaning, "", out reason, out cleanerEmployee, out cleanerName))
                 {
-                    return false;
+                    if (reason != "agency")
+                    {
+                        return false;
+                    }
+
+                    reason = "";
                 }
 
                 if (plan.CleanerItemId.Length > 0 && cleanerEmployee.Length > 0)
@@ -272,7 +296,24 @@ namespace ChaoticCEO
                 return false;
             }
 
-            var hired = station.employeeInstance ?? station.GetAIEmployeeInstance() ?? Create(skill);
+            EmployeeInstance? hired = station.employeeInstance;
+            if (hired == null)
+            {
+                if (cleaner && HeadcountBridge.Blocks(Cleaner.Skill))
+                {
+                    hired = HeadcountBridge.Find(Cleaner.Skill);
+                    if (hired == null)
+                    {
+                        reason = "over";
+                        return false;
+                    }
+                }
+                else if (!Take(registration, skill, Seat(station.ItemInstance != null ? station.ItemInstance.id : "", skill), ref hired, out reason))
+                {
+                    return false;
+                }
+            }
+
             if (hired == null)
             {
                 reason = "noemployee";
@@ -282,26 +323,6 @@ namespace ChaoticCEO
             if (hired.characterData != null && string.IsNullOrEmpty(hired.characterData.name))
             {
                 hired.characterData.name = cleaner ? "Cleaner" : "Guard";
-            }
-
-            if (station.employeeInstance == null)
-            {
-                if (cleaner && HeadcountBridge.Blocks(Cleaner.Skill))
-                {
-                    var kept = HeadcountBridge.Find(Cleaner.Skill);
-                    if (kept == null)
-                    {
-                        reason = "over";
-                        return false;
-                    }
-
-                    hired = kept;
-                }
-                else
-                {
-                    hired.assignedAddress = registration.Address;
-                    EmployeeHelper.HireCandidate(hired);
-                }
             }
 
             Schedule(registration, station, hired, cleaner ? WorkShiftType.Cleaning : WorkShiftType.Default);
@@ -656,6 +677,84 @@ namespace ChaoticCEO
             return items;
         }
 
+        public static void Deliver(
+            BuildingRegistration registration,
+            string? localAppData,
+            BuildingRent? rent,
+            int day)
+        {
+            if (registration == null)
+            {
+                return;
+            }
+
+            _log = localAppData ?? "";
+            if (registration.businessTypeName == "ba:businesstype_gym")
+            {
+                StaffShifts(registration, _log, rent, day, out _);
+                return;
+            }
+
+            var cleaningId = ItemId(registration, "ba:itemname_cleaningstation");
+            if (cleaningId.Length > 0
+                && ScheduledId(registration, cleaningId, WorkShiftType.Cleaning).Length == 0)
+            {
+                HireOnto(registration, "Cleaning", true, cleaningId, WorkShiftType.Cleaning, "", out _, out _, out _);
+            }
+
+            var guardId = ItemId(registration, "ba:itemname_securityguardlocker");
+            if (guardId.Length > 0
+                && ScheduledId(registration, guardId, WorkShiftType.Default).Length == 0)
+            {
+                HireOnto(registration, "SecurityGuard", false, guardId, WorkShiftType.Default, "", out _, out _, out _);
+            }
+        }
+
+        private static bool Take(
+            BuildingRegistration registration,
+            string skill,
+            string seat,
+            ref EmployeeInstance? hired,
+            out string reason,
+            int candidates = 1)
+        {
+            var skillId = SkillId(skill);
+            hired = AgencyHireBridge.Claim(_log, registration, skillId, seat);
+            if (hired != null)
+            {
+                reason = "";
+                return true;
+            }
+
+            AgencyHireBridge.Ready(_log, registration, skillId, seat, out reason, candidates);
+            if (reason.Length == 0)
+            {
+                reason = "agency";
+            }
+
+            return false;
+        }
+
+        private static string SkillId(string? skill)
+        {
+            if (skill == "Cleaning")
+            {
+                return "ba:skill_cleaning";
+            }
+
+            if (skill == "SecurityGuard")
+            {
+                return "ba:skill_securityguard";
+            }
+
+            return skill ?? "";
+        }
+
+        private static string Seat(string? itemId, string skill)
+        {
+            return string.IsNullOrEmpty(itemId) ? SkillId(skill) : itemId;
+        }
+
         private static bool HireOnto(
             BuildingRegistration registration,
             string skill,
@@ -681,17 +780,15 @@ namespace ChaoticCEO
                     return false;
                 }
             }
-            else
+            else if (!Take(registration, skill, Seat(itemId, skill), ref hired, out reason))
             {
-                hired = Create(skill);
-                if (hired == null)
-                {
-                    reason = "noemployee";
-                    return false;
-                }
+                return false;
+            }
 
-                hired.assignedAddress = registration.Address;
-                EmployeeHelper.HireCandidate(hired);
+            if (hired == null)
+            {
+                reason = "noemployee";
+                return false;
             }
 
             if (hired.characterData != null)
@@ -776,62 +873,89 @@ namespace ChaoticCEO
                 return CoverTrainer(registration, localAppData, rent, day, out reason);
             }
 
-            var cleaningId = ItemId(registration, "ba:itemname_cleaningstation");
-            if (cleaningId.Length > 0)
-            {
-                foreach (var window in windows)
-                {
-                    if (window == null || Covered(registration, cleaningId, window))
-                    {
-                        continue;
-                    }
-
-                    if (!HireWindow(
-                        registration,
-                        "Cleaning",
-                        cleaningId,
-                        WorkShiftType.Cleaning,
-                        "Cleaner",
-                        window,
-                        out reason))
-                    {
-                        return false;
-                    }
-                }
-            }
-
             var boardId = ItemId(registration, GymShifts.BoardItem);
-            if (boardId.Length == 0)
+            if (boardId.Length > 0)
             {
-                return true;
-            }
-
-            foreach (var window in windows)
-            {
-                if (window == null || Covered(registration, boardId, window))
-                {
-                    continue;
-                }
-
-                if (!HireWindow(
+                FillWindows(
                     registration,
                     GymShifts.TrainerSkill,
                     boardId,
                     WorkShiftType.Default,
                     "Trainer",
-                    window,
-                    out reason))
-                {
-                    return false;
-                }
+                    windows,
+                    out reason);
             }
 
-            if (ScheduledId(registration, boardId, WorkShiftType.Default).Length > 0)
+            var cleaningId = ItemId(registration, "ba:itemname_cleaningstation");
+            if (cleaningId.Length > 0)
+            {
+                FillWindows(
+                    registration,
+                    "Cleaning",
+                    cleaningId,
+                    WorkShiftType.Cleaning,
+                    "Cleaner",
+                    windows,
+                    out reason);
+            }
+
+            if (boardId.Length > 0
+                && ScheduledId(registration, boardId, WorkShiftType.Default).Length > 0)
             {
                 GymShifts.Record(localAppData ?? "", rent, day, GymShifts.Pair(windows));
             }
 
             return true;
+        }
+
+        private static void FillWindows(
+            BuildingRegistration registration,
+            string skill,
+            string itemId,
+            WorkShiftType kind,
+            string name,
+            IReadOnlyList<GymWindow> windows,
+            out string reason)
+        {
+            reason = "";
+            var missing = new List<GymWindow>();
+            foreach (var window in windows)
+            {
+                if (window != null && !Covered(registration, itemId, window))
+                {
+                    missing.Add(window);
+                }
+            }
+
+            var skillId = SkillId(skill);
+            if (missing.Count == 0)
+            {
+                AgencyHireBridge.ClearSkill(_log, registration, skillId);
+                return;
+            }
+
+            var need = missing.Count;
+            foreach (var window in missing)
+            {
+                if (HireWindow(registration, skill, itemId, kind, name, window, need, out reason))
+                {
+                    need--;
+                    continue;
+                }
+
+                if (reason != "agency")
+                {
+                    return;
+                }
+
+                reason = "";
+                return;
+            }
+
+            if (need <= 0)
+            {
+                AgencyHireBridge.ClearSkill(_log, registration, skillId);
+            }
         }
 
         private static bool HireWindow(
@@ -841,24 +965,25 @@ namespace ChaoticCEO
             WorkShiftType kind,
             string name,
             GymWindow window,
+            int candidates,
             out string reason)
         {
             reason = "";
-            var hired = Create(skill);
-            if (hired == null)
+            EmployeeInstance? hired = null;
+            var seat = (itemId ?? "") + "@"
+                + window.From.ToString(System.Globalization.CultureInfo.InvariantCulture) + "-"
+                + window.To.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (!Take(registration, skill, seat, ref hired, out reason, candidates) || hired == null)
             {
-                reason = "noemployee";
                 return false;
             }
 
-            hired.assignedAddress = registration.Address;
-            EmployeeHelper.HireCandidate(hired);
             if (hired.characterData != null && string.IsNullOrEmpty(hired.characterData.name))
             {
                 hired.characterData.name = name;
             }
 
-            ScheduleOnItem(registration, itemId, hired, kind, window);
+            ScheduleOnItem(registration, itemId ?? "", hired, kind, window);
             if (string.IsNullOrEmpty(hired.id))
             {
                 reason = "noemployee";
@@ -931,7 +1056,12 @@ namespace ChaoticCEO
                     out _,
                     out _))
                 {
-                    return false;
+                    if (reason != "agency")
+                    {
+                        return false;
+                    }
+
+                    reason = "";
                 }
             }
             else

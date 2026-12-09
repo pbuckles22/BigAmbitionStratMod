@@ -1,0 +1,628 @@
+using ChaoticCEO;
+
+namespace ChaoticCEO.Tests;
+
+public class AgencyHireTests
+{
+    [Fact]
+    public void AgencyHire_rush_wins_when_cash_covers_both_speeds()
+    {
+        var api = GameApi.Live();
+        var rush = AgencyHire.Decide(
+            autopilot: true,
+            basicHr: true,
+            hqRole: false,
+            hqCourse: false,
+            hqOffice: false,
+            cash: 500m,
+            day: 1,
+            hour: 8,
+            campaignOpen: false,
+            skill: "ba:skill_gymtrainer",
+            seat: "board@6-14",
+            street: "ba:street_seventhavenue",
+            number: 15);
+
+        Assert.True(rush.Order);
+        Assert.Equal(1, rush.Days);
+        Assert.Equal(500, rush.Price);
+        Assert.Equal(2, rush.DueDay);
+        Assert.Equal(8, rush.DueHour);
+        Assert.Equal("anderson", rush.Agency);
+        Assert.Equal("GameManager.ChangeMoneySafe", rush.Call);
+        Assert.Equal("GameManager.ChangeMoneySafe", api.Call("agency pay"));
+        Assert.Equal("ba:transaction_recruitmentcampaign", rush.Transaction);
+        Assert.Contains("agency.ordered version=" + LoadLog.Version, rush.Line);
+        Assert.Contains("price=500", rush.Line);
+        Assert.Contains("days=1", rush.Line);
+        Assert.Contains("candidates=1", rush.Line);
+        Assert.Contains("due=2", rush.Line);
+        Assert.Equal(1000, AgencyHire.Price(1, 2));
+        Assert.DoesNotContain("HireCandidate", rush.Line);
+        Assert.False(AgencyHire.Due(rush.DueDay, rush.DueHour, day: 1, hour: 8));
+        Assert.True(AgencyHire.Due(rush.DueDay, rush.DueHour, day: 2, hour: 8));
+        Assert.Equal(500, AgencyHire.Price(1, 1));
+        Assert.Equal(2000, AgencyHire.Price(1, 4));
+        Assert.Equal(50, AgencyHire.Price(10, 1));
+    }
+
+    [Fact]
+    public void AgencyHire_slow_search_when_cash_covers_only_the_ten_day_fee()
+    {
+        var slow = AgencyHire.Decide(
+            autopilot: true,
+            basicHr: true,
+            hqRole: false,
+            hqCourse: false,
+            hqOffice: false,
+            cash: 499m,
+            day: 1,
+            hour: 16,
+            campaignOpen: false,
+            skill: "ba:skill_cleaning",
+            seat: "mop@6-14",
+            street: "ba:street_seventhavenue",
+            number: 15);
+
+        Assert.True(slow.Order);
+        Assert.Equal(10, slow.Days);
+        Assert.Equal(50, slow.Price);
+        Assert.Equal(11, slow.DueDay);
+        Assert.Contains("price=50", slow.Line);
+        Assert.Contains("days=10", slow.Line);
+    }
+
+    [Fact]
+    public void AgencyHire_holds_when_cash_cannot_cover_the_slow_fee()
+    {
+        var held = AgencyHire.Decide(
+            autopilot: true,
+            basicHr: true,
+            hqRole: false,
+            hqCourse: false,
+            hqOffice: false,
+            cash: 49m,
+            day: 1,
+            hour: 8,
+            campaignOpen: false,
+            skill: "ba:skill_gymtrainer",
+            seat: "board@6-14",
+            street: "ba:street_seventhavenue",
+            number: 15);
+
+        Assert.False(held.Order);
+        Assert.Equal("cash", held.Reason);
+        Assert.Equal(0, held.Price);
+        Assert.Contains("agency.missed version=" + LoadLog.Version, held.Line);
+        Assert.Contains("reason=cash", held.Line);
+        Assert.DoesNotContain("ChangeMoneySafe", held.Line);
+    }
+
+    [Fact]
+    public void AgencyHire_holds_outside_weekday_agency_hours()
+    {
+        var early = Quote(day: 1, hour: 7, cash: 500m);
+        var closed = Quote(day: 1, hour: 17, cash: 500m);
+        var saturday = Quote(day: 6, hour: 8, cash: 500m);
+        var sunday = Quote(day: 7, hour: 10, cash: 500m);
+        var open = Quote(day: 8, hour: 8, cash: 500m);
+
+        Assert.False(early.Order);
+        Assert.Equal("hours", early.Reason);
+        Assert.False(closed.Order);
+        Assert.Equal("hours", closed.Reason);
+        Assert.False(saturday.Order);
+        Assert.Equal("hours", saturday.Reason);
+        Assert.False(sunday.Order);
+        Assert.Equal("hours", sunday.Reason);
+        Assert.True(open.Order);
+        Assert.Equal(9, open.DueDay);
+    }
+
+    [Fact]
+    public void AgencyHire_advisor_attends_and_does_not_order()
+    {
+        var attend = AgencyHire.Decide(
+            autopilot: false,
+            basicHr: true,
+            hqRole: false,
+            hqCourse: false,
+            hqOffice: false,
+            cash: 5000m,
+            day: 1,
+            hour: 8,
+            campaignOpen: false,
+            skill: "ba:skill_gymtrainer",
+            seat: "board@6-14",
+            street: "ba:street_seventhavenue",
+            number: 15);
+
+        Assert.False(attend.Order);
+        Assert.Equal("attend", attend.Reason);
+        var campaign = AgencyHire.Decide(
+            autopilot: false,
+            basicHr: true,
+            hqRole: false,
+            hqCourse: false,
+            hqOffice: false,
+            cash: 5000m,
+            day: 1,
+            hour: 8,
+            campaignOpen: true,
+            skill: "ba:skill_gymtrainer",
+            seat: "board@6-14",
+            street: "ba:street_seventhavenue",
+            number: 15);
+        Assert.Equal("attend", campaign.Reason);
+        Assert.False(campaign.Order);
+        Assert.Contains("agency.attend version=" + LoadLog.Version, attend.Line);
+        Assert.DoesNotContain("reason=", attend.Line);
+        Assert.DoesNotContain("agency.ordered", attend.Line);
+    }
+
+    [Fact]
+    public void AgencyHire_holds_until_basic_hr_is_done()
+    {
+        var held = AgencyHire.Decide(
+            autopilot: true,
+            basicHr: false,
+            hqRole: false,
+            hqCourse: false,
+            hqOffice: false,
+            cash: 5000m,
+            day: 1,
+            hour: 8,
+            campaignOpen: false,
+            skill: "ba:skill_gymtrainer",
+            seat: "board@6-14",
+            street: "ba:street_seventhavenue",
+            number: 15);
+
+        Assert.False(held.Order);
+        Assert.Equal("course", held.Reason);
+        Assert.Contains("reason=course", held.Line);
+    }
+
+    [Fact]
+    public void AgencyHire_holds_a_second_order_while_the_agency_campaign_is_open()
+    {
+        var held = AgencyHire.Decide(
+            autopilot: true,
+            basicHr: true,
+            hqRole: false,
+            hqCourse: false,
+            hqOffice: false,
+            cash: 5000m,
+            day: 1,
+            hour: 8,
+            campaignOpen: true,
+            skill: "ba:skill_cleaning",
+            seat: "mop@14-22",
+            street: "ba:street_seventhavenue",
+            number: 15);
+
+        Assert.False(held.Order);
+        Assert.Equal("campaign", held.Reason);
+        Assert.Equal(0, held.Price);
+    }
+
+    [Fact]
+    public void AgencyHire_hq_role_needs_the_headquarters_course_and_an_office()
+    {
+        var course = AgencyHire.Decide(
+            autopilot: true,
+            basicHr: true,
+            hqRole: true,
+            hqCourse: false,
+            hqOffice: true,
+            cash: 5000m,
+            day: 1,
+            hour: 8,
+            campaignOpen: false,
+            skill: "ba:skill_headhunter",
+            seat: "desk",
+            street: "ba:street_fourthavenue",
+            number: 41);
+        var office = AgencyHire.Decide(
+            autopilot: true,
+            basicHr: true,
+            hqRole: true,
+            hqCourse: true,
+            hqOffice: false,
+            cash: 5000m,
+            day: 1,
+            hour: 8,
+            campaignOpen: false,
+            skill: "ba:skill_headhunter",
+            seat: "desk",
+            street: "ba:street_fourthavenue",
+            number: 41);
+        var hired = AgencyHire.Decide(
+            autopilot: true,
+            basicHr: true,
+            hqRole: true,
+            hqCourse: true,
+            hqOffice: true,
+            cash: 5000m,
+            day: 1,
+            hour: 8,
+            campaignOpen: false,
+            skill: "ba:skill_headhunter",
+            seat: "desk",
+            street: "ba:street_fourthavenue",
+            number: 41);
+
+        Assert.Equal("hq", course.Reason);
+        Assert.Equal("office", office.Reason);
+        Assert.True(hired.Order);
+        Assert.Equal("workforce", hired.Agency);
+        Assert.Equal(500, hired.Price);
+    }
+
+    [Fact]
+    public void AgencyHire_pending_order_closes_when_the_hire_line_lands()
+    {
+        var ordered = AgencyHire.Decide(
+            autopilot: true,
+            basicHr: true,
+            hqRole: false,
+            hqCourse: false,
+            hqOffice: false,
+            cash: 500m,
+            day: 1,
+            hour: 8,
+            campaignOpen: false,
+            skill: "ba:skill_gymtrainer",
+            seat: "board@6-14",
+            street: "ba:street_seventhavenue",
+            number: 15);
+        var hired = AgencyHire.Hired(ordered, day: 2);
+        var open = new[] { ordered.Line };
+        var done = new[] { ordered.Line, hired };
+
+        Assert.Contains("call=Helpers.EmployeeHelper.HireCandidate", hired);
+        Assert.True(AgencyHire.Pending(open, "ba:street_seventhavenue", 15, "ba:skill_gymtrainer", "", out var due, out var hour, out var price, out var agency));
+        Assert.Equal(2, due);
+        Assert.Equal(8, hour);
+        Assert.Equal(500, price);
+        Assert.Equal("anderson", agency);
+        Assert.True(AgencyHire.AgencyBusy(open, "anderson"));
+        Assert.False(AgencyHire.Pending(done, "ba:street_seventhavenue", 15, "ba:skill_gymtrainer", "", out _, out _, out _, out _));
+        Assert.False(AgencyHire.AgencyBusy(done, "anderson"));
+    }
+
+    [Fact]
+    public void AgencyHire_rejects_part_time_when_the_seat_needs_full_time()
+    {
+        Assert.True(AgencyHire.FullTimeOnly("ba:skill_gymtrainer"));
+        Assert.True(AgencyHire.AcceptsSchedule(new[] { AgencyHire.FullTimeDemand }, fullTimeOnly: true));
+        Assert.True(AgencyHire.AcceptsSchedule(Array.Empty<string>(), fullTimeOnly: true));
+        Assert.False(AgencyHire.AcceptsSchedule(new[] { AgencyHire.PartTimeDemand }, fullTimeOnly: true));
+        Assert.True(AgencyHire.AcceptsSchedule(new[] { AgencyHire.PartTimeDemand }, fullTimeOnly: false));
+    }
+
+    [Fact]
+    public void AgencyHire_orders_a_batch_for_two_seats_of_the_same_skill()
+    {
+        var batch = AgencyHire.Decide(
+            autopilot: true,
+            basicHr: true,
+            hqRole: false,
+            hqCourse: false,
+            hqOffice: false,
+            cash: 5_000m,
+            day: 1,
+            hour: 8,
+            campaignOpen: false,
+            skill: "ba:skill_cleaning",
+            seat: "batch",
+            street: "ba:street_seventhavenue",
+            number: 15,
+            candidates: 2);
+
+        Assert.True(batch.Order);
+        Assert.Equal(2, batch.Candidates);
+        Assert.Equal(1_000, batch.Price);
+        Assert.Contains("candidates=2", batch.Line);
+        Assert.Contains("price=1000", batch.Line);
+        var first = AgencyHire.Hired(batch, day: 2, seat: "mop@6-14");
+        var second = AgencyHire.Hired(batch, day: 2, seat: "mop@14-22");
+        var open = new[] { batch.Line, first };
+        Assert.True(AgencyHire.Pending(open, "ba:street_seventhavenue", 15, "ba:skill_cleaning", "", out _, out _, out _, out _));
+        Assert.False(AgencyHire.Pending(new[] { batch.Line, first, second }, "ba:street_seventhavenue", 15, "ba:skill_cleaning", "", out _, out _, out _, out _));
+    }
+
+    [Fact]
+    public void AgencyHire_records_a_miss_once()
+    {
+        var held = Quote(day: 6, hour: 8, cash: 500m);
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-agency-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var first = AgencyHire.Record(dir.FullName, held.Line);
+            var again = AgencyHire.Record(dir.FullName, held.Line);
+            Assert.Equal(first, again);
+            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("agency.missed ")));
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void Chain_course_paid_agency_fee_hire()
+    {
+        // Chain: course.needed → enroll → course.paid → agency fee → hire
+        var lot = new BareLeaseFact(true, BareLease.EmptyType, "ba:street_ninthavenue", 19);
+        Assert.True(BareLease.IsBare(lot));
+        var place = lot.Street + " " + lot.Number.ToString();
+        var priors = new[] { StoreHealth.Healthy("ba:street_seventhavenue 15") };
+        var needed = FitOut.Decide(priors, place, FitOutProgress.Bare(), "Market Demands");
+        var enrolled = CourseTake.Enroll(needed.Gate, 1, "ba:street_fourthavenue", 7);
+        var paid = CourseRun.Decide(
+            autopilot: true,
+            course: "basic-hr",
+            cash: 5000m,
+            hour: 8,
+            pricePerHour: 30,
+            requiredMinutes: 600,
+            day: 1,
+            street: "ba:street_fourthavenue",
+            number: 7);
+        var agency = AgencyHire.Decide(
+            autopilot: true,
+            basicHr: paid.Take,
+            hqRole: false,
+            hqCourse: false,
+            hqOffice: false,
+            cash: 5000m - paid.Price,
+            day: 1,
+            hour: 8,
+            campaignOpen: false,
+            skill: "ba:skill_gymtrainer",
+            seat: "board@6-14",
+            street: "ba:street_seventhavenue",
+            number: 15);
+        var hired = AgencyHire.Hired(agency, day: agency.DueDay);
+
+        Assert.Equal("market-demands", needed.Gate);
+        Assert.Equal("market-demands", enrolled.Course);
+        Assert.True(paid.Take);
+        Assert.Equal(300, paid.Price);
+        Assert.Contains("course.taken", paid.Line);
+        Assert.True(agency.Order);
+        Assert.Equal(500, agency.Price);
+        Assert.Equal(1, agency.Candidates);
+        Assert.Equal(4200m, 5000m - paid.Price - agency.Price);
+        Assert.Contains("ba:transaction_recruitmentcampaign", agency.Line);
+        Assert.Contains("candidates=1", agency.Line);
+        Assert.Contains("call=GameManager.ChangeMoneySafe", agency.Line);
+        Assert.False(AgencyHire.Due(agency.DueDay, agency.DueHour, day: 1, hour: 8));
+        Assert.True(AgencyHire.Due(agency.DueDay, agency.DueHour, day: 2, hour: 8));
+        Assert.Contains("agency.hired", hired);
+        Assert.Contains("call=Helpers.EmployeeHelper.HireCandidate", hired);
+    }
+
+    [Fact]
+    public void Chain_short_cash_after_tuition_does_not_hire()
+    {
+        // Chain: course.needed → enroll → course.paid → agency fee → hire held
+        var paid = CourseRun.Decide(
+            autopilot: true,
+            course: "basic-hr",
+            cash: 300m,
+            hour: 8,
+            pricePerHour: 30,
+            requiredMinutes: 600,
+            day: 1,
+            street: "ba:street_fourthavenue",
+            number: 7);
+        var held = AgencyHire.Decide(
+            autopilot: true,
+            basicHr: paid.Take,
+            hqRole: false,
+            hqCourse: false,
+            hqOffice: false,
+            cash: 300m - paid.Price,
+            day: 1,
+            hour: 8,
+            campaignOpen: false,
+            skill: "ba:skill_gymtrainer",
+            seat: "board@6-14",
+            street: "ba:street_seventhavenue",
+            number: 15);
+
+        Assert.True(paid.Take);
+        Assert.Equal(0m, 300m - paid.Price);
+        Assert.False(held.Order);
+        Assert.Equal("cash", held.Reason);
+        Assert.Contains("agency.missed", held.Line);
+        Assert.Equal("", AgencyHire.Hired(held, day: 2));
+    }
+
+    [Fact]
+    public void Chain_saturday_after_a_paid_course_keeps_the_hire_held()
+    {
+        // Chain: course.paid → agency hours → hire held
+        var paid = CourseRun.Decide(
+            autopilot: true,
+            course: "basic-hr",
+            cash: 5000m,
+            hour: 8,
+            pricePerHour: 30,
+            requiredMinutes: 600,
+            day: 6,
+            street: "ba:street_fourthavenue",
+            number: 7);
+        var held = AgencyHire.Decide(
+            autopilot: true,
+            basicHr: paid.Take,
+            hqRole: false,
+            hqCourse: false,
+            hqOffice: false,
+            cash: 5000m - paid.Price,
+            day: 6,
+            hour: 8,
+            campaignOpen: false,
+            skill: "ba:skill_cleaning",
+            seat: "mop@6-14",
+            street: "ba:street_seventhavenue",
+            number: 15);
+
+        Assert.True(paid.Take);
+        Assert.False(held.Order);
+        Assert.Equal("hours", held.Reason);
+        Assert.Contains("agency.missed", held.Line);
+        Assert.Equal("", AgencyHire.Hired(held, day: 7));
+    }
+
+    [Fact]
+    public void Chain_headquarters_course_without_an_office_does_not_hire()
+    {
+        // Chain: course.paid → agency office → hire held
+        var paid = CourseRun.Decide(
+            autopilot: true,
+            course: "headquarters",
+            cash: 5000m,
+            hour: 8,
+            pricePerHour: 40,
+            requiredMinutes: 480,
+            day: 3,
+            street: "ba:street_fourthavenue",
+            number: 7);
+        var held = AgencyHire.Decide(
+            autopilot: true,
+            basicHr: true,
+            hqRole: AgencyHire.HqRole("ba:skill_headhunter"),
+            hqCourse: paid.Take,
+            hqOffice: false,
+            cash: 5000m - paid.Price,
+            day: 3,
+            hour: 9,
+            campaignOpen: false,
+            skill: "ba:skill_headhunter",
+            seat: "desk",
+            street: "ba:street_fourthavenue",
+            number: 41);
+
+        Assert.True(paid.Take);
+        Assert.True(AgencyHire.HqRole("ba:skill_headhunter"));
+        Assert.False(AgencyHire.HqRole("ba:skill_gymtrainer"));
+        Assert.False(held.Order);
+        Assert.Equal("office", held.Reason);
+        Assert.Equal("", AgencyHire.Hired(held, day: 4));
+    }
+
+    [Fact]
+    public void Chain_second_skill_after_a_paid_course_orders_its_own_campaign()
+    {
+        // Chain: course.paid → agency campaign (cleaning) → agency campaign (gym trainer)
+        var paid = CourseRun.Decide(
+            autopilot: true,
+            course: "basic-hr",
+            cash: 5000m,
+            hour: 8,
+            pricePerHour: 30,
+            requiredMinutes: 600,
+            day: 1,
+            street: "ba:street_fourthavenue",
+            number: 7);
+        var first = AgencyHire.Decide(
+            autopilot: true,
+            basicHr: paid.Take,
+            hqRole: false,
+            hqCourse: false,
+            hqOffice: false,
+            cash: 5000m - paid.Price,
+            day: 1,
+            hour: 8,
+            campaignOpen: false,
+            skill: "ba:skill_cleaning",
+            seat: "mop@6-14",
+            street: "ba:street_seventhavenue",
+            number: 15);
+        var second = AgencyHire.Decide(
+            autopilot: true,
+            basicHr: paid.Take,
+            hqRole: false,
+            hqCourse: false,
+            hqOffice: false,
+            cash: 5000m - paid.Price - first.Price,
+            day: 1,
+            hour: 8,
+            campaignOpen: false,
+            skill: "ba:skill_gymtrainer",
+            seat: "board@14-22",
+            street: "ba:street_seventhavenue",
+            number: 15);
+
+        Assert.True(paid.Take);
+        Assert.True(first.Order);
+        Assert.Equal(500, first.Price);
+        Assert.True(second.Order);
+        Assert.Equal(500, second.Price);
+        Assert.Equal(2, second.DueDay);
+        Assert.True(AgencyHire.AgencyBusy(new[] { first.Line }, "anderson"));
+    }
+
+    [Fact]
+    public void AgencyHire_different_skills_at_one_agency_order_in_parallel()
+    {
+        // Chain: course.paid → agency campaign (cleaning) → agency campaign (gym trainer)
+        var trainer = AgencyHire.Decide(
+            autopilot: true,
+            basicHr: true,
+            hqRole: false,
+            hqCourse: false,
+            hqOffice: false,
+            cash: 5_000m,
+            day: 1,
+            hour: 8,
+            campaignOpen: false,
+            skill: "ba:skill_gymtrainer",
+            seat: "board@6-14",
+            street: "ba:street_seventhavenue",
+            number: 15,
+            candidates: 2);
+        var cleaner = AgencyHire.Decide(
+            autopilot: true,
+            basicHr: true,
+            hqRole: false,
+            hqCourse: false,
+            hqOffice: false,
+            cash: 5_000m - trainer.Price,
+            day: 1,
+            hour: 8,
+            campaignOpen: false,
+            skill: "ba:skill_cleaning",
+            seat: "mop@6-14",
+            street: "ba:street_seventhavenue",
+            number: 15,
+            candidates: 2);
+
+        Assert.True(trainer.Order);
+        Assert.True(cleaner.Order);
+        Assert.Equal("anderson", cleaner.Agency);
+        Assert.Equal("ba:skill_cleaning", cleaner.Skill);
+        Assert.True(AgencyHire.AgencyBusy(new[] { trainer.Line }, "anderson"));
+    }
+
+    private static AgencyPick Quote(int day, int hour, decimal cash)
+    {
+        return AgencyHire.Decide(
+            autopilot: true,
+            basicHr: true,
+            hqRole: false,
+            hqCourse: false,
+            hqOffice: false,
+            cash: cash,
+            day: day,
+            hour: hour,
+            campaignOpen: false,
+            skill: "ba:skill_gymtrainer",
+            seat: "board@6-14",
+            street: "ba:street_seventhavenue",
+            number: 15);
+    }
+}

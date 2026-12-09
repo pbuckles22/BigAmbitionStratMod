@@ -34,6 +34,10 @@ namespace ChaoticCEO
 
         public const decimal LoanCover = BankLoan.LoanCover;
 
+        public const decimal Stage1StoreNeed = 15_000m;
+
+        public const int SelfFundDays = 5;
+
         public static decimal ProjectedProfit(decimal profit)
         {
             return profit > 0m ? profit : 0m;
@@ -81,6 +85,18 @@ namespace ChaoticCEO
                 return MoneyPick.None();
             }
 
+            var available = cash - Reserve(dailyCost);
+            if (available >= Stage1StoreNeed)
+            {
+                return MoneyPick.None();
+            }
+
+            var shortfall = Stage1StoreNeed - available;
+            if (projectedDailyProfit * SelfFundDays >= shortfall)
+            {
+                return MoneyPick.None();
+            }
+
             var cover = projectedDailyProfit * LoanCover;
             LoanOffer? winner = null;
             foreach (var offer in offers)
@@ -93,7 +109,17 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                if (winner == null || offer.Amount >= winner.Amount)
+                if (offer.Amount < shortfall && winner != null && winner.Amount >= shortfall)
+                {
+                    continue;
+                }
+
+                if (winner == null
+                    || (winner.Amount < shortfall && offer.Amount >= shortfall)
+                    || (offer.Amount >= shortfall
+                        && winner.Amount >= shortfall
+                        && offer.Amount < winner.Amount)
+                    || (offer.Amount < shortfall && offer.Amount > winner.Amount))
                 {
                     winner = offer;
                 }
