@@ -63,8 +63,16 @@ slice_save = _load("slice_save_text", SLICE_PATH)
 ledger = _load("statement_ledger_save_text", REPO / "script" / "statement_ledger.py")
 
 
+def _save_or_skip() -> Path:
+    """The real .hsg is a local, gitignored save. No save here means skip, not fail."""
+    try:
+        return slice_save.default_save()
+    except SystemExit as exc:
+        pytest.skip(f"no local .hsg to test against: {exc}")
+
+
 def test_IndexReuse_keeps_the_sqlite(tmp_path):
-    save = slice_save.default_save()
+    save = _save_or_skip()
     db_path = slice_save.CACHE / "save-index.sqlite"
     assert slice_save.index_is_current(save)
     before = db_path.stat().st_mtime_ns
@@ -134,7 +142,7 @@ def test_SaveText_an_empty_table_names_nobody():
 
 @pytest.fixture(scope="module")
 def exported(tmp_path_factory):
-    save = slice_save.default_save()
+    save = _save_or_skip()
     db_path = slice_save.CACHE / "save-index.sqlite"
     before = db_path.stat().st_mtime_ns
     folder = tmp_path_factory.mktemp("savetext")

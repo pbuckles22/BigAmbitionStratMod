@@ -44,10 +44,14 @@ def test_StatementFixture_locks_a_longer_street_name():
 
 @pytest.fixture(scope="module")
 def statement_csv(tmp_path_factory):
+    try:
+        save = slice_save.default_save()
+    except SystemExit as exc:
+        pytest.skip(f"no local .hsg to test against: {exc}")
     folder = tmp_path_factory.mktemp("ledger")
     csv_path = folder / "statements.csv"
     log_path = folder / "ledger.log"
-    ledger.write_statements(slice_save.default_save(), csv_path, log_path)
+    ledger.write_statements(save, csv_path, log_path)
     return csv_path, log_path
 
 
