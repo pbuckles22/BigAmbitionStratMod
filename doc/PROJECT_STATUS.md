@@ -2,13 +2,13 @@
 
 **Human-readable current state.** Keep in sync with [AGENT_HANDOFF.md](../AGENT_HANDOFF.md) → *Current state* when milestones ship.
 
-**Last updated:** 2026-12-08
+**Last updated:** 2026-12-09
 
 ---
 
 ## Summary
 
-**BigAmbitionStratMod** — Product canon locked 2026-12-07: [requirements/START_TO_WIN.md](requirements/START_TO_WIN.md) + [requirements/MOD_PLAN_AUDIT.md](requirements/MOD_PLAN_AUDIT.md) (Special Rival win, Gym-first, Option C hire gate, serial wars). Epic **18** closed 2026-12-09 at **1.21.14.3** (**18.10** agency hire fees on Judge-Soak PASS; SWAT WARN, no blockers). `origin/main` takes the land via CMPH; the land sha is recorded below after the merge. Rules: [requirements/strategy.md](requirements/strategy.md).
+**BigAmbitionStratMod** — Product canon locked 2026-12-07: [requirements/START_TO_WIN.md](requirements/START_TO_WIN.md) + [requirements/MOD_PLAN_AUDIT.md](requirements/MOD_PLAN_AUDIT.md) (Special Rival win, Gym-first, Option C hire gate, serial wars). Epic **18** closed 2026-12-09 at **1.21.14.3** (**18.10** agency hire fees on Judge-Soak PASS; SWAT WARN, no blockers) and landed on `main` via Option A (`-s ours` against old 1.19.x–1.20.1 main track; unique store naming from `8f331d2` deferred to **10.4**). Rules: [requirements/strategy.md](requirements/strategy.md).
 
 ---
 
@@ -16,6 +16,7 @@
 
 | Branch | Role |
 |--------|------|
+| **`feature/18.10-agency-hire-fees`** | **18.10** ship **1.21.14.3**. Agency hire fees, real campaigns, full-time trainers, parallel skills. Human PASS 2026-12-09. Kept after CMPH. |
 | **`feature/18.9-legitimate-course`** | **18.9** ship **1.21.13.5**. Paid course gate and blueprint hand truck plus delivery square for every business. Human PASS 2026-12-08. Kept after CPP. |
 | **`feature/18.8-facility-demand`** | **18.8** ship **1.21.12.1**. Water cooler bought and placed inside the gym. Human PASS 2026-12-08. Kept after CPP. |
 | **`feature/18.2b.6-grey-crawl`** | **18.2b.6** ship **1.21.11**. One Skip, then `durationBetween=0` when the fade still crawls. Human PASS 2026-12-08. Kept after CPP. |
@@ -39,12 +40,12 @@
 | **`feature/18.2b.4p-day-wall-hwm`** | **18.2b.4p** judge Day 2+ wall HWM **13 s**. Kept after CPP. |
 | **`feature/18.2b.4a-intro-dismiss`** | **18.2b.4a** ship **1.21.2.3.1**. Human PASS 2026-12-07. Kept after CPP. |
 | **`feature/18.2b-inside-ready`** | Prior product tip @ `948c9ea` / **1.21.2.1**. |
-| **`feature/18-soak-outcome-judge`** | Epic **18** parallel tip (includes **18.2b.6** / **1.21.11**). Not merged to `main`. |
+| **`feature/18-soak-outcome-judge`** | Epic **18** parallel tip (**1.21.14.3**, closed 2026-12-09). Reconciled with `origin/main` via `-s ours` Option A and merged to `main`. Kept after CMPH. |
 | **`feature/18.2b4-skip-time`** | Abandoned WIP clock branch; ideas in `stash@{0}` — do not pop wholesale. |
 | **`feature/18.1-saga-bare-open`** | **18.1** saga + bare-open. Version 1.21.1. Human PASS 2026-12-05. Kept after CPP. |
 | **`feature/18.0-profit-baseline`** | Epic 18 docs baseline. Product tip `0f5f9ea` / 1.18.7.1. Kept. |
 | **`spike/ghost-hire-new-game`** | Same tip as the profit PASS. Kept. |
-| **`main`** | Integration branch. Ahead of the crawl (do not land crawl ships here yet). |
+| **`main`** | Integration branch. Epic 18 closed at **1.21.14.3** (Option A `-s ours` reconciliation complete). |
 | **`feature/15.4-state-check`** | State check. Version 1.18.7.1. Human PASS 2026-11-20. Kept after CMPH. |
 | **`feature/15.10-course-taken`** | Course taken. Version 1.18.6. Human PASS 2026-11-20. Kept after CMPH. |
 | **`feature/15.9-course-gate`** | Course and expansion gate. Version 1.18.5.2. Human PASS 2026-11-20. Kept after CMPH. |
@@ -183,7 +184,7 @@
 
 ## Next up (maintainers)
 
-- Epic **18**: **18.10** agency hire fees closed on `feature/18.10-agency-hire-fees` at **1.21.14.3** (Judge-Soak PASS 2026-12-09). **18.9** closed at **1.21.13.5**. Parallel tip `feature/18-soak-outcome-judge`. Crawl parity is in. Leave `origin/main` alone until **CMPH**.
+- Epic **18** closed at **1.21.14.3** and landed on `main` (Option A `-s ours` reconciliation; unique store naming from `8f331d2` deferred to **10.4**). Next epic or story when asked.
 - Variants: merge upstream when AgenticTemplate skills/rules change
 - **Promote life lessons → templates / user-global** (see below) after crawl parity or on a docs-only SWAT slice — do not wait for a perfect BA-specific rewrite
 

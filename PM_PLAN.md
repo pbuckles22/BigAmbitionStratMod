@@ -1,6 +1,6 @@
 # PM_PLAN — BigAmbitionStratMod
 
-In-game advisor and autopilot for Big Ambitions 1.0 (build **3682**). Version scheme `MAJOR.EPIC.COUNTER`. Current public tip **1.21.11** (Epic **18** crawl). The first ship of a new epic phase is `1.N.1`. When an epic runs after a higher-numbered epic, **EPIC** is `max(shipped_epic) + 1`. Never go backwards.
+In-game advisor and autopilot for Big Ambitions 1.0 (build **3682**). Version scheme `MAJOR.EPIC.COUNTER`. Current public tip **1.21.14.3** (Epic **18** closed). The first ship of a new epic phase is `1.N.1`. When an epic runs after a higher-numbered epic, **EPIC** is `max(shipped_epic) + 1`. Never go backwards.
 
 ## Canon (read first)
 
@@ -195,7 +195,7 @@ Starts after Epic **8**. Public versions `1.16.COUNTER`. **Superseded product pa
 - **10.1** `[x]` Lock the milestone. `Win.Record` / `Milestone` log `win.reached` once at **WinNetWorth** or an owner-approved target; later days do not log it again; Autopilot stays on. Headless. Version 1.16.1. Chain: `load → … → stage-sim → win`. **Note (2026-12-07):** product win is Special Rival surrender; retarget `Win.Record` in a later story.
 - **10.2** `[x]` Autopilot loop. Each day, while `Autopilot.Enabled` is on: audit, heal, the stage’s actions through the recorded calls, then time advance, within the guardrails. The **12.3** toggle and F10 clear the flag. Human PASS 2026-11-09. New game days 2–8: `autopilot.day ran=true` matched `telemetry.csv`; F10 cleared. Version 1.16.2. Chain: `load → … → win → autopilot`.
 - **10.3** `[x]` Stage 1 foundation — Store #1 Ready (shipped as goods path). New game: G1–G5 all true; `ready=true` for **ProfitProofDays**. **Out:** Store #2+, warehouse, `$100M`. **PASS (2026-11-10):** 1.16.6.1. **Superseded opener:** Store #1 should be a **15-cap Gym** (START_TO_WIN Phase 2); re-land via Epic 18 / later Brain story.
-- **10.4** `[ ]` Stage 1 scale — **rewrite before code:** Gym/Office density in safe districts + ≤2 per contested; not “three healthy goods stores” as the only exit. Stashed WIP waits. **Out:** HQ / warehouse until Stage 2 gate in audit Part C.
+- **10.4** `[ ]` Stage 1 scale — **rewrite before code:** Gym/Office density in safe districts + ≤2 per contested; not “three healthy goods stores” as the only exit. Port unique store naming with neighborhood initials (deferred from `8f331d2` during Epic 18 main reconciliation) so multi-store expansion does not collide on store names. Stashed WIP waits. **Out:** HQ / warehouse until Stage 2 gate in audit Part C.
 - **10.5** `[ ]` Stage 2 — HQ + managers + safe-zone scale (audit Part C Stage 2→3). Pricing Manager = **1 per district**. Warehouse/importer when retail starts — not gift-only handover.
 - **10.6** `[ ]` Stage 3 — factories + export + tax shelter war chest (audit Part C Stage 3→4). **Out:** Special wars.
 - **10.7** `[ ]` Stage 4 → **Special Rival win**. Sequential Ingrid → Thierry → Jessica → Huang; pre-war cinema rules; loss-leader war pricing; never buy bleeders; log `rival.defeated` / product win on fourth surrender. **Out:** LLM / RL. `$100M` soak is not this exit.
