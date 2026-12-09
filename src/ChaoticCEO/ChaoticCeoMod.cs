@@ -115,6 +115,7 @@ namespace ChaoticCEO
             var pulse = CrashTrace.Pulse(day);
             CrashTrace.Begin();
             CrashTrace.Guard("Dump", pulse, DumpOnHotkey);
+            CrashTrace.Guard("RuntimeDump", pulse, DumpRuntimeDataOnHotkey);
             if (!_panelFailed && !_panelReady)
             {
                 try
@@ -262,6 +263,18 @@ namespace ChaoticCEO
             }
 
             LiveDump.Dump(_localAppData);
+        }
+
+        private void DumpRuntimeDataOnHotkey()
+        {
+            var keyboard = Keyboard.current;
+            var pressed = keyboard != null && keyboard.f7Key.wasPressedThisFrame;
+            if (!pressed && !Input.GetKeyDown(KeyCode.F7))
+            {
+                return;
+            }
+
+            RuntimeDataBridge.Dump(_localAppData);
         }
 
         private void ResumeOnHotkey()
