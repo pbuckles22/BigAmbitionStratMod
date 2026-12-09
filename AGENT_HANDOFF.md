@@ -139,9 +139,9 @@ When shipping: update **PM_PLAN**, **doc/PROJECT_STATUS.md**, and **Current stat
 ## Current state
 
 - **Product:** Version **1.21.14.3** Epic **18** crawl. Canon: [doc/requirements/START_TO_WIN.md](doc/requirements/START_TO_WIN.md) + [doc/requirements/MOD_PLAN_AUDIT.md](doc/requirements/MOD_PLAN_AUDIT.md). Ladder: [PM_PLAN.md](PM_PLAN.md). Doctrine: [TEST_PLAN.md](TEST_PLAN.md). Win = four Special Rivals dead (not `$100M`).
-- **On:** `feature/18-soak-outcome-judge` (Epic 18 parallel tip, closed 2026-12-09; landed on `main` via CMPH). Story branch `feature/18.10-agency-hire-fees` kept. https://github.com/pbuckles22/BigAmbitionStratMod
+- **On:** `feature/18-soak-outcome-judge` (Epic 18 parallel tip, closed 2026-12-09; **not yet on `main`**, which has diverged, see Blockers). Story branch `feature/18.10-agency-hire-fees` kept. https://github.com/pbuckles22/BigAmbitionStratMod
 - **Next:** Next epic or story when asked (15.7 gated; war needs peacetime/war split first). No paper `ApplyFixtures`. No HireBoard stamp. Drink logistics is later.
-- **Blockers:** **15.7** still gated (BizTick, not I/O). Dirty **4b** stash obsolete — do not pop wholesale. SWAT follow-ups in [TECH_DEBT.md](TECH_DEBT.md) → *Do first (SWAT Epic 18)*, including static bridge state not reset on a second new game in one boot.
+- **Blockers:** **15.7** still gated (BizTick, not I/O). Dirty **4b** stash obsolete — do not pop wholesale. SWAT follow-ups in [TECH_DEBT.md](TECH_DEBT.md) → *Do first (SWAT Epic 18)*, including static bridge state not reset on a second new game in one boot. **Land blocked:** `origin/main` has 19 commits the Epic 18 line does not have (the 1.19.x–1.20.1 main track, including `c4f58b0`, `7970c3d`, `7efb04b`, which Epic 18 re-landed as 18.3–18.5). A dry-run merge conflicts in about 40 files. No CMPH until that is decided.
 
 ## Run and test
 
