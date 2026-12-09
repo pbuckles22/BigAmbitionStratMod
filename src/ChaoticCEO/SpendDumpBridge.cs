@@ -5,7 +5,8 @@ using Entities;
 
 namespace ChaoticCEO
 {
-    public static class SpendDump
+    // Game reader for the daily spend lines (Story 19.3.2). Takes the live GameInstance, so it lives in a bridge file.
+    public static class SpendDumpBridge
     {
         public static void Reset()
         {

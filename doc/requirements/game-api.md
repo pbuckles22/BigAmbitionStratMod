@@ -6,7 +6,7 @@ Build 3682.
 
 1. Decompile all game DLLs after a patch: `powershell -File script/Decompile-GameDll.ps1 -All` → `.decompiled/` (gitignored; searchable via `rg <pattern> .decompiled`).
 2. Check runtime Addressables data in `doc/gemini/cache/runtime-data.json` (opt-in dumper, Epic 19.1.1).
-3. Keep all `BigAmbitions.dll` calls in `*Bridge.cs` / `LiveDump.cs` / `GameApi` adapters; pure decision classes stay Unity-free. `BridgeBoundaryTests` (Epic 19.3.1) enforces this: only `*Bridge.cs`, `LiveDump.cs`, `ChaoticCeoMod.cs`, `GameApi.cs`, and `PanelView.cs` may import game namespaces. Files on the named `Debt` list (`ClosePress.cs`, `RedoPress.cs`, `SpendDump.cs`) are the 19.3.2 split queue. Remove an entry when its file moves its game calls into a bridge.
+3. Keep all `BigAmbitions.dll` calls in `*Bridge.cs` / `LiveDump.cs` / `GameApi` adapters; pure decision classes stay Unity-free. `BridgeBoundaryTests` (Epic 19.3.1) enforces this: only `*Bridge.cs`, `LiveDump.cs`, `ChaoticCeoMod.cs`, `GameApi.cs`, and `PanelView.cs` may import game namespaces. The named `Debt` list is empty since 19.3.2: `ClosePress.cs`, `RedoPress.cs`, and `SpendDump` moved their game calls into `CloseBridge.cs`, `RedoBridge.cs`, and `SpendDumpBridge.cs`. Any new violator must move its game calls into a bridge, or be named in `Debt` as a temporary exception.
 4. Log every adopted game method below.
 
 | action | call |

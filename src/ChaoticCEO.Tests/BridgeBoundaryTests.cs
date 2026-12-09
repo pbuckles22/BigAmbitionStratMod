@@ -27,13 +27,8 @@ namespace ChaoticCEO.Tests
         }
 
         // Named debt. Each file imports a game namespace outside a bridge. This set may only shrink.
-        // Story 19.3.2 moves the game calls into a bridge file and removes the entry.
-        private static readonly string[] Debt =
-        {
-            "ClosePress.cs",
-            "RedoPress.cs",
-            "SpendDump.cs",
-        };
+        // Story 19.3.2 emptied it: ClosePress, RedoPress, and SpendDump moved their game calls into bridge files.
+        private static readonly string[] Debt = Array.Empty<string>();
 
         private static string SourceDir([CallerFilePath] string thisFile = "")
         {
