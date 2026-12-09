@@ -62,4 +62,7 @@ TestResults/
 # Optional second location for session handoff narratives (see AGENT_HANDOFF.md).
 # If you track a contributor doc under doc/handoff/, use git exclude or ! to allow it.
 doc/handoff/HANDOFF-*.md
+
+# Full decompiled game DLLs (script/Decompile-GameDll.ps1). Never commit.
+.decompiled/
 doc/handoff/*-HANDOFF-*.md

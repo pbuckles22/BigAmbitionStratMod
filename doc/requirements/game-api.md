@@ -2,8 +2,16 @@
 
 Build 3682.
 
+## Core-First Workflow
+
+1. Decompile all game DLLs after a patch: `powershell -File script/Decompile-GameDll.ps1 -All` → `.decompiled/` (gitignored; searchable via `rg <pattern> .decompiled`).
+2. Check runtime Addressables data in `doc/gemini/cache/runtime-data.json` (opt-in dumper, Epic 19.1.1).
+3. Keep all `BigAmbitions.dll` calls in `*Bridge.cs` / `LiveDump.cs` / `GameApi` adapters; pure decision classes stay Unity-free.
+4. Log every adopted game method below.
+
 | action | call |
 | --- | --- |
+| suitable building type | Helpers.BusinessTypeHelper.GetSuitableBuildingType(string businessTypeName) |
 | close | Helpers.BusinessHelper.ShutdownBusiness |
 | buy | BizManPresentation.SendBuyBuildingOffer |
 | price | Buildings.Office.Headquarters.PricingManagerPlan.SetPrice |

@@ -335,4 +335,19 @@ If a story fails: stop and bisect **inside that story’s commit range** only. D
 
 **Next:** Epic 18 is closed at **1.21.14.3**. **15.7** still gated (BizTick). Dirty **4b** stash obsolete — do not pop wholesale. Then the next epic when asked. Special-war Brain per START_TO_WIN.
 
+## Epic 19 — Core-First DLL Pipeline & Codebase Audit
+
+Establish a repeatable decompiled-DLL and runtime-data workflow for `BigAmbitions*.dll`, audit `src/ChaoticCEO/` against vanilla game code, and replace duplicated rules/magic strings with thin bridge-wrapped game API calls in isolated mini-wins. **Guardrails:** pure decision classes stay 100% Unity-free (Tier 1 headless boundary); Phase 0 & Phase 2 are docs/tooling-only (no version bump or soak); Phase 1, 3, & 4 touch `src/ChaoticCEO/` and require public version bump + Judge-Soak PASS (`soak-outcome-gate.mdc`). **Sequencing:** finish Phase 0 & Phase 2 now while **10.4** is stashed, then pop **10.4** and pass the **1.22.2.4** soak before starting Phase 1, 3, or 4.
+
+- **19.0.1** `[x]` Full DLL decompilation pipeline & search config. `.decompiled/` in `.gitignore`, `!.decompiled/` in `.rgignore`, `script/Decompile-GameDll.ps1 -All` decompiles all 17 `BigAmbitions*.dll` assemblies (2,544 C# files). Docs/tooling-only; no version bump.
+- **19.0.2** `[x]` Core-first rule & API registry. `.cursor/rules/core-first.mdc` active; Epic 19 registered in `PM_PLAN.md`; `doc/requirements/game-api.md` updated with Core-First workflow and `Helpers.BusinessTypeHelper.GetSuitableBuildingType`. Docs/tooling-only; no version bump.
+- **19.2.1** `[ ]` Read-only audit: Inspection & Bridge layer (`LiveDump.cs`, `*Bridge.cs`) → `doc/audit/core-first-audit.md`.
+- **19.2.2** `[ ]` Read-only audit: Location & Property logic (`Where.cs`, `Rent.cs`, `StoreLot.cs`) → `doc/audit/core-first-audit.md`.
+- **19.2.3** `[ ]` Read-only audit: Store Operations & Logistics (`StoreHealth.cs`, `Supply.cs`, `Layout.cs`) → `doc/audit/core-first-audit.md`.
+- **19.2.4** `[ ]` Read-only audit: Magic strings & hardcoded thresholds across `src/ChaoticCEO/` → `doc/audit/core-first-audit.md`.
+- **Gate:** Pop stashed **10.4** and pass **1.22.2.4** new-game soak before Phase 1, 3, or 4.
+- **19.1.1** `[ ]` Opt-in runtime Addressables JSON dumper (hotkey/dev flag only, never on `mod.loaded`) → `doc/gemini/cache/runtime-data.json`. Version bump + Judge-Soak PASS.
+- **19.3.1** `[ ]` Standardize Bridge/Adapter boundary (`GameApi.cs` or `*Bridge.cs` convention) with `GetSuitableBuildingType` pilot. Version bump + Judge-Soak PASS.
+- **19.4** `[ ]` Incremental mini-win refactors from `doc/audit/core-first-audit.md`: Wave 1 (Low-risk read-only lookups), Wave 2 (Magic strings/constants), Wave 3 (Medium-risk domain actions). One mini-win = one commit + Tier 1 + version bump + Judge-Soak PASS.
+
 Operating model: `.cursor/rules/` ship commands (UCPH, CPP, CMPH, SWAT), human check, plan-coordinate versioning, long-run harvest, integration chain. Keep this file in sync with AGENT_HANDOFF *Current state* and `doc/requirements/`.
