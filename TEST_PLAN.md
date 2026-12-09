@@ -216,6 +216,21 @@ Tier 1: `GreyCrawl_zeros_leftover_duration_once_and_does_not_skip_again`, `GreyC
 
 Measured: Human PASS 2026-12-08 — Judge-Soak `status=pass reason=sales day=2 sales=1688.0 version=1.21.11`; `Check-SoakWall` mean=10.94 (max=13.02). Days 2–6 sales 1688, 1648, 1648, 1688, 1752 at 30 7th. `intro.skipped` then `intro.continued`. `time.stopped reason=esc` day=8 is the player stop. Prior sales=1688, wall mean=10.95.
 
+### 18.8 — Employee facility demands (1.21.12.1)
+
+Where: a new game, outside the starter gym. This story places a water cooler when a trainer demands one. It does not change the grey crawl.
+
+1. Release-install this build. Restart Big Ambitions so `1.21.12.1` loads.
+2. **Start Judge-Soak `--watch` first** (`python script/Judge-Soak.py --expect-version 1.21.12.1 --day-limit 6 --watch`), then a **new game**. The day-8 gym that already has a cooler on the sidewalk can be opened after restart to confirm the move; that continue is not the sales PASS.
+3. After the city loads: go outside the starter gym and stay outside through day 6. Open My Employees on day 3 or 4 if a Water Cooler demand is posted.
+4. **PASS if** the water cooler stands on the gym floor inside the walls, Judge-Soak prints `status=pass reason=sales`, and `python script/Check-SoakWall.py --expect-version 1.21.12.1` exits 0. **FAIL if** the cooler is outside the building, sales stay 0, the Day 2+ wall mean is over 13, or the same Water Cooler demand is still open the next day with no `facility.placed` and no `facility.missed`.
+5. Evidence: `facility.placed … demand=ba:jobdemand_watercooler item=ba:itemname_watercooler`. A cooler that was outside logs `facility.reseat` with `fromX`/`toX`. A blocked place is `facility.missed` with `reason=cash`, `reason=noseat`, or `reason=unpaid`.
+6. Version marker: public `1.21.12.1`.
+
+Tier 1: `FacilityDemand_places_a_water_cooler_and_does_not_pay_a_bonus`, `FacilityDemand_holds_when_the_cooler_is_already_there_or_the_cash_or_address_is_short`, `FacilityDemand_records_a_miss_once_when_the_seat_or_the_cash_blocks_the_place`, `FacilityDemand_seats_the_cooler_inside_the_furniture_and_rejects_the_sidewalk`, `FacilityWatch_runs_once_per_day_and_again_the_next_morning`. Chain: `load → rent → gym layout → trainer shift → facility place` and `load → rent → gym layout → trainer shift → facility already placed`.
+
+Measured: Human PASS 2026-12-08 — cooler inside the gym at 20 7th. Judge-Soak `status=pass reason=sales day=2 sales=1688.0 version=1.21.12.1`. `Check-SoakWall` mean=10.98 (max=12.78). Days 2–6 sales 1688, 1608, 1608, 1688, 1752. `facility.placed` day 3 price=130. Day 7 Sunday sales 0. Prior sales=1688, wall mean=10.94.
+
 ### 18.2b.5 — Grey CONTINUE once (1.21.10.1)
 
 Where: main menu → new game. One Continue click after the character customizer. Skip, InstantClose, and the Uncle Fred text speed stay off. This is not the Skip / text fast-forward story.

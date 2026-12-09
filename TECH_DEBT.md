@@ -24,7 +24,7 @@ This is the durable home for technical debt across sessions. Handoff notes can m
 - Day-roll blip: `store.health` can briefly show `customers=0 revenue=0 ready=false` (and a trailing `-100` profit) even after Ready days, then recover. The open **10.4** tree harvests this. Drop this line when that tree commits. It is not an Epic 14 story.
 - Morning `g3` stays false after `cashier.replaced`. Day 1497 at 7th Avenue 22 served 82 customers and `g3` was still false. Sales do not flip the register flag. The live shift read is what misses the hired person.
 - Day 1 `ops.verified` on **1.16.7.7** logged cleaner `shift=false person=false uniform=nopreset`. Uniforms stay accepted below. The missing cleaner shift belongs to the **10.4** fit-out, not Epic 14.
-- **Employee facility demands (1.21.10.1 soak):** Starter Gym trainer posted Water Cooler on day 3 and again on day 4. Nothing cleared it. Hired staff should post no demands, or the morning should see each demand and satisfy it. A bonus is not the clear (**14.10**). Age 0 / $0 wage stays the CreateAI line under Accept.
+- Age 0 / $0 wage stays the CreateAI line under Accept.
 
 ## Owned by a story
 
@@ -36,6 +36,7 @@ These left the backlog because a story now has the exit.
 - Playbook only sees open, money, and run: **14.2**, then each later story adds its own pick.
 - Zero stores counts as Stage 4: **14.4**.
 - Staff-plan write still unverified: **7.9**, and it blocks **14.10**.
+- Water cooler demand: closed **18.8** / **1.21.12.1**. The morning buys and places it inside the furniture box. A bonus is not the clear.
 - Close list still has warehouses: **14.6** (folds **7.13**).
 - Capacity retries with no log line: **14.9**.
 - Live contract burn is a planted number: **14.2**. Real fixture cap and the goods list: **14.3**.

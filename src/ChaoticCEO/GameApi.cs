@@ -54,7 +54,7 @@ namespace ChaoticCEO
         {
             return System.Text.RegularExpressions.Regex.IsMatch(
                 call,
-                "^[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)+$");
+                "^(?:[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)+)(?:\\+(?:[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)+))*$");
         }
 
         private readonly Dictionary<string, string>? recorded;
@@ -90,6 +90,7 @@ namespace ChaoticCEO
                 ["loan"] = "Dialogs.BankDialog.LoanRequest",
                 ["loan repay"] = "LoanEntryUi.PayOffLoan",
                 ["employee demand"] = "Entities.EmployeeInstance.GiveBonus",
+                ["facility place"] = "ItemHelper.InitializeNewInstance+BuildingRegistration.AddItemInstanceToBuilding+GameManager.ChangeMoneySafe",
                 ["taxes pay"] = "Helpers.TaxHelper.PayCurrentTaxes",
                 ["taxes back"] = "Helpers.TaxHelper.PayBackTaxes",
                 ["time advance"] = "Timemachine.TimeMachine.SkipTime",

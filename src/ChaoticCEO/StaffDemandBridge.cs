@@ -62,7 +62,7 @@ namespace ChaoticCEO
                         }
 
                         var job = JobDemandHelper.GetByName(demand);
-                        if (job == null || job.Fulfilled(employee, null))
+                        if (job == null || job.Fulfilled(employee, null) || FacilityDemand.IsFacility(demand))
                         {
                             continue;
                         }

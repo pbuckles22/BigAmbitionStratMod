@@ -31,7 +31,11 @@ namespace ChaoticCEO
             var call = api == null ? "" : api.Call("employee demand");
             var demand = demandName ?? "";
             var employee = employeeId ?? "";
-            if (unmetDays < DemandDays || demand.Length == 0 || employee.Length == 0 || call.Length == 0)
+            if (FacilityDemand.IsFacility(demand)
+                || unmetDays < DemandDays
+                || demand.Length == 0
+                || employee.Length == 0
+                || call.Length == 0)
             {
                 return new DemandPick(false, "", "", "");
             }
