@@ -52,9 +52,9 @@ public class CeoLedgerTests
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(
                 path,
-                "building.rented version=1.22.1 day=1 street=ba:street_seventhavenue number=22 call=x"
+                "building.rented version=1.23.1 day=1 street=ba:street_seventhavenue number=22 call=x"
                     + Environment.NewLine
-                    + "layout.loaded version=1.22.1 day=1 street=ba:street_seventhavenue number=22 type=g layout=Gift call=y"
+                    + "layout.loaded version=1.23.1 day=1 street=ba:street_seventhavenue number=22 type=g layout=Gift call=y"
                     + Environment.NewLine);
 
             Assert.True(CeoLedger.TryRent(dir.FullName, out var street, out var number));
@@ -108,8 +108,8 @@ public class CeoLedgerTests
     public void CeoLedger_layout_skip_wins_over_an_earlier_load()
     {
         CeoLedger.Clear();
-        CeoLedger.Ingest("layout.loaded version=1.22.1 day=1 street=ba:street_a number=1 type=g layout=x call=y");
-        CeoLedger.Ingest("layout.skipped version=1.22.1 day=2 reason=open");
+        CeoLedger.Ingest("layout.loaded version=1.23.1 day=1 street=ba:street_a number=1 type=g layout=x call=y");
+        CeoLedger.Ingest("layout.skipped version=1.23.1 day=2 reason=open");
         Assert.True(CeoLedger.TryLayout(out _, out _, out var skipped));
         Assert.True(skipped);
     }
@@ -121,7 +121,7 @@ public class CeoLedgerTests
         try
         {
             CeoLedger.Ingest(
-                "layout.stamped version=1.22.1 day=1 street=ba:street_seventhavenue number=15"
+                "layout.stamped version=1.23.1 day=1 street=ba:street_seventhavenue number=15"
                     + " type=ba:businesstype_giftshop layout=GiftShopWholesalers open=8-16"
                     + " call=BuildingRegistration.Stamp");
             Assert.True(CeoLedger.TryLayout(out var street, out var number, out var skipped));
