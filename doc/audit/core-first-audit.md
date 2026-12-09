@@ -90,7 +90,72 @@ Several bridges mutate `SaveGameManager.Current` lists directly and call `SaveGa
 
 ## 2. Location & Property Logic (`Where.cs`, `Rent.cs`, `StoreLot.cs`) — Story 19.2.2
 
-*(Pending Story 19.2.2)*
+Audited 2 files. **`StoreLot.cs` does not exist** anywhere in the workspace. Its role is covered by `RentLot` in `Rent.cs` (the open-lot row fed into the rent pick), which is what this section audits. `Buy.cs` (`BuildingLot`, `Buy.Lock`) is the adjacent property pick. It is not in this story's scope and is not audited here.
+
+Boundary: `Where.cs` and `Rent.cs` import only `System.*`. No `UnityEngine` or `BigAmbitions` reference. **Tier 1 boundary: INTACT.**
+
+### Inventory & Classification
+
+| File | Role | Status | Key Notes |
+| --- | --- | --- | --- |
+| `Where.cs` | Pick a site to open: cluster first, then traffic ÷ rent, cost within cash minus reserve | **Pure (OK) / Live input wrong** | Decision shape matches canon. The live feed hardcodes traffic, cluster, and cost, and drops the neighborhood. District caps are never enforced live. |
+| `Rent.cs` | Pick the cheapest rentable lot that cash covers; record or miss `building.rented` | **Pure choice (OK) / Live rent call wrong** | Choice rule matches 13.1. The live call (`Command_RentBuilding`) sets rent to 0 and charges nothing. |
+
+### Detailed Findings
+
+#### 1. Live rent is set to $0 and charges nothing (High, verify in save)
+- Live path: `RentBridge.Live` calls `BuildingCommands.Command_RentBuilding(number, street)` (`src/ChaoticCEO/RentBridge.cs:16`).
+- Vanilla command: `Command_RentBuilding` calls `BuildingHelper.RentBuilding(building, 0f, 0f)` and then `EnterBuilding` (`.decompiled/BigAmbitions/Buildings/BuildingCommands.cs:44-55`). `RentBuilding` writes `RentPerDay = dailyRent` and `lastDeposit = lastDeposit` (`.decompiled/BigAmbitions/Helpers/BuildingHelper.cs:743-748`), so both are 0.
+- Vanilla player path `BizManPresentation.RentBuilding` (`.decompiled/BigAmbitions/BizManPresentation.cs:553-592`) charges a deposit (`CalculateDeposit`), the default layout price (`CalculateDefaultLayoutPrice`), and the first day's rent. Then it calls `RentBuilding(building, GetBuildingDailyMarketRent(), deposit)`.
+- Vanilla takeover path `BuildingRegistration.AddToPlayer` (`.decompiled/BigAmbitions/BuildingRegistration.cs:359-368`) sets `RentPerDay = GetBuildingDailyMarketRent()` and `lastDeposit = CalculateDeposit(...)`.
+- Consistent with the 14.4 evidence line `cost.read cash=15000 daily=0 reserve=0` (day 2, 26 7th Avenue). **Unverified** until `RentPerDay` on the rented registration is read in a new-game save.
+- The command also enters the building, which breaks the remote-open design (16.1, 18.2d).
+- **Owner decision (2026-12-09): bug.** `Command_RentBuilding` is a dev/console cheat command. Do not patch around it — replace it post-soak with the underlying rental path `BizManPresentation.RentBuilding` uses (minus UI): charge deposit, default layout price, and day-1 market rent, then call `BuildingHelper.RentBuilding(building, marketRent, deposit)` with no `EnterBuilding`. Waits for the PM_PLAN gate (pop 10.4, pass the 1.22.2.4 soak) and needs its own story and soak.
+- **Sequencing dependency (with Finding #2):** Fix `cost` in `LiveDump.SiteCandidates` (Finding #2) **before or alongside** Finding #1. Charging real deposit + layout + day-1 rent while `SiteCandidates` still reports `cost = 0` will cause the bot to try renting buildings it cannot afford.
+
+#### 2. Live site picks run on hardcoded inputs (High)
+- `LiveDump.SiteCandidates` (`src/ChaoticCEO/LiveDump.cs:3953-3970`) passes `familyOnStreet: 0` (line 3966), `traffic: 20m` (line 3967), and `cost: 0m` (line 3969). It also never sets the neighborhood, so both `Neighborhood` and `BusinessesInNeighborhood` keep their defaults.
+- Effects: `ClusterMin` never fires live (`Where.cs:138`), so the cluster rule is dead. `Traffic / DailyRent` becomes `20 / rent`, so the live pick is simply the cheapest rent. The cash check (`site.Cost > room`, `Where.cs:133`) always passes. The district count is always 0.
+- Vanilla has the real inputs: `Building.trafficIndex` (`.decompiled/BigAmbitions/Buildings/Building.cs:33`, reached through `BuildingCached`), `Neighbourhood` (used at `.decompiled/BigAmbitions/Helpers/BusinessHelper.cs:1273`), and `BuildingHelper.GetPlayerBuildingRegistrations(filter)` (`BuildingHelper.cs:758`) for the family-on-street count.
+- Live caller: `Where.Decide` is reached only from the pending-open branch in `src/ChaoticCEO/WinRun.cs:141`.
+
+#### 3. District caps are not enforced live, and the numbers are superseded (High, canon conflict)
+- `Where.Cap` (`Where.cs:73-84`) returns 3 when the importer is not running and 7 before Gold. Unlimited otherwise. `Where.Decide` with `districtCap` (`Where.cs:88-111`) is the only enforcement point.
+- No live caller exists. `Cap` and the 4-arg `Decide` are called only from `src/ChaoticCEO.Tests/DistrictPaceTests.cs`.
+- START_TO_WIN and 10.4 say: Safe districts are unlimited. Contested districts take at most 2 trading businesses until that rival is the war target, and the war starts on the 3rd. `Where.Cap` matches neither. 14.8 already marks the 3 and 7 numbers superseded.
+- `DistrictPaceTests.cs:10-14` locks 3 and 7. Leave alone until 10.4 pops; once 10.4 lands and wires caps into live play, update those tests to the canon spec (no need to preserve stale 3/7 locks).
+
+#### 4. Lot filter misses the vanilla DLC and rival gates (Medium)
+- `LiveDump.OpenLots` (`src/ChaoticCEO/LiveDump.cs:2402-2422`) keeps any registration with `AvailableForRent && !RentedByPlayer`.
+- Vanilla `BizManPresentation.RentBuilding` (`.decompiled/BigAmbitions/BizManPresentation.cs:530-551`) refuses when `requiredDLC` is not owned, and when the building belongs to an active Special Rival (`RivalsHelper.GetSpecialRival` plus `IsActive`). The mod checks neither. START_TO_WIN treats rival-held buildings as not rentable.
+- **Unverified:** whether any rentable lot in a live save has an unowned DLC or an active rival owner. No bad pick is observed yet.
+
+#### 5. Zero rent counts as a valid cheapest lot (Medium)
+- `Rent.Choose` skips only `DailyRent < 0m` (`src/ChaoticCEO/Rent.cs:66`). A lot at `DailyRent == 0` then wins as cheapest (`Rent.cs:72`).
+- `Where.Decide` skips `DailyRent <= 0m` (`Where.cs:132`). The two files disagree on zero.
+- This connects to finding 1. If a vacated lot keeps `RentPerDay = 0`, it becomes the cheapest pick. Whether vacating clears rent is **unverified**: `ShutDownAIBusiness` calls `Reset()` (`.decompiled/BigAmbitions/BuildingRegistration.cs:257`), which clears fields reflectively, and then sets `AvailableForRent = true`.
+
+#### 6. Side effects inside pure files (Low)
+- `Rent.Record` (`Rent.cs:86`) and `Rent.Miss` (`Rent.cs:122`) write `ceo.log`. Record re-reads the whole log on each call to dedupe. Both are Unity-free, so the boundary holds, but they are not pure.
+- `LiveDump.TryRent` appends `building.skipped` with a raw `File.AppendAllText` (`LiveDump.cs:704`), bypassing the dedupe in `Rent.Record`. Low risk: `watch.Mark` gates it once per save.
+
+### Tier 1 Boundary Check
+- `Where.cs` and `Rent.cs`: System-only usings. **Intact.**
+- The Tier 1 tests cover the decision rules (`WhereTests.cs`, `DistrictPaceTests.cs`, `RentTests.cs`). They do not cover the live feed, where findings 1, 2, and 4 live. That gap is why this audit is needed.
+
+### Recommended mini-wins (not started; Phase 1 and 3 are gated)
+1. **Sequenced pair (Finding #2 `cost` before or alongside Finding #1):** Feed `SiteCandidates` from `BuildingCached.trafficIndex`, `Neighbourhood`, `GetPlayerBuildingRegistrations`-based family count, and real upfront `cost` (deposit + default layout + day-1 rent); then replace `Command_RentBuilding` with the non-UI `BizManPresentation.RentBuilding` flow (`ChangeMoneySafe` + `BuildingHelper.RentBuilding(building, marketRent, deposit)`, no `EnterBuilding`). Changes Money and live picks → soak gate applies.
+2. **Wave 1 mini-win:** Add the DLC and active-rival predicates to `OpenLots`, copied from `BizManPresentation.RentBuilding` and cited by class and method (core-first rule).
+3. Leave district caps for 10.4; update `DistrictPaceTests` to canon when 10.4 lands.
+4. Align `Rent.Choose` to reject `DailyRent <= 0m` (matching `Where.Decide`) and lock with a Tier 1 fixture.
+
+### Owner answers (2026-12-09)
+- $0 starter rent is a **bug**; replace `Command_RentBuilding` with the underlying BizMan rental flow (charge deposit, layout price, day-1 rent; no `EnterBuilding`).
+- Do **not** allow `Command_RentBuilding` to enter the building (breaks remote-open).
+- Fix `cost` in Finding #2 before or alongside Finding #1.
+- Finding #4 = Wave 1 mini-win; Finding #5 = align `Rent.Choose` to reject `<= 0`.
+
+**Measured:** none this turn (read-only audit; no runtime session).
 
 ---
 
