@@ -475,27 +475,6 @@ namespace ChaoticCEO
             return person;
         }
 
-        private static EmployeeInstance? Create(string skill)
-        {
-            var id = skill == "Cleaning"
-                ? "ba:skill_cleaning"
-                : skill == "SecurityGuard"
-                    ? "ba:skill_securityguard"
-                    : skill;
-            var employee = EmployeeHelper.CreateAIEmployeeInstance(id);
-            if (employee != null)
-            {
-                return employee;
-            }
-
-            if (id == skill)
-            {
-                return null;
-            }
-
-            return EmployeeHelper.CreateAIEmployeeInstance(skill);
-        }
-
         private static ThirdPersonCharacter? Body(Component station)
         {
             return station.GetComponentInChildren<ThirdPersonCharacter>(true);

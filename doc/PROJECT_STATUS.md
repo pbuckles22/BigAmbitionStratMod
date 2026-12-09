@@ -8,7 +8,7 @@
 
 ## Summary
 
-**BigAmbitionStratMod** — Product canon locked 2026-12-07: [requirements/START_TO_WIN.md](requirements/START_TO_WIN.md) + [requirements/MOD_PLAN_AUDIT.md](requirements/MOD_PLAN_AUDIT.md) (Special Rival win, Gym-first, Option C hire gate, serial wars). Crawl tip build **1.21.14.3** (**18.10** agency hire fees closed on Judge-Soak PASS 2026-12-09). **18.9** closed at **1.21.13.5**. Crawl parity is in. `origin/main` still waits on **CMPH**. Rules: [requirements/strategy.md](requirements/strategy.md).
+**BigAmbitionStratMod** — Product canon locked 2026-12-07: [requirements/START_TO_WIN.md](requirements/START_TO_WIN.md) + [requirements/MOD_PLAN_AUDIT.md](requirements/MOD_PLAN_AUDIT.md) (Special Rival win, Gym-first, Option C hire gate, serial wars). Epic **18** closed 2026-12-09 at **1.21.14.3** (**18.10** agency hire fees on Judge-Soak PASS; SWAT WARN, no blockers). `origin/main` takes the land via CMPH; the land sha is recorded below after the merge. Rules: [requirements/strategy.md](requirements/strategy.md).
 
 ---
 

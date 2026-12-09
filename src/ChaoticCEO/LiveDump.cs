@@ -46,12 +46,6 @@ namespace ChaoticCEO
             return opened;
         }
 
-        public static IReadOnlyList<OverlayRow> OverlayRows()
-        {
-            var current = SaveGameManager.Current;
-            return Overlay.Build(Days(current), Portfolio(current), Holds(current));
-        }
-
         public static CityBoard Board()
         {
             var current = SaveGameManager.Current;
@@ -353,30 +347,6 @@ namespace ChaoticCEO
                 arranged.Drains,
                 overflow.Claims,
                 displays.Ordered);
-        }
-
-        public static void AuditDay(string localAppData)
-        {
-            if (string.IsNullOrEmpty(localAppData))
-            {
-                return;
-            }
-
-            var current = SaveGameManager.Current;
-            if (current == null)
-            {
-                return;
-            }
-
-            var world = AuditWorldFrom(current);
-            var guard = Guard(current);
-            Audit.Check(
-                localAppData,
-                current.Day,
-                GameApi.Live(),
-                world,
-                guard,
-                heal => LiveHeal(localAppData, heal));
         }
 
         public static AutopilotDay RunAutopilot(string localAppData)

@@ -370,14 +370,6 @@ namespace ChaoticCEO
             return AppendOnce(localAppData, line);
         }
 
-        public static string RecordBoost(string localAppData, int day, bool boosted)
-        {
-            var line = "time.boosted version=" + LoadLog.Version
-                + " day=" + day.ToString(CultureInfo.InvariantCulture)
-                + " boosted=" + Flag(boosted);
-            return AppendOnce(localAppData, line);
-        }
-
         public static string RecordSkip(string localAppData, TimeSkipPick? pick, int day)
         {
             if (pick == null || !pick.Advanced)
@@ -614,11 +606,6 @@ namespace ChaoticCEO
             return Apply(clockReady, skipping, save, toggle: false, allowed: true, day);
         }
 
-        public void ReleaseStart()
-        {
-            _armed = false;
-            _startDay = -1;
-        }
     }
 
     public sealed class SleepSkip
@@ -877,7 +864,6 @@ namespace ChaoticCEO
         private object? _save;
         private int _completed;
         private int? _waitingForDay;
-        private int? _boostDay;
         private bool _armed;
         private int _idle;
         private int _openingSettle = -1;
@@ -899,7 +885,6 @@ namespace ChaoticCEO
             _waitingForDay = null;
             _armed = false;
             _idle = 0;
-            _boostDay = null;
             _openingSettle = -1;
             return true;
         }
@@ -969,23 +954,6 @@ namespace ChaoticCEO
 
         public void ClearWait()
         {
-            _waitingForDay = null;
-        }
-
-        public bool NoteBoost(int day)
-        {
-            if (_boostDay == day)
-            {
-                return false;
-            }
-
-            _boostDay = day;
-            return true;
-        }
-
-        public void ArmBoost()
-        {
-            _boostDay = null;
             _waitingForDay = null;
         }
 
