@@ -18,18 +18,18 @@ When someone says “it used to work” and nobody can find the commit, the fix 
 | **Truth docs** | Same commit when they said **UCPH** or **CMPH**: `PM_PLAN`, TEST_PLAN, `doc/PROJECT_STATUS.md`, AGENT_HANDOFF *Current state*. |
 | **Push** | `git push -u origin <branch>` before a human-check wait or a handoff. |
 | **Merge** | **`main`** only after human **PASS** (or waive) and **CMPH** ([no-auto-merge-main](../../.cursor/rules/no-auto-merge-main.mdc)). |
-| **After merge** | **CMPH** (no **D**): **keep** local and remote. **CMPHD**: delete after `main` is pushed. Record the land sha in PROJECT_STATUS. |
+| **After merge** | **CMPH**: **keep** local and remote. Record the land sha in PROJECT_STATUS. No ship command deletes a branch. |
 | **Find it later** | `git log main --oneline --grep='<story>'`, `git branch -a`, handoff notes, PROJECT_STATUS land sha, TEST_PLAN. |
 
 ## Keep the branch
 
-**CMPH** (no **D**):
+**CMPH**:
 
 1. Merge the feature branch into **`main`**.
 2. **Keep** local and remote. Do not delete.
 3. Record in PROJECT_STATUS: land sha.
 
-**CMPHD** (the **D** means delete): same land, then delete local and remote.
+Branches are deleted only when the user explicitly says “delete” for that branch (user-global rule `git-branch-deletion.mdc`).
 
 ## What does not help
 

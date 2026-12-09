@@ -16,6 +16,7 @@
 
 | Branch | Role |
 |--------|------|
+| **`feature/rules-branch-deletion`** | Rules only, no product change, no version bump, no human check. Removes `CMPHD` and every branch-delete wording from the ship rules and skills. No ship command deletes a branch; delete only on an explicit user “delete”. Mirrored in user-global `git-branch-deletion.mdc`. Gate: pytest 103 passed / 12 skipped; `dotnet test` 1551/1551. Kept after CMPH. |
 | **`feature/19.2.4-magic-strings-audit`** | **19.2.4** read-only audit of magic strings and hardcoded thresholds across `src/ChaoticCEO/` → `doc/audit/core-first-audit.md` Section 4. Docs only, no version bump, no human check. Gate: pytest 103 passed / 12 skipped; `dotnet test` 1551/1551; Release build 0 warnings. Land `216c2ad` on `main`. Kept after CMPH. |
 | **`feature/19.2.3-audit-ops-logistics`** | **19.2.3** read-only audit of `StoreHealth.cs`, `Supply.cs`, `Layout.cs` → `doc/audit/core-first-audit.md` Section 3. Docs only, no version bump, no human check. Gate: pytest 103 passed / 12 skipped. Land `f1c8da5` on `main`. Kept after CMPH. |
 | **`feature/19.2.2-audit-where-rent`** | **19.2.2** read-only audit of `Where.cs`, `Rent.cs` (`RentLot`; `StoreLot.cs` absent) → `doc/audit/core-first-audit.md` Section 2. Docs only, no version bump, no human check. Gate: pytest 103 passed / 12 skipped. Land `b7337a6` on `main`. Kept after CMPH. |
@@ -177,7 +178,7 @@
 - **Contributor onboarding norm:** CONTRIBUTING.md, PROJECT_STATUS, GitHub PR/issue templates
 - **Compile counter:** compiling stacks count every merge-ready compile (test/Debug **and** Release) via a local gitignored +BUILD; non-compiling stacks (twitchurl*, DJ tools, docs) skip
 - **Evidence sink:** runtimes write named lines to a durable file (TEST_PLAN path); debugger-only Trace is not evidence; this template has no runtime
-- **Ship commands:** UCPH parks the feature branch; CMPH lands `main` and keeps the branch; CMPHD deletes; SWAT is the only epic-close swarm
+- **Ship commands:** UCPH parks the feature branch; CMPH lands `main` and keeps the branch; no ship command deletes a branch; SWAT is the only epic-close swarm
 - **Human check:** documented install step, then a plain-language ask; runtime ships wait for PASS
 - **Versioning:** plan coordinate `MAJOR.EPIC.COUNTER`; counter is not the story id; never backwards ([VERSIONING.md](VERSIONING.md))
 - **Gemini packs:** conceptual vs troubleshooting vs repo-to-text; inbound `dropzone/`; `script/Export-GeminiSnapshot.ps1`

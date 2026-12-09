@@ -12,7 +12,7 @@ Thank you for contributing. This template uses **tracked documentation** as the 
 6. [doc/VERSIONING.md](doc/VERSIONING.md) — public version (plan coordinate; never backwards)
 7. [doc/requirements/](doc/requirements/) — product specs (add as needed)
 
-Ship commands (do not skip): **UCPH** parks the feature branch, **CMPH** lands `main` and keeps the branch, **CMPHD** also deletes it, **SWAT** is epic close. See [.cursor/rules/wrap-on-command.mdc](.cursor/rules/wrap-on-command.mdc).
+Ship commands (do not skip): **UCPH** parks the feature branch, **CMPH** lands `main` and keeps the branch, **SWAT** is epic close. No ship command deletes a branch. See [.cursor/rules/wrap-on-command.mdc](.cursor/rules/wrap-on-command.mdc).
 
 A batch or soak is not the regression suite. Extract the decision and lock a named Tier 1 test before the next long run ([.cursor/rules/testing.mdc](.cursor/rules/testing.mdc) → *Long run*).
 
