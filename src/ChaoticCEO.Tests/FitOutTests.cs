@@ -271,4 +271,101 @@ public class FitOutTests
 
         return map;
     }
+
+    [Fact]
+    public void StoreStaff_satisfaction_averages_employee_readings_and_gates_on_stations_and_warning()
+    {
+        // 19.4.5: real employee satisfaction readings replace the synthetic 100f/0f boolean.
+        Assert.Equal(35f, StoreStaff.Satisfaction(true, true, warnedNoEmployee: false, new[] { 30f, 40f }));
+        Assert.Equal(70f, StoreStaff.Satisfaction(true, true, warnedNoEmployee: false, new[] { 80f, 60f }));
+        Assert.Equal(0f, StoreStaff.Satisfaction(false, true, warnedNoEmployee: false, new[] { 100f }));
+        Assert.Equal(0f, StoreStaff.Satisfaction(true, false, warnedNoEmployee: false, new[] { 100f }));
+        Assert.Equal(0f, StoreStaff.Satisfaction(true, true, warnedNoEmployee: true, new[] { 100f }));
+        Assert.Equal(100f, StoreStaff.Satisfaction(true, true, warnedNoEmployee: false, Array.Empty<float>()));
+        Assert.Equal(100f, StoreStaff.Satisfaction(true, true, warnedNoEmployee: false, null));
+    }
+
+    [Fact]
+    public void StoreStaff_satisfaction_clamps_out_of_range_and_ignores_non_finite_readings()
+    {
+        Assert.Equal(50f, StoreStaff.Satisfaction(true, true, warnedNoEmployee: false, new[] { -10f, 120f }));
+        Assert.Equal(40f, StoreStaff.Satisfaction(true, true, warnedNoEmployee: false, new[] { float.NaN, 40f }));
+        Assert.Equal(100f, StoreStaff.Satisfaction(true, true, warnedNoEmployee: false, new[] { float.NaN, float.PositiveInfinity }));
+    }
+
+    [Fact]
+    public void Chain_employee_satisfaction_to_staff_sense_to_store_health_and_fit_out()
+    {
+        // Chain: employee satisfaction readings → StoreStaff.Satisfaction → StoreStaff.Sense → StoreHealth.Assess → FitOut.Decide
+        var lowSat = StoreStaff.Satisfaction(true, true, warnedNoEmployee: false, new[] { 30f, 40f });
+        var lowStaff = StoreStaff.Sense(registerAssigned: true, cleanerAssigned: true, satisfaction: lowSat);
+        var next = "ba:street_seventhavenue 42";
+        var cargo = Cargo(
+            ("ba:itemname_cheapgifts", 10),
+            ("ba:itemname_expensivegifts", 8),
+            ("ba:itemname_flowers", 6),
+            ("ba:itemname_paperbag", 5));
+        var needed = new[] { "ba:itemname_cheapgifts", "ba:itemname_expensivegifts", "ba:itemname_flowers" };
+        var profits = new[] { 120m, 140m, 160m };
+
+        var lowHealth = StoreHealth.Assess(
+            new StoreFacts(
+                "ba:street_seventhavenue 30",
+                temporarilyClosed: false,
+                needed,
+                cargo,
+                lowStaff.RegisterStaffed,
+                lowStaff.CleanerStaffed,
+                lowStaff.Satisfaction,
+                scheduledOpen: true,
+                dailyCustomers: 12,
+                dailyRevenue: 400m,
+                recentOpenDayProfits: profits));
+        Assert.False(lowHealth.Staffed);
+        Assert.False(lowHealth.Ready);
+        Assert.False(FitOut.Decide(new[] { lowHealth }, next, FitOutProgress.Bare()).Chosen);
+
+        var okSat = StoreStaff.Satisfaction(true, true, warnedNoEmployee: false, new[] { 80f, 70f });
+        var okStaff = StoreStaff.Sense(registerAssigned: true, cleanerAssigned: true, satisfaction: okSat);
+        var okHealth = StoreHealth.Assess(
+            new StoreFacts(
+                "ba:street_seventhavenue 30",
+                temporarilyClosed: false,
+                needed,
+                cargo,
+                okStaff.RegisterStaffed,
+                okStaff.CleanerStaffed,
+                okStaff.Satisfaction,
+                scheduledOpen: true,
+                dailyCustomers: 12,
+                dailyRevenue: 400m,
+                recentOpenDayProfits: profits));
+        Assert.True(okHealth.Staffed);
+        Assert.True(okHealth.Ready);
+        Assert.True(FitOut.Decide(new[] { okHealth }, next, FitOutProgress.Bare()).Chosen);
+    }
+
+    [Fact]
+    public void Chain_employee_satisfaction_below_floor_triggers_restaff_in_store_heal()
+    {
+        // Chain: employee satisfaction readings → StoreStaff.Satisfaction → StoreStaff.Sense → StoreHealth.Assess → StoreHeal.Decide
+        var sat = StoreStaff.Satisfaction(true, true, warnedNoEmployee: false, new[] { 30f });
+        var staff = StoreStaff.Sense(registerAssigned: true, cleanerAssigned: true, satisfaction: sat);
+        var health = StoreHealth.Assess(
+            new StoreFacts(
+                "ba:street_seventhavenue 30",
+                temporarilyClosed: false,
+                new[] { "ba:itemname_cheapgifts" },
+                Cargo(("ba:itemname_cheapgifts", 10), ("ba:itemname_paperbag", 5)),
+                staff.RegisterStaffed,
+                staff.CleanerStaffed,
+                staff.Satisfaction,
+                scheduledOpen: true,
+                dailyCustomers: 10,
+                dailyRevenue: 200m,
+                recentOpenDayProfits: new[] { 100m, 110m, 120m }));
+
+        Assert.False(health.Staffed);
+        Assert.Equal("restaff", StoreHeal.Decide(health).Action);
+    }
 }

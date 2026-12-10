@@ -3765,14 +3765,43 @@ namespace ChaoticCEO
                 building.warnedLastHourAboutNoEmployee);
             var register = fromShifts.RegisterStaffed || CashierBridge.HasCashier(building);
             var cleaner = fromShifts.CleanerStaffed || StoreOpsBridge.HasCleaner(building);
-            var satisfaction = register && cleaner && !building.warnedLastHourAboutNoEmployee
-                ? 100f
-                : 0f;
+            var satisfaction = StoreStaff.Satisfaction(
+                register,
+                cleaner,
+                building.warnedLastHourAboutNoEmployee,
+                ReadEmployeeSatisfactions(building));
             return StoreStaff.Sense(
                 register,
                 cleaner,
                 satisfaction,
                 employeeHeadcount: building.aiEmployees == null ? 0 : building.aiEmployees.Count);
+        }
+
+        // 19.4.5: reads real employee satisfaction (0..100) for player staff assigned to this building.
+        private static IReadOnlyList<float> ReadEmployeeSatisfactions(BuildingRegistration building)
+        {
+            var values = new List<float>();
+            if (building?.Address == null)
+            {
+                return values;
+            }
+
+            var employees = Helpers.EmployeeHelper.GetEmployeeInstances(
+                new EmployeeInstancesQueryInfo { withAssignedAddress = building.Address });
+            if (employees == null)
+            {
+                return values;
+            }
+
+            foreach (var employee in employees)
+            {
+                if (employee != null)
+                {
+                    values.Add(employee.satisfaction);
+                }
+            }
+
+            return values;
         }
 
         private static IReadOnlyList<StaffShift> ReadStaffShifts(BuildingRegistration building)
