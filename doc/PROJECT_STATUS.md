@@ -2,7 +2,7 @@
 
 **Human-readable current state.** Keep in sync with [AGENT_HANDOFF.md](../AGENT_HANDOFF.md) → *Current state* when milestones ship.
 
-**Last updated:** 2026-12-09 (19.4.6 ship 1.23.9, Judge PASS, CMPH; 19.4.5 ship 1.23.8, Judge PASS, CMPH; 19.4.4 ship 1.23.7, Judge PASS, CMPH `980bcda`)
+**Last updated:** 2026-12-09 (19.4.8 ship 1.23.11, Judge PASS, CMPH; 19.4.7 ship 1.23.10, Judge PASS, CMPH; 19.4.6 ship 1.23.9, Judge PASS, CMPH)
 
 ---
 
@@ -16,6 +16,7 @@
 
 | Branch | Role |
 |--------|------|
+| **`feature/19.4.8-storehealth-seen-reset`** | **19.4.8** ship **1.23.11**. Static-state reset: `StoreHealth.Reset()` in `ChaoticCeoMod.OnLoadAsync` and `StoreHealth.ResetIfNewSave(current)` in `LiveDump.RunAutopilotDay` clear `_seen` across mod reloads and back-to-back new games in one boot. Gate: `dotnet test` 1589/1589; pytest 103 passed / 12 skipped; Release 0 warnings, installed `1.23.11`. Human + Judge PASS 2026-12-09: `status=pass reason=sales day=2 sales=1664.0 version=1.23.11`; `Check-SoakWall` exit 0 `mean=11.15 max=12.78 n=7` (`day=9 sales=1728.0`); clean `ceo.log`. Kept after CMPH. |
 | **`feature/19.4.7-cluster-thresholds`** | **19.4.7** ship **1.23.10**. Wave 2: renamed the cluster thresholds to name their rule, values unchanged: `Where.SiteClusterMin` (2), `Layout.CloneClusterMin` (3), `Advisor.AdviceClusterMin` (3). Gate: `dotnet test` 1586/1586; pytest 103 passed / 12 skipped; Release 0 warnings, installed `1.23.10`. Human + Judge PASS 2026-12-09: `status=pass reason=sales day=2 sales=1664.0 version=1.23.10`; `Check-SoakWall` exit 0 `mean=11.28 max=12.64 n=5`; no error lines in `ceo.log`. Landed on `main` (see the land sha in the commit log). Kept after CMPH. |
 | **`feature/19.4.6-business-types`** | **19.4.6** ship **1.23.9**. Wave 2: centralized all 24 `ba:businesstype_*` literals and `IsStarter` into pure `BusinessTypes.cs` (behavior-neutral; `GraphicsDesignAgency` kept as-is for a single-spot fix later). Gate: `dotnet test` 1580/1580 (`SceneSettleTests` parallel flake passed 8/8 on rerun); pytest 103 passed / 12 skipped; Release 0 warnings. Human + Judge PASS 2026-12-09: `status=pass reason=sales day=2 sales=1712.0 version=1.23.9`; `Check-SoakWall` exit 0 `mean=11.35 max=12.89 n=33` (`day=35 sales=1776.0`); clean `ceo.log`. Kept after CMPH. |
 | **`feature/19.4.5-staff-satisfaction`** | **19.4.5** ship **1.23.8**. Wave 3: `LiveDump.SenseStaff` feeds real `EmployeeInstance.satisfaction` readings via `EmployeeHelper.GetEmployeeInstances` and pure `StoreStaff.Satisfaction` so `StoreHealthGate.SatisfactionFloor` (50f) works. Gate: `dotnet test` 1576/1576; pytest 103 passed / 12 skipped; Release 0 warnings. Human + Judge PASS 2026-12-09: `status=pass reason=sales day=2 sales=1608.0 version=1.23.8`; `Check-SoakWall` exit 0 `mean=11.45 max=12.87 n=18`; no error lines in `ceo.log`. Kept after CMPH. |

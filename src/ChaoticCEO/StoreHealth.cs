@@ -98,6 +98,25 @@ namespace ChaoticCEO
     {
         private static string _seen = "";
 
+        private static object? _seenSave;
+
+        public static void Reset()
+        {
+            _seen = "";
+            _seenSave = null;
+        }
+
+        public static void ResetIfNewSave(object? save)
+        {
+            if (save == null || ReferenceEquals(_seenSave, save))
+            {
+                return;
+            }
+
+            _seen = "";
+            _seenSave = save;
+        }
+
         public StoreHealth(
             bool open,
             bool stocked,

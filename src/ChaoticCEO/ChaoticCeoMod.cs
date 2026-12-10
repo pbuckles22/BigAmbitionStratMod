@@ -58,6 +58,7 @@ namespace ChaoticCEO
             StoreWalkBridge.Reset();
             IntroBridge.Reset();
             PerfProbe.Reset();
+            StoreHealth.Reset();
             LoadLog.StartSession(localAppData);
             CrashTrace.Bind(localAppData);
             _localAppData = localAppData;

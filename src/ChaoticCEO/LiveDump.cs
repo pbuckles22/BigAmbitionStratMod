@@ -367,6 +367,7 @@ namespace ChaoticCEO
             var guard = Guard(current);
             var wealth = Helpers.PlayerHelper.GetPersonalWealth();
             var ownedHealth = OwnedStoreHealth(current);
+            StoreHealth.ResetIfNewSave(current);
             foreach (var row in ownedHealth)
             {
                 Saga.After(localAppData, StoreHealth.Record(localAppData, row), current.Day);

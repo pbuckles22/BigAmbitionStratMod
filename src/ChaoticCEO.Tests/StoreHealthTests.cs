@@ -486,6 +486,109 @@ public class StoreHealthTests
         Assert.False(StoreHeal.Decide(bareHealth).Chosen);
     }
 
+    [Fact]
+    public void StoreHealth_Reset_clears_dedupe_so_same_health_logs_again()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "chaotic-ceo-test-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            StoreHealth.Reset();
+            var health = StoreHealth.Assess(Facts());
+            StoreHealth.Record(tempDir, health);
+            StoreHealth.Record(tempDir, health);
+
+            var logPath = LoadLog.CeoLogPath(tempDir);
+            Assert.Single(File.ReadAllLines(logPath));
+
+            StoreHealth.Reset();
+            StoreHealth.Record(tempDir, health);
+            Assert.Equal(2, File.ReadAllLines(logPath).Length);
+        }
+        finally
+        {
+            StoreHealth.Reset();
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void StoreHealth_ResetIfNewSave_clears_dedupe_only_when_save_instance_changes()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "chaotic-ceo-test-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            StoreHealth.Reset();
+            var save1 = new object();
+            var save2 = new object();
+            var health = StoreHealth.Assess(Facts());
+
+            StoreHealth.ResetIfNewSave(save1);
+            StoreHealth.Record(tempDir, health);
+
+            // Same save keeps dedupe active.
+            StoreHealth.ResetIfNewSave(save1);
+            StoreHealth.Record(tempDir, health);
+            var logPath = LoadLog.CeoLogPath(tempDir);
+            Assert.Single(File.ReadAllLines(logPath));
+
+            // Null save does not clear dedupe.
+            StoreHealth.ResetIfNewSave(null);
+            StoreHealth.Record(tempDir, health);
+            Assert.Single(File.ReadAllLines(logPath));
+
+            // New save clears dedupe so the second new game logs its health line.
+            StoreHealth.ResetIfNewSave(save2);
+            StoreHealth.Record(tempDir, health);
+            Assert.Equal(2, File.ReadAllLines(logPath).Length);
+        }
+        finally
+        {
+            StoreHealth.Reset();
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void Chain_second_new_game_in_one_boot_records_store_health_again()
+    {
+        // Chain: StoreFacts → StoreHealth.Assess → StoreHealth.ResetIfNewSave → StoreHealth.Record
+        var tempDir = Path.Combine(Path.GetTempPath(), "chaotic-ceo-test-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            StoreHealth.Reset();
+            var firstGame = new object();
+            var secondGame = new object();
+
+            StoreHealth.ResetIfNewSave(firstGame);
+            var firstHealth = StoreHealth.Assess(Facts(customers: 5, revenue: 120m));
+            var firstLine = StoreHealth.Record(tempDir, firstHealth);
+            StoreHealth.Record(tempDir, firstHealth);
+
+            StoreHealth.ResetIfNewSave(secondGame);
+            var secondHealth = StoreHealth.Assess(Facts(customers: 5, revenue: 120m));
+            var secondLine = StoreHealth.Record(tempDir, secondHealth);
+
+            var lines = File.ReadAllLines(LoadLog.CeoLogPath(tempDir));
+            Assert.Equal(2, lines.Length);
+            Assert.Equal(firstLine, lines[0]);
+            Assert.Equal(secondLine, lines[1]);
+        }
+        finally
+        {
+            StoreHealth.Reset();
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
     private static StoreFacts Facts(
         bool temporarilyClosed = false,
         IReadOnlyDictionary<string, int>? cargo = null,
