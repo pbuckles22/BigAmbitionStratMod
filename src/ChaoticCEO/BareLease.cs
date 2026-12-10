@@ -23,7 +23,7 @@ namespace ChaoticCEO
 
     public static class BareLease
     {
-        public const string EmptyType = "ba:businesstype_empty";
+        public const string EmptyType = BusinessTypes.Empty;
 
         public static bool IsEmptyType(string? businessType)
         {

@@ -6,9 +6,9 @@ namespace ChaoticCEO
     /// </summary>
     public static class GameIds
     {
-        public const string BusinessWarehouse = "ba:businesstype_warehouse";
+        public const string BusinessWarehouse = BusinessTypes.Warehouse;
 
-        public const string BusinessHeadquarters = "ba:businesstype_headquarters";
+        public const string BusinessHeadquarters = BusinessTypes.Headquarters;
 
         public const string EventItemCargoChanged = "ba:gameevent_itemcargochanged";
 

@@ -324,7 +324,7 @@ Audited all 148 `.cs` files in `src/ChaoticCEO/` for three things: `"ba:..."` ga
 - No pure file reads a game API. The game ids are copied, not called. That is why Findings 5–7 are duplicated data, not boundary breaks.
 
 ### Recommended mini-wins (not started; Phase 1 and 3 are gated)
-1. **Wave 2 (constants only):** Create one `BusinessTypes` static (Findings 5–6) and one `GameIds` static (Finding 3, `"ba:gameevent_itemcargochanged"`, cleaning station, cleaner skill). Behavior-neutral. Tier 1 asserts every copy equals its const.
+1. **Wave 2 (constants only):** Create one `BusinessTypes` static (Findings 5–6) and one `GameIds` static (Finding 3, `"ba:gameevent_itemcargochanged"`, cleaning station, cleaner skill). Behavior-neutral. Tier 1 asserts every copy equals its const. **19.4.1 & 19.4.6 status:** shipped (`GameIds.cs` in `1.23.4`, `BusinessTypes.cs` in `1.23.9`, both Judge-Soak PASS).
 2. **Wave 2 (constants only):** Collapse the three `1200` prices and the Hampton address into one place (Findings 3 and 8). Keep values.
 3. **Wave 2 (naming):** Rename the three cluster thresholds (Finding 2) with one Tier 1 test per value.
 4. **Wave 1 (read-only lookup, gated):** Check fee items and product lists against `BusinessTypeHelper` (Finding 7) and the tax rate against `TaxHelper` (Finding 9). Record in `game-api.md` first.

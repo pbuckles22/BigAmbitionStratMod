@@ -81,7 +81,7 @@ namespace ChaoticCEO
             }
 
             var text = value.Trim();
-            if (text == "ba:businesstype_empty")
+            if (text == BusinessTypes.Empty)
             {
                 return "";
             }

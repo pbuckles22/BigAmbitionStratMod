@@ -668,7 +668,7 @@ namespace ChaoticCEO
             }
 
             _log = localAppData ?? "";
-            if (registration.businessTypeName == "ba:businesstype_gym")
+            if (registration.businessTypeName == BusinessTypes.Gym)
             {
                 StaffShifts(registration, _log, rent, day, out _);
                 return;
@@ -847,7 +847,7 @@ namespace ChaoticCEO
         {
             reason = "";
             var windows = OpenWindows(registration);
-            if (registration.businessTypeName != "ba:businesstype_gym" || windows.Count < 2)
+            if (registration.businessTypeName != BusinessTypes.Gym || windows.Count < 2)
             {
                 return CoverTrainer(registration, localAppData, rent, day, out reason);
             }
@@ -1010,7 +1010,7 @@ namespace ChaoticCEO
             out string reason)
         {
             reason = "";
-            if (registration.businessTypeName != "ba:businesstype_gym")
+            if (registration.businessTypeName != BusinessTypes.Gym)
             {
                 return true;
             }

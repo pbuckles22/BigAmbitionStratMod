@@ -372,7 +372,7 @@ namespace ChaoticCEO
                 }
             }
 
-            if (businessType == "ba:businesstype_hairdresser" && !sold.Contains("ba:itemname_haircareproduct"))
+            if (businessType == BusinessTypes.Hairdresser && !sold.Contains("ba:itemname_haircareproduct"))
             {
                 sold.Add("ba:itemname_haircareproduct");
             }
@@ -418,7 +418,7 @@ namespace ChaoticCEO
                 return;
             }
 
-            if (businessType == "ba:businesstype_hairdresser")
+            if (businessType == BusinessTypes.Hairdresser)
             {
                 needs.Add(new GoodsNeed(place, "ba:itemname_haircareproduct"));
                 return;

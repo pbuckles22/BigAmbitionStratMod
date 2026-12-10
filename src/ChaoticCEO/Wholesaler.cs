@@ -537,7 +537,7 @@ namespace ChaoticCEO
         {
             return new[]
             {
-                new WholesalerOffer("ba:businesstype_giftshop", "ba:street_firststreet 37"),
+                new WholesalerOffer(BusinessTypes.GiftShop, "ba:street_firststreet 37"),
             };
         }
 
@@ -589,17 +589,17 @@ namespace ChaoticCEO
 
         public static IReadOnlyList<string> Catalog(string? businessType)
         {
-            if (businessType == "ba:businesstype_giftshop")
+            if (businessType == BusinessTypes.GiftShop)
             {
                 return SkuScope.Order(GiftShopWholesalersStock());
             }
 
-            if (businessType == "ba:businesstype_florist")
+            if (businessType == BusinessTypes.Florist)
             {
                 return SkuScope.Order(FloristWholesalersStock());
             }
 
-            if (businessType == "ba:businesstype_fastfoodrestaurant")
+            if (businessType == BusinessTypes.FastFoodRestaurant)
             {
                 return SkuScope.Order(FastFoodKabobStock());
             }

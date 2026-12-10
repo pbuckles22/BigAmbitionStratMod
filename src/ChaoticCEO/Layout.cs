@@ -307,23 +307,23 @@ namespace ChaoticCEO
         {
             switch (type)
             {
-                case "ba:businesstype_giftshop":
+                case BusinessTypes.GiftShop:
                     return new[] { "GiftShopWholesalers", "GiftShopImporters" };
-                case "ba:businesstype_florist":
+                case BusinessTypes.Florist:
                     return new[] { "FloristWholesalers", "FloristImporters" };
-                case "ba:businesstype_fastfoodrestaurant":
+                case BusinessTypes.FastFoodRestaurant:
                     return new[] { "FastFoodKabob", "FastFoodHotdog", "FastFoodPizza" };
-                case "ba:businesstype_hairdresser":
+                case BusinessTypes.Hairdresser:
                     return new[] { "HairdresserWholesalers", "HairdresserImporters" };
-                case "ba:businesstype_gym":
+                case BusinessTypes.Gym:
                     return new[] { "GymWholesalers", "GymImporters" };
-                case "ba:businesstype_lawfirm":
+                case BusinessTypes.LawFirm:
                     return new[] { "LawFirm" };
-                case "ba:businesstype_webdevelopmentagency":
+                case BusinessTypes.WebDevelopmentAgency:
                     return new[] { "WebDevelopmentAgency" };
-                case "ba:businesstype_graphicsdesignagency":
+                case BusinessTypes.GraphicsDesignAgency:
                     return new[] { "GraphicDesigner" };
-                case "ba:businesstype_travelagency":
+                case BusinessTypes.TravelAgency:
                     return new[] { "TravelAgency" };
                 default:
                     return Array.Empty<string>();

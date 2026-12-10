@@ -62,10 +62,7 @@ namespace ChaoticCEO
 
         public static bool StageOneType(string? type)
         {
-            return type == "ba:businesstype_giftshop"
-                || type == "ba:businesstype_florist"
-                || type == "ba:businesstype_fastfoodrestaurant"
-                || type == "ba:businesstype_gym";
+            return BusinessTypes.IsStarter(type);
         }
 
         public static OpenPick Decide(

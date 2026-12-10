@@ -62,9 +62,9 @@ namespace ChaoticCEO
         {
             return new[]
             {
-                new StarterOffer("ba:businesstype_giftshop", "GiftShopWholesalers", 40m),
-                new StarterOffer("ba:businesstype_florist", "FloristWholesalers", 25m),
-                new StarterOffer("ba:businesstype_fastfoodrestaurant", "FastFoodKabob", 30m),
+                new StarterOffer(BusinessTypes.GiftShop, "GiftShopWholesalers", 40m),
+                new StarterOffer(BusinessTypes.Florist, "FloristWholesalers", 25m),
+                new StarterOffer(BusinessTypes.FastFoodRestaurant, "FastFoodKabob", 30m),
             };
         }
 
@@ -73,10 +73,10 @@ namespace ChaoticCEO
         {
             return new[]
             {
-                new StarterOffer("ba:businesstype_gym", "GymWholesalers", 80m),
-                new StarterOffer("ba:businesstype_giftshop", "GiftShopWholesalers", 40m),
-                new StarterOffer("ba:businesstype_florist", "FloristWholesalers", 25m),
-                new StarterOffer("ba:businesstype_fastfoodrestaurant", "FastFoodKabob", 30m),
+                new StarterOffer(BusinessTypes.Gym, "GymWholesalers", 80m),
+                new StarterOffer(BusinessTypes.GiftShop, "GiftShopWholesalers", 40m),
+                new StarterOffer(BusinessTypes.Florist, "FloristWholesalers", 25m),
+                new StarterOffer(BusinessTypes.FastFoodRestaurant, "FastFoodKabob", 30m),
             };
         }
 
@@ -88,7 +88,7 @@ namespace ChaoticCEO
         {
             var call = api == null ? "" : api.Call("clone");
             var known = businessType ?? "";
-            if (known == "ba:businesstype_empty")
+            if (known == BusinessTypes.Empty)
             {
                 known = "";
             }
@@ -454,15 +454,12 @@ namespace ChaoticCEO
 
         private static bool StageOneType(string businessType)
         {
-            return businessType == "ba:businesstype_giftshop"
-                || businessType == "ba:businesstype_florist"
-                || businessType == "ba:businesstype_fastfoodrestaurant"
-                || businessType == "ba:businesstype_gym";
+            return BusinessTypes.IsStarter(businessType);
         }
 
         private static void Hours(string businessType, out int openFrom, out int openTo)
         {
-            if (businessType == "ba:businesstype_gym")
+            if (businessType == BusinessTypes.Gym)
             {
                 openFrom = 6;
                 openTo = 22;
@@ -475,42 +472,42 @@ namespace ChaoticCEO
 
         private static string StoreName(string businessType)
         {
-            if (businessType == "ba:businesstype_giftshop")
+            if (businessType == BusinessTypes.GiftShop)
             {
                 return "Starter Gift";
             }
 
-            if (businessType == "ba:businesstype_florist")
+            if (businessType == BusinessTypes.Florist)
             {
                 return "Starter Florist";
             }
 
-            if (businessType == "ba:businesstype_fastfoodrestaurant")
+            if (businessType == BusinessTypes.FastFoodRestaurant)
             {
                 return "Starter Kabob";
             }
 
-            if (businessType == "ba:businesstype_hairdresser")
+            if (businessType == BusinessTypes.Hairdresser)
             {
                 return "Starter Hair";
             }
 
-            if (businessType == "ba:businesstype_lawfirm")
+            if (businessType == BusinessTypes.LawFirm)
             {
                 return "Starter Law";
             }
 
-            if (businessType == "ba:businesstype_webdevelopmentagency")
+            if (businessType == BusinessTypes.WebDevelopmentAgency)
             {
                 return "Starter Web";
             }
 
-            if (businessType == "ba:businesstype_graphicsdesignagency")
+            if (businessType == BusinessTypes.GraphicsDesignAgency)
             {
                 return "Starter Graphics";
             }
 
-            if (businessType == "ba:businesstype_gym")
+            if (businessType == BusinessTypes.Gym)
             {
                 return "Starter Gym";
             }
