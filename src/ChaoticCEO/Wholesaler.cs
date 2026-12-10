@@ -134,6 +134,12 @@ namespace ChaoticCEO
             return currentDay + 1;
         }
 
+        // Mirrors WholesaleStoreManagerDialog.OnDeliveryContractSettingsSet (deliveryFee = wholesaleStoreSettings.deliveryFee).
+        public static float ContractDeliveryFee(float? settingsFee)
+        {
+            return settingsFee.HasValue && settingsFee.Value > 0f ? settingsFee.Value : 0f;
+        }
+
         public static int GreenUnits(int fixtureCap)
         {
             if (fixtureCap <= 0)

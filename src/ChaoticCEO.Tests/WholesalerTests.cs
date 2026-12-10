@@ -214,4 +214,47 @@ public class WholesalerTests
         Assert.Equal(100, plan.FixtureCap);
         Assert.True(plan.Need > 0);
     }
+
+    [Fact]
+    public void Wholesaler_ContractDeliveryFee_returns_positive_settings_fee_and_clamps_missing_or_negative_to_zero()
+    {
+        Assert.Equal(400f, Wholesaler.ContractDeliveryFee(400f));
+        Assert.Equal(250.5f, Wholesaler.ContractDeliveryFee(250.5f));
+        Assert.Equal(0f, Wholesaler.ContractDeliveryFee(0f));
+        Assert.Equal(0f, Wholesaler.ContractDeliveryFee(-50f));
+        Assert.Equal(0f, Wholesaler.ContractDeliveryFee(null));
+    }
+
+    [Fact]
+    public void GameIds_EventNewDeliveryContract_matches_vanilla_event_id()
+    {
+        Assert.Equal("ba:gameevent_newdeliverycontract", GameIds.EventNewDeliveryContract);
+    }
+
+    [Fact]
+    public void Chain_rent_starter_and_wholesaler_sign_flow_into_contract_delivery_fee_and_event()
+    {
+        // Chain: Rent.Choose -> Starter.Choose -> Wholesaler.Sign -> Wholesaler.RescheduleDay -> Wholesaler.ContractDeliveryFee -> GameIds.EventNewDeliveryContract
+        var api = GameApi.Live();
+        var rent = Rent.Choose(
+            new[] { new RentLot("ba:street_seventhavenue", 22, 50m) },
+            cash: 15000m,
+            anyRented: false,
+            api);
+        var layout = Starter.Choose(
+            new[] { new StarterOffer(BusinessTypes.GiftShop, "GiftShopWholesalers", 40m) },
+            alreadyOpen: false,
+            api);
+        var sign = Wholesaler.Sign(
+            rent,
+            layout,
+            new[] { new WholesalerOffer(BusinessTypes.GiftShop, "ba:street_firstavenue 10") },
+            alreadySigned: false,
+            api);
+
+        Assert.True(sign.Signed);
+        Assert.Equal(2, Wholesaler.RescheduleDay(1));
+        Assert.Equal(400f, Wholesaler.ContractDeliveryFee(400f));
+        Assert.Equal("ba:gameevent_newdeliverycontract", GameIds.EventNewDeliveryContract);
+    }
 }

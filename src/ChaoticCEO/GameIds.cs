@@ -12,6 +12,8 @@ namespace ChaoticCEO
 
         public const string EventItemCargoChanged = "ba:gameevent_itemcargochanged";
 
+        public const string EventNewDeliveryContract = "ba:gameevent_newdeliverycontract";
+
         public const string SkillCleaning = "ba:skill_cleaning";
 
         public const string HamptonStreet = "ba:street_seventhavenue";

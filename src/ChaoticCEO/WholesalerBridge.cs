@@ -66,6 +66,8 @@ namespace ChaoticCEO
                     }
                 }
 
+                var wholesaleBuilding = BuildingFor(current, wholesaleStreet, wholesaleNumber);
+                var wholesaleSettings = wholesaleBuilding?.BuildingCached?.SpecialService?.settings as Buildings.WholesaleStoreSettings;
                 var contract = new DeliveryContract
                 {
                     enabled = true,
@@ -74,10 +76,11 @@ namespace ChaoticCEO
                     nextDeliveryDay = Wholesaler.RescheduleDay(current.Day),
                     wholesaleAddress = new Address(wholesaleStreet, wholesaleNumber),
                     businessAddress = new Address(pick.Street, pick.Number),
-                    deliveryFee = 0f,
+                    deliveryFee = Wholesaler.ContractDeliveryFee(wholesaleSettings?.deliveryFee),
                     items = Items(businessType),
                 };
                 current.DeliveryContracts.Add(contract);
+                GameEvent.Invoke(GameIds.EventNewDeliveryContract);
                 SaveGameManager.MarkChange();
                 return true;
             }
