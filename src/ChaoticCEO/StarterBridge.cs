@@ -105,7 +105,7 @@ namespace ChaoticCEO
             return registration != null
                 && pick != null
                 && pick.BusinessType.Length > 0
-                && pick.BusinessType != "ba:businesstype_empty"
+                && pick.BusinessType != BusinessTypes.Empty
                 && registration.businessTypeName == pick.BusinessType;
         }
 

@@ -28,15 +28,15 @@ namespace ChaoticCEO
         {
             switch (businessType ?? "")
             {
-                case "ba:businesstype_lawfirm":
-                case "ba:businesstype_webdevelopmentagency":
-                case "ba:businesstype_graphicsdesignagency":
-                case "ba:businesstype_recruitmentagency":
-                case "ba:businesstype_gym":
-                case "ba:businesstype_travelagency":
+                case BusinessTypes.LawFirm:
+                case BusinessTypes.WebDevelopmentAgency:
+                case BusinessTypes.GraphicsDesignAgency:
+                case BusinessTypes.RecruitmentAgency:
+                case BusinessTypes.Gym:
+                case BusinessTypes.TravelAgency:
                     return BusinessMode.Workstation;
-                case "ba:businesstype_hairdresser":
-                case "ba:businesstype_nightclub":
+                case BusinessTypes.Hairdresser:
+                case BusinessTypes.Nightclub:
                     return BusinessMode.Service;
                 default:
                     return BusinessMode.Retail;
@@ -50,7 +50,7 @@ namespace ChaoticCEO
                 return 0;
             }
 
-            if ((businessType ?? "") == "ba:businesstype_gym")
+            if ((businessType ?? "") == BusinessTypes.Gym)
             {
                 return GymDesks;
             }
@@ -82,7 +82,7 @@ namespace ChaoticCEO
                 return floor > 0 && completeWorkstations >= floor;
             }
 
-            if (mode == BusinessMode.Service && (businessType ?? "") == "ba:businesstype_hairdresser")
+            if (mode == BusinessMode.Service && (businessType ?? "") == BusinessTypes.Hairdresser)
             {
                 return hairCareOnHand > 0 && stylingStations >= 1;
             }
@@ -103,15 +103,15 @@ namespace ChaoticCEO
 
             switch (type)
             {
-                case "ba:businesstype_hairdresser":
+                case BusinessTypes.Hairdresser:
                     return "HairdresserWholesalers";
-                case "ba:businesstype_lawfirm":
+                case BusinessTypes.LawFirm:
                     return "LawFirm";
-                case "ba:businesstype_webdevelopmentagency":
+                case BusinessTypes.WebDevelopmentAgency:
                     return "WebDevelopmentAgency";
-                case "ba:businesstype_graphicsdesignagency":
+                case BusinessTypes.GraphicsDesignAgency:
                     return "GraphicDesigner";
-                case "ba:businesstype_gym":
+                case BusinessTypes.Gym:
                     return "GymWholesalers";
                 default:
                     return "";
@@ -159,7 +159,7 @@ namespace ChaoticCEO
             }
 
             var workstations = 0;
-            if ((businessType ?? "") == "ba:businesstype_gym")
+            if ((businessType ?? "") == BusinessTypes.Gym)
             {
                 workstations = gym;
             }
@@ -215,15 +215,15 @@ namespace ChaoticCEO
         {
             switch (businessType ?? "")
             {
-                case "ba:businesstype_hairdresser":
+                case BusinessTypes.Hairdresser:
                     return "ba:itemname_haircuttingfee";
-                case "ba:businesstype_lawfirm":
+                case BusinessTypes.LawFirm:
                     return "ba:itemname_hourlylawyerfee";
-                case "ba:businesstype_webdevelopmentagency":
+                case BusinessTypes.WebDevelopmentAgency:
                     return "ba:itemname_hourlyprogrammerfee";
-                case "ba:businesstype_graphicsdesignagency":
+                case BusinessTypes.GraphicsDesignAgency:
                     return "ba:itemname_hourlygraphicdesignerfee";
-                case "ba:businesstype_gym":
+                case BusinessTypes.Gym:
                     return "ba:itemname_gymcovercharge";
                 default:
                     return "";
@@ -246,15 +246,15 @@ namespace ChaoticCEO
         {
             switch (businessType ?? "")
             {
-                case "ba:businesstype_hairdresser":
+                case BusinessTypes.Hairdresser:
                     return Quote(businessType, Labor(22m, 2m, 2.50m), 3.50m, 0.50m);
-                case "ba:businesstype_lawfirm":
+                case BusinessTypes.LawFirm:
                     return Quote(businessType, Labor(60m, 1m, 0m), 8.50m, 0.50m);
-                case "ba:businesstype_webdevelopmentagency":
+                case BusinessTypes.WebDevelopmentAgency:
                     return Quote(businessType, Labor(45m, 1m, 0m), 7.50m, 0.50m);
-                case "ba:businesstype_graphicsdesignagency":
+                case BusinessTypes.GraphicsDesignAgency:
                     return Quote(businessType, Labor(36m, 1m, 0m), 6.50m, 0.50m);
-                case "ba:businesstype_gym":
+                case BusinessTypes.Gym:
                     return Quote(businessType, Labor(18m, 10m, 0m), 2.20m, 0.50m);
                 default:
                     return PricePick.None();

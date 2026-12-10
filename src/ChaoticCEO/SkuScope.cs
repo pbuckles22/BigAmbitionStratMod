@@ -12,7 +12,7 @@ namespace ChaoticCEO
                 return false;
             }
 
-            if (!factoryPipeline && type == "ba:businesstype_electronicsstore")
+            if (!factoryPipeline && type == BusinessTypes.ElectronicsStore)
             {
                 return false;
             }
