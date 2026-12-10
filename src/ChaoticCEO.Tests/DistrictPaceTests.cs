@@ -52,7 +52,7 @@ public class DistrictPaceTests
         var open = Where.Decide(
             new[]
             {
-                Lot("ba:street_seventhavenue", 22, "garment", businesses: 6, familyOnStreet: Where.ClusterMin, traffic: 20m),
+                Lot("ba:street_seventhavenue", 22, "garment", businesses: 6, familyOnStreet: Where.SiteClusterMin, traffic: 20m),
                 Lot("ba:street_tenthavenue", 12, "hells", businesses: 0, familyOnStreet: 0, traffic: 90m),
             },
             cash: 1000m,
@@ -87,7 +87,7 @@ public class DistrictPaceTests
         var pick = Where.Decide(
             new[]
             {
-                Lot("ba:street_seventhavenue", 22, "garment", businesses: 3, familyOnStreet: Where.ClusterMin, traffic: 90m),
+                Lot("ba:street_seventhavenue", 22, "garment", businesses: 3, familyOnStreet: Where.SiteClusterMin, traffic: 90m),
                 Lot("ba:street_tenthavenue", 12, "hells", businesses: 0, familyOnStreet: 0, traffic: 40m),
                 Lot("ba:street_eighthavenue", 4, "midtown", businesses: 1, familyOnStreet: 0, traffic: 80m, dailyRent: 20m),
             },
@@ -108,7 +108,7 @@ public class DistrictPaceTests
         var bothFull = Where.Decide(
             new[]
             {
-                Lot("ba:street_seventhavenue", 22, "garment", businesses: 3, familyOnStreet: Where.ClusterMin, traffic: 80m),
+                Lot("ba:street_seventhavenue", 22, "garment", businesses: 3, familyOnStreet: Where.SiteClusterMin, traffic: 80m),
                 Lot("ba:street_tenthavenue", 12, "hells", businesses: 3, familyOnStreet: 0, traffic: 10m),
             },
             cash: 1000m,
@@ -117,7 +117,7 @@ public class DistrictPaceTests
         var otherOverReserve = Where.Decide(
             new[]
             {
-                Lot("ba:street_seventhavenue", 22, "garment", businesses: 3, familyOnStreet: Where.ClusterMin, traffic: 80m),
+                Lot("ba:street_seventhavenue", 22, "garment", businesses: 3, familyOnStreet: Where.SiteClusterMin, traffic: 80m),
                 Lot("ba:street_tenthavenue", 12, "hells", businesses: 0, familyOnStreet: 0, traffic: 10m, cost: 950m),
             },
             cash: 1000m,
@@ -159,8 +159,8 @@ public class DistrictPaceTests
         var pick = Where.Decide(
             new[]
             {
-                Lot("ba:street_seventhavenue", 22, "garment", businesses: 3, familyOnStreet: Where.ClusterMin, traffic: 20m),
-                Lot("ba:street_seventhavenue", 30, "garment", businesses: 3, familyOnStreet: Where.ClusterMin, traffic: 15m),
+                Lot("ba:street_seventhavenue", 22, "garment", businesses: 3, familyOnStreet: Where.SiteClusterMin, traffic: 20m),
+                Lot("ba:street_seventhavenue", 30, "garment", businesses: 3, familyOnStreet: Where.SiteClusterMin, traffic: 15m),
                 Lot("ba:street_tenthavenue", 12, "hells", businesses: 0, familyOnStreet: 0, traffic: 90m),
             },
             cash: 1000m,
@@ -211,7 +211,7 @@ public class DistrictPaceTests
     {
         return new[]
         {
-            Lot("ba:street_seventhavenue", 22, "garment", businesses: 2, familyOnStreet: Where.ClusterMin, traffic: 20m),
+            Lot("ba:street_seventhavenue", 22, "garment", businesses: 2, familyOnStreet: Where.SiteClusterMin, traffic: 20m),
             Lot("ba:street_tenthavenue", 12, "hells", businesses: 0, familyOnStreet: 0, traffic: 90m),
         };
     }
@@ -220,8 +220,8 @@ public class DistrictPaceTests
     {
         return new[]
         {
-            Lot("ba:street_seventhavenue", 22, "garment", businesses: 7, familyOnStreet: Where.ClusterMin, traffic: 80m),
-            Lot("ba:street_seventhavenue", 30, "garment", businesses: 7, familyOnStreet: Where.ClusterMin, traffic: 70m),
+            Lot("ba:street_seventhavenue", 22, "garment", businesses: 7, familyOnStreet: Where.SiteClusterMin, traffic: 80m),
+            Lot("ba:street_seventhavenue", 30, "garment", businesses: 7, familyOnStreet: Where.SiteClusterMin, traffic: 70m),
             Lot("ba:street_tenthavenue", 12, "hells", businesses: 6, familyOnStreet: 0, traffic: 15m),
         };
     }

@@ -7,7 +7,7 @@ public class WhereTests
     [Fact]
     public void Where_names_cluster_min()
     {
-        Assert.Equal(2, Where.ClusterMin);
+        Assert.Equal(2, Where.SiteClusterMin);
     }
 
     [Fact]
@@ -17,8 +17,8 @@ public class WhereTests
             new[]
             {
                 new SiteCandidate("ba:street_lonely", 9, familyOnStreet: 1, traffic: 100m, dailyRent: 10m, cost: 100m),
-                new SiteCandidate("ba:street_cluster", 3, familyOnStreet: Where.ClusterMin, traffic: 20m, dailyRent: 10m, cost: 100m),
-                new SiteCandidate("ba:street_cluster", 4, familyOnStreet: Where.ClusterMin, traffic: 15m, dailyRent: 10m, cost: 100m),
+                new SiteCandidate("ba:street_cluster", 3, familyOnStreet: Where.SiteClusterMin, traffic: 20m, dailyRent: 10m, cost: 100m),
+                new SiteCandidate("ba:street_cluster", 4, familyOnStreet: Where.SiteClusterMin, traffic: 15m, dailyRent: 10m, cost: 100m),
             },
             cash: 1000m,
             reserve: 100m);
@@ -69,7 +69,7 @@ public class WhereTests
         var pick = Where.Decide(
             new[]
             {
-                new SiteCandidate("ba:street_rich", 1, familyOnStreet: Where.ClusterMin, traffic: 100m, dailyRent: 10m, cost: 950m),
+                new SiteCandidate("ba:street_rich", 1, familyOnStreet: Where.SiteClusterMin, traffic: 100m, dailyRent: 10m, cost: 950m),
                 new SiteCandidate("ba:street_ok", 2, familyOnStreet: 0, traffic: 20m, dailyRent: 10m, cost: 100m),
             },
             cash: 1000m,

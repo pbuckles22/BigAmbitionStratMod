@@ -245,7 +245,7 @@ Audited all 148 `.cs` files in `src/ChaoticCEO/` for three things: `"ba:..."` ga
 - `Layout.ClusterMinimum = 3` (`Layout.cs:92`): the clone rule (5.4: "a count below 3 does not qualify").
 - `Advisor.ClusterMinimum = 3` (`Advisor.cs:89`): advice grouping.
 - Only `Where.ClusterMin` is bundled in `StageThresholds`. The other two are not sweepable.
-- **Action:** Keep the values, since each matches its spec. Rename to name the rule (`SiteClusterMin`, `CloneClusterMin`, `AdviceClusterMin`) and add one Tier 1 test per value so a future edit cannot merge them silently.
+- **Action:** Keep the values, since each matches its spec. Rename to name the rule (`SiteClusterMin`, `CloneClusterMin`, `AdviceClusterMin`) and add one Tier 1 test per value so a future edit cannot merge them silently. **19.4.7 status:** renamed with values unchanged, `ClusterThresholdTests` (6 cases) added, version `1.23.10`. Judge-Soak PASS 2026-12-09 (`sales=1664.0`, `Check-SoakWall` exit 0 `mean=11.28`).
 
 #### 3. Constant copies that must agree (Medium)
 | Concept | Copies | Notes |

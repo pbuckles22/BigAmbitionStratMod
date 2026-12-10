@@ -21,7 +21,7 @@ public class StageSimTests
         Assert.Equal(Stage.Stage3Supplied, t.Stage3Supplied);
         Assert.Equal(Stage.Stage4Cash, t.Stage4Cash);
         Assert.Equal(Open.TruckBusy, t.TruckBusy);
-        Assert.Equal(Where.ClusterMin, t.ClusterMin);
+        Assert.Equal(Where.SiteClusterMin, t.SiteClusterMin);
         Assert.Equal(Prices.PriceStep, t.PriceStep);
         Assert.Equal(Prices.PriceSatisfied, t.PriceSatisfied);
         Assert.Equal(Supply.RefillDays, t.RefillDays);

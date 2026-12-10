@@ -64,7 +64,7 @@ namespace ChaoticCEO
 
     public static class Where
     {
-        public const int ClusterMin = 2;
+        public const int SiteClusterMin = 2;
 
         public const int WholesalerDistrictMax = 3;
 
@@ -135,7 +135,7 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                var cluster = site.FamilyOnStreet >= ClusterMin;
+                var cluster = site.FamilyOnStreet >= SiteClusterMin;
                 var ratio = site.Traffic / site.DailyRent;
                 if (winner == null)
                 {

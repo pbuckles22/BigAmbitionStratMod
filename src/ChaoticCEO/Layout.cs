@@ -89,7 +89,7 @@ namespace ChaoticCEO
 
     public static class Layout
     {
-        private const int ClusterMinimum = 3;
+        public const int CloneClusterMin = 3;
 
         public static LayoutPick Decide(
             int stage,
@@ -153,7 +153,7 @@ namespace ChaoticCEO
             foreach (var candidate in clusters)
             {
                 if (candidate == null
-                    || candidate.Count < ClusterMinimum
+                    || candidate.Count < CloneClusterMin
                     || candidate.Family != role
                     || candidate.Street.Length == 0)
                 {

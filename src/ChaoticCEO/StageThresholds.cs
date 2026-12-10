@@ -15,7 +15,7 @@ namespace ChaoticCEO
             int stage3Supplied,
             decimal stage4Cash,
             decimal truckBusy,
-            int clusterMin,
+            int siteClusterMin,
             decimal priceStep,
             decimal priceSatisfied,
             int refillDays,
@@ -46,7 +46,7 @@ namespace ChaoticCEO
             Stage3Supplied = stage3Supplied;
             Stage4Cash = stage4Cash;
             TruckBusy = truckBusy;
-            ClusterMin = clusterMin;
+            SiteClusterMin = siteClusterMin;
             PriceStep = priceStep;
             PriceSatisfied = priceSatisfied;
             RefillDays = refillDays;
@@ -90,7 +90,7 @@ namespace ChaoticCEO
 
         public decimal TruckBusy { get; }
 
-        public int ClusterMin { get; }
+        public int SiteClusterMin { get; }
 
         public decimal PriceStep { get; }
 
@@ -141,7 +141,7 @@ namespace ChaoticCEO
                 Stage.Stage3Supplied,
                 Stage.Stage4Cash,
                 Open.TruckBusy,
-                Where.ClusterMin,
+                Where.SiteClusterMin,
                 Prices.PriceStep,
                 Prices.PriceSatisfied,
                 Supply.RefillDays,
@@ -174,7 +174,7 @@ namespace ChaoticCEO
             int? stage3Supplied = null,
             decimal? stage4Cash = null,
             decimal? truckBusy = null,
-            int? clusterMin = null,
+            int? siteClusterMin = null,
             decimal? priceStep = null,
             decimal? priceSatisfied = null,
             int? refillDays = null,
@@ -206,7 +206,7 @@ namespace ChaoticCEO
                 stage3Supplied ?? Stage3Supplied,
                 stage4Cash ?? Stage4Cash,
                 truckBusy ?? TruckBusy,
-                clusterMin ?? ClusterMin,
+                siteClusterMin ?? SiteClusterMin,
                 priceStep ?? PriceStep,
                 priceSatisfied ?? PriceSatisfied,
                 refillDays ?? RefillDays,

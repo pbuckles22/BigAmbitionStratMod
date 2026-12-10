@@ -2620,8 +2620,8 @@ public class AuditTests
                 new[]
                 {
                     new SiteCandidate("ba:street_lonely", 1, familyOnStreet: 0, traffic: 90m, dailyRent: 10m, cost: 50m),
-                    new SiteCandidate(rented.Street, rented.Number, familyOnStreet: Where.ClusterMin, traffic: 20m, dailyRent: 40m, cost: rented.Number),
-                    new SiteCandidate("ba:street_later", 8, familyOnStreet: Where.ClusterMin, traffic: 10m, dailyRent: 40m, cost: 40m),
+                    new SiteCandidate(rented.Street, rented.Number, familyOnStreet: Where.SiteClusterMin, traffic: 20m, dailyRent: 40m, cost: rented.Number),
+                    new SiteCandidate("ba:street_later", 8, familyOnStreet: Where.SiteClusterMin, traffic: 10m, dailyRent: 40m, cost: 40m),
                 },
                 guard.Cash,
                 reserve);
@@ -2724,7 +2724,7 @@ public class AuditTests
         var site = Where.Decide(
             new[]
             {
-                new SiteCandidate("ba:street_service", 4, familyOnStreet: Where.ClusterMin, traffic: 12m, dailyRent: 20m, cost: 80m),
+                new SiteCandidate("ba:street_service", 4, familyOnStreet: Where.SiteClusterMin, traffic: 12m, dailyRent: 20m, cost: 80m),
                 new SiteCandidate("ba:street_quiet", 2, familyOnStreet: 0, traffic: 80m, dailyRent: 10m, cost: 80m),
             },
             guard.Cash,
@@ -2841,8 +2841,8 @@ public class AuditTests
                 new[]
                 {
                     new SiteCandidate("ba:street_lonely", 1, familyOnStreet: 0, traffic: 90m, dailyRent: 10m, cost: 50m),
-                    new SiteCandidate(rented.Street, rented.Number, familyOnStreet: Where.ClusterMin, traffic: 20m, dailyRent: 40m, cost: rented.Number),
-                    new SiteCandidate("ba:street_later", 8, familyOnStreet: Where.ClusterMin, traffic: 10m, dailyRent: 40m, cost: 40m),
+                    new SiteCandidate(rented.Street, rented.Number, familyOnStreet: Where.SiteClusterMin, traffic: 20m, dailyRent: 40m, cost: rented.Number),
+                    new SiteCandidate("ba:street_later", 8, familyOnStreet: Where.SiteClusterMin, traffic: 10m, dailyRent: 40m, cost: 40m),
                 },
                 guard.Cash,
                 reserve);
@@ -2941,7 +2941,7 @@ public class AuditTests
         var site = Where.Decide(
             new[]
             {
-                new SiteCandidate("ba:street_gift", 5, familyOnStreet: Where.ClusterMin, traffic: 12m, dailyRent: 20m, cost: 80m),
+                new SiteCandidate("ba:street_gift", 5, familyOnStreet: Where.SiteClusterMin, traffic: 12m, dailyRent: 20m, cost: 80m),
             },
             guard.Cash,
             guard.DailyCost * Audit.ReserveDays);
@@ -3051,7 +3051,7 @@ public class AuditTests
         var site = Where.Decide(
             new[]
             {
-                new SiteCandidate("ba:street_gift", 5, familyOnStreet: Where.ClusterMin, traffic: 12m, dailyRent: 20m, cost: 80m),
+                new SiteCandidate("ba:street_gift", 5, familyOnStreet: Where.SiteClusterMin, traffic: 12m, dailyRent: 20m, cost: 80m),
             },
             guard.Cash,
             guard.DailyCost * Audit.ReserveDays);
@@ -3190,7 +3190,7 @@ public class AuditTests
         var site = Where.Decide(
             new[]
             {
-                new SiteCandidate("ba:street_gift", 5, familyOnStreet: Where.ClusterMin, traffic: 12m, dailyRent: 20m, cost: 80m),
+                new SiteCandidate("ba:street_gift", 5, familyOnStreet: Where.SiteClusterMin, traffic: 12m, dailyRent: 20m, cost: 80m),
             },
             guard.Cash,
             guard.DailyCost * Audit.ReserveDays);
@@ -3311,7 +3311,7 @@ public class AuditTests
         var site = Where.Decide(
             new[]
             {
-                new SiteCandidate("ba:street_gift", 5, familyOnStreet: Where.ClusterMin, traffic: 12m, dailyRent: 20m, cost: 80m),
+                new SiteCandidate("ba:street_gift", 5, familyOnStreet: Where.SiteClusterMin, traffic: 12m, dailyRent: 20m, cost: 80m),
             },
             guard.Cash,
             reserve);
@@ -3435,7 +3435,7 @@ public class AuditTests
         var site = Where.Decide(
             new[]
             {
-                new SiteCandidate("ba:street_gift", 5, familyOnStreet: Where.ClusterMin, traffic: 12m, dailyRent: 20m, cost: 80m),
+                new SiteCandidate("ba:street_gift", 5, familyOnStreet: Where.SiteClusterMin, traffic: 12m, dailyRent: 20m, cost: 80m),
             },
             guard.Cash,
             reserve);
@@ -3662,7 +3662,7 @@ public class AuditTests
         var site = Where.Decide(
             new[]
             {
-                new SiteCandidate("ba:street_gift", 5, familyOnStreet: Where.ClusterMin, traffic: 12m, dailyRent: 20m, cost: 80m),
+                new SiteCandidate("ba:street_gift", 5, familyOnStreet: Where.SiteClusterMin, traffic: 12m, dailyRent: 20m, cost: 80m),
             },
             guard.Cash,
             reserve);
@@ -3819,7 +3819,7 @@ public class AuditTests
         var site = Where.Decide(
             new[]
             {
-                new SiteCandidate("ba:street_gift", 5, familyOnStreet: Where.ClusterMin, traffic: 12m, dailyRent: 20m, cost: 80m),
+                new SiteCandidate("ba:street_gift", 5, familyOnStreet: Where.SiteClusterMin, traffic: 12m, dailyRent: 20m, cost: 80m),
             },
             guard.Cash,
             reserve);
@@ -4215,7 +4215,7 @@ public class AuditTests
         var site = Where.Decide(
             new[]
             {
-                new SiteCandidate("ba:street_gift", 5, familyOnStreet: Where.ClusterMin, traffic: 12m, dailyRent: 20m, cost: 80m),
+                new SiteCandidate("ba:street_gift", 5, familyOnStreet: Where.SiteClusterMin, traffic: 12m, dailyRent: 20m, cost: 80m),
             },
             guard.Cash,
             reserve);
@@ -4467,7 +4467,7 @@ public class AuditTests
         var site = Where.Decide(
             new[]
             {
-                new SiteCandidate("ba:street_gift", 5, familyOnStreet: Where.ClusterMin, traffic: 12m, dailyRent: 20m, cost: 80m),
+                new SiteCandidate("ba:street_gift", 5, familyOnStreet: Where.SiteClusterMin, traffic: 12m, dailyRent: 20m, cost: 80m),
             },
             guard.Cash,
             reserve);
@@ -4723,7 +4723,7 @@ public class AuditTests
         var site = Where.Decide(
             new[]
             {
-                new SiteCandidate("ba:street_gift", 5, familyOnStreet: Where.ClusterMin, traffic: 12m, dailyRent: 20m, cost: 80m),
+                new SiteCandidate("ba:street_gift", 5, familyOnStreet: Where.SiteClusterMin, traffic: 12m, dailyRent: 20m, cost: 80m),
             },
             guard.Cash,
             reserve);
@@ -5001,7 +5001,7 @@ public class AuditTests
         var site = Where.Decide(
             new[]
             {
-                new SiteCandidate("ba:street_gift", 5, familyOnStreet: Where.ClusterMin, traffic: 12m, dailyRent: 20m, cost: 80m),
+                new SiteCandidate("ba:street_gift", 5, familyOnStreet: Where.SiteClusterMin, traffic: 12m, dailyRent: 20m, cost: 80m),
             },
             guard.Cash,
             reserve);
@@ -5101,7 +5101,7 @@ public class AuditTests
             sites.Add(new SiteCandidate(
                 site.Street + i.ToString(CultureInfo.InvariantCulture),
                 site.Number + i,
-                familyOnStreet: Where.ClusterMin,
+                familyOnStreet: Where.SiteClusterMin,
                 traffic: 12m,
                 dailyRent: 20m,
                 cost: 80m));
@@ -5203,7 +5203,7 @@ public class AuditTests
         var site = Where.Decide(
             new[]
             {
-                new SiteCandidate("ba:street_gift", 5, familyOnStreet: Where.ClusterMin, traffic: 12m, dailyRent: 20m, cost: 80m),
+                new SiteCandidate("ba:street_gift", 5, familyOnStreet: Where.SiteClusterMin, traffic: 12m, dailyRent: 20m, cost: 80m),
             },
             guard.Cash,
             reserve);
@@ -5303,7 +5303,7 @@ public class AuditTests
             sites.Add(new SiteCandidate(
                 site.Street + i.ToString(CultureInfo.InvariantCulture),
                 site.Number + i,
-                familyOnStreet: Where.ClusterMin,
+                familyOnStreet: Where.SiteClusterMin,
                 traffic: 12m,
                 dailyRent: 20m,
                 cost: 80m));
@@ -6185,7 +6185,7 @@ public class AuditTests
             var site = Where.Decide(
                 new[]
                 {
-                    new SiteCandidate(rented.Street, rented.Number, familyOnStreet: Where.ClusterMin, traffic: 20m, dailyRent: 40m, cost: rented.Number),
+                    new SiteCandidate(rented.Street, rented.Number, familyOnStreet: Where.SiteClusterMin, traffic: 20m, dailyRent: 40m, cost: rented.Number),
                 },
                 guard.Cash,
                 reserve);

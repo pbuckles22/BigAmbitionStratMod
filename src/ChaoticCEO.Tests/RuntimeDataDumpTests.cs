@@ -12,7 +12,7 @@ namespace ChaoticCEO.Tests
         public void RuntimeDataDump_ToJson_serializes_business_types_building_types_and_neighborhoods()
         {
             var snapshot = new RuntimeDataSnapshot(
-                "1.23.9",
+                "1.23.10",
                 "3682",
                 new[]
                 {
@@ -45,7 +45,7 @@ namespace ChaoticCEO.Tests
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
 
-            Assert.Equal("1.23.9", root.GetProperty("version").GetString());
+            Assert.Equal("1.23.10", root.GetProperty("version").GetString());
             Assert.Equal("3682", root.GetProperty("gameBuild").GetString());
 
             var biz = root.GetProperty("businessTypes")[0];
@@ -69,7 +69,7 @@ namespace ChaoticCEO.Tests
         public void RuntimeDataDump_ToJson_escapes_special_characters_and_handles_empty_lists()
         {
             var snapshot = new RuntimeDataSnapshot(
-                "1.23.9",
+                "1.23.10",
                 "3682",
                 new[]
                 {

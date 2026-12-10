@@ -86,7 +86,7 @@ namespace ChaoticCEO
     {
         private const int CloseLimit = 10;
 
-        private const int ClusterMinimum = 3;
+        public const int AdviceClusterMin = 3;
 
         public static IReadOnlyList<RankedBusiness> Rank(
             IReadOnlyList<FinancialDay> days,
@@ -126,7 +126,7 @@ namespace ChaoticCEO
             }
 
             return counts
-                .Where(pair => pair.Value >= ClusterMinimum)
+                .Where(pair => pair.Value >= AdviceClusterMin)
                 .OrderBy(pair => pair.Key.Street, StringComparer.Ordinal)
                 .ThenBy(pair => pair.Key.Family, StringComparer.Ordinal)
                 .Select(pair => new StreetCluster(pair.Key.Street, pair.Key.Family, pair.Value))
