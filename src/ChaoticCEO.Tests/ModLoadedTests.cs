@@ -4,6 +4,7 @@ using ChaoticCEO;
 
 namespace ChaoticCEO.Tests;
 
+[Collection(nameof(CeoLedgerState))]
 public class ModLoadedTests
 {
     [Fact]

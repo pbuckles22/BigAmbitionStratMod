@@ -2,7 +2,7 @@ using ChaoticCEO;
 
 namespace ChaoticCEO.Tests;
 
-[Collection(nameof(AutopilotState))]
+[Collection(nameof(CeoLedgerState))]
 public class NamedBlockTests
 {
     [Fact]

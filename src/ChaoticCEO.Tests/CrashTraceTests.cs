@@ -4,7 +4,7 @@ using Xunit;
 
 namespace ChaoticCEO.Tests;
 
-[Collection(nameof(AutopilotState))]
+[Collection(nameof(CeoLedgerState))]
 public class CrashTraceTests
 {
     [Fact]

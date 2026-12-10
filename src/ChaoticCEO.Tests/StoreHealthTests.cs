@@ -2,6 +2,7 @@ using ChaoticCEO;
 
 namespace ChaoticCEO.Tests;
 
+[Collection(nameof(CeoLedgerState))]
 public class StoreHealthTests
 {
     private static readonly string[] GiftStock = Wholesaler.GiftShopWholesalersStock().ToArray();

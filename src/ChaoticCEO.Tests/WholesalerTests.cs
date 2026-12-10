@@ -2,6 +2,7 @@ using ChaoticCEO;
 
 namespace ChaoticCEO.Tests;
 
+[Collection(nameof(CeoLedgerState))]
 public class WholesalerTests
 {
     private const string GiftWholesale = "ba:street_firststreet 37";

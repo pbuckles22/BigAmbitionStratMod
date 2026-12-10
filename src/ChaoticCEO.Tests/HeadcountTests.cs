@@ -3,6 +3,7 @@ using System.IO;
 
 namespace ChaoticCEO.Tests
 {
+    [Collection(nameof(CeoLedgerState))]
     public class HeadcountTests
     {
         [Fact]

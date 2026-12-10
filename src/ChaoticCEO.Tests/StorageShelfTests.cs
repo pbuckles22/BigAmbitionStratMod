@@ -2,6 +2,7 @@ using ChaoticCEO;
 
 namespace ChaoticCEO.Tests;
 
+[Collection(nameof(CeoLedgerState))]
 public class StorageShelfTests
 {
     private const string Umbrella = "ba:itemname_umbrella";
