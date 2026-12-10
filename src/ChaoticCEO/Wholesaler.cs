@@ -228,8 +228,24 @@ namespace ChaoticCEO
             return fixtureCap > 0 && onHand > 0 && FreeSpace(onHand, fixtureCap) == 0;
         }
 
-        public static bool IsStorageFixture(string? fixture)
+        public static bool IsPointOfSaleFixture(string? fixture, bool? isPointOfSaleFlag = null)
         {
+            if (isPointOfSaleFlag.HasValue)
+            {
+                return isPointOfSaleFlag.Value;
+            }
+
+            return !string.IsNullOrEmpty(fixture)
+                && fixture.IndexOf("cashregister", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        public static bool IsStorageFixture(string? fixture, bool? isStorageFlag = null)
+        {
+            if (isStorageFlag.HasValue)
+            {
+                return isStorageFlag.Value;
+            }
+
             if (string.IsNullOrEmpty(fixture))
             {
                 return false;
@@ -240,14 +256,23 @@ namespace ChaoticCEO
         }
 
         /// <summary>A floor fixture that can show a product. Storage and the register do not.</summary>
-        public static bool IsSellingFixture(string? fixture)
+        public static bool IsSellingFixture(
+            string? fixture,
+            bool? isStorageFlag = null,
+            bool? isShowcaseFlag = null,
+            bool? isPointOfSaleFlag = null)
         {
-            if (string.IsNullOrEmpty(fixture) || IsStorageFixture(fixture))
+            if (IsStorageFixture(fixture, isStorageFlag) || IsPointOfSaleFixture(fixture, isPointOfSaleFlag))
             {
                 return false;
             }
 
-            if (fixture.IndexOf("cashregister", StringComparison.OrdinalIgnoreCase) >= 0)
+            if (isShowcaseFlag.HasValue)
+            {
+                return isShowcaseFlag.Value;
+            }
+
+            if (string.IsNullOrEmpty(fixture))
             {
                 return false;
             }

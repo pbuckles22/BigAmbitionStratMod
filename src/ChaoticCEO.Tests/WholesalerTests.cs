@@ -134,4 +134,84 @@ public class WholesalerTests
         Assert.False(noCall.Signed);
         Assert.Equal(GiftWholesale, catalog.Wholesale);
     }
+
+    [Theory]
+    [InlineData("ba:itemname_storageshelf", true, false, false)]
+    [InlineData("ba:itemname_storagerack", true, false, false)]
+    [InlineData("ba:itemname_cashregister", false, false, true)]
+    [InlineData("ba:itemname_productpanel", false, true, false)]
+    [InlineData("ba:itemname_displayfridge", false, true, false)]
+    [InlineData("ba:itemname_giftdisplay", false, true, false)]
+    [InlineData("ba:itemname_salescounter", false, true, false)]
+    [InlineData("ba:itemname_clothingrack", false, true, false)]
+    [InlineData("ba:itemname_watercooler", false, false, false)]
+    [InlineData("", false, false, false)]
+    [InlineData(null, false, false, false)]
+    public void Fixture_substring_fallback_table_is_locked(
+        string? fixture,
+        bool expectedStorage,
+        bool expectedSelling,
+        bool expectedPos)
+    {
+        Assert.Equal(expectedStorage, Wholesaler.IsStorageFixture(fixture));
+        Assert.Equal(expectedSelling, Wholesaler.IsSellingFixture(fixture));
+        Assert.Equal(expectedPos, Wholesaler.IsPointOfSaleFixture(fixture));
+    }
+
+    [Fact]
+    public void ItemType_flags_override_fixture_name_substring_matching()
+    {
+        Assert.True(Wholesaler.IsStorageFixture("ba:itemname_custom_bin", isStorageFlag: true));
+        Assert.False(Wholesaler.IsStorageFixture("ba:itemname_storageshelf", isStorageFlag: false));
+
+        Assert.True(Wholesaler.IsPointOfSaleFixture("ba:itemname_kiosk", isPointOfSaleFlag: true));
+        Assert.False(Wholesaler.IsPointOfSaleFixture("ba:itemname_cashregister", isPointOfSaleFlag: false));
+
+        Assert.False(Wholesaler.IsSellingFixture(
+            "ba:itemname_decor_counter",
+            isStorageFlag: false,
+            isShowcaseFlag: false,
+            isPointOfSaleFlag: false));
+        Assert.True(Wholesaler.IsSellingFixture(
+            "ba:itemname_glass_case",
+            isStorageFlag: false,
+            isShowcaseFlag: true,
+            isPointOfSaleFlag: false));
+        Assert.False(Wholesaler.IsSellingFixture(
+            "ba:itemname_pos_showcase",
+            isStorageFlag: false,
+            isShowcaseFlag: true,
+            isPointOfSaleFlag: true));
+    }
+
+    [Fact]
+    public void Chain_fixture_classification_feeds_FixtureCapacity_and_Cover()
+    {
+        // Chain: Wholesaler.IsStorageFixture/IsSellingFixture -> Wholesaler.FixtureCapacity -> Wholesaler.Cover
+        Assert.True(Wholesaler.IsSellingFixture("ba:itemname_giftdisplay"));
+        Assert.True(Wholesaler.IsStorageFixture("ba:itemname_storageshelf"));
+        Assert.True(Wholesaler.IsPointOfSaleFixture("ba:itemname_cashregister"));
+
+        var shelves = new[]
+        {
+            new ShelfFixture("ba:itemname_giftdisplay", "ba:itemname_cheapgift", 100),
+            new ShelfFixture("ba:itemname_storageshelf", "ba:itemname_cheapgift", 200),
+        };
+        var sellingOnly = Wholesaler.FixtureCapacity("ba:itemname_cheapgift", shelves, sellingOnly: true);
+        var allFixtures = Wholesaler.FixtureCapacity("ba:itemname_cheapgift", shelves, sellingOnly: false);
+
+        Assert.Equal(100, sellingOnly);
+        Assert.Equal(300, allFixtures);
+
+        var plan = Wholesaler.Cover(
+            "ba:itemname_cheapgift",
+            currentDay: 2,
+            nextDeliveryDay: 4,
+            days: new[] { new CoverSale(1, 50, true) },
+            onHand: 10,
+            fixtureCap: sellingOnly);
+
+        Assert.Equal(100, plan.FixtureCap);
+        Assert.True(plan.Need > 0);
+    }
 }

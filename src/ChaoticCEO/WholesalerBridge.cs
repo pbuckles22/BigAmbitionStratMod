@@ -1206,8 +1206,8 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                if (Wholesaler.IsStorageFixture(placed.itemName)
-                    || placed.itemName.IndexOf("cashregister", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                if (ItemTypeBridge.IsStorage(placed)
+                    || ItemTypeBridge.IsPointOfSale(placed))
                 {
                     continue;
                 }
@@ -1225,7 +1225,7 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                if (!IsSellingFurniture(placed.itemName))
+                if (!ItemTypeBridge.IsSelling(placed))
                 {
                     continue;
                 }
@@ -1234,11 +1234,6 @@ namespace ChaoticCEO
             }
 
             return total;
-        }
-
-        private static bool IsSellingFurniture(string? fixture)
-        {
-            return Wholesaler.IsSellingFixture(fixture);
         }
 
         private static string FirstCargo(ItemInstance placed)
@@ -1290,7 +1285,7 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                if (sellingOnly && Wholesaler.IsStorageFixture(placed.itemName))
+                if (sellingOnly && ItemTypeBridge.IsStorage(placed))
                 {
                     continue;
                 }
@@ -1510,7 +1505,7 @@ namespace ChaoticCEO
 
         private static bool Sells(ItemInstance? placed, string item)
         {
-            if (placed == null || !string.IsNullOrEmpty(placed.parentId) || Wholesaler.IsStorageFixture(placed.itemName))
+            if (placed == null || !string.IsNullOrEmpty(placed.parentId) || ItemTypeBridge.IsStorage(placed))
             {
                 return false;
             }
@@ -1664,7 +1659,7 @@ namespace ChaoticCEO
                     || ReferenceEquals(placed, display)
                     || placed.cargoInstances == null
                     || Sells(placed, item)
-                    || Wholesaler.IsStorageFixture(placed.itemName) != storageOnly)
+                    || ItemTypeBridge.IsStorage(placed) != storageOnly)
                 {
                     continue;
                 }

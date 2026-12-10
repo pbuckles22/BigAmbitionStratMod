@@ -265,7 +265,7 @@ Audited all 148 `.cs` files in `src/ChaoticCEO/` for three things: `"ba:..."` ga
 #### 4. Fixture-name substring matching (Medium)
 - `Wholesaler.cs:192-260` classifies fixtures with `IndexOf("cashregister")`, `"storageshelf"`, `"storagerack"`, `"productpanel"`, `"fridge"`, `"display"`, `"counter"`, and `"rack"` (excluding `"storage"`).
 - Any new fixture whose name contains `display` or `counter` will be counted as selling space. The game's own fixture type or the item's `ba:` id is the correct key.
-- **Action:** Find the game's fixture classification (candidate: the item's cargo or fixture type on the building) and cite it in `game-api.md`. Until then, lock the current matches with a Tier 1 table test so a rename is caught.
+- **Action:** Find the game's fixture classification (candidate: the item's cargo or fixture type on the building) and cite it in `game-api.md`. Until then, lock the current matches with a Tier 1 table test so a rename is caught. **19.4.15 status:** shipped (`ItemTypeBridge` wraps `ItemType.StorageShelf`/`ShowcaseShelf`/`PointOfSale` on `ItemInstance.ItemCached.type` for `WholesalerBridge`, `RemoteShelfBridge`, `StorageShelfBridge`; pure `Wholesaler` flag overrides + 11-row substring lock table in `WholesalerTests`; version `1.23.18`, Judge-Soak PASS 2026-12-10).
 
 #### 5. Business-type lists copied in several places (Medium)
 - Goods/gift/florist/fast-food/gym set appears twice: `Open.cs:65-68` and `Starter.cs:457-460`.

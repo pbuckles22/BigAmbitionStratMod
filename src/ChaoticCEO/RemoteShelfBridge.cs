@@ -144,7 +144,7 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                if (!Wholesaler.IsSellingFixture(placed.itemName))
+                if (!ItemTypeBridge.IsSelling(placed))
                 {
                     continue;
                 }

@@ -1105,7 +1105,7 @@ namespace ChaoticCEO
             var seats = new List<ShelfSpot>();
             foreach (var item in building.itemInstances.Values)
             {
-                if (item == null || !ShelfFurniture(item.itemName))
+                if (item == null || !ShelfFurniture(item))
                 {
                     continue;
                 }
@@ -1120,9 +1120,9 @@ namespace ChaoticCEO
             return StoreWalk.ShelvesWalkable(floor, seats);
         }
 
-        private static bool ShelfFurniture(string? name)
+        private static bool ShelfFurniture(ItemInstance item)
         {
-            return Wholesaler.IsSellingFixture(name) || Wholesaler.IsStorageFixture(name);
+            return ItemTypeBridge.IsSelling(item) || ItemTypeBridge.IsStorage(item);
         }
 
         private static ShelfSpot? PlacedSpot(ItemInstance item)

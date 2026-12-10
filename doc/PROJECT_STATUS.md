@@ -2,7 +2,7 @@
 
 **Human-readable current state.** Keep in sync with [AGENT_HANDOFF.md](../AGENT_HANDOFF.md) → *Current state* when milestones ship.
 
-**Last updated:** 2026-12-10 (19.4.14 ship 1.23.17, Judge PASS, CMPH; 19.4.13 ship 1.23.16, Judge PASS, CMPH; 19.4.12 ship 1.23.15, Judge PASS, CMPH)
+**Last updated:** 2026-12-10 (19.4.15 ship 1.23.18, Judge PASS, CMPH; 19.4.14 ship 1.23.17, Judge PASS, CMPH; 19.4.13 ship 1.23.16, Judge PASS, CMPH)
 
 ---
 
@@ -16,6 +16,7 @@
 
 | Branch | Role |
 |--------|------|
+| **`feature/19.4.15-fixture-classification`** | **19.4.15** ship **1.23.18**. Wave 1/3 (Sec 4 Finding 4): `ItemTypeBridge` wraps vanilla `ItemType` flags (`StorageShelf`, `ShowcaseShelf`, `PointOfSale`) on `ItemInstance.ItemCached.type` for `WholesalerBridge`, `RemoteShelfBridge`, and `StorageShelfBridge`; pure `Wholesaler` keeps flag overrides + locked substring fallback. Gate: `dotnet test` 1624/1624; pytest 103 passed / 12 skipped; Release 0 warnings, installed `1.23.18`. Human + Judge PASS 2026-12-10: `status=pass reason=sales day=2 sales=1288.0 version=1.23.18`; `Check-SoakWall` exit 0 `mean=11.24 max=13.07 n=36` (`day=38 sales=1352.0`); clean `ceo.log`. Kept after CMPH. |
 | **`feature/19.4.14-rent-bridge`** | **19.4.14** ship **1.23.17**. Wave 3 (Sec 2 Finding 1): replaced `Command_RentBuilding` in `RentBridge.Live` with non-UI `BizManPresentation.RentBuilding` flow (`Rent.CanAfford`, `GameManager.ChangeMoneySafe`, `BuildingHelper.RentBuilding`, no `EnterBuilding`). Gate: `dotnet test` 1611/1611; pytest 103 passed / 12 skipped; Release 0 warnings, installed `1.23.17`. Human + Judge PASS 2026-12-10: `status=pass reason=sales day=2 sales=1376.0 version=1.23.17`; `Check-SoakWall` exit 0 `mean=10.69 max=13.06 n=6` (`day=8 sales=1456.0`); real daily rent `rent=22` confirmed in `ceo.log`; clean `ceo.log`. Kept after CMPH. |
 | **`feature/19.4.13-site-candidates`** | **19.4.13** ship **1.23.16**. Wave 3 (Sec 2 Finding 2): `LiveDump.SiteCandidates` feeds real `trafficIndex`, `Neighbourhood`, player `familyOnStreet`/`businessesInNeighborhood`, and upfront rent `cost` (`deposit + defaultLayoutPrice + dailyRent` via pure `Where.UpfrontRentCost`). Gate: `dotnet test` 1609/1609; pytest 103 passed / 12 skipped; Release 0 warnings, installed `1.23.16`. Human + Judge PASS 2026-12-09: `status=pass reason=sales day=2 sales=1272.0 version=1.23.16`; `Check-SoakWall` exit 0 `mean=11.62 max=12.84 n=6` (`day=8 sales=1352.0`); clean `ceo.log`. Kept after CMPH. |
 | **`feature/19.4.12-shared-constants`** | **19.4.12** ship **1.23.15**. Wave 2 (Sec 4 Finding 3): aliased the 6 remaining duplicated cross-class constant pairs to their canonical owners (`ReserveDays`, `HealCap`, `HealStrikeMax`, `CloseLimit`, `PaybackMax`, `StartHour`/`EndHour`). Gate: `dotnet test` 1606/1606 (`StoreHealthTests` parallel flake passed 23/23 on rerun); pytest 103 passed / 12 skipped; Release 0 warnings, installed `1.23.15`. Human + Judge PASS 2026-12-09: `status=pass reason=sales day=2 sales=1272.0 version=1.23.15`; `Check-SoakWall` exit 0 `mean=11.36 max=13.53 n=7` (`day=9 sales=1352.0`); clean `ceo.log`. Kept after CMPH. |
