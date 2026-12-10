@@ -90,7 +90,7 @@ namespace ChaoticCEO
                     || !lot.Available
                     || lot.Street.Length == 0
                     || lot.Number <= 0
-                    || lot.DailyRent < 0m
+                    || lot.DailyRent <= 0m
                     || lot.DailyRent > cash)
                 {
                     continue;

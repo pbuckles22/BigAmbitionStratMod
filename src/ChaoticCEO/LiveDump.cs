@@ -2444,10 +2444,11 @@ namespace ChaoticCEO
                     continue;
                 }
 
+                var dailyRent = def != null ? def.GetBuildingDailyMarketRent() : registration.RentPerDay;
                 lots.Add(new RentLot(
                     registration.StreetName ?? "",
                     registration.StreetNumber,
-                    ToMoney(registration.RentPerDay)));
+                    ToMoney(dailyRent)));
             }
 
             return lots;
