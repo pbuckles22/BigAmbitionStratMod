@@ -18,26 +18,24 @@ namespace ChaoticCEO
                     registration.retailPrices = new List<RetailPrice>();
                 }
 
-                RetailPrice? row = null;
-                foreach (var price in registration.retailPrices)
+                if (registration.storedRetailPrices == null)
                 {
-                    if (price != null && price.itemName == quote.Item)
-                    {
-                        row = price;
-                        break;
-                    }
+                    registration.storedRetailPrices = new List<RetailPrice>();
                 }
 
-                if (row == null)
+                // Mirrors PricingManagerPlan.SetPrice: write both retailPrices and storedRetailPrices.
+                var applied = Prices.ApplyRetailAndStored(
+                    registration.retailPrices,
+                    registration.storedRetailPrices,
+                    quote,
+                    row => row.itemName,
+                    (row, value) => row.price = value,
+                    (name, value) => new RetailPrice { itemName = name, price = value });
+                if (!applied)
                 {
-                    row = new RetailPrice
-                    {
-                        itemName = quote.Item,
-                    };
-                    registration.retailPrices.Add(row);
+                    return false;
                 }
 
-                row.price = (float)quote.Price;
                 SaveGameManager.MarkChange();
                 return true;
             }

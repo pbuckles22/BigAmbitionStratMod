@@ -69,7 +69,14 @@ Several bridges mutate `SaveGameManager.Current` lists directly and call `SaveGa
 - `BillBridge.Live`: mutates `registration.retailPrices` directly (pre-HQ alternative to `PricingManagerPlan.SetPrice`).
 - `RivalTakeoverBridge.Decline`: removes from `current.buildingsForSale` directly (headless alternative to `RealEstateSettings.CancelForSale`).
 
-**Assessment:** These are intentional headless bypasses because the corresponding game methods live on MonoBehaviour UI dialogs (`*Dialog`, `RealEstateSettings`) that are not instantiated when the player is outside/AFK. **Keep** the headless mutations where no static helper exists, but verify in Phase 3/4 whether `BuildingHelper` / `LoanHelper` / `BusinessHelper` expose any missing side-effects (e.g., notifications, cache invalidation).
+**Assessment:** These are intentional headless bypasses because the corresponding game methods live on MonoBehaviour UI dialogs (`*Dialog`, `RealEstateSettings`) that are not instantiated when the player is outside/AFK. **Keep** the headless mutations where no static helper exists.
+
+**Read-only side-effect check (2026-12-10, vs. `.decompiled/BigAmbitions/`):**
+- `BillBridge.Live` vs. `PricingManagerPlan.SetPrice` (`PricingManagerPlan.cs:570-574`): vanilla writes both `store.retailPrices` and `store.storedRetailPrices`; `BillBridge.Live` writes `retailPrices` only.
+- `BankLoanBridge.Take` vs. `BankDialog.LoanRequest` (`BankDialog.cs:231-240`): vanilla invokes `GameEvent.Invoke("ba:gameevent_newloan")` (and checks `GetEconomyMaxLoanAmount` / remaining cap); `BankLoanBridge.Take` skips the `GameEvent`.
+- `MarketingBridge.Start` vs. `MarketingAgencyDialog.OnMarketingSettingsSet` (`MarketingAgencyDialog.cs:141-142`): vanilla invokes `GameEvent.Invoke("ba:gameevent_newmarketing")` before `BusinessHelper.UpdatePromotion`; `MarketingBridge.Start` skips the `GameEvent`.
+- `RivalTakeoverBridge.Decline` vs. `RealEstateSettings.CancelForSale` (`RealEstateSettings.cs:371-381`): vanilla calls `BuildingManager.RefreshHamptonsHouseBlockerCollider` when `IsHamptonsHouse()`; `RivalTakeoverBridge.Decline` does not (only relevant for Hamptons houses).
+- `WholesalerBridge.Live` vs. `WholesaleStoreManagerDialog.OnDeliveryContractSettingsSet` (`WholesaleStoreManagerDialog.cs:88-98`): vanilla sets `deliveryFee = wholesaleStoreSettings.deliveryFee` (mod sets `0f`) and invokes `GameEvent.Invoke("ba:gameevent_newdeliverycontract")`.
 
 #### 3. Private Reflection Surface (6 Bridges)
 - `IntroBridge.cs`: `StoryPanel.SelectOption`, `StoryPanel.StartGame`, `IntroToGameTransition.durationBetween` — UI-private; no public API. Keep, but keep isolated in `IntroBridge`.
@@ -85,6 +92,11 @@ Several bridges mutate `SaveGameManager.Current` lists directly and call `SaveGa
 1. **Keep (do not swap):** `FacilityDemandBridge.BuildingFor`, `WholesalerBridge.BuildingFor`, and `MarketingBridge.FindStore` stay as direct `SaveGameManager.Current.BuildingRegistrations` scans. Vanilla `BuildingHelper.GetBuildingRegistration` reads static `AllBuildingRegistrationDictionary`, which is only cleared on app boot (`ResetStaticData`), not on a second new game in the same session, and `FindStore` also requires `RentedByPlayer`.
 2. **Keep (do not swap):** `HeadcountBridge.Find` stays as a direct `SaveGameManager.Current.EmployeeInstances` scan. Vanilla `EmployeeHelper.GetEmployeeById` reads static `EmployeeInstancesDictionary`, which has the same stale-cache bug across a second new game in one session.
 3. Audit `WholesalerBridge.cs` stock counting against `BuildingHelper.CountTotalResourcesInStock` (adopt if semantics match `includeProducers`/`includePallets`/`includeBoxItemInstances`).
+   **Audit result (2026-12-10): Keep, do not adopt.** `WholesalerBridge.UnitsOnHand` (`src/ChaoticCEO/WholesalerBridge.cs:1270`) and vanilla `CountTotalResourcesInStock` (`.decompiled/BigAmbitions/Helpers/BuildingHelper.cs:311-360`) read the same dictionary (`ItemHelper.GetItemsByAddress` returns `BuildingRegistration.itemInstances`), but three counting rules differ. A swap would change the on-hand number that feeds `Wholesaler.Cover`:
+   - **Fixture filter:** vanilla counts only stock containers, `iswarehousestorage` (pallets, when `includePallets`), and `PointOfSale` / `ShowcaseShelf` (when `includeProducers`) (`ShouldCountResources`, `BuildingHelper.cs:396-411`). `UnitsOnHand(sellingOnly: false)` counts every fixture's top-level boxes.
+   - **Nested boxes:** vanilla reads only top-level `cargoInstances`. `UnitsOnHand` also walks `box.nestedCargoInstances` (boxes inside storage shelves, 16.4 / 18.6). Same class as Section 2 Finding 2.
+   - **Parked vehicles:** vanilla adds cargo in vehicles parked at the address, excluding the active vehicle (`BuildingHelper.cs:329-358`). `UnitsOnHand` counts no vehicles.
+   `sellingOnly: true` is a selling-space count that vanilla cannot express with its flags, so it stays custom too. No code change, no ship, no version bump. **Measured:** none this turn (read-only; `.decompiled/` regenerated with `script/Decompile-GameDll.ps1 -All`, 2,544 files across 17 assemblies).
 
 ---
 
@@ -334,3 +346,17 @@ Audited all 148 `.cs` files in `src/ChaoticCEO/` for three things: `"ba:..."` ga
 Each Wave 2 item changes `src/ChaoticCEO/`. Per PM_PLAN 19.4, each mini-win needs one commit, Tier 1, a version bump, and Judge-Soak PASS. The audit itself is docs-only, so no bump.
 
 **Measured:** none this turn (read-only audit; no runtime session).
+
+---
+
+## 5. Audit Close-Out Status (2026-12-10)
+
+- **Closed (Keep):** `Supply.ReadStores` (`LiveDump.ReadStores` keeps its `BuildingRegistrations` scan because `BuildingHelper.GetPlayerBuildingRegistrations()` returns rented-only and excludes owned stores; see 19.4.4). `WholesalerBridge.UnitsOnHand` stays custom (see Section 1 mini-win 3).
+- **Read-only ID checks (Findings 5 & 7):** `Open.cs:65` and `Starter.cs:469` already share `BusinessTypes.IsStarter`; `Modes.cs` switches use `BusinessTypes.*` constants with no raw `"ba:businesstype_*"` literals left. `Modes.HairCare` (`"ba:itemname_haircareproduct"`) and `Modes.StylingChair` (`"ba:itemname_hairdresserchairmodern"`) are named constants in `Modes.cs` (`Supply.cs` wired to `Modes.HairCare` in 19.4.9); office seating prefix checks (`"ba:itemname_officechair"`, `"ba:itemname_armchair"`) remain in `Modes.cs:159-160`.
+- **Finding 10 (`DisplayStock`):** Added test-only comment on `DisplayStock.Assess` (`src/ChaoticCEO/DisplayStock.cs:150`).
+- **Low-priority debt:** Raw `File.AppendAllText` calls (`Rent.cs`, `StoreHealth.cs`, `Modes.cs`, `LiveDump.cs`) logged in `TECH_DEBT.md`.
+- **Handed off to owning stories (gated):**
+  - District caps (Sec 2 Finding 3) → **10.4**
+  - `$100M` `WinNetWorth` (Sec 4 Finding 1) → **10.7**
+  - Stage 2–4 gate thresholds (Sec 4 Finding 12) → next story that touches stage gates
+  - Price/capacity verification (Sec 4 Finding 8) & `Layout.cs` metadata (Sec 3 Finding 4) → deferred until next **F7** `runtime-data.json` dump in-game.

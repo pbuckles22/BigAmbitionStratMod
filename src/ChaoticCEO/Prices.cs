@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace ChaoticCEO
@@ -119,6 +120,51 @@ namespace ChaoticCEO
             }
 
             return new SoldPrice(winner.Item, winner.Price);
+        }
+
+        public static bool ApplyRetailAndStored<T>(
+            IList<T>? retailPrices,
+            IList<T>? storedRetailPrices,
+            PricePick? quote,
+            Func<T, string?> getItem,
+            Action<T, float> setPrice,
+            Func<string, float, T> create)
+        {
+            if (retailPrices == null
+                || storedRetailPrices == null
+                || quote == null
+                || !quote.Chosen
+                || quote.Item.Length == 0
+                || quote.Price <= 0m)
+            {
+                return false;
+            }
+
+            var value = (float)quote.Price;
+            UpsertPrice(retailPrices, quote.Item, value, getItem, setPrice, create);
+            UpsertPrice(storedRetailPrices, quote.Item, value, getItem, setPrice, create);
+            return true;
+        }
+
+        // Mirrors PricingManagerPlan.SetPriceInList (.decompiled/BigAmbitions/Buildings.Office.Headquarters/PricingManagerPlan.cs:576-591).
+        private static void UpsertPrice<T>(
+            IList<T> prices,
+            string itemName,
+            float price,
+            Func<T, string?> getItem,
+            Action<T, float> setPrice,
+            Func<string, float, T> create)
+        {
+            foreach (var row in prices)
+            {
+                if (row != null && getItem(row) == itemName)
+                {
+                    setPrice(row, price);
+                    return;
+                }
+            }
+
+            prices.Add(create(itemName, price));
         }
 
         private static PricePick Raise(string item, decimal currentPrice)

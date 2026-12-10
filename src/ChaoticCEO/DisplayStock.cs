@@ -147,6 +147,9 @@ namespace ChaoticCEO
             return Assess(morning.OnDisplay, names);
         }
 
+        // Test-only: only reached via DisplayStock.Gate(DisplayMorning) from DisplayStockTests.
+        // LiveDump.cs calls DisplayStock.Morning directly and does not call Gate.
+        // Pass real store/staffing facts if a live caller is ever wired.
         private static StoreHealth Assess(
             IReadOnlyDictionary<string, int> onDisplay,
             IReadOnlyList<string> needed)
