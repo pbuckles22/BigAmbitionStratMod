@@ -44,6 +44,33 @@ namespace ChaoticCEO
 
     public static class Rent
     {
+        // Mirrors vanilla BizManPresentation.RentBuilding (DLC ownership + active Special Rival gates).
+        public static bool IsLotRentable(
+            bool availableForRent,
+            bool rentedByPlayer,
+            bool dlcOwned,
+            bool buildingOwnedByPlayer,
+            bool rivalsFeatureEnabled,
+            bool ownerIsActiveSpecialRival)
+        {
+            if (!availableForRent || rentedByPlayer)
+            {
+                return false;
+            }
+
+            if (!dlcOwned)
+            {
+                return false;
+            }
+
+            if (rivalsFeatureEnabled && !buildingOwnedByPlayer && ownerIsActiveSpecialRival)
+            {
+                return false;
+            }
+
+            return true;
+        }
+
         public static BuildingRent Choose(
             IReadOnlyList<RentLot>? lots,
             decimal cash,

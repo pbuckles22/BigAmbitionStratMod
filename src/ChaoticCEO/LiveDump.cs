@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using BigAmbitions.Items;
 using Entities;
+using Extensions;
 using Vehicles.VehicleTypes;
 
 namespace ChaoticCEO
@@ -2399,6 +2400,7 @@ namespace ChaoticCEO
             return false;
         }
 
+        // Mirrors BizManPresentation.RentBuilding (DLC ownership + active Special Rival gates).
         private static List<RentLot> OpenLots(GameInstance current)
         {
             var lots = new List<RentLot>();
@@ -2407,10 +2409,35 @@ namespace ChaoticCEO
                 return lots;
             }
 
+            var rivalsEnabled = BigAmbitions.Rivals.RivalsHelper.IsFeatureEnabled;
             foreach (var building in current.BuildingRegistrations)
             {
                 var registration = building as BuildingRegistration;
-                if (registration == null || !registration.AvailableForRent || registration.RentedByPlayer)
+                if (registration == null)
+                {
+                    continue;
+                }
+
+                var def = Helpers.BuildingHelper.GetBuilding(registration.Address);
+                var dlcOwned = def == null || def.requiredDLC.DlcIsOwned();
+                var activeRival = false;
+                if (rivalsEnabled && !registration.BuildingOwnedByPlayer)
+                {
+                    var rival = BigAmbitions.Rivals.RivalsHelper.GetSpecialRival(registration.buildingOwnerRivalId);
+                    if (rival != null && rival.rivalData != null)
+                    {
+                        var state = BigAmbitions.Rivals.RivalsHelper.GetSpecialRivalState(rival.rivalData.id);
+                        activeRival = state != null && state.isActive;
+                    }
+                }
+
+                if (!Rent.IsLotRentable(
+                    registration.AvailableForRent,
+                    registration.RentedByPlayer,
+                    dlcOwned,
+                    registration.BuildingOwnedByPlayer,
+                    rivalsEnabled,
+                    activeRival))
                 {
                     continue;
                 }

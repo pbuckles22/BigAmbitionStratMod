@@ -78,4 +78,101 @@ public class RentTests
         Assert.Equal("ba:street_open", unavailable.Street);
         Assert.Equal(2, unavailable.Number);
     }
+
+    [Fact]
+    public void IsLotRentable_rejects_unowned_dlc_and_active_special_rival()
+    {
+        Assert.True(Rent.IsLotRentable(
+            availableForRent: true,
+            rentedByPlayer: false,
+            dlcOwned: true,
+            buildingOwnedByPlayer: false,
+            rivalsFeatureEnabled: true,
+            ownerIsActiveSpecialRival: false));
+
+        Assert.False(Rent.IsLotRentable(
+            availableForRent: true,
+            rentedByPlayer: false,
+            dlcOwned: false,
+            buildingOwnedByPlayer: false,
+            rivalsFeatureEnabled: true,
+            ownerIsActiveSpecialRival: false));
+
+        Assert.False(Rent.IsLotRentable(
+            availableForRent: true,
+            rentedByPlayer: false,
+            dlcOwned: true,
+            buildingOwnedByPlayer: false,
+            rivalsFeatureEnabled: true,
+            ownerIsActiveSpecialRival: true));
+
+        Assert.False(Rent.IsLotRentable(
+            availableForRent: false,
+            rentedByPlayer: false,
+            dlcOwned: true,
+            buildingOwnedByPlayer: false,
+            rivalsFeatureEnabled: true,
+            ownerIsActiveSpecialRival: false));
+
+        Assert.False(Rent.IsLotRentable(
+            availableForRent: true,
+            rentedByPlayer: true,
+            dlcOwned: true,
+            buildingOwnedByPlayer: false,
+            rivalsFeatureEnabled: true,
+            ownerIsActiveSpecialRival: false));
+    }
+
+    [Fact]
+    public void IsLotRentable_allows_player_owned_or_rivals_disabled_when_dlc_is_owned()
+    {
+        Assert.True(Rent.IsLotRentable(
+            availableForRent: true,
+            rentedByPlayer: false,
+            dlcOwned: true,
+            buildingOwnedByPlayer: true,
+            rivalsFeatureEnabled: true,
+            ownerIsActiveSpecialRival: true));
+
+        Assert.True(Rent.IsLotRentable(
+            availableForRent: true,
+            rentedByPlayer: false,
+            dlcOwned: true,
+            buildingOwnedByPlayer: false,
+            rivalsFeatureEnabled: false,
+            ownerIsActiveSpecialRival: true));
+    }
+
+    [Fact]
+    public void Chain_open_lot_filter_skips_dlc_and_active_rival_before_rent_choose()
+    {
+        // Chain: Rent.IsLotRentable -> RentLot -> Rent.Choose
+        var candidates = new[]
+        {
+            (street: "ba:street_dlc", number: 1, rent: 10m, dlc: false, activeRival: false),
+            (street: "ba:street_rival", number: 2, rent: 20m, dlc: true, activeRival: true),
+            (street: "ba:street_open", number: 3, rent: 50m, dlc: true, activeRival: false),
+        };
+
+        var lots = new List<RentLot>();
+        foreach (var c in candidates)
+        {
+            if (Rent.IsLotRentable(
+                availableForRent: true,
+                rentedByPlayer: false,
+                dlcOwned: c.dlc,
+                buildingOwnedByPlayer: false,
+                rivalsFeatureEnabled: true,
+                ownerIsActiveSpecialRival: c.activeRival))
+            {
+                lots.Add(new RentLot(c.street, c.number, c.rent));
+            }
+        }
+
+        var chosen = Rent.Choose(lots, cash: 100m, anyRented: false, GameApi.Live());
+
+        Assert.True(chosen.Rented);
+        Assert.Equal("ba:street_open", chosen.Street);
+        Assert.Equal(3, chosen.Number);
+    }
 }

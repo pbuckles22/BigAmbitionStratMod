@@ -2,7 +2,7 @@
 
 **Human-readable current state.** Keep in sync with [AGENT_HANDOFF.md](../AGENT_HANDOFF.md) → *Current state* when milestones ship.
 
-**Last updated:** 2026-12-09 (19.4.1 ship 1.23.4, Judge PASS, CMPH)
+**Last updated:** 2026-12-09 (19.4.2 ship 1.23.5, Judge PASS, CMPH)
 
 ---
 
@@ -16,7 +16,8 @@
 
 | Branch | Role |
 |--------|------|
-| **`feature/19.4.1-game-ids-constants`** | **19.4.1** ship **1.23.4**. Wave 2 mini-win: centralized copied game IDs & storage prices into pure `GameIds.cs`; marked `HeadcountBridge.Find` & `BuildingFor`/`FindStore` as **Keep** in `doc/audit/core-first-audit.md` (static-cache rationale); queued `OpenLots` DLC + active-rival predicates next. Gate: `dotnet test` 1562/1562; pytest 103 passed / 12 skipped; Release 0 warnings. Human + Judge PASS 2026-12-09: `status=pass reason=sales day=2 sales=1608.0 version=1.23.4`; `Check-SoakWall` exit 0 `mean=11.14 max=12.72 n=5`. Kept after CMPH. |
+| **`feature/19.4.2-openlots-dlc-rival`** | **19.4.2** ship **1.23.5**. Wave 1 mini-win: added DLC ownership and active Special Rival predicates to `LiveDump.OpenLots` via pure `Rent.IsLotRentable` (mirrors `BizManPresentation.RentBuilding`). Gate: `dotnet test` 1565/1565; pytest 103 passed / 12 skipped; Release 0 warnings. Human + Judge PASS 2026-12-09: `status=pass reason=sales day=2 sales=1664.0 version=1.23.5`; `Check-SoakWall` exit 0 `mean=11.56 max=12.78 n=6`. Kept after CMPH. |
+| **`feature/19.4.1-game-ids-constants`** | **19.4.1** ship **1.23.4**. Wave 2 mini-win: centralized copied game IDs & storage prices into pure `GameIds.cs`; marked `HeadcountBridge.Find` & `BuildingFor`/`FindStore` as **Keep** in `doc/audit/core-first-audit.md` (static-cache rationale); queued `OpenLots` DLC + active-rival predicates next. Gate: `dotnet test` 1562/1562; pytest 103 passed / 12 skipped; Release 0 warnings. Human + Judge PASS 2026-12-09: `status=pass reason=sales day=2 sales=1608.0 version=1.23.4`; `Check-SoakWall` exit 0 `mean=11.14 max=12.72 n=5`. Land `c7d4e64` on `main`. Kept after CMPH. |
 | **`feature/19.3.2-split-debt-files`** | **19.3.2** ship **1.23.3**. `ClosePress`/`RedoPress`/`SpendDump` game calls moved into `CloseBridge.cs`, `RedoBridge.cs`, `SpendDumpBridge.cs`; `BridgeBoundaryTests.Debt` empty. Gate: `dotnet test` 1558/1558; pytest 103 passed / 12 skipped; Release `1.23.3+955`. Human + Judge PASS 2026-12-09: `status=pass reason=sales day=2 sales=1688.0 version=1.23.3`; `Check-SoakWall` exit 0 mean=11.15. Land `265990b` on `main`. Kept after CMPH. |
 | **`feature/19.1.1-runtime-dumper`** | **19.1.1** ship **1.23.1**. Opt-in F7 runtime Addressables dump (`runtime-data.json`, `runtime.dumped`), never on `mod.loaded`. Human PASS 2026-12-09; Judge-Soak `status=pass reason=sales day=2 sales=1688.0 version=1.23.1`; `Check-SoakWall` mean=10.88. Gate: pytest 103 passed / 12 skipped; `dotnet test` 1555/1555; Release build 0 warnings. Land `c77c0aa` on `main`. Kept after CMPH. |
 | **`feature/19.3.1-bridge-boundary`** | **19.3.1** ship **1.23.2**. `BusinessTypeBridge` pilot, `BridgeBoundaryTests` guard (red with empty debt, green with 3 named debt files). Gate: `dotnet test` 1558/1558; pytest 103 passed / 12 skipped; Release `1.23.2+953`. Human + Judge PASS 2026-12-09: `status=pass reason=sales day=2 sales=1688.0 version=1.23.2`; `Check-SoakWall` mean=10.98. Land `cb0e3ab` on `main`. Kept after CMPH. |
