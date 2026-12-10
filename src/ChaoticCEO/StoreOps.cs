@@ -244,6 +244,26 @@ namespace ChaoticCEO
                 uniforms ? uniformsCall : "");
         }
 
+        /// <summary>
+        /// True only when an employee is unassigned or already assigned to <paramref name="targetAddress"/>.
+        /// Reassigning an employee who belongs to another store leaves orphaned WorkShifts in the old store
+        /// that crash BizMan's Schedule UI ("New Text / {hours} h").
+        /// </summary>
+        public static bool CanAssignToBuilding(string? employeeAssignedAddress, string? targetAddress)
+        {
+            if (string.IsNullOrEmpty(targetAddress))
+            {
+                return false;
+            }
+
+            if (string.IsNullOrEmpty(employeeAssignedAddress))
+            {
+                return true;
+            }
+
+            return string.Equals(employeeAssignedAddress, targetAddress, System.StringComparison.Ordinal);
+        }
+
         public static string Record(string localAppData, StoreOpsPick? pick, BuildingRent? rent, int day)
         {
             if (pick == null || !pick.Assigned || rent == null || !rent.Rented)

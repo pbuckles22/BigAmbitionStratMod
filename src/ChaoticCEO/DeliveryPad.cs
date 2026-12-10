@@ -15,6 +15,13 @@ namespace ChaoticCEO
             return !string.IsNullOrEmpty(businessType);
         }
 
+        public static bool ReadyForPad(string? businessType, string? layout)
+        {
+            return Copies(businessType)
+                && !BareLease.IsEmptyType(businessType)
+                && !string.IsNullOrEmpty(layout);
+        }
+
         /// <summary>
         /// Indexes to remove. The first delivery spot stays and the first hand-truck station stays.
         /// A later copy of either pad goes.

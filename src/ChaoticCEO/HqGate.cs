@@ -1,0 +1,158 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+
+namespace ChaoticCEO
+{
+    public enum HqAction
+    {
+        None = 0,
+        TakeCourse = 1,
+        RentHq = 2,
+        FitOutHq = 3
+    }
+
+    /// <summary>
+    /// Pure Stage 1 -> Stage 2 promotion gate and HQ rent/fit-out decision (Story 10.5a).
+    /// Unity-free so Tier 1 headless tests can lock every branch without the game runtime.
+    /// </summary>
+    public static class HqGate
+    {
+        public const decimal DefaultHqSetupBudget = 15000m;
+
+        public const decimal DefaultHqCourseCost = 500m;
+
+        public static bool StageTwoReady(
+            IReadOnlyList<StoreHealth>? ownedHealth,
+            bool basicHrDone,
+            decimal cash,
+            decimal reserve,
+            decimal hqCourseCost = DefaultHqCourseCost,
+            decimal hqSetupBudget = DefaultHqSetupBudget)
+        {
+            if (!basicHrDone)
+            {
+                return false;
+            }
+
+            if (ownedHealth == null || ownedHealth.Count == 0)
+            {
+                return false;
+            }
+
+            var anyReady = false;
+            foreach (var store in ownedHealth)
+            {
+                if (store != null && store.Ready)
+                {
+                    anyReady = true;
+                    break;
+                }
+            }
+
+            if (!anyReady)
+            {
+                return false;
+            }
+
+            var needed = Math.Max(0m, hqCourseCost) + Math.Max(0m, hqSetupBudget);
+            return cash - reserve >= needed;
+        }
+
+        public static HqAction NextAction(
+            bool stageTwoReady,
+            bool hasHeadquarters,
+            bool hqCourseDone,
+            bool hqFitted)
+        {
+            if (!stageTwoReady)
+            {
+                return HqAction.None;
+            }
+
+            if (!hasHeadquarters)
+            {
+                return hqCourseDone ? HqAction.RentHq : HqAction.TakeCourse;
+            }
+
+            return hqFitted ? HqAction.None : HqAction.FitOutHq;
+        }
+
+        public static SitePick PickOfficeLot(
+            IReadOnlyList<SiteCandidate>? sites,
+            decimal cash,
+            decimal reserve)
+        {
+            if (sites == null || sites.Count == 0)
+            {
+                return SitePick.None();
+            }
+
+            var headroom = cash - reserve;
+            SiteCandidate? best = null;
+            foreach (var site in sites)
+            {
+                if (site == null || site.Street.Length == 0 || site.DailyRent < 0m)
+                {
+                    continue;
+                }
+
+                if (site.Cost > headroom)
+                {
+                    continue;
+                }
+
+                if (best == null
+                    || site.DailyRent < best.DailyRent
+                    || (site.DailyRent == best.DailyRent
+                        && (string.Compare(site.Street, best.Street, StringComparison.Ordinal) < 0
+                            || (site.Street == best.Street && site.Number < best.Number))))
+                {
+                    best = site;
+                }
+            }
+
+            return best == null ? SitePick.None() : new SitePick(best.Street, best.Number, true);
+        }
+
+        public static string Line(string eventName, int day, string street, int number)
+        {
+            if (string.IsNullOrEmpty(eventName))
+            {
+                return "";
+            }
+
+            return eventName
+                + " version=" + LoadLog.Version
+                + " day=" + day.ToString(CultureInfo.InvariantCulture)
+                + " street=" + (street ?? "")
+                + " number=" + number.ToString(CultureInfo.InvariantCulture);
+        }
+
+        public static string Record(string? localAppData, string eventName, int day, string street, int number)
+        {
+            var line = Line(eventName, day, street, number);
+            if (line.Length == 0 || string.IsNullOrEmpty(localAppData))
+            {
+                return line;
+            }
+
+            var path = LoadLog.CeoLogPath(localAppData);
+            if (File.Exists(path))
+            {
+                foreach (var existing in File.ReadAllLines(path))
+                {
+                    if (existing == line)
+                    {
+                        return line;
+                    }
+                }
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(path) ?? localAppData);
+            File.AppendAllText(path, line + Environment.NewLine);
+            return line;
+        }
+    }
+}
