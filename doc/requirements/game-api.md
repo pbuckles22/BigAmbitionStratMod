@@ -45,6 +45,7 @@ Build 3682.
 | facility place | ItemHelper.InitializeNewInstance+BuildingRegistration.AddItemInstanceToBuilding+GameManager.ChangeMoneySafe |
 | taxes pay | Helpers.TaxHelper.PayCurrentTaxes |
 | taxes back | Helpers.TaxHelper.PayBackTaxes |
+| tax rate / due day / current-period bill | `SaveGameManager.Current.gameVariables.taxPercentage` (int percent, e.g. 25 → 0.25), `Helpers.TaxHelper.GetCurrentTaxesDueDay()` (due day or 0), and `Helpers.TaxCalculationHelper.CalculateCurrentPeriod(periodStartDay, latestRealDay, daysPerYear, taxPercentage).TotalTax` (`.decompiled/BigAmbitions/Helpers/TaxHelper.cs:426`, `TaxCalculationHelper.cs:35`). Wrapped by `TaxBillBridge.Rate`, `TaxBillBridge.DaysUntilDue`, `TaxBillBridge.CurrentPeriodTax` → pure `TaxPolicy.RateFromPercent`, `TaxPolicy.DaysUntilDue`, `TaxPolicy.EffectiveUnbilledTax` (19.4.10). |
 | time advance | Timemachine.TimeMachine.SkipTime |
 | sleep | BedController.PerformActivity |
 | food | ItemHelper.TryToConsume |

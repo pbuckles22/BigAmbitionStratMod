@@ -1791,7 +1791,7 @@ namespace ChaoticCEO
                 cost,
                 due.current,
                 due.back,
-                daysUntilDue: 0);
+                daysUntilDue: TaxBillBridge.DaysUntilDue(current.Day));
             if (!policy.Chosen)
             {
                 if (due.current <= 0m && due.back <= 0m)
@@ -3384,7 +3384,7 @@ namespace ChaoticCEO
             var run = Run.Decide(LiveRunFacts(current, localAppData));
             var cargos = ReadGarageCargo(current);
             var due = TaxBillBridge.Due();
-            var tax = TaxPolicy.DecidePayment(cash, cost, due.current, due.back, daysUntilDue: 0);
+            var tax = TaxPolicy.DecidePayment(cash, cost, due.current, due.back, daysUntilDue: TaxBillBridge.DaysUntilDue(current.Day));
             return WinRun.Next(
                 stage,
                 opens,

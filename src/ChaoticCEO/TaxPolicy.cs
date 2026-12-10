@@ -38,6 +38,35 @@ namespace ChaoticCEO
 
         public const decimal TaxShieldDaySpend = 0.60m;
 
+        public static decimal RateFromPercent(int taxPercentage)
+        {
+            return taxPercentage > 0 ? taxPercentage / 100m : EstimatedTaxRate;
+        }
+
+        public static int DaysUntilDue(int currentDay, int dueDay)
+        {
+            if (dueDay <= 0 || dueDay <= currentDay)
+            {
+                return 0;
+            }
+
+            return dueDay - currentDay;
+        }
+
+        public static decimal EffectiveUnbilledTax(
+            decimal? liveAccruedTax,
+            decimal cycleNetProfit,
+            decimal deductibleCapEx = 0m,
+            decimal estimatedRate = EstimatedTaxRate)
+        {
+            if (liveAccruedTax.HasValue)
+            {
+                return NonNegative(liveAccruedTax.Value);
+            }
+
+            return UnbilledAccruedTax(cycleNetProfit, deductibleCapEx, estimatedRate);
+        }
+
         public static decimal UnbilledAccruedTax(
             decimal cycleNetProfit,
             decimal deductibleCapEx = 0m,
@@ -72,14 +101,16 @@ namespace ChaoticCEO
             decimal dailyCost,
             decimal taxReserve,
             bool isDeductibleCapEx,
-            int daysUntilTaxAssessment)
+            int daysUntilTaxAssessment,
+            decimal estimatedRate = EstimatedTaxRate)
         {
             var operatingReserve = Money.Reserve(dailyCost);
             var effectiveTaxReserve = NonNegative(taxReserve);
+            var rateForShield = estimatedRate > 0m ? estimatedRate : EstimatedTaxRate;
             if (isDeductibleCapEx && effectiveTaxReserve > 0m)
             {
                 effectiveTaxReserve = decimal.Round(
-                    effectiveTaxReserve * (1m - EstimatedTaxRate),
+                    effectiveTaxReserve * (1m - rateForShield),
                     2,
                     MidpointRounding.AwayFromZero);
             }

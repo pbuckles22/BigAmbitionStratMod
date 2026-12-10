@@ -2,7 +2,7 @@
 
 **Human-readable current state.** Keep in sync with [AGENT_HANDOFF.md](../AGENT_HANDOFF.md) → *Current state* when milestones ship.
 
-**Last updated:** 2026-12-09 (19.4.9 ship 1.23.12, Judge PASS, CMPH; 19.4.8 ship 1.23.11, Judge PASS, CMPH; 19.4.7 ship 1.23.10, Judge PASS, CMPH)
+**Last updated:** 2026-12-09 (19.4.10 ship 1.23.13, Judge PASS, CMPH; 19.4.9 ship 1.23.12, Judge PASS, CMPH; 19.4.8 ship 1.23.11, Judge PASS, CMPH)
 
 ---
 
@@ -16,6 +16,7 @@
 
 | Branch | Role |
 |--------|------|
+| **`feature/19.4.10-tax-bill`** | **19.4.10** ship **1.23.13**. Wave 1/3 (Finding 9): `TaxBillBridge.Rate`/`DaysUntilDue`/`CurrentPeriodTax` wrap `gameVariables.taxPercentage`, `TaxHelper.GetCurrentTaxesDueDay`, and `TaxCalculationHelper.CalculateCurrentPeriod`; pure `TaxPolicy.RateFromPercent`, `DaysUntilDue`, `EffectiveUnbilledTax`; live `daysUntilDue` wired in `LiveDump.TryTaxes`/`LivePlaybook`. Gate: `dotnet test` 1596/1596; pytest 103 passed / 12 skipped; Release 0 warnings, installed `1.23.13`. Human + Judge PASS 2026-12-09: `status=pass reason=sales day=2 sales=1664.0 version=1.23.13`; `Check-SoakWall` exit 0 `mean=11.60 max=13.13 n=6` (`day=8 sales=1728.0`); clean `ceo.log`. Kept after CMPH. |
 | **`feature/19.4.9-fee-items-and-products`** | **19.4.9** ship **1.23.12**. Wave 1/2 (Finding 7): `BusinessTypeBridge.EntranceFee` wraps `BusinessTypeHelper.GetEntranceFeeNameForBusinessType` for `LiveDump.QuoteBill` → `Modes.Standard`; 5 fee IDs centralized in `Modes.cs`; 4 `Supply.cs` haircare literals replaced with `Modes.HairCare`. Gate: `dotnet test` 1592/1592; pytest 103 passed / 12 skipped; Release 0 warnings, installed `1.23.12`. Human + Judge PASS 2026-12-09: `status=pass reason=sales day=2 sales=1608.0 version=1.23.12`; `Check-SoakWall` exit 0 `mean=11.53 max=12.76 n=6` (`day=8 sales=1688.0`); `bill.quoted` `ba:itemname_gymcovercharge` `8.00`; clean `ceo.log`. Kept after CMPH. |
 | **`feature/19.4.8-storehealth-seen-reset`** | **19.4.8** ship **1.23.11**. Static-state reset: `StoreHealth.Reset()` in `ChaoticCeoMod.OnLoadAsync` and `StoreHealth.ResetIfNewSave(current)` in `LiveDump.RunAutopilotDay` clear `_seen` across mod reloads and back-to-back new games in one boot. Gate: `dotnet test` 1589/1589; pytest 103 passed / 12 skipped; Release 0 warnings, installed `1.23.11`. Human + Judge PASS 2026-12-09: `status=pass reason=sales day=2 sales=1664.0 version=1.23.11`; `Check-SoakWall` exit 0 `mean=11.15 max=12.78 n=7` (`day=9 sales=1728.0`); clean `ceo.log`. Kept after CMPH. |
 | **`feature/19.4.7-cluster-thresholds`** | **19.4.7** ship **1.23.10**. Wave 2: renamed the cluster thresholds to name their rule, values unchanged: `Where.SiteClusterMin` (2), `Layout.CloneClusterMin` (3), `Advisor.AdviceClusterMin` (3). Gate: `dotnet test` 1586/1586; pytest 103 passed / 12 skipped; Release 0 warnings, installed `1.23.10`. Human + Judge PASS 2026-12-09: `status=pass reason=sales day=2 sales=1664.0 version=1.23.10`; `Check-SoakWall` exit 0 `mean=11.28 max=12.64 n=5`; no error lines in `ceo.log`. Landed on `main` (see the land sha in the commit log). Kept after CMPH. |

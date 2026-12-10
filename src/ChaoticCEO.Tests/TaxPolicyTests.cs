@@ -399,4 +399,78 @@ public class TaxPolicyTests
         Assert.Equal("current-partial 5000", step.Detail);
         Assert.NotEqual("money", step.Kind);
     }
+
+    [Fact]
+    public void TaxPolicy_rate_from_percent_uses_game_percentage_and_falls_back_when_non_positive()
+    {
+        Assert.Equal(0.20m, TaxPolicy.RateFromPercent(20));
+        Assert.Equal(0.35m, TaxPolicy.RateFromPercent(35));
+        Assert.Equal(TaxPolicy.EstimatedTaxRate, TaxPolicy.RateFromPercent(0));
+        Assert.Equal(TaxPolicy.EstimatedTaxRate, TaxPolicy.RateFromPercent(-10));
+    }
+
+    [Fact]
+    public void TaxPolicy_days_until_due_clamps_to_zero_when_past_or_missing()
+    {
+        Assert.Equal(12, TaxPolicy.DaysUntilDue(currentDay: 8, dueDay: 20));
+        Assert.Equal(0, TaxPolicy.DaysUntilDue(currentDay: 20, dueDay: 20));
+        Assert.Equal(0, TaxPolicy.DaysUntilDue(currentDay: 25, dueDay: 20));
+        Assert.Equal(0, TaxPolicy.DaysUntilDue(currentDay: 10, dueDay: 0));
+    }
+
+    [Fact]
+    public void TaxPolicy_effective_unbilled_tax_prefers_live_accrued_over_estimate()
+    {
+        var live = TaxPolicy.EffectiveUnbilledTax(
+            liveAccruedTax: 14_250m,
+            cycleNetProfit: 100_000m,
+            deductibleCapEx: 20_000m,
+            estimatedRate: 0.25m);
+        var zeroLive = TaxPolicy.EffectiveUnbilledTax(
+            liveAccruedTax: 0m,
+            cycleNetProfit: 100_000m,
+            deductibleCapEx: 0m,
+            estimatedRate: 0.25m);
+        var fallback = TaxPolicy.EffectiveUnbilledTax(
+            liveAccruedTax: null,
+            cycleNetProfit: 100_000m,
+            deductibleCapEx: 20_000m,
+            estimatedRate: 0.20m);
+
+        Assert.Equal(14_250m, live);
+        Assert.Equal(0m, zeroLive);
+        Assert.Equal(16_000m, fallback);
+    }
+
+    [Fact]
+    public void TaxPolicy_chain_live_rate_and_due_day_drive_reserve_and_non_urgent_payment()
+    {
+        // Chain: TaxPolicy.RateFromPercent -> TaxPolicy.EffectiveUnbilledTax -> TaxPolicy.TotalTaxReserve -> TaxPolicy.DaysUntilDue -> TaxPolicy.DecidePayment
+        var rate = TaxPolicy.RateFromPercent(20);
+        var unbilled = TaxPolicy.EffectiveUnbilledTax(
+            liveAccruedTax: 12_000m,
+            cycleNetProfit: 100_000m,
+            deductibleCapEx: 0m,
+            estimatedRate: rate);
+        var taxReserve = TaxPolicy.TotalTaxReserve(
+            billedCurrentTax: 6_000m,
+            billedBackTax: 0m,
+            unbilledAccruedTax: unbilled);
+        var daysUntilDue = TaxPolicy.DaysUntilDue(currentDay: 10, dueDay: 20);
+        var pay = TaxPolicy.DecidePayment(
+            cash: 10_000m,
+            dailyCost: 1_000m,
+            billedCurrentTax: 6_000m,
+            billedBackTax: 0m,
+            daysUntilDue: daysUntilDue);
+
+        Assert.Equal(0.20m, rate);
+        Assert.Equal(12_000m, unbilled);
+        Assert.Equal(18_000m, taxReserve);
+        Assert.Equal(10, daysUntilDue);
+        // Not urgent (10 > 2 days): keeps 7-day reserve (7,000), pays partial 3,000 instead of draining to 3-day floor
+        Assert.True(pay.Chosen);
+        Assert.Equal("current-partial", pay.Kind);
+        Assert.Equal(3_000m, pay.Amount);
+    }
 }
