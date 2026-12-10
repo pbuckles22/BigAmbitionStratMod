@@ -341,16 +341,28 @@ namespace ChaoticCEO
             return letters;
         }
 
+        public static bool BuildingTypeMatches(string? buildingType, string? suitableBuildingType)
+        {
+            var actual = (buildingType ?? "").Trim();
+            var required = (suitableBuildingType ?? "").Trim();
+            if (actual.Length == 0 || required.Length == 0)
+            {
+                return false;
+            }
+
+            return string.Equals(actual, required, StringComparison.OrdinalIgnoreCase);
+        }
+
         private static string DisplayNeighborhood(string? neighborhood)
         {
             var text = (neighborhood ?? "").Trim();
-            if (text.StartsWith("ba:", StringComparison.Ordinal))
+            if (text.StartsWith("ba:", StringComparison.OrdinalIgnoreCase))
             {
                 text = text.Substring(3);
             }
 
             const string prefix = "neighborhood_";
-            if (text.StartsWith(prefix, StringComparison.Ordinal))
+            if (text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
             {
                 text = text.Substring(prefix.Length);
             }

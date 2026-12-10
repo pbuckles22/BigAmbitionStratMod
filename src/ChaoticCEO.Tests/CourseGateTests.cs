@@ -287,4 +287,12 @@ public class CourseGateTests
         Assert.Contains("number=19", CourseGate.Line(named.Gate, 35, lot.Street, lot.Number));
         Assert.Contains("slug=expansion-blocked", CourseGate.Line(blocked.Gate, 35, lot.Street, lot.Number));
     }
+
+    [Fact]
+    public void Slug_strips_ba_and_diploma_prefix_case_insensitively()
+    {
+        Assert.Equal("market-demands", CourseGate.Slug("ba:diplomaname_marketdemands"));
+        Assert.Equal("market-demands", CourseGate.Slug("BA:diplomaname_marketdemands"));
+        Assert.Equal("market-demands", CourseGate.Slug("Ba:DIPLOMANAME_marketdemands"));
+    }
 }

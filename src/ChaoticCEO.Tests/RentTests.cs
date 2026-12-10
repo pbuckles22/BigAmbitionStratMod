@@ -269,4 +269,72 @@ public class RentTests
         Assert.True(Rent.CanAfford(cash: 5000m, deposit: 3000m, defaultLayoutPrice: 1500m, dailyMarketRent: 150m));
         Assert.False(Rent.CanAfford(cash: 4000m, deposit: 3000m, defaultLayoutPrice: 1500m, dailyMarketRent: 150m));
     }
+
+    [Fact]
+    public void IsLotRentable_rejects_lot_with_no_starter_offer()
+    {
+        // Harvest: 1.23.20 rented 37 3rd Street (Empty Office, $23/day) which had zero starter layouts.
+        Assert.False(Rent.IsLotRentable(
+            availableForRent: true,
+            rentedByPlayer: false,
+            dlcOwned: true,
+            buildingOwnedByPlayer: false,
+            rivalsFeatureEnabled: true,
+            ownerIsActiveSpecialRival: false,
+            hasStarterOffer: false));
+        Assert.True(Rent.IsLotRentable(
+            availableForRent: true,
+            rentedByPlayer: false,
+            dlcOwned: true,
+            buildingOwnedByPlayer: false,
+            rivalsFeatureEnabled: true,
+            ownerIsActiveSpecialRival: false,
+            hasStarterOffer: true));
+    }
+
+    [Fact]
+    public void BuildingTypeMatches_rejects_office_for_retail_starter()
+    {
+        Assert.True(Starter.BuildingTypeMatches("ba:buildingtype_retail", "ba:buildingtype_retail"));
+        Assert.True(Starter.BuildingTypeMatches("BA:BUILDINGTYPE_RETAIL", "ba:buildingtype_retail"));
+        Assert.False(Starter.BuildingTypeMatches("ba:buildingtype_office", "ba:buildingtype_retail"));
+        Assert.False(Starter.BuildingTypeMatches("", "ba:buildingtype_retail"));
+        Assert.False(Starter.BuildingTypeMatches("ba:buildingtype_retail", ""));
+    }
+
+    [Fact]
+    public void Chain_open_lots_skips_cheap_office_and_rents_retail_starter()
+    {
+        // Chain: Starter.BuildingTypeMatches → Rent.IsLotRentable → Rent.Choose → Starter.Choose
+        var candidates = new[]
+        {
+            (street: "ba:street_thirdstreet", number: 37, rent: 23m, buildingType: "ba:buildingtype_office"),
+            (street: "ba:street_seventhavenue", number: 15, rent: 87m, buildingType: "ba:buildingtype_retail"),
+        };
+
+        var lots = new List<RentLot>();
+        foreach (var c in candidates)
+        {
+            var hasStarterOffer = Starter.BuildingTypeMatches(c.buildingType, "ba:buildingtype_retail");
+            if (Rent.IsLotRentable(
+                availableForRent: true,
+                rentedByPlayer: false,
+                dlcOwned: true,
+                buildingOwnedByPlayer: false,
+                rivalsFeatureEnabled: true,
+                ownerIsActiveSpecialRival: false,
+                hasStarterOffer: hasStarterOffer))
+            {
+                lots.Add(new RentLot(c.street, c.number, c.rent));
+            }
+        }
+
+        var chosen = Rent.Choose(lots, cash: 15000m, anyRented: false, GameApi.Live());
+        var pick = Starter.Choose(Starter.Catalog(), alreadyOpen: false, GameApi.Live());
+
+        Assert.True(chosen.Rented);
+        Assert.Equal("ba:street_seventhavenue", chosen.Street);
+        Assert.Equal(15, chosen.Number);
+        Assert.True(pick.Loaded);
+    }
 }

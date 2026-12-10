@@ -2439,7 +2439,8 @@ namespace ChaoticCEO
                     dlcOwned,
                     registration.BuildingOwnedByPlayer,
                     rivalsEnabled,
-                    activeRival))
+                    activeRival,
+                    hasStarterOffer: StarterBridge.Offers(registration).Count > 0))
                 {
                     continue;
                 }

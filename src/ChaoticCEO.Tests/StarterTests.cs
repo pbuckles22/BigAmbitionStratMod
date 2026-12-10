@@ -338,4 +338,34 @@ public class StarterTests
             Directory.Delete(dir.FullName, true);
         }
     }
+
+    [Fact]
+    public void Initials_strips_ba_and_neighborhood_prefix_case_insensitively()
+    {
+        Assert.Equal("GD", Starter.Initials("ba:neighborhood_garmentdistrict"));
+        Assert.Equal("GD", Starter.Initials("BA:neighborhood_garmentdistrict"));
+        Assert.Equal("HK", Starter.Initials("Ba:NEIGHBORHOOD_hellskitchen"));
+        Assert.Equal("LM", Starter.Initials("BA:NEIGHBORHOOD_lowermanhattan"));
+    }
+
+    [Fact]
+    public void Chain_mixed_case_ba_prefix_in_starter_name_and_course_gate_slug()
+    {
+        // Chain: starter business name (neighborhood initials) → bare rent → course gate slug
+        var name = Starter.BusinessName(
+            "ba:businesstype_giftshop",
+            "BA:NEIGHBORHOOD_garmentdistrict",
+            "ba:street_seventhavenue",
+            15);
+        Assert.Equal("Starter Gift 7AV15 GD", name);
+
+        var priors = new[] { StoreHealth.Healthy("ba:street_seventhavenue 15") };
+        var pick = FitOut.Decide(
+            priors,
+            "ba:street_thirdstreet 51",
+            FitOutProgress.Bare(),
+            "BA:DIPLOMANAME_marketdemands");
+        Assert.False(pick.Chosen);
+        Assert.Equal("market-demands", pick.Gate);
+    }
 }

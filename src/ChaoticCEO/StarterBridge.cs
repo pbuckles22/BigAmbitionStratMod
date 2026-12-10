@@ -111,11 +111,25 @@ namespace ChaoticCEO
 
         public static IReadOnlyList<StarterOffer> Offers(BuildingRegistration registration)
         {
+            var offers = new List<StarterOffer>();
+            if (registration == null)
+            {
+                return offers;
+            }
+
+            var building = registration.BuildingCached ?? Helpers.BuildingHelper.GetBuilding(registration.Address);
+            var buildingType = building?.BuildingType ?? "";
             var size = new BuildingSizeInfo(registration);
             BusinessLayoutSetHelper.GetAllBusinessLayoutSets();
-            var offers = new List<StarterOffer>();
             foreach (var offer in Starter.Catalog())
             {
+                if (!Starter.BuildingTypeMatches(
+                    buildingType,
+                    BusinessTypeBridge.SuitableBuildingType(offer.BusinessType)))
+                {
+                    continue;
+                }
+
                 if (BusinessLayoutSetHelper.GetOrLoadBusinessLayoutSet(
                     offer.BusinessType,
                     size,

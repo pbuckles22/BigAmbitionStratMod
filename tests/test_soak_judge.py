@@ -861,3 +861,26 @@ def test_chain_watch_marks_to_day1_to_day5_summary():
     assert timing.boot_at == 0.0
     assert timing.day_at[6] == 90.0
     assert "day1_to_day5_sec=90.0" in summary
+
+
+def test_empty_office_rent_no_pick_fails_no_sales():
+    # Harvest: 1.23.20 soak rented 37 3rd Street (Empty Office, $23/day),
+    # hit block.named where=layout slug=no-pick + breaker.tripped bare-open, $0 sales through Day 6.
+    lines = [
+        "mod.loaded version=1.23.20 build=3682",
+        "building.rented version=1.23.20 day=1 street=ba:street_thirdstreet number=37 call=Helpers.BuildingHelper.RentBuilding",
+        "block.named version=1.23.20 day=1 where=layout slug=no-pick street=ba:street_thirdstreet number=37",
+        "breaker.tripped version=1.23.20 day=2 slug=bare-open street=ba:street_thirdstreet number=37",
+    ]
+    for day in range(1, 7):
+        lines.append(
+            f"spend.store version=1.23.20 day={day} street=ba:street_thirdstreet number=37 "
+            "kind=other sales=0 goods=0 wages=0 rent=23 marketing=0 theft=0 "
+            "license=0 ongoing=23 profit=-23 check=-23 gap=0"
+        )
+        lines.append(f"day.rolled version=1.23.20 day={day + 1}")
+    parsed = judge.parse_log("\n".join(lines))
+    result = judge.judge_parsed(parsed, day_limit=6, expect_version="1.23.20")
+    assert result.status == "fail"
+    assert result.reason == "no_sales"
+    assert result.max_sales == 0.0
