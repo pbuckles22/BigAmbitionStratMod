@@ -301,10 +301,14 @@ namespace ChaoticCEO
             {
                 if (cleaner && HeadcountBridge.Blocks(Cleaner.Skill))
                 {
-                    hired = HeadcountBridge.Find(Cleaner.Skill);
-                    if (hired == null)
+                    var candidate = HeadcountBridge.Find(Cleaner.Skill);
+                    if (candidate != null
+                        && StoreOps.CanAssignToBuilding(candidate.assignedAddress?.ToString(), registration.Address?.ToString()))
                     {
-                        reason = "over";
+                        hired = candidate;
+                    }
+                    else if (!Take(registration, skill, Seat(station.ItemInstance != null ? station.ItemInstance.id : "", skill), ref hired, out reason))
+                    {
                         return false;
                     }
                 }
@@ -752,10 +756,14 @@ namespace ChaoticCEO
             var kept = cleaner && HeadcountBridge.Blocks(Cleaner.Skill);
             if (kept)
             {
-                hired = HeadcountBridge.Find(Cleaner.Skill);
-                if (hired == null)
+                var candidate = HeadcountBridge.Find(Cleaner.Skill);
+                if (candidate != null
+                    && StoreOps.CanAssignToBuilding(candidate.assignedAddress?.ToString(), registration.Address?.ToString()))
                 {
-                    reason = "over";
+                    hired = candidate;
+                }
+                else if (!Take(registration, skill, Seat(itemId, skill), ref hired, out reason))
+                {
                     return false;
                 }
             }
@@ -808,6 +816,7 @@ namespace ChaoticCEO
             }
 
             employee.assignedAddress = registration.Address;
+            PruneOrphanShifts(registration);
             var windows = GymShifts.Assign(OpenWindows(registration), only);
             foreach (var day in registration.scheduleDays)
             {
@@ -836,6 +845,39 @@ namespace ChaoticCEO
 
             employee.UpdateWeeklyHoursAndDays(registration.scheduleDays);
             employee.UpdateAssignedWorkStationItems();
+        }
+
+        private static void PruneOrphanShifts(BuildingRegistration registration)
+        {
+            if (registration?.scheduleDays == null)
+            {
+                return;
+            }
+
+            var target = registration.Address?.ToString() ?? "";
+            foreach (var day in registration.scheduleDays)
+            {
+                if (day?.workShifts == null)
+                {
+                    continue;
+                }
+
+                for (var i = day.workShifts.Count - 1; i >= 0; i--)
+                {
+                    var shift = day.workShifts[i];
+                    if (shift == null || string.IsNullOrEmpty(shift.employeeId))
+                    {
+                        day.workShifts.RemoveAt(i);
+                        continue;
+                    }
+
+                    var emp = Helpers.EmployeeHelper.GetEmployeeById(shift.employeeId, showError: false);
+                    if (emp == null || !StoreOps.CanAssignToBuilding(emp.assignedAddress?.ToString(), target))
+                    {
+                        day.workShifts.RemoveAt(i);
+                    }
+                }
+            }
         }
 
         private static bool StaffShifts(

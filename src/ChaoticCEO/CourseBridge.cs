@@ -32,6 +32,31 @@ namespace ChaoticCEO
             return "Market Demands";
         }
 
+        public static bool HasDiploma(string? slug)
+        {
+            var name = CourseTake.Diploma(slug);
+            if (name.Length == 0)
+            {
+                return false;
+            }
+
+            try
+            {
+                if (EducationHelper.AllDiplomas == null)
+                {
+                    return false;
+                }
+
+                var diploma = (DiplomaName)System.Enum.Parse(typeof(DiplomaName), name);
+                return EducationHelper.HasCompletedDiploma(diploma);
+            }
+            catch (Exception ex)
+            {
+                CrashTrace.Seen(ex, "CourseBridge.HasDiploma", slug ?? "");
+                return false;
+            }
+        }
+
         public static bool Complete(string? slug)
         {
             var name = CourseTake.Diploma(slug);

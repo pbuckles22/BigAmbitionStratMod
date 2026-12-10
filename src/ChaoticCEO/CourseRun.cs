@@ -17,7 +17,8 @@ namespace ChaoticCEO
             int day,
             int hour,
             string street,
-            int number)
+            int number,
+            int sessionMinutes = 0)
         {
             Take = take;
             Course = course ?? "";
@@ -30,6 +31,7 @@ namespace ChaoticCEO
             Hour = hour;
             Street = street ?? "";
             Number = number;
+            SessionMinutes = sessionMinutes;
         }
 
         public bool Take { get; }
@@ -53,6 +55,8 @@ namespace ChaoticCEO
         public string Street { get; }
 
         public int Number { get; }
+
+        public int SessionMinutes { get; }
     }
 
     public static class CourseRun
@@ -75,7 +79,8 @@ namespace ChaoticCEO
             int requiredMinutes,
             int day,
             string? street,
-            int number)
+            int number,
+            int studiedMinutes = 0)
         {
             var slug = course ?? "";
             var where = street ?? "";
@@ -92,6 +97,79 @@ namespace ChaoticCEO
             if (pricePerHour <= 0 || requiredMinutes <= 0)
             {
                 return Hold(slug, "price", day, hour, where, number);
+            }
+
+            var schoolDayMinutes = (CloseHour - OpenHour) * 60;
+            if (requiredMinutes > schoolDayMinutes)
+            {
+                if (hour < OpenHour || hour >= CloseHour)
+                {
+                    return Hold(slug, "hours", day, hour, where, number);
+                }
+
+                var doneBefore = Math.Max(0, studiedMinutes);
+                var remaining = Math.Max(0, requiredMinutes - doneBefore);
+                var available = (CloseHour - hour) * 60;
+                var session = Math.Min(remaining, available);
+                if (session <= 0)
+                {
+                    return Hold(slug, "hours", day, hour, where, number);
+                }
+
+                var sessionTuition = (int)Math.Round(
+                    (decimal)pricePerHour * session / 60m,
+                    0,
+                    MidpointRounding.AwayFromZero);
+                if (sessionTuition <= 0)
+                {
+                    return Hold(slug, "price", day, hour, where, number);
+                }
+
+                if (cash < sessionTuition)
+                {
+                    return Hold(slug, "cash", day, hour, where, number);
+                }
+
+                var doneAfter = doneBefore + session;
+                if (doneAfter >= requiredMinutes)
+                {
+                    var completeCall = CourseTake.Call;
+                    return new CoursePick(
+                        true,
+                        slug,
+                        "",
+                        sessionTuition,
+                        completeCall,
+                        "taken",
+                        Taken(slug, day, where, number, sessionTuition, hour, completeCall),
+                        day,
+                        hour,
+                        where,
+                        number,
+                        session);
+                }
+
+                var studiedLine = "course.studied version=" + LoadLog.Version
+                    + " day=" + day.ToString(CultureInfo.InvariantCulture)
+                    + " course=" + slug
+                    + " minutes=" + session.ToString(CultureInfo.InvariantCulture)
+                    + " done=" + doneAfter.ToString(CultureInfo.InvariantCulture)
+                    + "/" + requiredMinutes.ToString(CultureInfo.InvariantCulture)
+                    + " price=" + sessionTuition.ToString(CultureInfo.InvariantCulture)
+                    + " hour=" + hour.ToString(CultureInfo.InvariantCulture);
+                return new CoursePick(
+                    false,
+                    slug,
+                    slug,
+                    sessionTuition,
+                    "",
+                    "studied",
+                    studiedLine,
+                    day,
+                    hour,
+                    where,
+                    number,
+                    session);
             }
 
             var tuition = (int)Math.Round(
@@ -126,7 +204,8 @@ namespace ChaoticCEO
                 day,
                 hour,
                 where,
-                number);
+                number,
+                requiredMinutes);
         }
 
         public static CoursePick Fail(CoursePick pick, string reason)

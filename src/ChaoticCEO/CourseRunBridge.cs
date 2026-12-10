@@ -5,6 +5,9 @@ namespace ChaoticCEO
 {
     public static class CourseRunBridge
     {
+        private static readonly Dictionary<string, int> _studied = new Dictionary<string, int>();
+        private static int _lastDay;
+
         public static string Apply(
             string localAppData,
             string? course,
@@ -15,6 +18,14 @@ namespace ChaoticCEO
             int number,
             bool autopilot)
         {
+            if (day < _lastDay)
+            {
+                _studied.Clear();
+            }
+            _lastDay = day;
+
+            var key = course ?? "";
+            _studied.TryGetValue(key, out var studied);
             Quote(course, out var pricePerHour, out var minutes);
             var pick = CourseRun.Decide(
                 autopilot,
@@ -25,23 +36,37 @@ namespace ChaoticCEO
                 minutes,
                 day,
                 street,
-                number);
+                number,
+                studied);
+            if (pick.Reason == "studied")
+            {
+                if (GameApi.Live().Call("course pay").Length == 0 || !Pay(pick, pick.SessionMinutes))
+                {
+                    return CourseRun.Record(localAppData, CourseRun.Fail(pick, "cash"));
+                }
+
+                _studied[key] = studied + pick.SessionMinutes;
+                return CourseRun.Record(localAppData, pick);
+            }
+
             if (!pick.Take)
             {
                 return CourseRun.Record(localAppData, pick);
             }
 
-            if (GameApi.Live().Call("course pay").Length == 0 || !Pay(pick, minutes))
+            var payMinutes = pick.SessionMinutes > 0 ? pick.SessionMinutes : minutes;
+            if (GameApi.Live().Call("course pay").Length == 0 || !Pay(pick, payMinutes))
             {
                 return CourseRun.Record(localAppData, CourseRun.Fail(pick, "cash"));
             }
 
             if (!CourseBridge.Complete(pick.Course))
             {
-                Refund(pick, minutes);
+                Refund(pick, payMinutes);
                 return CourseRun.Record(localAppData, CourseRun.Fail(pick, "cash"));
             }
 
+            _studied.Remove(key);
             return CourseRun.Record(localAppData, pick);
         }
 

@@ -391,7 +391,102 @@ namespace ChaoticCEO
                 Health.Latest(localAppData),
                 timeBridge: TimeAdvanceBridge.Defer,
                 actionBridge: (step, call) => ExecutePlaybook(localAppData, step, call));
+            if (Autopilot.Enabled && !Autopilot.DryRun)
+            {
+                TryAdvanceHq(localAppData);
+            }
             return day.Loop;
+        }
+
+        public static string? TryAdvanceHq(string localAppData)
+        {
+            if (string.IsNullOrEmpty(localAppData) || !Autopilot.Enabled || Autopilot.DryRun)
+            {
+                return null;
+            }
+
+            var current = SaveGameManager.Current;
+            if (current == null || current.BuildingRegistrations == null)
+            {
+                return null;
+            }
+
+            BuildingRegistration? hq = null;
+            foreach (var reg in current.BuildingRegistrations)
+            {
+                if (reg != null
+                    && reg.RentedByPlayer
+                    && reg.businessTypeName == BusinessTypes.Headquarters)
+                {
+                    hq = reg;
+                    break;
+                }
+            }
+
+            var ownedHealth = OwnedStoreHealth(current);
+            var cash = ToMoney(current.Money);
+            var reserve = Money.Reserve(Operating(current));
+            var basicHrDone = CourseBridge.HasDiploma("basic-hr");
+            var stage2 = HqGate.StageTwoReady(ownedHealth, basicHrDone, cash, reserve);
+            var hqCourseDone = CourseBridge.HasDiploma("headquarters");
+            var hqFitted = hq != null && hq.itemInstances != null && hq.itemInstances.Count > 0;
+            var action = HqGate.NextAction(stage2, hq != null, hqCourseDone, hqFitted);
+            if (action == HqAction.None)
+            {
+                return null;
+            }
+
+            if (action == HqAction.TakeCourse)
+            {
+                HqGate.Record(localAppData, "hq.stage2", current.Day, "", 0);
+                return ReleaseCourse(localAppData, current, "", 0, "headquarters");
+            }
+
+            if (action == HqAction.RentHq)
+            {
+                var sites = SiteCandidates(current, BusinessTypes.Headquarters);
+                var pick = HqGate.PickOfficeLot(sites, cash, reserve);
+                if (!pick.Chosen)
+                {
+                    return null;
+                }
+
+                var rent = new BuildingRent(pick.Street, pick.Number, true, "BuildingHelper.RentBuilding");
+                if (!RentBridge.Live(rent))
+                {
+                    return null;
+                }
+
+                var reg = FindRented(current, pick.Street, pick.Number);
+                if (reg != null)
+                {
+                    reg.businessTypeName = BusinessTypes.Headquarters;
+                }
+
+                return HqGate.Record(localAppData, "hq.rented", current.Day, pick.Street, pick.Number);
+            }
+
+            if (action == HqAction.FitOutHq && hq != null)
+            {
+                var chosen = Starter.Choose(
+                    StarterBridge.Offers(hq),
+                    alreadyOpen: false,
+                    GameApi.Live(),
+                    BusinessTypes.Headquarters);
+                if (Starter.Hold(chosen))
+                {
+                    return null;
+                }
+
+                if (!StarterBridge.Live(hq, chosen, entered: false, insideReady: false))
+                {
+                    return null;
+                }
+
+                return HqGate.Record(localAppData, "hq.fitted", current.Day, hq.StreetName ?? "", hq.StreetNumber);
+            }
+
+            return null;
         }
 
         private static bool ExecutePlaybook(string localAppData, PlaybookStep step, string call)

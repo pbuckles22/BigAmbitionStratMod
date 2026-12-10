@@ -45,6 +45,7 @@ namespace ChaoticCEO
         private float _nextTickTime;
         private float _nextBusinessTime;
         private int _daytimeFitOutDay;
+        private int _daytimeHqDay;
         private float _lastUnscaled;
 
         public string[] RelativeAssetBundlePaths => Array.Empty<string>();
@@ -156,6 +157,11 @@ namespace ChaoticCEO
                 CrashTrace.Guard("HoldNeeds", pulse, () => LiveDump.HoldNeeds(_needs, _localAppData));
                 CrashTrace.Guard("StaffHold", pulse, () => StaffHoldBridge.Hold(_staff, _localAppData));
                 CrashTrace.Guard("TryTime", pulse, () => LiveDump.TryTime(_time, _localAppData));
+                if (day > 0 && _daytimeHqDay != day && CourseRun.IsSchoolOpen(CurrentHour()))
+                {
+                    _daytimeHqDay = day;
+                    CrashTrace.Guard("TryAdvanceHqDaytime", pulse, () => LiveDump.TryAdvanceHq(_localAppData));
+                }
             }
 
             if (!TimeAdvance.RunBusiness(
