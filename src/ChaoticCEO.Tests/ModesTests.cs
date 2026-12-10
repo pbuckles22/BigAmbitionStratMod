@@ -758,6 +758,49 @@ public class ModesTests
         };
     }
 
+    [Fact]
+    public void Modes_Fee_prefers_live_entrance_fee_when_supplied_and_falls_back_to_catalog()
+    {
+        Assert.Equal("ba:itemname_haircuttingfee", Modes.HairCuttingFee);
+        Assert.Equal("ba:itemname_hourlylawyerfee", Modes.HourlyLawyerFee);
+        Assert.Equal("ba:itemname_hourlyprogrammerfee", Modes.HourlyProgrammerFee);
+        Assert.Equal("ba:itemname_hourlygraphicdesignerfee", Modes.HourlyGraphicDesignerFee);
+        Assert.Equal("ba:itemname_gymcovercharge", Modes.GymCoverCharge);
+        Assert.Equal("ba:itemname_haircareproduct", Modes.HairCare);
+
+        Assert.Equal("ba:itemname_weekendgymfee", Modes.Fee(Gym, "ba:itemname_weekendgymfee"));
+        Assert.Equal(Modes.GymCoverCharge, Modes.Fee(Gym, ""));
+        Assert.Equal(Modes.GymCoverCharge, Modes.Fee(Gym, null));
+        Assert.Equal(Modes.HairCuttingFee, Modes.Fee(Hair, null));
+    }
+
+    [Fact]
+    public void Chain_entrance_fee_override_flows_through_Modes_Standard_and_Record()
+    {
+        // Chain: BusinessTypes -> Modes.Fee (entranceFee) -> Modes.Standard -> Modes.Record
+        using var dir = new TempLog();
+        var quote = Modes.Standard(BusinessTypes.Gym, "ba:itemname_weekendgymfee");
+        var line = Modes.Record(dir.Path, quote, day: 2);
+
+        Assert.True(quote.Chosen);
+        Assert.Equal("ba:itemname_weekendgymfee", quote.Item);
+        Assert.Equal(8.00m, quote.Price);
+        Assert.Equal(
+            "bill.quoted version=" + LoadLog.Version + " day=2 item=ba:itemname_weekendgymfee price=8.00",
+            line);
+    }
+
+    [Fact]
+    public void Chain_hairdresser_supply_collect_uses_Modes_HairCare()
+    {
+        // Chain: BusinessTypes.Hairdresser -> Supply.Collect -> Modes.HairCare
+        var needs = new List<GoodsNeed>();
+        Supply.Collect(needs, BusinessTypes.Hairdresser, "ba:street_fourthavenue 28");
+
+        var need = Assert.Single(needs);
+        Assert.Equal(Modes.HairCare, need.Item);
+    }
+
     private static OpenCandidate Goods(
         string type,
         string family,

@@ -372,9 +372,9 @@ namespace ChaoticCEO
                 }
             }
 
-            if (businessType == BusinessTypes.Hairdresser && !sold.Contains("ba:itemname_haircareproduct"))
+            if (businessType == BusinessTypes.Hairdresser && !sold.Contains(Modes.HairCare))
             {
-                sold.Add("ba:itemname_haircareproduct");
+                sold.Add(Modes.HairCare);
             }
 
             foreach (var item in sold)
@@ -420,7 +420,7 @@ namespace ChaoticCEO
 
             if (businessType == BusinessTypes.Hairdresser)
             {
-                needs.Add(new GoodsNeed(place, "ba:itemname_haircareproduct"));
+                needs.Add(new GoodsNeed(place, Modes.HairCare));
                 return;
             }
 
@@ -523,9 +523,9 @@ namespace ChaoticCEO
 
         private static bool Sellable(string? item)
         {
-            if (string.IsNullOrEmpty(item) || item == "ba:itemname_haircareproduct")
+            if (string.IsNullOrEmpty(item) || item == Modes.HairCare)
             {
-                return item == "ba:itemname_haircareproduct";
+                return item == Modes.HairCare;
             }
 
             var family = Advisor.CargoFamily(item);

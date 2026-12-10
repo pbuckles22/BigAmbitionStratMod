@@ -2127,7 +2127,8 @@ namespace ChaoticCEO
 
         private static void QuoteBill(string localAppData, BuildingRegistration registration, StarterPick chosen, int day)
         {
-            var quote = Modes.Standard(chosen.BusinessType);
+            var entranceFee = BusinessTypeBridge.EntranceFee(chosen.BusinessType);
+            var quote = Modes.Standard(chosen.BusinessType, entranceFee);
             if (!quote.Chosen)
             {
                 return;

@@ -19,5 +19,13 @@ namespace ChaoticCEO
         {
             return new List<string>(BusinessTypeHelper.GetAllProducts(businessTypeName ?? ""));
         }
+
+        // 19.4.9. Entrance fee item name for a business type (Helpers.BusinessTypeHelper.GetEntranceFeeNameForBusinessType).
+        // Returns defaultEntranceFee or weekendOnlyEntranceFee for entrance-fee businesses (e.g. Gym), or empty string otherwise.
+        public static string EntranceFee(string? businessTypeName)
+        {
+            var data = BusinessTypeHelper.GetData(businessTypeName ?? "");
+            return BusinessTypeHelper.GetEntranceFeeNameForBusinessType(data) ?? "";
+        }
     }
 }

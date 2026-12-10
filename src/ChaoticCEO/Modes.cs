@@ -16,6 +16,16 @@ namespace ChaoticCEO
     {
         public const string HairCare = "ba:itemname_haircareproduct";
 
+        public const string HairCuttingFee = "ba:itemname_haircuttingfee";
+
+        public const string HourlyLawyerFee = "ba:itemname_hourlylawyerfee";
+
+        public const string HourlyProgrammerFee = "ba:itemname_hourlyprogrammerfee";
+
+        public const string HourlyGraphicDesignerFee = "ba:itemname_hourlygraphicdesignerfee";
+
+        public const string GymCoverCharge = "ba:itemname_gymcovercharge";
+
         public const string StylingChair = "ba:itemname_hairdresserchairmodern";
 
         public const string Computer = "ba:itemname_computer";
@@ -211,28 +221,38 @@ namespace ChaoticCEO
             return decimal.Round((labor + overhead) / (1m - margin), 2, MidpointRounding.AwayFromZero);
         }
 
-        public static string Fee(string? businessType)
+        public static string Fee(string? businessType, string? entranceFee = null)
         {
+            if (!string.IsNullOrEmpty(entranceFee))
+            {
+                return entranceFee;
+            }
+
             switch (businessType ?? "")
             {
                 case BusinessTypes.Hairdresser:
-                    return "ba:itemname_haircuttingfee";
+                    return HairCuttingFee;
                 case BusinessTypes.LawFirm:
-                    return "ba:itemname_hourlylawyerfee";
+                    return HourlyLawyerFee;
                 case BusinessTypes.WebDevelopmentAgency:
-                    return "ba:itemname_hourlyprogrammerfee";
+                    return HourlyProgrammerFee;
                 case BusinessTypes.GraphicsDesignAgency:
-                    return "ba:itemname_hourlygraphicdesignerfee";
+                    return HourlyGraphicDesignerFee;
                 case BusinessTypes.Gym:
-                    return "ba:itemname_gymcovercharge";
+                    return GymCoverCharge;
                 default:
                     return "";
             }
         }
 
-        public static PricePick Quote(string? businessType, decimal labor, decimal overhead, decimal margin)
+        public static PricePick Quote(
+            string? businessType,
+            decimal labor,
+            decimal overhead,
+            decimal margin,
+            string? entranceFee = null)
         {
-            var item = Fee(businessType);
+            var item = Fee(businessType, entranceFee);
             var bill = Bill(Of(businessType), labor, overhead, margin);
             if (item.Length == 0 || bill <= 0m)
             {
@@ -242,20 +262,20 @@ namespace ChaoticCEO
             return new PricePick(item, bill, true);
         }
 
-        public static PricePick Standard(string? businessType)
+        public static PricePick Standard(string? businessType, string? entranceFee = null)
         {
             switch (businessType ?? "")
             {
                 case BusinessTypes.Hairdresser:
-                    return Quote(businessType, Labor(22m, 2m, 2.50m), 3.50m, 0.50m);
+                    return Quote(businessType, Labor(22m, 2m, 2.50m), 3.50m, 0.50m, entranceFee);
                 case BusinessTypes.LawFirm:
-                    return Quote(businessType, Labor(60m, 1m, 0m), 8.50m, 0.50m);
+                    return Quote(businessType, Labor(60m, 1m, 0m), 8.50m, 0.50m, entranceFee);
                 case BusinessTypes.WebDevelopmentAgency:
-                    return Quote(businessType, Labor(45m, 1m, 0m), 7.50m, 0.50m);
+                    return Quote(businessType, Labor(45m, 1m, 0m), 7.50m, 0.50m, entranceFee);
                 case BusinessTypes.GraphicsDesignAgency:
-                    return Quote(businessType, Labor(36m, 1m, 0m), 6.50m, 0.50m);
+                    return Quote(businessType, Labor(36m, 1m, 0m), 6.50m, 0.50m, entranceFee);
                 case BusinessTypes.Gym:
-                    return Quote(businessType, Labor(18m, 10m, 0m), 2.20m, 0.50m);
+                    return Quote(businessType, Labor(18m, 10m, 0m), 2.20m, 0.50m, entranceFee);
                 default:
                     return PricePick.None();
             }
