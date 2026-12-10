@@ -67,6 +67,51 @@ namespace ChaoticCEO
             return Sense(stations.RegisterStaffed, stations.CleanerStaffed, stations.Satisfaction);
         }
 
+        // 19.4.5: real employee satisfaction readings (0..100 from EmployeeInstance.satisfaction) replace
+        // the synthetic 100f/0f boolean. Missing stations or a no-employee warning still return 0f.
+        // Empty/non-finite readings fall back to 100f when stations are staffed and not warned.
+        public static float Satisfaction(
+            bool registerStaffed,
+            bool cleanerStaffed,
+            bool warnedNoEmployee,
+            IReadOnlyList<float>? employeeSatisfactions)
+        {
+            if (!registerStaffed || !cleanerStaffed || warnedNoEmployee)
+            {
+                return 0f;
+            }
+
+            if (employeeSatisfactions == null || employeeSatisfactions.Count == 0)
+            {
+                return 100f;
+            }
+
+            var sum = 0f;
+            var count = 0;
+            for (var i = 0; i < employeeSatisfactions.Count; i++)
+            {
+                var value = employeeSatisfactions[i];
+                if (float.IsNaN(value) || float.IsInfinity(value))
+                {
+                    continue;
+                }
+
+                if (value < 0f)
+                {
+                    value = 0f;
+                }
+                else if (value > 100f)
+                {
+                    value = 100f;
+                }
+
+                sum += value;
+                count++;
+            }
+
+            return count == 0 ? 100f : sum / count;
+        }
+
         public static StaffSense FromShifts(
             IReadOnlyList<StaffShift>? shifts,
             bool warnedNoEmployee,
