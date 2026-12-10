@@ -7,7 +7,7 @@ namespace ChaoticCEO
     {
         public const string Item = "ba:itemname_storagerack";
 
-        public const int Price = 1200;
+        public const int Price = GameIds.StorageFurniturePrice;
 
         public const int UnitCap = 200;
 
@@ -15,9 +15,9 @@ namespace ChaoticCEO
 
         public const decimal RackTriggerRatio = 0.85m;
 
-        public const string HamptonStreet = "ba:street_seventhavenue";
+        public const string HamptonStreet = GameIds.HamptonStreet;
 
-        public const int HamptonNumber = 13;
+        public const int HamptonNumber = GameIds.HamptonNumber;
 
         public static ShelfPick Order(
             string? street,

@@ -718,7 +718,7 @@ namespace ChaoticCEO
         {
             if (skill == "Cleaning")
             {
-                return "ba:skill_cleaning";
+                return GameIds.SkillCleaning;
             }
 
             if (skill == "SecurityGuard")

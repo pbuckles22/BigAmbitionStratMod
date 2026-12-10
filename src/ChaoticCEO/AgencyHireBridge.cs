@@ -532,7 +532,7 @@ namespace ChaoticCEO
                 {
                     if (building != null
                         && building.RentedByPlayer
-                        && building.businessTypeName == "ba:businesstype_headquarters")
+                        && building.businessTypeName == GameIds.BusinessHeadquarters)
                     {
                         return true;
                     }

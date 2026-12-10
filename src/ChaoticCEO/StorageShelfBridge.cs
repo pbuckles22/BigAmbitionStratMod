@@ -151,7 +151,7 @@ namespace ChaoticCEO
                 shelf.position = new SerializableVector3(seat.X, RowHeight(building, shelf), seat.Z);
                 shelf.yRotation = seat.Yaw;
                 Show(building, shelf);
-                GameEvent.Invoke("ba:gameevent_itemcargochanged");
+                GameEvent.Invoke(GameIds.EventItemCargoChanged);
                 SaveGameManager.MarkChange();
                 return true;
             }
@@ -208,7 +208,7 @@ namespace ChaoticCEO
 
             if (sold > 0)
             {
-                GameEvent.Invoke("ba:gameevent_itemcargochanged");
+                GameEvent.Invoke(GameIds.EventItemCargoChanged);
                 SaveGameManager.MarkChange();
             }
 
@@ -469,7 +469,7 @@ namespace ChaoticCEO
 
                 building.AddItemInstanceToBuilding(placed);
                 Show(building, placed);
-                GameEvent.Invoke("ba:gameevent_itemcargochanged");
+                GameEvent.Invoke(GameIds.EventItemCargoChanged);
                 return true;
             }
             catch (System.Exception ex)
@@ -577,7 +577,7 @@ namespace ChaoticCEO
 
             if (sold > 0)
             {
-                GameEvent.Invoke("ba:gameevent_itemcargochanged");
+                GameEvent.Invoke(GameIds.EventItemCargoChanged);
                 SaveGameManager.MarkChange();
             }
 
@@ -629,7 +629,7 @@ namespace ChaoticCEO
 
             if (sold > 0)
             {
-                GameEvent.Invoke("ba:gameevent_itemcargochanged");
+                GameEvent.Invoke(GameIds.EventItemCargoChanged);
                 SaveGameManager.MarkChange();
             }
 
@@ -839,7 +839,7 @@ namespace ChaoticCEO
                 Hide(building, item);
                 building.RemoveItemInstanceFromBuilding(item, true);
                 holder.AddToCargo(cargo);
-                GameEvent.Invoke("ba:gameevent_itemcargochanged");
+                GameEvent.Invoke(GameIds.EventItemCargoChanged);
                 SaveGameManager.MarkChange();
                 return true;
             }

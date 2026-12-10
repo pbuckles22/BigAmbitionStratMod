@@ -77,7 +77,7 @@ namespace ChaoticCEO
 
         public const int OwnedPendingCap = 1;
 
-        public const int FurniturePrice = 1200;
+        public const int FurniturePrice = GameIds.StorageFurniturePrice;
 
         public static bool AllowRack(string? verdict, int owned, int pending)
         {

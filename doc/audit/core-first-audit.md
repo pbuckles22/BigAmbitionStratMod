@@ -82,8 +82,8 @@ Several bridges mutate `SaveGameManager.Current` lists directly and call `SaveGa
 - **Status: INTACT.** All 25 files are properly confined to the Unity/Bridge layer. `LiveDump.cs` translates `GameInstance` / `BuildingRegistration` into plain DTOs (`StoreRecord`, `GoodsNeed`, `SaleTick`, `PlayerNeeds`, etc.) before calling pure decision classes.
 
 ### Recommended Phase 3/4 Mini-Wins (from 19.2.1)
-1. Replace custom `BuildingFor` / `FindStore` linear scans in `FacilityDemandBridge.cs`, `WholesalerBridge.cs`, and `MarketingBridge.cs` with `BuildingHelper.GetBuildingRegistration(new Address(street, number))`.
-2. Replace `HeadcountBridge.Find` linear scan with `EmployeeHelper.GetEmployeeById(role.Keep, showError: false)`.
+1. **Keep (do not swap):** `FacilityDemandBridge.BuildingFor`, `WholesalerBridge.BuildingFor`, and `MarketingBridge.FindStore` stay as direct `SaveGameManager.Current.BuildingRegistrations` scans. Vanilla `BuildingHelper.GetBuildingRegistration` reads static `AllBuildingRegistrationDictionary`, which is only cleared on app boot (`ResetStaticData`), not on a second new game in the same session, and `FindStore` also requires `RentedByPlayer`.
+2. **Keep (do not swap):** `HeadcountBridge.Find` stays as a direct `SaveGameManager.Current.EmployeeInstances` scan. Vanilla `EmployeeHelper.GetEmployeeById` reads static `EmployeeInstancesDictionary`, which has the same stale-cache bug across a second new game in one session.
 3. Audit `WholesalerBridge.cs` stock counting against `BuildingHelper.CountTotalResourcesInStock` (adopt if semantics match `includeProducers`/`includePallets`/`includeBoxItemInstances`).
 
 ---
@@ -145,7 +145,7 @@ Boundary: `Where.cs` and `Rent.cs` import only `System.*`. No `UnityEngine` or `
 
 ### Recommended mini-wins (not started; Phase 1 and 3 are gated)
 1. **Sequenced pair (Finding #2 `cost` before or alongside Finding #1):** Feed `SiteCandidates` from `BuildingCached.trafficIndex`, `Neighbourhood`, `GetPlayerBuildingRegistrations`-based family count, and real upfront `cost` (deposit + default layout + day-1 rent); then replace `Command_RentBuilding` with the non-UI `BizManPresentation.RentBuilding` flow (`ChangeMoneySafe` + `BuildingHelper.RentBuilding(building, marketRent, deposit)`, no `EnterBuilding`). Changes Money and live picks → soak gate applies.
-2. **Wave 1 mini-win:** Add the DLC and active-rival predicates to `OpenLots`, copied from `BizManPresentation.RentBuilding` and cited by class and method (core-first rule).
+2. **Next mini-win (queued after 19.4.1):** Add the DLC and active-rival predicates to `OpenLots`, copied from `BizManPresentation.RentBuilding` and cited by class and method (core-first rule). Real safety fix with no static-cache downside.
 3. Leave district caps for 10.4; update `DistrictPaceTests` to canon when 10.4 lands.
 4. Align `Rent.Choose` to reject `DailyRent <= 0m` (matching `Where.Decide`) and lock with a Tier 1 fixture.
 

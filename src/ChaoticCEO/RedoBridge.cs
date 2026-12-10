@@ -232,7 +232,7 @@ namespace ChaoticCEO
 
             foreach (var building in current.BuildingRegistrations)
             {
-                if (building == null || building.businessTypeName != "ba:businesstype_headquarters")
+                if (building == null || building.businessTypeName != GameIds.BusinessHeadquarters)
                 {
                     continue;
                 }
@@ -263,7 +263,7 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                if (building.businessTypeName == "ba:businesstype_warehouse")
+                if (building.businessTypeName == GameIds.BusinessWarehouse)
                 {
                     return building;
                 }
@@ -358,7 +358,7 @@ namespace ChaoticCEO
                 }
 
                 var key = building.StreetName + "\n" + building.StreetNumber.ToString(CultureInfo.InvariantCulture);
-                var warehouse = building.businessTypeName == "ba:businesstype_warehouse";
+                var warehouse = building.businessTypeName == GameIds.BusinessWarehouse;
                 if (!names.ContainsKey(key) || warehouse)
                 {
                     names[key] = building.BusinessName;

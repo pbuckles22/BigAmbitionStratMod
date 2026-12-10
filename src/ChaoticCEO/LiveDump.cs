@@ -2807,7 +2807,7 @@ namespace ChaoticCEO
             {
                 var warehouse = building as Warehouse;
                 if (warehouse == null
-                    || warehouse.businessTypeName != "ba:businesstype_warehouse"
+                    || warehouse.businessTypeName != GameIds.BusinessWarehouse
                     || string.IsNullOrEmpty(warehouse.BusinessName)
                     || warehouse.vehicleSlots == null)
                 {
@@ -3216,7 +3216,7 @@ namespace ChaoticCEO
             BuildingRegistration building,
             Dictionary<string, int>? shelves)
         {
-            if (building == null || building.businessTypeName != "ba:businesstype_warehouse")
+            if (building == null || building.businessTypeName != GameIds.BusinessWarehouse)
             {
                 return;
             }
@@ -3605,7 +3605,7 @@ namespace ChaoticCEO
             {
                 var warehouse = building as Warehouse;
                 if (warehouse == null
-                    || warehouse.businessTypeName != "ba:businesstype_warehouse"
+                    || warehouse.businessTypeName != GameIds.BusinessWarehouse
                     || warehouse.vehicleSlots == null)
                 {
                     continue;

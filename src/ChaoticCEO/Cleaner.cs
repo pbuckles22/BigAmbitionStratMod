@@ -56,7 +56,7 @@ namespace ChaoticCEO
 
     public static class Cleaner
     {
-        public const string Skill = "ba:skill_cleaning";
+        public const string Skill = GameIds.SkillCleaning;
 
         public const string RoleName = "Cleaner";
 
