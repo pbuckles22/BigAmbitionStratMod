@@ -738,7 +738,7 @@ public class SupplyTests
         Assert.Equal("W11", salon.Warehouse);
         Assert.Equal(Hair, salon.Item);
         var shot = File.ReadAllText(SupplyNight.SnapshotPath(dir.Path));
-        Assert.Contains("snapshot.taken version=1.23.6", shot);
+        Assert.Contains("snapshot.taken version=1.23.7", shot);
         Assert.Contains(before, shot);
         Assert.DoesNotContain(Salon, shot);
         var again = Assert.Single(night.Recheck.Unsupplied, gap => gap.Store == Salon);
@@ -805,6 +805,72 @@ public class SupplyTests
 
         Assert.Equal(Salon, Assert.Single(needs).Store);
         Assert.Equal(Salon, Assert.Single(burn).Store);
+    }
+
+    [Fact]
+    public void Supply_from_building_adds_a_catalog_product_that_sold_but_has_no_price()
+    {
+        // 19.4.4: retailPrices omits service consumables. The game's catalog (BusinessTypeHelper.GetAllProducts)
+        // names them; a catalog product counts only when the store sold it (units > 0).
+        var needs = new List<GoodsNeed>();
+        var burn = new List<DailyUnits>();
+        Supply.FromBuilding(
+            needs,
+            burn,
+            new StoreRecord("Chaotic Hair #9", true, false, null, "ba:businesstype_hairdresser", Salon),
+            Array.Empty<string>(),
+            new[] { new SaleTick(Hair, 1014, 4) },
+            new[] { Hair, Soda });
+
+        Assert.Equal(Hair, Assert.Single(needs).Item);
+        Assert.Equal(4, Assert.Single(burn).Units);
+        Assert.DoesNotContain(needs, need => need.Item == Soda);
+    }
+
+    [Fact]
+    public void Supply_from_building_ignores_a_catalog_product_that_is_not_sellable()
+    {
+        var needs = new List<GoodsNeed>();
+        var burn = new List<DailyUnits>();
+        Supply.FromBuilding(
+            needs,
+            burn,
+            // Not a hairdresser: the hairdresser hardcode in FromStore would add haircare regardless of sales.
+            new StoreRecord("Chaotic Clothing #5", true, false, null, "ba:businesstype_clothingstore", Fifth),
+            Array.Empty<string>(),
+            new[] { new SaleTick("ba:itemname_notarealproduct", 1014, 4) },
+            new[] { "ba:itemname_notarealproduct" });
+
+        Assert.Empty(needs);
+        Assert.Empty(burn);
+    }
+
+    [Fact]
+    public void Chain_catalog_products_to_from_building_to_forecast_gap()
+    {
+        // Chain: catalog products (BusinessTypeHelper.GetAllProducts) -> Supply.FromBuilding -> Supply.List.
+        // Tier 1 plants the catalog list the game would return; the live feed is proven by Judge-Soak.
+        var needs = new List<GoodsNeed>();
+        var burn = new List<DailyUnits>();
+        Supply.FromBuilding(
+            needs,
+            burn,
+            new StoreRecord("Chaotic Hair #9", true, false, null, "ba:businesstype_hairdresser", Salon),
+            Array.Empty<string>(),
+            new[] { new SaleTick(Hair, 1014, 4) },
+            new[] { Hair, Soda });
+
+        var list = Supply.List(
+            Array.Empty<DeliveryStop>(),
+            new[] { Hold("W4", "ba:street_sixthavenue", 34, Hair, 40) },
+            needs,
+            burn);
+
+        var gap = Assert.Single(list.Unsupplied);
+        Assert.Equal(Salon, gap.Store);
+        Assert.Equal(Hair, gap.Item);
+        Assert.Equal("noplan", gap.Reason);
+        Assert.Equal("W4", gap.Warehouse);
     }
 
     [Fact]

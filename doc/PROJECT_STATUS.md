@@ -2,7 +2,7 @@
 
 **Human-readable current state.** Keep in sync with [AGENT_HANDOFF.md](../AGENT_HANDOFF.md) → *Current state* when milestones ship.
 
-**Last updated:** 2026-12-09 (19.4.3 ship 1.23.6, Judge PASS, CMPH `da2e9d5`; 19.4.2 ship 1.23.5, Judge PASS, CMPH)
+**Last updated:** 2026-12-09 (19.4.4 ship 1.23.7, Judge PASS, CMPH; 19.4.3 ship 1.23.6, Judge PASS, CMPH `da2e9d5`; 19.4.2 ship 1.23.5, Judge PASS, CMPH)
 
 ---
 
@@ -16,6 +16,7 @@
 
 | Branch | Role |
 |--------|------|
+| **`feature/19.4.4-supply-product-feed`** | **19.4.4** ship **1.23.7**. Wave 1: `Supply.FromBuilding` takes the product catalog from `BusinessTypeHelper.GetAllProducts` (`BusinessTypeBridge.Products`); a catalog product counts only when sold (units > 0). `ReadStores` keeps the `BuildingRegistrations` scan (vanilla `GetPlayerBuildingRegistrations` is rented-only). Gate: `dotnet test` 1572/1572; pytest 103 passed / 12 skipped; Release `1.23.7+964` 0 warnings. Human + Judge PASS 2026-12-09: `status=pass reason=sales day=2 sales=1688.0 version=1.23.7`; `Check-SoakWall` exit 0 `mean=11.46 max=12.97 n=7`; no error lines in `ceo.log`. Land sha: see the record commit on `main` below. Kept after CMPH. |
 | **`feature/19.4.3-schedule-open-feed`** | **19.4.3** ship **1.23.6**. Wave 1: `LiveDump` `scheduledOpen` from `BuildingHelper.GetTodaySchedule` via pure `StoreHealth.ScheduledOpenToday`. Gate: `dotnet test` 1569/1569 (one flaky `GameLogTests` run, see TECH_DEBT); pytest 103 passed / 12 skipped; Release `1.23.6+961` 0 warnings. Human + Judge PASS 2026-12-09: `status=pass reason=sales day=2 sales=1688.0 version=1.23.6`; `Check-SoakWall` exit 0 `mean=11.26 max=12.77 n=7`. Caveat: no live `store.health` line in that run (skipped under clock skip). Land `da2e9d5` on `main` (feature commit `d32f8e5`). Kept after CMPH. |
 | **`feature/19.4.2-openlots-dlc-rival`** | **19.4.2** ship **1.23.5**. Wave 1 mini-win: added DLC ownership and active Special Rival predicates to `LiveDump.OpenLots` via pure `Rent.IsLotRentable` (mirrors `BizManPresentation.RentBuilding`). Gate: `dotnet test` 1565/1565; pytest 103 passed / 12 skipped; Release 0 warnings. Human + Judge PASS 2026-12-09: `status=pass reason=sales day=2 sales=1664.0 version=1.23.5`; `Check-SoakWall` exit 0 `mean=11.56 max=12.78 n=6`. Kept after CMPH. |
 | **`feature/19.4.1-game-ids-constants`** | **19.4.1** ship **1.23.4**. Wave 2 mini-win: centralized copied game IDs & storage prices into pure `GameIds.cs`; marked `HeadcountBridge.Find` & `BuildingFor`/`FindStore` as **Keep** in `doc/audit/core-first-audit.md` (static-cache rationale); queued `OpenLots` DLC + active-rival predicates next. Gate: `dotnet test` 1562/1562; pytest 103 passed / 12 skipped; Release 0 warnings. Human + Judge PASS 2026-12-09: `status=pass reason=sales day=2 sales=1608.0 version=1.23.4`; `Check-SoakWall` exit 0 `mean=11.14 max=12.72 n=5`. Land `c7d4e64` on `main`. Kept after CMPH. |
