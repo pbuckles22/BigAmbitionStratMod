@@ -145,6 +145,16 @@ namespace ChaoticCEO
             return new StoreHealth(true, true, true, true, true, place);
         }
 
+        /// <summary>
+        /// The store's own schedule for today decides scheduledOpen. A bare lot never counts as open.
+        /// todayIsOpen is ScheduleDay.isOpen from BuildingHelper.GetTodaySchedule (null when no day).
+        /// Vanilla BusinessHelper.IsBusinessOpen reads the same day; temporarilyClosed stays on G1.
+        /// </summary>
+        public static bool ScheduledOpenToday(bool bare, bool? todayIsOpen)
+        {
+            return !bare && todayIsOpen == true;
+        }
+
         public static StoreHealth Assess(StoreFacts? facts)
         {
             if (facts == null)
