@@ -431,7 +431,18 @@ namespace ChaoticCEO
                     "rented",
                     actual,
                     () => Rent.Record(localAppData, rent, day));
-                return recorded != null && recorded.StartsWith("building.rented ", StringComparison.Ordinal);
+                if (recorded != null && recorded.StartsWith("building.rented ", StringComparison.Ordinal))
+                {
+                    Open.RecordDecided(
+                        localAppData,
+                        day,
+                        StoreBusinessType(),
+                        rent.Street + "_" + rent.Number.ToString(CultureInfo.InvariantCulture),
+                        "stage1_gym");
+                    return true;
+                }
+
+                return false;
             }
 
             if (step.Kind == "run")
@@ -708,7 +719,7 @@ namespace ChaoticCEO
             }
 
             var wealth = Helpers.PlayerHelper.GetPersonalWealth();
-            var chosen = Rent.Choose(OpenLots(current), ToMoney(wealth.cash), anyRented: false, GameApi.Live());
+            var chosen = Rent.Choose(OpenLots(current, StoreBusinessType()), ToMoney(wealth.cash), anyRented: false, GameApi.Live());
             if (!chosen.Rented)
             {
                 return null;
@@ -2158,6 +2169,28 @@ namespace ChaoticCEO
             return new FitOutProgress(layout, ops, capacity, contract, cashier);
         }
 
+        private static string MatchCapacityIfNeeded(
+            string localAppData,
+            GameInstance current,
+            BuildingRegistration registration,
+            BuildingRent rented)
+        {
+            var chosen = Starter.Choose(Starter.StageOne(), alreadyOpen: false, GameApi.Live(), registration.businessTypeName);
+            var already = CapacityBridge.AlreadyMatched(localAppData, rented.Street, rented.Number);
+            var matched = Capacity.Match(rented, chosen, already, GameApi.Live());
+            if (!matched.Matched)
+            {
+                return "";
+            }
+
+            if (!CapacityBridge.Live(registration, matched))
+            {
+                return Capacity.Miss(localAppData, matched, current.Day);
+            }
+
+            return Capacity.Record(localAppData, matched, current.Day);
+        }
+
         private static string? RunFitOutStep(
             string localAppData,
             GameInstance current,
@@ -2175,12 +2208,6 @@ namespace ChaoticCEO
             {
                 case "layout":
                 {
-                    var hold = StarterBridge.HoldSlug(rented);
-                    if (hold.Length > 0)
-                    {
-                        return NamedBlock.Record(localAppData, current.Day, "fitout", hold, street, number);
-                    }
-
                     StarterPick chosen;
                     try
                     {
@@ -2206,7 +2233,8 @@ namespace ChaoticCEO
                         return Starter.Miss(localAppData, chosen, rented, current.Day);
                     }
 
-                    if (!StarterBridge.Live(registration, chosen, entered: true, insideReady: true))
+                    // Remote layout (Epic 18.2): works from outside so Store #2+ never stalls on not-inside.
+                    if (!StarterBridge.Live(registration, chosen, entered: false, insideReady: false))
                     {
                         if (StarterBridge.TypeLanded(registration, chosen))
                         {
@@ -2227,7 +2255,19 @@ namespace ChaoticCEO
                         () =>
                         {
                             QuoteBill(localAppData, registration, chosen, current.Day);
-                            return Starter.Record(localAppData, chosen, rented, current.Day);
+                            var stamped = Starter.Stamp(localAppData, chosen, rented, current.Day);
+                            if (StoreOpsBridge.HasItems(registration))
+                            {
+                                return Starter.Record(
+                                    localAppData,
+                                    chosen,
+                                    rented,
+                                    current.Day,
+                                    true,
+                                    RemoteLayout.InsertCall);
+                            }
+
+                            return stamped;
                         });
                 }
 
@@ -2273,28 +2313,17 @@ namespace ChaoticCEO
                     }
 
                     StoreOps.CleanerLine(localAppData, rented, current.Day, placed);
-                    return Saga.After(
+                    var opsRecorded = Saga.After(
                         localAppData,
                         StoreOps.Record(localAppData, assigned, rented, current.Day),
                         current.Day);
+                    MatchCapacityIfNeeded(localAppData, current, registration, rented);
+                    return opsRecorded;
                 }
 
                 case "capacity":
                 {
-                    var chosen = Starter.Choose(Starter.StageOne(), alreadyOpen: false, GameApi.Live(), registration.businessTypeName);
-                    var already = CapacityBridge.AlreadyMatched(localAppData, street, number);
-                    var matched = Capacity.Match(rented, chosen, already, GameApi.Live());
-                    if (!matched.Matched)
-                    {
-                        return "";
-                    }
-
-                    if (!CapacityBridge.Live(registration, matched))
-                    {
-                        return Capacity.Miss(localAppData, matched, current.Day);
-                    }
-
-                    return Capacity.Record(localAppData, matched, current.Day);
+                    return MatchCapacityIfNeeded(localAppData, current, registration, rented);
                 }
 
                 case "contract":
@@ -2402,8 +2431,25 @@ namespace ChaoticCEO
             return false;
         }
 
-        // Mirrors BizManPresentation.RentBuilding (DLC ownership + active Special Rival gates).
-        private static List<RentLot> OpenLots(GameInstance current)
+        // The store this autopilot opens. Stage 1 is a Gym.
+        private static string StoreBusinessType()
+        {
+            return WinRun.PendingOpen.Length > 0 ? WinRun.PendingOpen : "ba:businesstype_gym";
+        }
+
+        // The game's own "for rent" rule (CityMapFilters.ApplyFilters, Voodoo Maps):
+        // AvailableForRent and the building type the business needs, which the game gives us.
+        private static bool RentableFor(BuildingRegistration registration, string wantedBuildingType)
+        {
+            return StoreLot.IsRentable(
+                registration.AvailableForRent,
+                registration.RentedByPlayer,
+                registration.BuildingCached?.BuildingType,
+                wantedBuildingType);
+        }
+
+        // Mirrors BizManPresentation.RentBuilding (DLC ownership + active Special Rival gates + suitable building type).
+        private static List<RentLot> OpenLots(GameInstance current, string businessTypeName)
         {
             var lots = new List<RentLot>();
             if (current.BuildingRegistrations == null)
@@ -2411,11 +2457,12 @@ namespace ChaoticCEO
                 return lots;
             }
 
+            var wanted = Helpers.BusinessTypeHelper.GetSuitableBuildingType(businessTypeName);
             var rivalsEnabled = BigAmbitions.Rivals.RivalsHelper.IsFeatureEnabled;
             foreach (var building in current.BuildingRegistrations)
             {
                 var registration = building as BuildingRegistration;
-                if (registration == null)
+                if (registration == null || !RentableFor(registration, wanted))
                 {
                     continue;
                 }
@@ -3370,7 +3417,7 @@ namespace ChaoticCEO
                 OwnedByFamily(current),
                 WinRun.PendingOpen);
             var health = OwnedStoreHealth(current);
-            var sites = SiteCandidates(current);
+            var sites = SiteCandidates(current, StoreBusinessType());
             var business = TopBar.Yesterday(Days(current), current.Day);
             var profit = Money.ProjectedProfit(TopBar.ShownProfit(DayTotal(current, business), business));
             var cost = Operating(current);
@@ -4017,14 +4064,17 @@ namespace ChaoticCEO
             return owned;
         }
 
-        // Mirrors BizManPresentation.RentBuilding (trafficIndex, Neighbourhood, deposit + default layout + day-1 rent).
-        private static IReadOnlyList<SiteCandidate> SiteCandidates(GameInstance current)
+        // Mirrors BizManPresentation.RentBuilding (trafficIndex, Neighbourhood, deposit + default layout + day-1 rent)
+        // plus CityMapFilters.ApplyFilters suitable building type for the store being opened.
+        private static IReadOnlyList<SiteCandidate> SiteCandidates(GameInstance current, string businessTypeName)
         {
             var rows = new List<SiteCandidate>();
             if (current.BuildingRegistrations == null)
             {
                 return rows;
             }
+
+            var wanted = Helpers.BusinessTypeHelper.GetSuitableBuildingType(businessTypeName);
 
             var byStreet = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             var byNeighborhood = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -4080,13 +4130,14 @@ namespace ChaoticCEO
                     }
                 }
 
-                if (!Rent.IsLotRentable(
-                    registration.AvailableForRent,
-                    registration.RentedByPlayer,
-                    dlcOwned,
-                    registration.BuildingOwnedByPlayer,
-                    rivalsEnabled,
-                    activeRival))
+                if (!RentableFor(registration, wanted)
+                    || !Rent.IsLotRentable(
+                        registration.AvailableForRent,
+                        registration.RentedByPlayer,
+                        dlcOwned,
+                        registration.BuildingOwnedByPlayer,
+                        rivalsEnabled,
+                        activeRival))
                 {
                     continue;
                 }
@@ -4112,7 +4163,7 @@ namespace ChaoticCEO
                     number,
                     familyOnStreet: familyOnStreet,
                     traffic: traffic,
-                    dailyRent: ToMoney(dailyRentInt),
+                    dailyRent: Where.NormalizedRent(ToMoney(dailyRentInt)),
                     cost: cost,
                     neighborhood: neighborhood,
                     businessesInNeighborhood: inNeighborhood));

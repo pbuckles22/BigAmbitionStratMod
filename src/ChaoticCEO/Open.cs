@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 
 namespace ChaoticCEO
 {
@@ -180,6 +182,47 @@ namespace ChaoticCEO
             }
 
             return true;
+        }
+
+        public static string RecordDecided(
+            string localAppData,
+            int day,
+            string? type,
+            string? where,
+            string? why)
+        {
+            if (string.IsNullOrWhiteSpace(localAppData) || string.IsNullOrWhiteSpace(where))
+            {
+                return "";
+            }
+
+            var line = "open.decided version=" + LoadLog.Version
+                + " day=" + day.ToString(CultureInfo.InvariantCulture)
+                + " type=" + (type ?? "")
+                + " where=" + where.Replace(" ", "_")
+                + " why=" + (string.IsNullOrWhiteSpace(why) ? "stage1_gym" : why.Replace(" ", "_"));
+            var path = LoadLog.CeoLogPath(localAppData);
+            if (File.Exists(path))
+            {
+                foreach (var existing in File.ReadAllLines(path))
+                {
+                    if (existing == line)
+                    {
+                        CeoLedger.Ingest(line);
+                        return line;
+                    }
+                }
+            }
+
+            var directory = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            File.AppendAllText(path, line + Environment.NewLine);
+            CeoLedger.Ingest(line);
+            return line;
         }
     }
 }

@@ -138,7 +138,9 @@ namespace ChaoticCEO
             SitePick where;
             if (pending.Length > 0)
             {
-                where = Where.Decide(sites, cash, reserve);
+                where = stage <= 1
+                    ? Where.DecideStageOne(sites, cash, reserve)
+                    : Where.Decide(sites, cash, reserve);
                 if (!where.Chosen)
                 {
                     ClearPending();

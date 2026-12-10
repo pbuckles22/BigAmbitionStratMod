@@ -70,6 +70,63 @@ namespace ChaoticCEO
 
         public const int PreGoldDistrictMax = 7;
 
+        public const int ContestedPeaceCap = 2;
+
+        public static decimal NormalizedRent(decimal dailyRent)
+        {
+            return dailyRent > 0m ? dailyRent : 1m;
+        }
+
+        public static bool IsSafeDistrict(string? neighborhood)
+        {
+            if (string.IsNullOrWhiteSpace(neighborhood))
+            {
+                return false;
+            }
+
+            var key = neighborhood.Trim().ToLowerInvariant();
+            return key == "ba:neighborhood_lowermanhattan"
+                || key == "lower manhattan"
+                || key == "ba:neighborhood_industrycity"
+                || key == "industry city"
+                || key == "ba:neighborhood_thehamptons"
+                || key == "the hamptons";
+        }
+
+        public static bool DistrictAllowed(string? neighborhood, int tradingBusinesses)
+        {
+            if (IsSafeDistrict(neighborhood))
+            {
+                return true;
+            }
+
+            return tradingBusinesses < ContestedPeaceCap;
+        }
+
+        public static SitePick DecideStageOne(
+            IReadOnlyList<SiteCandidate>? sites,
+            decimal cash,
+            decimal reserve)
+        {
+            if (sites == null || sites.Count == 0)
+            {
+                return SitePick.None();
+            }
+
+            var open = new List<SiteCandidate>();
+            foreach (var site in sites)
+            {
+                if (site == null || !DistrictAllowed(site.Neighborhood, site.BusinessesInNeighborhood))
+                {
+                    continue;
+                }
+
+                open.Add(site);
+            }
+
+            return Decide(open, cash, reserve);
+        }
+
         // Mirrors BizManPresentation.RentBuilding (deposit + default layout + day-1 market rent).
         public static decimal UpfrontRentCost(decimal deposit, decimal defaultLayoutPrice, decimal dailyRent)
         {

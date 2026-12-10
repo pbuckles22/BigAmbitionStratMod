@@ -71,6 +71,7 @@ class ParsedLog:
     rearm_storms: list[dict[str, str]] = field(default_factory=list)
     day_rolls: list[dict[str, str]] = field(default_factory=list)
     perf_summaries: list[dict[str, str]] = field(default_factory=list)
+    autopilot_days: list[dict[str, str]] = field(default_factory=list)
     intro_continued: bool = False
     intro_started: bool = False
     intro_closed: bool = False
@@ -281,6 +282,10 @@ def parse_log(text: str) -> ParsedLog:
 
         if line.startswith("perf.summary "):
             parsed.perf_summaries.append(fields)
+            continue
+
+        if line.startswith("autopilot.day "):
+            parsed.autopilot_days.append(fields)
             continue
 
     return parsed
@@ -496,6 +501,14 @@ def _slow_clock(parsed: ParsedLog) -> bool:
     return False
 
 
+def _autopilot_roll_applies(version: str) -> bool:
+    """Roll-time autopilot must run during SkipTime from 1.24.1 (10.4 re-cut).
+
+    Earlier human PASS logs (18.x / 1.22.x / 1.23.x) had no autopilot.day, so the check starts here.
+    """
+    return _version_parts(version) >= (1, 24, 1)
+
+
 def _version_parts(version: str) -> tuple[int, ...]:
     parts: list[int] = []
     for piece in (version or "").split("."):
@@ -598,6 +611,21 @@ def judge_parsed(
         return Judgment(
             "fail",
             "ops_verify_lost",
+            parsed.max_day,
+            parsed.max_sales,
+            version,
+        )
+
+    # The playbook (open / where / money) runs only through autopilot.day. A roll past day 2
+    # with none means Store #2 can never open, even when Store #1 sells.
+    if (
+        _autopilot_roll_applies(version)
+        and parsed.max_day >= 3
+        and not parsed.autopilot_days
+    ):
+        return Judgment(
+            "fail",
+            "autopilot_absent",
             parsed.max_day,
             parsed.max_sales,
             version,

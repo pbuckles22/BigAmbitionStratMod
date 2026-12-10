@@ -44,6 +44,7 @@ namespace ChaoticCEO
         private string _localAppData = "";
         private float _nextTickTime;
         private float _nextBusinessTime;
+        private int _daytimeFitOutDay;
         private float _lastUnscaled;
 
         public string[] RelativeAssetBundlePaths => Array.Empty<string>();
@@ -213,6 +214,14 @@ namespace ChaoticCEO
                 CrashTrace.Guard("TryMarketing", pulse, () => LiveDump.TryMarketing(_marketing, _time, _localAppData));
                 CrashTrace.Guard("TryTakeover", pulse, () => LiveDump.TryTakeover(_marketing, _takeovers, _localAppData));
                 CrashTrace.Guard("BareOpen", pulse, () => LiveDump.WatchBare(_localAppData));
+                // Once per day during school hours (6..19), retry fit-out so bare stores
+                // blocked on a course at midnight (reason=hours) can complete the course and open.
+                if (day > 0 && _daytimeFitOutDay != day && CourseRun.IsSchoolOpen(CurrentHour()))
+                {
+                    _daytimeFitOutDay = day;
+                    CrashTrace.Guard("TryFitOutDaytime", pulse, () => LiveDump.TryFitOut(_localAppData));
+                }
+
                 string? rolled = null;
                 CrashTrace.Guard("Roll", pulse, () => rolled = LiveDump.Roll(_days, _localAppData));
                 if (rolled != null)
@@ -225,8 +234,9 @@ namespace ChaoticCEO
                         CrashTrace.Guard("Restock", pulse, () => LiveDump.RestockWarehouses(_restock, _localAppData));
                         // Fit-out once per day roll — never per frame (scene scans stall the clock).
                         CrashTrace.Guard("TryFitOut", pulse, () => LiveDump.TryFitOut(_localAppData));
-                        if (Autopilot.Enabled
-                            && !TimeAdvance.LeaveSkipAlone(TimeAdvanceBridge.Skipping(), clockHostile: true))
+                        // Runs during SkipTime too: the playbook (open / where / money) lives here.
+                        // The time-skip call inside it stays off while skipping (TimeAdvanceBridge.Defer).
+                        if (Autopilot.Enabled)
                         {
                             CrashTrace.Guard("RunAutopilot", pulse, () => LiveDump.RunAutopilot(_localAppData));
                         }
@@ -252,6 +262,19 @@ namespace ChaoticCEO
             catch (Exception)
             {
                 return 0;
+            }
+        }
+
+        private static int CurrentHour()
+        {
+            try
+            {
+                var current = SaveGameManager.Current;
+                return current == null ? -1 : current.Hour;
+            }
+            catch (Exception)
+            {
+                return -1;
             }
         }
 

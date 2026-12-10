@@ -61,6 +61,11 @@ namespace ChaoticCEO
 
         public const int CloseHour = 20;
 
+        public static bool IsSchoolOpen(int hour)
+        {
+            return hour >= OpenHour && hour < CloseHour;
+        }
+
         public static CoursePick Decide(
             bool autopilot,
             string? course,

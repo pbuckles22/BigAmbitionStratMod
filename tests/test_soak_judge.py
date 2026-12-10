@@ -863,6 +863,56 @@ def test_chain_watch_marks_to_day1_to_day5_summary():
     assert "day1_to_day5_sec=90.0" in summary
 
 
+def test_selling_store_with_no_autopilot_day_fails_as_autopilot_absent():
+    """Harvest 10.4 soak: Store #1 sold day 2, but the playbook never ran (no autopilot.day).
+
+    The SkipTime gate on the day roll kept RunAutopilot silent for days 2-10, so Store #2 never opened.
+    Sales alone passed the judge. From 1.24.1.3 a roll past day 2 with no autopilot.day line fails.
+    """
+    log = """
+mod.loaded version=1.24.1.3 build=3750
+intro.started version=1.24.1.3 day=1 call=Intro.IntroCharacterCustomizer.StartGame
+intro.continued version=1.24.1.3 day=1 call=Intro.IntroToGameTransition.Continue
+time.advanced version=1.24.1.3 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
+spend.store version=1.24.1.3 day=2 street=ba:street_seventhavenue number=20 kind=service sales=1688 goods=0 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=1524 check=1524 gap=0
+day.rolled version=1.24.1.3 day=3
+""".strip()
+    result = judge.judge_log(log, day_limit=6, expect_version="1.24.1.3")
+    assert result.status == "fail"
+    assert result.reason == "autopilot_absent"
+    line = judge.format_judgment(result)
+    assert "status=fail reason=autopilot_absent" in line
+
+
+def test_selling_store_with_autopilot_day_passes_sales():
+    log = """
+mod.loaded version=1.24.1.3 build=3750
+intro.started version=1.24.1.3 day=1 call=Intro.IntroCharacterCustomizer.StartGame
+intro.continued version=1.24.1.3 day=1 call=Intro.IntroToGameTransition.Continue
+time.advanced version=1.24.1.3 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
+spend.store version=1.24.1.3 day=2 street=ba:street_seventhavenue number=20 kind=service sales=1688 goods=0 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=1524 check=1524 gap=0
+autopilot.day version=1.24.1.3 day=2 ran=true
+day.rolled version=1.24.1.3 day=3
+""".strip()
+    result = judge.judge_log(log, day_limit=6, expect_version="1.24.1.3")
+    assert result.status == "pass"
+    assert result.reason == "sales"
+
+
+def test_autopilot_absent_gate_starts_at_1_24_1_so_older_sales_passes_stay_green():
+    """Harvest: 1.21.x / 1.22.x / 1.23.x human PASS logs had no autopilot.day. They must stay green."""
+    log = """
+mod.loaded version=1.23.23 build=3740
+intro.started version=1.23.23 day=1 call=Intro.IntroCharacterCustomizer.StartGame
+intro.continued version=1.23.23 day=1 call=Intro.IntroToGameTransition.Continue
+spend.store version=1.23.23 day=2 street=ba:street_seventhavenue number=20 kind=service sales=1688 goods=0 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=1524 check=1524 gap=0
+day.rolled version=1.23.23 day=3
+""".strip()
+    result = judge.judge_log(log, day_limit=6, expect_version="1.23.23")
+    assert result.status == "pass"
+    assert result.reason == "sales"
+
+
 def test_empty_office_rent_no_pick_fails_no_sales():
     # Harvest: 1.23.23 soak rented 37 3rd Street (Empty Office, $23/day),
     # hit block.named where=layout slug=no-pick + breaker.tripped bare-open, $0 sales through Day 6.

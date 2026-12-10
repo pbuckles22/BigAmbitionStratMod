@@ -2,7 +2,7 @@
 
 **Human-readable current state.** Keep in sync with [AGENT_HANDOFF.md](../AGENT_HANDOFF.md) → *Current state* when milestones ship.
 
-**Last updated:** 2026-12-10 (Epic 19 closed at **1.23.23** — SWAT WARN, 0 blockers; 19.4.21 static-state flake fix landed)
+**Last updated:** 2026-12-10 (**10.4** Stage 1 scale landed at **1.24.1.3** — Store #2 Gym Ready + trading, Store #3 opened day 8)
 
 ---
 
@@ -16,6 +16,7 @@
 
 | Branch | Role |
 |--------|------|
+| **`feature/10.4-stage1-scale-2`** | **10.4** Stage 1 scale ship **1.24.1.3**. Re-cut cleanly on `main` @ `1.23.23`: `StoreLot.IsRentable`, `Where.DecideStageOne`, `Open.RecordDecided`, roll-time `RunAutopilot` during SkipTime, daytime `TryFitOutDaytime` (`CourseRun.IsSchoolOpen`), remote layout in `RunFitOutStep`, `MatchCapacityIfNeeded` after `ops.assigned`, and `soak_judge.py` `autopilot_absent` gate. Gate: `dotnet test` 1679/1679; pytest 107 passed / 12 skipped; `py_compile` clean; Release 0 warnings, installed `1.24.1.3`. Human + Judge PASS 2026-12-10: `status=pass reason=sales day=2 sales=1272.0 version=1.24.1.3` (`day1_to_day5_sec=136.4`); `Check-SoakWall` exit 0 `mean=11.70 max=12.94 n=8` (`day=10 sales=1776.0`); Store #2 (`Starter Gym 7AV22 TH`) `ready=true`, `customers=222`, `revenue=1776`, `profit=+$1,469.96`; Store #3 (`2 8th Avenue`) rented day 8. Kept after CMPH. |
 | **`feature/19.4.21-static-state-flakes`** | **19.4.21** + Epic **19** SWAT close (tests + docs only; tip stays **1.23.23**). Verified production resets for `CeoLedger`, `StoreHealth._seen`, and `StorageShelf.FacingGap`; serialized all 20 global-singleton test classes under `[Collection(nameof(CeoLedgerState))]`; logged remaining low-priority Epic 19 & SWAT WARN items in `TECH_DEBT.md`. Gate: 3x consecutive green full `dotnet test` (1643/1643 × 3), pytest 104 passed / 12 skipped, `py_compile` clean, Release 0 warnings (`1.23.23`). Kept after CMPH + SWAT. |
 | **`feature/19.4.20-loan-cap-and-events`** | **19.4.20** ship **1.23.23**. Wave 3 (Sec 1 Finding 2): pure `BankLoan.MaxBorrowable` wired into `BankLoanBridge.Offers`/`Take` (economy + remaining bank cap) + `GameEvent.Invoke(GameIds.EventNewLoan)` and `MarketingBridge.Start` `GameEvent.Invoke(GameIds.EventNewMarketing)`; logged `RivalTakeoverBridge.Decline` Hamptons collider debt in `TECH_DEBT.md`. Gate: `dotnet test` 1643/1643; pytest 104 passed / 12 skipped; Release 0 warnings, installed `1.23.23`. Human + Judge PASS 2026-12-10: `status=pass reason=sales day=2 sales=1272.0 version=1.23.23` (`day1_to_day5_sec=123.4`); `Check-SoakWall` exit 0 `mean=11.17 max=13.19 n=23` (`day=25 sales=1352.0`); clean `ceo.log`. Kept after CMPH. |
 | **`feature/19.4.19-wholesaler-delivery-fee`** | **19.4.19** ship **1.23.22**. Wave 3 (Sec 1 Finding 2): `WholesalerBridge.Live` reads `WholesaleStoreSettings.deliveryFee` via `BuildingFor` (`Wholesaler.ContractDeliveryFee`) instead of `0f` and invokes `GameEvent.Invoke(GameIds.EventNewDeliveryContract)`. Gate: `dotnet test` 1640/1640; pytest 104 passed / 12 skipped; Release 0 warnings, installed `1.23.22`. Human + Judge PASS 2026-12-10: `status=pass reason=sales day=2 sales=1288.0 version=1.23.22` (`day1_to_day5_sec=352.9`); `Check-SoakWall` exit 0 `mean=11.08 max=12.83 n=7` (`day=9 sales=1352.0`); clean `ceo.log`. Kept after CMPH. |

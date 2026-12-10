@@ -138,10 +138,10 @@ When shipping: update **PM_PLAN**, **doc/PROJECT_STATUS.md**, and **Current stat
 
 ## Current state
 
-- **Product:** Version **1.23.23** — **Epic 19 closed** 2026-12-10 (SWAT WARN, 0 blockers; GitHub Release `v1.23.23`). All 23 user-visible Epic 19 ships (`1.23.1`–`1.23.23`) passed Judge-Soak + Check-SoakWall; **19.4.21** eliminated all Tier 1 parallel static-state flakes (3x consecutive green `dotnet test` 1643/1643, pytest 104/12, Release 0 warnings). Epic **18** closed at 1.21.14.3. Canon: [doc/requirements/START_TO_WIN.md](doc/requirements/START_TO_WIN.md) + [doc/requirements/MOD_PLAN_AUDIT.md](doc/requirements/MOD_PLAN_AUDIT.md). Ladder: [PM_PLAN.md](PM_PLAN.md). Doctrine: [TEST_PLAN.md](TEST_PLAN.md). Win = four Special Rivals dead (not `$100M`).
-- **On:** `origin/main` (Epic 19 close / 19.4.21 land; see [doc/PROJECT_STATUS.md](doc/PROJECT_STATUS.md)). https://github.com/pbuckles22/BigAmbitionStratMod
-- **Next:** Start **10.4** (re-cut on `main` @ `1.23.23`, or inspect/cherry-pick from `stash@{0}` `wip: 10.4 stage1-scale 1.22.2.4 before core-first epic`). Open owner decision: graphic designer ID mismatch (`graphicsdesignagency` vs game `graphicdesigner`) in `BusinessTypes.cs`/`Modes.cs`/`StoreFamily.cs`.
-- **Blockers:** **15.7** still gated (BizTick, not I/O). Dirty **4b** stash obsolete — do not pop wholesale. **10.4** WIP remains in `stash@{0}` (`wip: 10.4 stage1-scale 1.22.2.4 before core-first epic`). SWAT follow-ups tracked in [TECH_DEBT.md](TECH_DEBT.md).
+- **Product:** Version **1.24.1.3** — **10.4 Stage 1 scale** landed 2026-12-10 on `main` (re-cut on Epic 19 close `1.23.23`). Store N+1 Gym opens once Stores 1…N are Ready, completes `market-demands` during school hours, loads layout remotely, matches customer capacity, staffs up, and trades (`ready=true`, `revenue=1776`). Epic **19** closed at `1.23.23`. Epic **18** closed at `1.21.14.3`. Canon: [doc/requirements/START_TO_WIN.md](doc/requirements/START_TO_WIN.md) + [doc/requirements/MOD_PLAN_AUDIT.md](doc/requirements/MOD_PLAN_AUDIT.md). Ladder: [PM_PLAN.md](PM_PLAN.md). Doctrine: [TEST_PLAN.md](TEST_PLAN.md). Win = four Special Rivals dead (not `$100M`).
+- **On:** `origin/main` (**10.4** land; see [doc/PROJECT_STATUS.md](doc/PROJECT_STATUS.md)). https://github.com/pbuckles22/BigAmbitionStratMod
+- **Next:** Start **10.5** (Stage 2 — HQ + managers + safe-zone scale) on a new branch from `main` @ `1.24.1.3`. Open owner decision: graphic designer ID mismatch (`graphicsdesignagency` vs game `graphicdesigner`) in `BusinessTypes.cs`/`Modes.cs`/`StoreFamily.cs`.
+- **Blockers:** **15.7** still gated (BizTick, not I/O). Dirty **4b** stash obsolete — do not pop wholesale. Old `stash@{0}` (`1.22.2.4`) superseded by `1.24.1.3` on `main`. SWAT follow-ups tracked in [TECH_DEBT.md](TECH_DEBT.md).
 
 ## Run and test
 
