@@ -41,7 +41,7 @@ public class GameApiTests
         var api = GameApi.Read(OneRow(), note);
 
         Assert.NotEqual("BuildingRegistration.TemporarilyClose", api.Close);
-        Assert.NotEqual("Buildings.BuildingCommands.Command_RentBuilding", api.Buy);
+        Assert.NotEqual("Helpers.BuildingHelper.RentBuilding", api.Buy);
         Assert.NotEqual("Buildings.Office.Headquarters.PricingManagerPlan.ApplyManualPrice", api.Price);
         Assert.NotEqual(
             "UI.Smartphone.Apps.BizMan.LogisticsManagers.LogisticsManagersPlanList.AddPlan",
@@ -214,7 +214,7 @@ public class GameApiTests
         var api = GameApi.Read(OneRow(), note);
 
         Assert.Equal("", api.Call("staff plan write"));
-        Assert.Equal("Buildings.BuildingCommands.Command_RentBuilding", api.Call("rent"));
+        Assert.Equal("Helpers.BuildingHelper.RentBuilding", api.Call("rent"));
         Assert.Equal("Dialogs.WholesaleStoreManagerDialog.StartContract", api.Call("wholesaler contract"));
         Assert.Equal("Helpers.EmployeeHelper.HireCandidate", api.Call("hire"));
         Assert.Equal("Controllers.CashRegisterController.AssignEmployee", api.Call("cashier"));

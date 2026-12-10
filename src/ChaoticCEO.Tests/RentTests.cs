@@ -21,7 +21,7 @@ public class RentTests
         Assert.True(chosen.Rented);
         Assert.Equal("ba:street_low", chosen.Street);
         Assert.Equal(9, chosen.Number);
-        Assert.Equal("Buildings.BuildingCommands.Command_RentBuilding", chosen.Call);
+        Assert.Equal("Helpers.BuildingHelper.RentBuilding", chosen.Call);
         Assert.Equal(chosen.Call, api.Call("rent"));
     }
 
@@ -235,5 +235,38 @@ public class RentTests
         Assert.True(chosen.Rented);
         Assert.Equal("ba:street_priced", chosen.Street);
         Assert.Equal(2, chosen.Number);
+    }
+
+    [Fact]
+    public void CanAfford_checks_deposit_layout_and_daily_market_rent()
+    {
+        Assert.True(Rent.CanAfford(cash: 1500m, deposit: 1000m, defaultLayoutPrice: 300m, dailyMarketRent: 200m));
+        Assert.True(Rent.CanAfford(cash: 2000m, deposit: 1000m, defaultLayoutPrice: 300m, dailyMarketRent: 200m));
+        Assert.False(Rent.CanAfford(cash: 1499m, deposit: 1000m, defaultLayoutPrice: 300m, dailyMarketRent: 200m));
+        Assert.False(Rent.CanAfford(cash: 0m, deposit: 0m, defaultLayoutPrice: 0m, dailyMarketRent: 0m));
+    }
+
+    [Fact]
+    public void Chain_open_lot_choose_and_upfront_affordability_gate_use_building_helper()
+    {
+        // Chain: Rent.IsLotRentable -> RentLot -> Rent.Choose -> Rent.CanAfford
+        var lots = new List<RentLot>();
+        if (Rent.IsLotRentable(
+            availableForRent: true,
+            rentedByPlayer: false,
+            dlcOwned: true,
+            buildingOwnedByPlayer: false,
+            rivalsFeatureEnabled: true,
+            ownerIsActiveSpecialRival: false))
+        {
+            lots.Add(new RentLot("ba:street_open", 7, 150m));
+        }
+
+        var chosen = Rent.Choose(lots, cash: 5000m, anyRented: false, GameApi.Live());
+
+        Assert.True(chosen.Rented);
+        Assert.Equal("Helpers.BuildingHelper.RentBuilding", chosen.Call);
+        Assert.True(Rent.CanAfford(cash: 5000m, deposit: 3000m, defaultLayoutPrice: 1500m, dailyMarketRent: 150m));
+        Assert.False(Rent.CanAfford(cash: 4000m, deposit: 3000m, defaultLayoutPrice: 1500m, dailyMarketRent: 150m));
     }
 }

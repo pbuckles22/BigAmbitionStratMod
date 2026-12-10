@@ -933,7 +933,7 @@ public class AuditTests
             Assert.True(chosen.Rented);
             Assert.Equal("ba:street_low", chosen.Street);
             Assert.Equal(9, chosen.Number);
-            Assert.Equal("Buildings.BuildingCommands.Command_RentBuilding", prefix.Api.Call("rent"));
+            Assert.Equal("Helpers.BuildingHelper.RentBuilding", prefix.Api.Call("rent"));
             Assert.Equal(prefix.Api.Call("rent"), chosen.Call);
             Assert.Equal(
                 "building.rented version=" + LoadLog.Version

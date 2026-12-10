@@ -29,7 +29,7 @@ public class SceneSettleTests
         Assert.True(SceneSettle.BuildingRentedLine(
             "building.rented version=" + LoadLog.Version
                 + " day=1 street=ba:street_seventhavenue number=22"
-                + " call=Buildings.BuildingCommands.Command_RentBuilding"));
+                + " call=Helpers.BuildingHelper.RentBuilding"));
         Assert.False(SceneSettle.BuildingRentedLine(
             "building.skipped version=" + LoadLog.Version + " day=1 reason=rented"));
         Assert.False(SceneSettle.BuildingRentedLine(

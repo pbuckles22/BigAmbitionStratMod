@@ -71,6 +71,17 @@ namespace ChaoticCEO
             return true;
         }
 
+        // Mirrors vanilla BizManPresentation.RentBuilding affordability gate (deposit + layout + day-1 rent).
+        public static bool CanAfford(decimal cash, decimal deposit, decimal defaultLayoutPrice, decimal dailyMarketRent)
+        {
+            if (dailyMarketRent <= 0m)
+            {
+                return false;
+            }
+
+            return cash >= Where.UpfrontRentCost(deposit, defaultLayoutPrice, dailyMarketRent);
+        }
+
         public static BuildingRent Choose(
             IReadOnlyList<RentLot>? lots,
             decimal cash,

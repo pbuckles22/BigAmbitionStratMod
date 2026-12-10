@@ -83,7 +83,7 @@ namespace ChaoticCEO
                 ["importer order"] = "UI.Smartphone.Apps.BizMan.PurchasingAgent.PurchasingAgentPlanUI.StartOrder",
                 ["wholesaler contract drop"] = "Entities.DeliveryContract.Remove",
                 ["wholesaler contract"] = "Dialogs.WholesaleStoreManagerDialog.StartContract",
-                ["rent"] = "Buildings.BuildingCommands.Command_RentBuilding",
+                ["rent"] = "Helpers.BuildingHelper.RentBuilding",
                 ["cleaner"] = "CleaningStationController.AssignEmployee",
                 ["guard"] = "Controllers.SecurityGuardLockerController.AssignEmployee",
                 ["uniforms"] = "BuildingRegistration.uniformsBySkill",

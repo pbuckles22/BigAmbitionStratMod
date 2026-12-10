@@ -312,7 +312,7 @@ public class StateCheckTests
             Assert.StartsWith("building.rented version=" + LoadLog.Version, written);
             Assert.Contains("street=" + street, written);
             Assert.Contains("number=" + number.ToString(), written);
-            Assert.Contains("call=Buildings.BuildingCommands.Command_RentBuilding", written);
+            Assert.Contains("call=Helpers.BuildingHelper.RentBuilding", written);
             Assert.DoesNotContain("SILENT_NOOP", text);
         }
         finally
