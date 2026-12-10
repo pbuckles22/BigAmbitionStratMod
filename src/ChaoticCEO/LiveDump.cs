@@ -4016,23 +4016,105 @@ namespace ChaoticCEO
             return owned;
         }
 
+        // Mirrors BizManPresentation.RentBuilding (trafficIndex, Neighbourhood, deposit + default layout + day-1 rent).
         private static IReadOnlyList<SiteCandidate> SiteCandidates(GameInstance current)
         {
             var rows = new List<SiteCandidate>();
-            foreach (var lot in OpenLots(current))
+            if (current.BuildingRegistrations == null)
             {
-                if (lot == null || lot.Street.Length == 0 || lot.Number <= 0)
+                return rows;
+            }
+
+            var byStreet = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var byNeighborhood = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (var building in current.BuildingRegistrations)
+            {
+                var reg = building as BuildingRegistration;
+                if (reg == null || (!reg.RentedByPlayer && !reg.BuildingOwnedByPlayer))
                 {
                     continue;
                 }
 
+                var family = StoreFamily.For(reg.businessTypeName ?? "");
+                if (string.IsNullOrEmpty(family))
+                {
+                    continue;
+                }
+
+                var streetKey = reg.StreetName ?? "";
+                if (streetKey.Length > 0)
+                {
+                    byStreet.TryGetValue(streetKey, out var sc);
+                    byStreet[streetKey] = sc + 1;
+                }
+
+                var ownedDef = Helpers.BuildingHelper.GetBuilding(reg.Address);
+                var hoodKey = ownedDef?.Neighbourhood ?? "";
+                if (hoodKey.Length > 0)
+                {
+                    byNeighborhood.TryGetValue(hoodKey, out var nc);
+                    byNeighborhood[hoodKey] = nc + 1;
+                }
+            }
+
+            var rivalsEnabled = BigAmbitions.Rivals.RivalsHelper.IsFeatureEnabled;
+            foreach (var building in current.BuildingRegistrations)
+            {
+                var registration = building as BuildingRegistration;
+                if (registration == null)
+                {
+                    continue;
+                }
+
+                var def = Helpers.BuildingHelper.GetBuilding(registration.Address);
+                var dlcOwned = def == null || def.requiredDLC.DlcIsOwned();
+                var activeRival = false;
+                if (rivalsEnabled && !registration.BuildingOwnedByPlayer)
+                {
+                    var rival = BigAmbitions.Rivals.RivalsHelper.GetSpecialRival(registration.buildingOwnerRivalId);
+                    if (rival != null && rival.rivalData != null)
+                    {
+                        var state = BigAmbitions.Rivals.RivalsHelper.GetSpecialRivalState(rival.rivalData.id);
+                        activeRival = state != null && state.isActive;
+                    }
+                }
+
+                if (!Rent.IsLotRentable(
+                    registration.AvailableForRent,
+                    registration.RentedByPlayer,
+                    dlcOwned,
+                    registration.BuildingOwnedByPlayer,
+                    rivalsEnabled,
+                    activeRival))
+                {
+                    continue;
+                }
+
+                var street = registration.StreetName ?? "";
+                var number = registration.StreetNumber;
+                if (street.Length == 0 || number <= 0)
+                {
+                    continue;
+                }
+
+                var dailyRentInt = def != null ? def.GetBuildingDailyMarketRent() : (int)registration.RentPerDay;
+                var deposit = Helpers.BuildingHelper.CalculateDeposit(registration, dailyRentInt);
+                var defaultLayout = def != null ? Helpers.BuildingHelper.CalculateDefaultLayoutPrice(def.Address) : 0;
+                var cost = Where.UpfrontRentCost(ToMoney(deposit), ToMoney(defaultLayout), ToMoney(dailyRentInt));
+                var traffic = def != null && def.trafficIndex > 0 ? (decimal)def.trafficIndex : 0m;
+                var neighborhood = def?.Neighbourhood ?? "";
+                byStreet.TryGetValue(street, out var familyOnStreet);
+                byNeighborhood.TryGetValue(neighborhood, out var inNeighborhood);
+
                 rows.Add(new SiteCandidate(
-                    lot.Street,
-                    lot.Number,
-                    familyOnStreet: 0,
-                    traffic: 20m,
-                    dailyRent: lot.DailyRent,
-                    cost: 0m));
+                    street,
+                    number,
+                    familyOnStreet: familyOnStreet,
+                    traffic: traffic,
+                    dailyRent: ToMoney(dailyRentInt),
+                    cost: cost,
+                    neighborhood: neighborhood,
+                    businessesInNeighborhood: inNeighborhood));
             }
 
             return rows;

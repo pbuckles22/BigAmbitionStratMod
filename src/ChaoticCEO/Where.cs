@@ -70,6 +70,15 @@ namespace ChaoticCEO
 
         public const int PreGoldDistrictMax = 7;
 
+        // Mirrors BizManPresentation.RentBuilding (deposit + default layout + day-1 market rent).
+        public static decimal UpfrontRentCost(decimal deposit, decimal defaultLayoutPrice, decimal dailyRent)
+        {
+            var dep = deposit > 0m ? deposit : 0m;
+            var layout = defaultLayoutPrice > 0m ? defaultLayoutPrice : 0m;
+            var rent = dailyRent > 0m ? dailyRent : 0m;
+            return dep + layout + rent;
+        }
+
         public static int Cap(bool importerRunning, bool goldOn)
         {
             if (!importerRunning)

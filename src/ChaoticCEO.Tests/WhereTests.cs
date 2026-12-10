@@ -128,4 +128,74 @@ public class WhereTests
         Assert.Equal("ba:street_edge", pick.Street);
         Assert.Equal(5, pick.Number);
     }
+
+    [Fact]
+    public void Where_upfront_rent_cost_sums_deposit_layout_and_daily_rent()
+    {
+        Assert.Equal(1650m, Where.UpfrontRentCost(deposit: 1000m, defaultLayoutPrice: 500m, dailyRent: 150m));
+        Assert.Equal(150m, Where.UpfrontRentCost(deposit: -10m, defaultLayoutPrice: -5m, dailyRent: 150m));
+        Assert.Equal(0m, Where.UpfrontRentCost(deposit: 0m, defaultLayoutPrice: 0m, dailyRent: 0m));
+    }
+
+    [Fact]
+    public void Where_chain_upfront_cost_and_live_site_metrics_drive_site_pick()
+    {
+        // Chain: Rent.IsLotRentable -> Where.UpfrontRentCost -> SiteCandidate -> Where.Decide
+        Assert.True(Rent.IsLotRentable(true, false, true, false, true, false));
+
+        var pricey = new SiteCandidate(
+            "ba:street_fifthavenue",
+            10,
+            familyOnStreet: 0,
+            traffic: 90m,
+            dailyRent: 200m,
+            cost: Where.UpfrontRentCost(deposit: 800m, defaultLayoutPrice: 300m, dailyRent: 200m),
+            neighborhood: "ba:neighborhood_midtown",
+            businessesInNeighborhood: 1);
+        var affordable = new SiteCandidate(
+            "ba:street_seventhavenue",
+            15,
+            familyOnStreet: 0,
+            traffic: 40m,
+            dailyRent: 100m,
+            cost: Where.UpfrontRentCost(deposit: 400m, defaultLayoutPrice: 100m, dailyRent: 100m),
+            neighborhood: "ba:neighborhood_garmentdistrict",
+            businessesInNeighborhood: 0);
+
+        var pick = Where.Decide(new[] { pricey, affordable }, cash: 1000m, reserve: 200m);
+
+        Assert.True(pick.Chosen);
+        Assert.Equal("ba:street_seventhavenue", pick.Street);
+        Assert.Equal(15, pick.Number);
+    }
+
+    [Fact]
+    public void Where_chain_neighborhood_count_enforces_district_cap()
+    {
+        // Chain: Where.UpfrontRentCost -> SiteCandidate -> Where.Decide (districtCap)
+        var capped = new SiteCandidate(
+            "ba:street_seventhavenue",
+            15,
+            familyOnStreet: Where.SiteClusterMin,
+            traffic: 90m,
+            dailyRent: 100m,
+            cost: Where.UpfrontRentCost(deposit: 300m, defaultLayoutPrice: 0m, dailyRent: 100m),
+            neighborhood: "ba:neighborhood_garmentdistrict",
+            businessesInNeighborhood: 3);
+        var open = new SiteCandidate(
+            "ba:street_eighthavenue",
+            22,
+            familyOnStreet: 0,
+            traffic: 35m,
+            dailyRent: 100m,
+            cost: Where.UpfrontRentCost(deposit: 300m, defaultLayoutPrice: 0m, dailyRent: 100m),
+            neighborhood: "ba:neighborhood_hells_kitchen",
+            businessesInNeighborhood: 1);
+
+        var pick = Where.Decide(new[] { capped, open }, cash: 2000m, reserve: 200m, districtCap: 3);
+
+        Assert.True(pick.Chosen);
+        Assert.Equal("ba:street_eighthavenue", pick.Street);
+        Assert.Equal(22, pick.Number);
+    }
 }
