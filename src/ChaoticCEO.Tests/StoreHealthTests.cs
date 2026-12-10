@@ -432,6 +432,60 @@ public class StoreHealthTests
         Assert.Equal(82, health.Customers);
     }
 
+    [Fact]
+    public void StoreHealth_scheduled_open_reads_todays_store_schedule_not_the_rented_flag()
+    {
+        // Harvest 19.4.3 (core-first audit finding 1): LiveDump passed scheduledOpen: !bare,
+        // so a non-bare store on a scheduled closed day was treated as open.
+        Assert.True(StoreHealth.ScheduledOpenToday(bare: false, todayIsOpen: true));
+        Assert.False(StoreHealth.ScheduledOpenToday(bare: false, todayIsOpen: false));
+        Assert.False(StoreHealth.ScheduledOpenToday(bare: false, todayIsOpen: null));
+        // A bare lot never counts as open, even if its schedule says open.
+        Assert.False(StoreHealth.ScheduledOpenToday(bare: true, todayIsOpen: true));
+        Assert.False(StoreHealth.ScheduledOpenToday(bare: true, todayIsOpen: null));
+    }
+
+    [Fact]
+    public void StoreHealth_closed_scheduled_day_with_no_sales_does_not_fail_selling_or_heal_prices()
+    {
+        // Harvest 19.4.3: a scheduled closed day with zero sales must not fire the prices heal.
+        var closedToday = StoreHealth.Assess(Facts(scheduledOpen: false, customers: 0, revenue: 0m));
+
+        Assert.True(closedToday.Selling);
+        Assert.False(StoreHeal.Decide(closedToday).Chosen);
+    }
+
+    [Fact]
+    public void StoreHealth_open_scheduled_day_with_no_sales_still_fails_selling()
+    {
+        // Lock: the schedule relief only applies on a closed day. An open day with no sales still fails g4.
+        var openToday = StoreHealth.Assess(Facts(scheduledOpen: true, customers: 0, revenue: 0m));
+
+        Assert.False(openToday.Selling);
+        Assert.Equal("prices", StoreHeal.Decide(openToday).Action);
+    }
+
+    [Fact]
+    public void Chain_store_schedule_open_flag_drives_selling_heal_and_expansion()
+    {
+        // Chain: store schedule isOpen → ScheduledOpenToday → StoreFacts → Assess → StoreHeal.Decide → ExpansionAllowed
+        var closedDay = StoreHealth.ScheduledOpenToday(bare: false, todayIsOpen: false);
+        var closedHealth = StoreHealth.Assess(Facts(scheduledOpen: closedDay, customers: 0, revenue: 0m));
+        Assert.True(closedHealth.Selling);
+        Assert.False(StoreHeal.Decide(closedHealth).Chosen);
+        Assert.True(StoreHealthGate.ExpansionAllowed(new[] { closedHealth }));
+
+        var openDay = StoreHealth.ScheduledOpenToday(bare: false, todayIsOpen: true);
+        var openHealth = StoreHealth.Assess(Facts(scheduledOpen: openDay, customers: 0, revenue: 0m));
+        Assert.Equal("prices", StoreHeal.Decide(openHealth).Action);
+        Assert.False(StoreHealthGate.ExpansionAllowed(new[] { openHealth }));
+
+        var bareLot = StoreHealth.ScheduledOpenToday(bare: true, todayIsOpen: true);
+        var bareHealth = StoreHealth.Assess(Facts(scheduledOpen: bareLot, customers: 0, revenue: 0m));
+        Assert.True(bareHealth.Selling);
+        Assert.False(StoreHeal.Decide(bareHealth).Chosen);
+    }
+
     private static StoreFacts Facts(
         bool temporarilyClosed = false,
         IReadOnlyDictionary<string, int>? cargo = null,

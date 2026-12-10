@@ -13,6 +13,7 @@ Build 3682.
 | --- | --- |
 | suitable building type | Helpers.BusinessTypeHelper.GetSuitableBuildingType(string businessTypeName). Wrapped by `BusinessTypeBridge.SuitableBuildingType` (19.3.1, behavior-neutral; used by the runtime dump). Unknown names return `ba:buildingtype_special`. |
 | open lot DLC + rival gate | `Helpers.BuildingHelper.GetBuilding(Address)` + `SteamAPI.DLC.DlcIsOwned()` + `BigAmbitions.Rivals.RivalsHelper.IsFeatureEnabled` / `GetSpecialRival(string)` / `GetSpecialRivalState(string)`. Wrapped by `LiveDump.OpenLots` → `Rent.IsLotRentable` (19.4.2, mirrors `BizManPresentation.RentBuilding`). |
+| store schedule today | `Helpers.BuildingHelper.GetTodaySchedule(BuildingRegistration)` → `ScheduleDay.isOpen`. Wrapped by `LiveDump.ScheduleOpenToday` → pure `StoreHealth.ScheduledOpenToday` (19.4.3). Same day vanilla `BusinessHelper.IsBusinessOpen` reads (`.decompiled/BigAmbitions/Helpers/BusinessHelper.cs:1321-1322`). `temporarilyClosed` stays on G1. |
 | close | Helpers.BusinessHelper.ShutdownBusiness |
 | buy | BizManPresentation.SendBuyBuildingOffer |
 | price | Buildings.Office.Headquarters.PricingManagerPlan.SetPrice |

@@ -3739,7 +3739,7 @@ namespace ChaoticCEO
                             bare ? false : staff.RegisterStaffed,
                             bare ? false : staff.CleanerStaffed,
                             bare ? 0f : staff.Satisfaction,
-                            scheduledOpen: !bare,
+                            scheduledOpen: StoreHealth.ScheduledOpenToday(bare, ScheduleOpenToday(building)),
                             dailyCustomers: sales.Customers,
                             dailyRevenue: sales.Revenue,
                             recentOpenDayProfits: profits,
@@ -3749,6 +3749,13 @@ namespace ChaoticCEO
             }
 
             return rows;
+        }
+
+        // Same schedule day vanilla BusinessHelper.IsBusinessOpen reads (BuildingHelper.GetTodaySchedule).
+        // Null when the building has no schedule today. Pure gating lives in StoreHealth.ScheduledOpenToday.
+        private static bool? ScheduleOpenToday(BuildingRegistration building)
+        {
+            return Helpers.BuildingHelper.GetTodaySchedule(building)?.isOpen;
         }
 
         private static StaffSense SenseStaff(BuildingRegistration building)
