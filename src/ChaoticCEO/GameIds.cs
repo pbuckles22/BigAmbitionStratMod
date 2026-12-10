@@ -1,0 +1,23 @@
+namespace ChaoticCEO
+{
+    /// <summary>
+    /// Canonical game IDs and shared constants centralized from duplicate literals across the mod.
+    /// Pure (no Unity or BigAmbitions references) so Tier 1 headless tests can lock every copy.
+    /// </summary>
+    public static class GameIds
+    {
+        public const string BusinessWarehouse = "ba:businesstype_warehouse";
+
+        public const string BusinessHeadquarters = "ba:businesstype_headquarters";
+
+        public const string EventItemCargoChanged = "ba:gameevent_itemcargochanged";
+
+        public const string SkillCleaning = "ba:skill_cleaning";
+
+        public const string HamptonStreet = "ba:street_seventhavenue";
+
+        public const int HamptonNumber = 13;
+
+        public const int StorageFurniturePrice = 1200;
+    }
+}

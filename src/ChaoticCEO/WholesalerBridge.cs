@@ -1588,7 +1588,7 @@ namespace ChaoticCEO
 
                 holder.ReduceFromCargo(box, move);
 
-                GameEvent.Invoke("ba:gameevent_itemcargochanged");
+                GameEvent.Invoke(GameIds.EventItemCargoChanged);
                 if (!string.IsNullOrEmpty(localAppData))
                 {
                     var path = LoadLog.CeoLogPath(localAppData);

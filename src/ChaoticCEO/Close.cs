@@ -134,12 +134,12 @@ namespace ChaoticCEO
                 return name;
             }
 
-            if (name == "hq" || name == "ba:businesstype_headquarters")
+            if (name == "hq" || name == GameIds.BusinessHeadquarters)
             {
                 return "headquarters";
             }
 
-            if (name == "ba:businesstype_warehouse")
+            if (name == GameIds.BusinessWarehouse)
             {
                 return "warehouse";
             }

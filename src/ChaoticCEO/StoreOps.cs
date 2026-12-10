@@ -385,7 +385,7 @@ namespace ChaoticCEO
             return AppendOnce(localAppData, line);
         }
 
-        public const string CleanerSkill = "ba:skill_cleaning";
+        public const string CleanerSkill = GameIds.SkillCleaning;
 
         public static string UniformPreset(IEnumerable<string>? savedIds, string? businessDefaultId)
         {

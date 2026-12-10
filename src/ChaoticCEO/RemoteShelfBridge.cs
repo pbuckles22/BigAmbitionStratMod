@@ -125,7 +125,7 @@ namespace ChaoticCEO
                 }
 
                 holder.ReduceFromCargo(box, take);
-                GameEvent.Invoke("ba:gameevent_itemcargochanged");
+                GameEvent.Invoke(GameIds.EventItemCargoChanged);
                 return true;
             }
             catch (System.Exception ex)

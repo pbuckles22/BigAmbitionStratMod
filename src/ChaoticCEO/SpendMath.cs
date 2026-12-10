@@ -201,8 +201,8 @@ namespace ChaoticCEO
                 || name == "office"
                 || name == "headquarters"
                 || name == "hq"
-                || name == "ba:businesstype_headquarters"
-                || name == "ba:businesstype_warehouse")
+                || name == GameIds.BusinessHeadquarters
+                || name == GameIds.BusinessWarehouse)
             {
                 return "cost";
             }

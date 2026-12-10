@@ -56,7 +56,7 @@ namespace ChaoticCEO
     {
         public const string Item = "ba:itemname_storageshelf";
 
-        public const int Price = 1200;
+        public const int Price = GameIds.StorageFurniturePrice;
 
         /// <summary>Physical box slots on one storage shelf (game UI).</summary>
         public const int Boxes = 16;
@@ -105,9 +105,9 @@ namespace ChaoticCEO
         /// </summary>
         public static bool PlaceEnabled = true;
 
-        public const string HamptonStreet = "ba:street_seventhavenue";
+        public const string HamptonStreet = GameIds.HamptonStreet;
 
-        public const int HamptonNumber = 13;
+        public const int HamptonNumber = GameIds.HamptonNumber;
 
         /// <summary>
         /// Count boxed storage shelves on one cargo holder. Placed shelves are never holders.
