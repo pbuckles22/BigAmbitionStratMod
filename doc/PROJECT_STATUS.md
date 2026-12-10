@@ -2,7 +2,7 @@
 
 **Human-readable current state.** Keep in sync with [AGENT_HANDOFF.md](../AGENT_HANDOFF.md) → *Current state* when milestones ship.
 
-**Last updated:** 2026-12-09 (19.4.11 ship 1.23.14, Judge PASS, CMPH; 19.4.10 ship 1.23.13, Judge PASS, CMPH; 19.4.9 ship 1.23.12, Judge PASS, CMPH)
+**Last updated:** 2026-12-09 (19.4.12 ship 1.23.15, Judge PASS, CMPH; 19.4.11 ship 1.23.14, Judge PASS, CMPH; 19.4.10 ship 1.23.13, Judge PASS, CMPH)
 
 ---
 
@@ -16,6 +16,7 @@
 
 | Branch | Role |
 |--------|------|
+| **`feature/19.4.12-shared-constants`** | **19.4.12** ship **1.23.15**. Wave 2 (Sec 4 Finding 3): aliased the 6 remaining duplicated cross-class constant pairs to their canonical owners (`ReserveDays`, `HealCap`, `HealStrikeMax`, `CloseLimit`, `PaybackMax`, `StartHour`/`EndHour`). Gate: `dotnet test` 1606/1606 (`StoreHealthTests` parallel flake passed 23/23 on rerun); pytest 103 passed / 12 skipped; Release 0 warnings, installed `1.23.15`. Human + Judge PASS 2026-12-09: `status=pass reason=sales day=2 sales=1272.0 version=1.23.15`; `Check-SoakWall` exit 0 `mean=11.36 max=13.53 n=7` (`day=9 sales=1352.0`); clean `ceo.log`. Kept after CMPH. |
 | **`feature/19.4.11-rent-zero-reject`** | **19.4.11** ship **1.23.14**. Wave 1/2 (Sec 2 Finding 5): `Rent.Choose` rejects `DailyRent <= 0m` (matching `Where.Decide`); `LiveDump.OpenLots` feeds `def.GetBuildingDailyMarketRent()` instead of `registration.RentPerDay` (which is `0` on unrented buildings). Gate: `dotnet test` 1598/1598; pytest 103 passed / 12 skipped; Release 0 warnings, installed `1.23.14`. Human + Judge PASS 2026-12-09: `status=pass reason=sales day=2 sales=1400.0 version=1.23.14`; `Check-SoakWall` exit 0 `mean=11.07 max=12.67 n=6` (`day=8 sales=1456.0`); clean `ceo.log`. Kept after CMPH. |
 | **`feature/19.4.10-tax-bill`** | **19.4.10** ship **1.23.13**. Wave 1/3 (Finding 9): `TaxBillBridge.Rate`/`DaysUntilDue`/`CurrentPeriodTax` wrap `gameVariables.taxPercentage`, `TaxHelper.GetCurrentTaxesDueDay`, and `TaxCalculationHelper.CalculateCurrentPeriod`; pure `TaxPolicy.RateFromPercent`, `DaysUntilDue`, `EffectiveUnbilledTax`; live `daysUntilDue` wired in `LiveDump.TryTaxes`/`LivePlaybook`. Gate: `dotnet test` 1596/1596; pytest 103 passed / 12 skipped; Release 0 warnings, installed `1.23.13`. Human + Judge PASS 2026-12-09: `status=pass reason=sales day=2 sales=1664.0 version=1.23.13`; `Check-SoakWall` exit 0 `mean=11.60 max=13.13 n=6` (`day=8 sales=1728.0`); clean `ceo.log`. Kept after CMPH. |
 | **`feature/19.4.9-fee-items-and-products`** | **19.4.9** ship **1.23.12**. Wave 1/2 (Finding 7): `BusinessTypeBridge.EntranceFee` wraps `BusinessTypeHelper.GetEntranceFeeNameForBusinessType` for `LiveDump.QuoteBill` → `Modes.Standard`; 5 fee IDs centralized in `Modes.cs`; 4 `Supply.cs` haircare literals replaced with `Modes.HairCare`. Gate: `dotnet test` 1592/1592; pytest 103 passed / 12 skipped; Release 0 warnings, installed `1.23.12`. Human + Judge PASS 2026-12-09: `status=pass reason=sales day=2 sales=1608.0 version=1.23.12`; `Check-SoakWall` exit 0 `mean=11.53 max=12.76 n=6` (`day=8 sales=1688.0`); `bill.quoted` `ba:itemname_gymcovercharge` `8.00`; clean `ceo.log`. Kept after CMPH. |

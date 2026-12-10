@@ -31,7 +31,7 @@ namespace ChaoticCEO
 
     public static class Overlay
     {
-        private const int CloseLimit = 10;
+        public const int CloseLimit = Advisor.CloseLimit;
 
         public static IReadOnlyList<OverlayRow> Build(
             IReadOnlyList<FinancialDay> days,

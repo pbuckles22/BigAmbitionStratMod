@@ -36,7 +36,7 @@ namespace ChaoticCEO
 
     public static class RivalTakeover
     {
-        public const int PaybackMax = 365;
+        public const int PaybackMax = RealEstate.PaybackMax;
 
         public static TakeoverDeclinePick Decline(
             decimal offerPrice,

@@ -95,9 +95,9 @@ namespace ChaoticCEO
 
     public static class RemoteCashier
     {
-        public const int StartHour = 8;
+        public const int StartHour = RemoteOps.StartHour;
 
-        public const int EndHour = 16;
+        public const int EndHour = RemoteOps.EndHour;
 
         public static RemoteCashierPlan Decide(
             bool inScene,

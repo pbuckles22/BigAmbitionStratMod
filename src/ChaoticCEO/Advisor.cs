@@ -84,7 +84,7 @@ namespace ChaoticCEO
 
     public static class Advisor
     {
-        private const int CloseLimit = 10;
+        public const int CloseLimit = 10;
 
         public const int AdviceClusterMin = 3;
 

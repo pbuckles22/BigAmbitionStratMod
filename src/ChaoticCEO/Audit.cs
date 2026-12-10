@@ -319,7 +319,7 @@ namespace ChaoticCEO
 
         public const int HealStrikeMax = 3;
 
-        public const int ReserveDays = 7;
+        public const int ReserveDays = Money.ReserveDays;
 
         public static int Unconnected(
             IReadOnlyList<DeliveryStop>? stops,

@@ -260,7 +260,7 @@ Audited all 148 `.cs` files in `src/ChaoticCEO/` for three things: `"ba:..."` ga
 | Cleaner skill | `StoreOps.cs:388` (`CleanerSkill`), `Cleaner.cs:59` (`Skill`) | Same id. |
 | Day-2+ wall ceiling (13.0 s) | `TimeAdvance.cs:416`, `script/soak_judge.py:48` | Cross-language mirror. Keep both in step. |
 
-- **Action:** One const per concept in a shared place (`StageThresholds` or a new `GameIds`), and one Tier 1 test that asserts the copies match.
+- **Action:** One const per concept in a shared place (`StageThresholds` or a new `GameIds`), and one Tier 1 test that asserts the copies match. **19.4.1 & 19.4.12 status:** Hampton address & cleaner skill moved to `GameIds.cs` in `1.23.4`; the remaining 6 pairs (`ReserveDays`, `HealCap`, `HealStrikeMax`, `CloseLimit`, `PaybackMax`, `StartHour`/`EndHour`) aliased to their canonical owners and locked in `SharedConstantsTests` in `1.23.15` (Judge-Soak PASS 2026-12-09).
 
 #### 4. Fixture-name substring matching (Medium)
 - `Wholesaler.cs:192-260` classifies fixtures with `IndexOf("cashregister")`, `"storageshelf"`, `"storagerack"`, `"productpanel"`, `"fridge"`, `"display"`, `"counter"`, and `"rack"` (excluding `"storage"`).

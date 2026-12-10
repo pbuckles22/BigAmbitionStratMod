@@ -52,7 +52,7 @@ namespace ChaoticCEO
     /// </summary>
     public static class RemoteShelf
     {
-        public const int HealStrikeMax = 3;
+        public const int HealStrikeMax = Audit.HealStrikeMax;
 
         public static int Record(int prior, bool met)
         {

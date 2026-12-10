@@ -19,7 +19,7 @@ namespace ChaoticCEO
 
     public static class SupplyNight
     {
-        public const int HealCap = 10;
+        public const int HealCap = Audit.HealCap;
 
         public static string SnapshotPath(string localAppData)
         {
