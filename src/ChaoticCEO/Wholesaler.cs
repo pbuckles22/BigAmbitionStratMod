@@ -154,14 +154,20 @@ namespace ChaoticCEO
             return CeilUnits(fixtureCap * DisplayRed);
         }
 
+        public const int PaperBagStands = 1;
+
+        public const int DefaultRetailStands = 2;
+
+        public const int SingleStandCount = 1;
+
         public static int RetailStands(string? item)
         {
-            return item == PaperBag ? 1 : 2;
+            return item == PaperBag ? PaperBagStands : DefaultRetailStands;
         }
 
         public static int StandFloor(int stands)
         {
-            if (stands <= 1)
+            if (stands <= SingleStandCount)
             {
                 return 0;
             }

@@ -4,6 +4,14 @@ namespace ChaoticCEO
 {
     public static class Stage
     {
+        public const int Starter = 1;
+
+        public const int Scale = 2;
+
+        public const int Warehouse = 3;
+
+        public const int Endgame = 4;
+
         public const decimal Stage2Cash = 150000m;
 
         public const int Stage2Stores = 3;
@@ -47,25 +55,25 @@ namespace ChaoticCEO
             var gates = thresholds ?? StageThresholds.Starting();
             if (goodsStores < 1)
             {
-                return 1;
+                return Starter;
             }
 
             if (cash >= gates.Stage4Cash && suppliedStores == goodsStores && emptySlots == 0)
             {
-                return 4;
+                return Endgame;
             }
 
             if (plans > 0 && suppliedStores >= gates.Stage3Supplied)
             {
-                return 3;
+                return Warehouse;
             }
 
             if (cash >= gates.Stage2Cash && goodsStores >= gates.Stage2Stores)
             {
-                return 2;
+                return Scale;
             }
 
-            return 1;
+            return Starter;
         }
 
         public static int Read(

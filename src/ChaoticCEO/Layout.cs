@@ -106,7 +106,7 @@ namespace ChaoticCEO
                 return LayoutPick.None();
             }
 
-            if (stage >= 2)
+            if (stage >= Stage.Scale)
             {
                 OwnedLayout? winner = null;
                 if (owned != null)

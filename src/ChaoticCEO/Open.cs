@@ -156,7 +156,7 @@ namespace ChaoticCEO
                 return false;
             }
 
-            if (stage <= 1)
+            if (stage <= Stage.Starter)
             {
                 if (!StageOneType(candidate.Type))
                 {
@@ -171,7 +171,7 @@ namespace ChaoticCEO
                 return candidate.Kind == "service" || candidate.Kind == "office";
             }
 
-            if (stage >= 3
+            if (stage >= Stage.Warehouse
                 && candidate.Kind == "goods"
                 && candidate.OwnedOfFamily >= 1
                 && !candidate.FamilyHasWarehouse)

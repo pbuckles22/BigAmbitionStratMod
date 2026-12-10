@@ -304,7 +304,7 @@ Audited all 148 `.cs` files in `src/ChaoticCEO/` for three things: `"ba:..."` ga
 #### 11. Stage numbers and magic counts (Low)
 - Stage literals: `Open.cs:162` (`stage <= 1`), `Open.cs:177` (`stage >= 3`), `Layout.cs:109` (`stage >= 2`).
 - `Wholesaler.cs:159` uses `item == PaperBag ? 1 : 2` as a sample count, and `Wholesaler.cs:164` uses `stands <= 1`.
-- **Action:** Name the stage (`Stage.Starter`, `Stage.Scale`) and the sample count in one place. Behavior unchanged.
+- **Action:** Name the stage (`Stage.Starter`, `Stage.Scale`) and the sample count in one place. Behavior unchanged. **19.4.16 status:** shipped (`Stage.Starter`/`Scale`/`Warehouse`/`Endgame` wired into `Stage.Decide`, `Open.cs`, `Layout.cs`; `Wholesaler.PaperBagStands`/`DefaultRetailStands`/`SingleStandCount` wired into `RetailStands`, `StandFloor`; version `1.23.19`, Judge-Soak PASS 2026-12-10).
 
 #### 12. Stage gates not yet re-read against canon (Low, pending)
 - `Stage.cs:7-13`: `Stage2Cash = 150000`, `Stage2Stores = 3`, `Stage3Supplied = 5`, `Stage4Cash = 2000000`.
