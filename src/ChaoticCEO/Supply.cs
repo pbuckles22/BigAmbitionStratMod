@@ -315,12 +315,16 @@ namespace ChaoticCEO
             return rentedByPlayer || ownedByPlayer;
         }
 
+        // 19.4.4: `catalog` is the game's product list for the business type (BusinessTypeHelper.GetAllProducts).
+        // A catalog product joins the sold list only when the store sold it (a tick with units > 0).
+        // Unpriced and never-sold catalog items create no need, so no new zero-burn gap.
         public static void FromBuilding(
             List<GoodsNeed> needs,
             List<DailyUnits> burn,
             StoreRecord? store,
             IReadOnlyList<string>? items,
-            IReadOnlyList<SaleTick>? ticks)
+            IReadOnlyList<SaleTick>? ticks,
+            IReadOnlyList<string>? catalog = null)
         {
             if (store == null
                 || !PlayerStore(store.BusinessName, store.RentedByPlayer, store.OwnedByPlayer, store.RivalId))
@@ -328,7 +332,7 @@ namespace ChaoticCEO
                 return;
             }
 
-            FromStore(needs, burn, store.BusinessType, store.Place, items, ticks);
+            FromStore(needs, burn, store.BusinessType, store.Place, items, ticks, catalog);
         }
 
         public static void FromStore(
@@ -337,7 +341,8 @@ namespace ChaoticCEO
             string? businessType,
             string? place,
             IReadOnlyList<string>? items,
-            IReadOnlyList<SaleTick>? ticks)
+            IReadOnlyList<SaleTick>? ticks,
+            IReadOnlyList<string>? catalog = null)
         {
             if (needs == null || burn == null || string.IsNullOrEmpty(place))
             {
@@ -350,6 +355,17 @@ namespace ChaoticCEO
                 foreach (var item in items)
                 {
                     if (Sellable(item) && !sold.Contains(item))
+                    {
+                        sold.Add(item);
+                    }
+                }
+            }
+
+            if (catalog != null)
+            {
+                foreach (var item in catalog)
+                {
+                    if (Sellable(item) && !sold.Contains(item) && SoldAny(ticks, item))
                     {
                         sold.Add(item);
                     }
@@ -485,6 +501,24 @@ namespace ChaoticCEO
             }
 
             return new Verdict("noplan", "", target);
+        }
+
+        private static bool SoldAny(IReadOnlyList<SaleTick>? ticks, string item)
+        {
+            if (ticks == null)
+            {
+                return false;
+            }
+
+            foreach (var tick in ticks)
+            {
+                if (tick != null && tick.Item == item && tick.Units > 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static bool Sellable(string? item)

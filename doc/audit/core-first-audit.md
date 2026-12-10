@@ -206,7 +206,7 @@ Boundary: all 3 files import only `System.*` (`StoreHealth.cs` and `Supply.cs` u
 
 ### Recommended mini-wins (not started; Phase 1 and 3 are gated)
 1. **Wave 1 (Low-risk read-only lookup):** In `LiveDump.cs`, feed `scheduledOpen` from `BuildingHelper.GetTodaySchedule(building)?.isOpen ?? false` instead of `!bare`.
-2. **Wave 1 (Low-risk read-only lookup):** In `LiveDump.ReadStores`, iterate `BuildingHelper.GetPlayerBuildingRegistrations()` and feed `Supply.FromBuilding` product lists from `BusinessTypeHelper.GetAllProducts(building.businessTypeName)` (removing the need for the hairdresser hardcode in live play).
+2. **Wave 1 (Low-risk read-only lookup):** In `LiveDump.ReadStores`, iterate `BuildingHelper.GetPlayerBuildingRegistrations()` and feed `Supply.FromBuilding` product lists from `BusinessTypeHelper.GetAllProducts(building.businessTypeName)` (removing the need for the hairdresser hardcode in live play). **19.4.4 status:** the product half shipped (`BusinessTypeBridge.Products` → `Supply.FromBuilding(catalog:)`, sold-only). The `ReadStores` half was not adopted: vanilla `GetPlayerBuildingRegistrations()` returns rented buildings only, and `Supply.PlayerStore` also counts owned ones. The `BuildingRegistrations` scan stays.
 3. **Wave 3 (Medium-risk behavior change — soak gate):** Replace `LiveDump.SenseStaff`'s synthetic `100f`/`0f` satisfaction with real employee satisfaction readings so `StoreHealthGate.SatisfactionFloor = 50f` actually works.
 4. **Reset static state:** Clear `StoreHealth._seen` on save/session reset alongside the SWAT Epic 18 static-bridge reset debt.
 5. **Do not swap:** Keep `LiveDump.FixtureCargo` (nested boxes) rather than blindly adopting `BuildingHelper.CountTotalResourcesInStock`.

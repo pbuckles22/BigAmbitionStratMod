@@ -126,7 +126,7 @@ namespace ChaoticCEO
                 building.businessOwnerRivalId,
                 building.businessTypeName,
                 place);
-            Supply.FromBuilding(needs, burn, store, items, ticks);
+            Supply.FromBuilding(needs, burn, store, items, ticks, BusinessTypeBridge.Products(building.businessTypeName));
         }
 
         public static void HoldNeeds(NeedsWatch watch, string localAppData)
