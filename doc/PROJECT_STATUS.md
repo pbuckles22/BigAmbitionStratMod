@@ -2,13 +2,13 @@
 
 **Human-readable current state.** Keep in sync with [AGENT_HANDOFF.md](../AGENT_HANDOFF.md) → *Current state* when milestones ship.
 
-**Last updated:** 2026-12-10 (19.4.20 ship 1.23.23, Judge PASS, CMPH; 19.4.19 ship 1.23.22, Judge PASS, CMPH; 19.4.18 ship 1.23.21, Judge PASS, CMPH)
+**Last updated:** 2026-12-10 (Epic 19 closed at **1.23.23** — SWAT WARN, 0 blockers; 19.4.21 static-state flake fix landed)
 
 ---
 
 ## Summary
 
-**BigAmbitionStratMod** — Product canon locked 2026-12-07: [requirements/START_TO_WIN.md](requirements/START_TO_WIN.md) + [requirements/MOD_PLAN_AUDIT.md](requirements/MOD_PLAN_AUDIT.md) (Special Rival win, Gym-first, Option C hire gate, serial wars). Epic **18** closed 2026-12-09 at **1.21.14.3** (**18.10** agency hire fees on Judge-Soak PASS; SWAT WARN, no blockers) and landed on `main` via Option A (`-s ours` against old 1.19.x–1.20.1 main track; unique store naming from `8f331d2` deferred to **10.4**). Rules: [requirements/strategy.md](requirements/strategy.md).
+**BigAmbitionStratMod** — Product canon locked 2026-12-07: [requirements/START_TO_WIN.md](requirements/START_TO_WIN.md) + [requirements/MOD_PLAN_AUDIT.md](requirements/MOD_PLAN_AUDIT.md) (Special Rival win, Gym-first, Option C hire gate, serial wars). Epic **19** (Core-First DLL Pipeline & Codebase Audit) closed 2026-12-10 at **1.23.23** (`19.0.1`–`19.4.21`, 23 live Judge-Soak PASSes, SWAT WARN with 0 blockers) and landed on `main`. Epic **18** closed 2026-12-09 at **1.21.14.3**. Rules: [requirements/strategy.md](requirements/strategy.md).
 
 ---
 
@@ -16,6 +16,7 @@
 
 | Branch | Role |
 |--------|------|
+| **`feature/19.4.21-static-state-flakes`** | **19.4.21** + Epic **19** SWAT close (tests + docs only; tip stays **1.23.23**). Verified production resets for `CeoLedger`, `StoreHealth._seen`, and `StorageShelf.FacingGap`; serialized all 20 global-singleton test classes under `[Collection(nameof(CeoLedgerState))]`; logged remaining low-priority Epic 19 & SWAT WARN items in `TECH_DEBT.md`. Gate: 3x consecutive green full `dotnet test` (1643/1643 × 3), pytest 104 passed / 12 skipped, `py_compile` clean, Release 0 warnings (`1.23.23`). Kept after CMPH + SWAT. |
 | **`feature/19.4.20-loan-cap-and-events`** | **19.4.20** ship **1.23.23**. Wave 3 (Sec 1 Finding 2): pure `BankLoan.MaxBorrowable` wired into `BankLoanBridge.Offers`/`Take` (economy + remaining bank cap) + `GameEvent.Invoke(GameIds.EventNewLoan)` and `MarketingBridge.Start` `GameEvent.Invoke(GameIds.EventNewMarketing)`; logged `RivalTakeoverBridge.Decline` Hamptons collider debt in `TECH_DEBT.md`. Gate: `dotnet test` 1643/1643; pytest 104 passed / 12 skipped; Release 0 warnings, installed `1.23.23`. Human + Judge PASS 2026-12-10: `status=pass reason=sales day=2 sales=1272.0 version=1.23.23` (`day1_to_day5_sec=123.4`); `Check-SoakWall` exit 0 `mean=11.17 max=13.19 n=23` (`day=25 sales=1352.0`); clean `ceo.log`. Kept after CMPH. |
 | **`feature/19.4.19-wholesaler-delivery-fee`** | **19.4.19** ship **1.23.22**. Wave 3 (Sec 1 Finding 2): `WholesalerBridge.Live` reads `WholesaleStoreSettings.deliveryFee` via `BuildingFor` (`Wholesaler.ContractDeliveryFee`) instead of `0f` and invokes `GameEvent.Invoke(GameIds.EventNewDeliveryContract)`. Gate: `dotnet test` 1640/1640; pytest 104 passed / 12 skipped; Release 0 warnings, installed `1.23.22`. Human + Judge PASS 2026-12-10: `status=pass reason=sales day=2 sales=1288.0 version=1.23.22` (`day1_to_day5_sec=352.9`); `Check-SoakWall` exit 0 `mean=11.08 max=12.83 n=7` (`day=9 sales=1352.0`); clean `ceo.log`. Kept after CMPH. |
 | **`feature/19.4.18-bill-stored-prices`** | **19.4.18** ship **1.23.21**. Wave 3 (Sec 1 Finding 2): pure `Prices.ApplyRetailAndStored` wired into `BillBridge.Live` so both `retailPrices` and `storedRetailPrices` update together (mirroring `PricingManagerPlan.SetPrice`); plus read-only audit close-out notes (`doc/audit/core-first-audit.md`, `TECH_DEBT.md`, `DisplayStock.Assess` test-only comment). Gate: `dotnet test` 1637/1637; pytest 104 passed / 12 skipped; Release 0 warnings, installed `1.23.21`. Human + Judge PASS 2026-12-10: `status=pass reason=sales day=2 sales=1312.0 version=1.23.21` (`day1_to_day5_sec=140.4`); `Check-SoakWall` exit 0 `mean=10.97 max=13.05 n=10` (`day=12 sales=1376.0`); clean `ceo.log`. Kept after CMPH. |
