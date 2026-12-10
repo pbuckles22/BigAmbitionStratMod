@@ -122,4 +122,93 @@ public class BankLoanTests
             Directory.Delete(dir.FullName, true);
         }
     }
+
+    [Fact]
+    public void BankLoan_MaxBorrowable_enforces_economy_and_remaining_bank_caps()
+    {
+        // Economy cap binds when wealth + income*payback*0.25 is below bank max.
+        Assert.Equal(10000, BankLoan.MaxBorrowable(
+            bankMaxTotal: 50000f,
+            remainingAtBank: 0f,
+            remainingTotal: 0f,
+            wealthBeforeLoans: 10000f,
+            dailyIncome: 100f,
+            paybackDays: 30,
+            tutorialFloorActive: false));
+
+        // Income term beats wealth when larger: 1000 * 60 * 0.25 = 15000, minus 3000 existing = 12000.
+        Assert.Equal(12000, BankLoan.MaxBorrowable(
+            bankMaxTotal: 50000f,
+            remainingAtBank: 3000f,
+            remainingTotal: 3000f,
+            wealthBeforeLoans: 5000f,
+            dailyIncome: 1000f,
+            paybackDays: 60,
+            tutorialFloorActive: false));
+
+        // Bank remaining room binds when lower than economy cap: 20000 - 16000 = 4000.
+        Assert.Equal(4000, BankLoan.MaxBorrowable(
+            bankMaxTotal: 20000f,
+            remainingAtBank: 16000f,
+            remainingTotal: 16000f,
+            wealthBeforeLoans: 40000f,
+            dailyIncome: 0f,
+            paybackDays: 30,
+            tutorialFloorActive: false));
+
+        // Tutorial floor of 15500 applies before first business quest completes.
+        Assert.Equal(15500, BankLoan.MaxBorrowable(
+            bankMaxTotal: 50000f,
+            remainingAtBank: 0f,
+            remainingTotal: 0f,
+            wealthBeforeLoans: 2000f,
+            dailyIncome: 0f,
+            paybackDays: 30,
+            tutorialFloorActive: true));
+    }
+
+    [Fact]
+    public void GameIds_newloan_and_newmarketing_events_match_vanilla_ids()
+    {
+        Assert.Equal("ba:gameevent_newloan", GameIds.EventNewLoan);
+        Assert.Equal("ba:gameevent_newmarketing", GameIds.EventNewMarketing);
+    }
+
+    [Fact]
+    public void Chain_max_borrowable_caps_loan_offer_before_BankLoan_Take_and_RecordTake()
+    {
+        // Chain: BankLoan.MaxBorrowable -> LoanOffer -> BankLoan.Take -> BankLoan.RecordTake -> GameIds.EventNewLoan
+        var api = GameApi.Live();
+        var max = BankLoan.MaxBorrowable(
+            bankMaxTotal: 50000f,
+            remainingAtBank: 0f,
+            remainingTotal: 0f,
+            wealthBeforeLoans: 6000f,
+            dailyIncome: 200f,
+            paybackDays: 30,
+            tutorialFloorActive: false);
+        Assert.Equal(6000, max);
+
+        var offers = new[]
+        {
+            new LoanOffer(BankLoan.MinimumAmount, 25),
+            new LoanOffer(max / 2, 100),
+            new LoanOffer(max, 200),
+        };
+        var pick = BankLoan.Take(projectedDailyProfit: 500m, offers, alreadyBorrowed: false, api);
+        Assert.True(pick.Taken);
+        Assert.Equal(6000m, pick.Amount);
+        Assert.Equal("ba:gameevent_newloan", GameIds.EventNewLoan);
+
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-loan-chain-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var line = BankLoan.RecordTake(dir.FullName, pick, day: 3);
+            Assert.Contains("loan.taken version=" + LoadLog.Version + " day=3 amount=6000 ", line);
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
 }

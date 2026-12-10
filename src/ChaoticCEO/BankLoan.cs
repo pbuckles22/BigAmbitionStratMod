@@ -74,6 +74,35 @@ namespace ChaoticCEO
 
         public const decimal MinimumAmount = 500m;
 
+        public const float TutorialEconomyFloor = 15500f;
+
+        // Mirrors BankDialog.LoanRequest + GetEconomyMaxLoanAmount (.decompiled/BigAmbitions/Dialogs/BankDialog.cs:218-229, 346-359).
+        public static int MaxBorrowable(
+            float bankMaxTotal,
+            float remainingAtBank,
+            float remainingTotal,
+            float wealthBeforeLoans,
+            float dailyIncome,
+            int paybackDays,
+            bool tutorialFloorActive)
+        {
+            var bankRoom = System.Math.Max(0f, bankMaxTotal - remainingAtBank);
+            var economyBase = tutorialFloorActive ? TutorialEconomyFloor : 0f;
+            if (wealthBeforeLoans > economyBase)
+            {
+                economyBase = wealthBeforeLoans;
+            }
+
+            var incomeCap = dailyIncome * paybackDays * 0.25f;
+            if (incomeCap > economyBase)
+            {
+                economyBase = incomeCap;
+            }
+
+            var economyRoom = (float)System.Math.Floor(System.Math.Max(0f, economyBase - remainingTotal));
+            return (int)System.Math.Floor(System.Math.Min(bankRoom, economyRoom));
+        }
+
         public static bool SoakUnlocked(bool saveHasLoan, bool logRecorded)
         {
             return saveHasLoan || logRecorded;

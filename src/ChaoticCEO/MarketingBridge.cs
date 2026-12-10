@@ -74,6 +74,7 @@ namespace ChaoticCEO
                     });
                 }
 
+                GameEvent.Invoke(GameIds.EventNewMarketing);
                 BusinessHelper.UpdatePromotion(registration);
                 SaveGameManager.MarkChange();
                 return true;

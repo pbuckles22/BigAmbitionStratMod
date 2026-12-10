@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Buildings;
 using Entities;
 using Helpers;
+using Player.SaveSystem;
 using SpecialServices.Bank;
 using UnityEngine;
 
@@ -18,13 +19,14 @@ namespace ChaoticCEO
         public static IReadOnlyList<LoanOffer> Offers(decimal projectedDailyProfit)
         {
             var offers = new List<LoanOffer>();
+            var current = SaveGameManager.Current;
             var bank = FirstBank();
-            if (bank.settings == null || projectedDailyProfit <= 0m)
+            if (current == null || bank.address == null || bank.settings == null || projectedDailyProfit <= 0m)
             {
                 return offers;
             }
 
-            var max = Mathf.FloorToInt(bank.settings.maxTotalLoanAmount);
+            var max = MaxBorrowable(current, bank.address, bank.settings);
             if (max < (int)BankLoan.MinimumAmount)
             {
                 return offers;
@@ -73,6 +75,12 @@ namespace ChaoticCEO
                 }
 
                 var amount = (float)pick.Amount;
+                var maxBorrowable = MaxBorrowable(current, bank.address, bank.settings);
+                if (amount > maxBorrowable)
+                {
+                    return false;
+                }
+
                 var interest = LoanHelper.CalculateDailyInterestPayment(amount, bank.settings);
                 var loan = new Loan(amount, interest, pick.DailyPayment, bank.address);
                 current.Loans.Add(loan);
@@ -85,6 +93,7 @@ namespace ChaoticCEO
                 };
                 var info = new TransactionInfo("ba:transaction_loanpayout", data, isTaxDeductible: false);
                 GameManager.ChangeMoneySafe(amount, info, null, null, force: true);
+                GameEvent.Invoke(GameIds.EventNewLoan);
                 SaveGameManager.MarkChange();
                 return true;
             }
@@ -136,6 +145,43 @@ namespace ChaoticCEO
                 CrashTrace.Seen(ex, "BankLoanBridge.Repay.1", "");
                 return false;
             }
+        }
+
+        private static int MaxBorrowable(GameInstance current, Address bankAddress, BankSettings settings)
+        {
+            var remainingTotal = 0f;
+            var remainingAtBank = 0f;
+            if (current.Loans != null)
+            {
+                foreach (var loan in current.Loans)
+                {
+                    if (loan == null)
+                    {
+                        continue;
+                    }
+
+                    remainingTotal += loan.remainingAmount;
+                    if (loan.bankAddress == bankAddress)
+                    {
+                        remainingAtBank += loan.remainingAmount;
+                    }
+                }
+            }
+
+            var wealthBeforeLoans = PlayerHelper.GetPersonalWealth().WealthBeforeLoans;
+            var dailyIncome = PlayerHelper.CalculateDailyIncome();
+            var paybackDays = LoanHelper.CalculatePayBackDays(settings);
+            var tutorialFloorActive = TutorialHelper.IsTutorialEnabled()
+                && (current.CompletedQuestEntries == null
+                    || !current.CompletedQuestEntries.Contains("tutorial_quest_establish_first_business_objective_1"));
+            return BankLoan.MaxBorrowable(
+                settings.maxTotalLoanAmount,
+                remainingAtBank,
+                remainingTotal,
+                wealthBeforeLoans,
+                dailyIncome,
+                paybackDays,
+                tutorialFloorActive);
         }
 
         private static (Address? address, BankSettings? settings) FirstBank()
