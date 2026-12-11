@@ -22,6 +22,55 @@ namespace ChaoticCEO
                 && !string.IsNullOrEmpty(layout);
         }
 
+        public static bool ReadyForPad(string? businessType, string? layout, bool hasNonPadItems)
+        {
+            return ReadyForPad(businessType, layout) && hasNonPadItems;
+        }
+
+        /// <summary>
+        /// Floor pose from the blueprint. A missing layout pad is not installed.
+        /// The building prefab default is not a pose.
+        /// </summary>
+        public static bool Install(
+            bool hasLayoutPad,
+            float layoutX,
+            float layoutZ,
+            float anchorLayoutX,
+            float anchorLayoutZ,
+            float anchorX,
+            float anchorZ,
+            float buildingYaw,
+            out float x,
+            out float z)
+        {
+            x = 0f;
+            z = 0f;
+            if (!hasLayoutPad)
+            {
+                return false;
+            }
+
+            At(
+                layoutX,
+                layoutZ,
+                anchorLayoutX,
+                anchorLayoutZ,
+                anchorX,
+                anchorZ,
+                buildingYaw,
+                out x,
+                out z);
+            return true;
+        }
+
+        /// <summary>
+        /// True only after the blueprint pose is on the lot. A prefab pad pair does not count.
+        /// </summary>
+        public static bool Accept(bool fromBlueprint, int spots, int trucks)
+        {
+            return fromBlueprint && spots == 1 && trucks == 1;
+        }
+
         /// <summary>
         /// Indexes to remove. The first delivery spot stays and the first hand-truck station stays.
         /// A later copy of either pad goes.

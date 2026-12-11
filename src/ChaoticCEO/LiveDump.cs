@@ -1842,7 +1842,7 @@ namespace ChaoticCEO
             {
                 if (building == null
                     || !building.RentedByPlayer
-                    || !DeliveryPad.Copies(building.businessTypeName)
+                    || !DeliveryPad.ReadyForPad(building.businessTypeName, building.Layout, DeliveryPadBridge.HasNonPadItems(building))
                     || string.IsNullOrEmpty(building.StreetName)
                     || building.StreetNumber <= 0
                     || DeliveryPad.Kept(localAppData, building.StreetName, building.StreetNumber))
@@ -1850,8 +1850,14 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                DeliveryPadBridge.Ensure(building, out var spots, out var trucks, out var dropped, out var placed);
-                if (spots != 1 || trucks != 1)
+                DeliveryPadBridge.Ensure(
+                    building,
+                    out var spots,
+                    out var trucks,
+                    out var dropped,
+                    out var placed,
+                    out var fromBlueprint);
+                if (!DeliveryPad.Accept(fromBlueprint, spots, trucks))
                 {
                     continue;
                 }
