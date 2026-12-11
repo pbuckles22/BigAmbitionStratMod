@@ -34,7 +34,7 @@ $outputFilePath = if ([System.IO.Path]::IsPathRooted($OutputFileName)) {
 }
 
 $excludeDirNames = @(
-    ".git", ".vs", ".idea", ".vscode",
+    ".git", ".vs", ".idea", ".vscode", ".decompiled",
     "bin", "obj", "Library", "Temp", "Logs",
     "Build", "Builds", "build", "dist", "out", "coverage",
     "node_modules", "Packages", "Managed",

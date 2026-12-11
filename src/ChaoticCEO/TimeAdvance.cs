@@ -392,7 +392,7 @@ namespace ChaoticCEO
                     + " day=" + day.ToString(CultureInfo.InvariantCulture)
                     + " reason=" + (reason ?? "")
                     + " call=" + SleepSkip.StopCall;
-                return AppendOnce(localAppData, stop);
+                return AppendLine(localAppData, stop);
             }
 
             if (action != "start")
@@ -406,7 +406,7 @@ namespace ChaoticCEO
                 + " rate=" + Math.Round(rate).ToString(CultureInfo.InvariantCulture)
                 + " reason=" + (reason ?? "")
                 + " call=" + SleepSkip.Call;
-            return AppendOnce(localAppData, line);
+            return AppendLine(localAppData, line);
         }
 
         // One in-game day in minutes. Pin rate must cover MaxDayWallSec (judge HWM).
@@ -477,6 +477,19 @@ namespace ChaoticCEO
                 + " day=" + day.ToString(CultureInfo.InvariantCulture)
                 + " reason=" + reason;
             return AppendOnce(localAppData, line);
+        }
+
+        private static string AppendLine(string localAppData, string line)
+        {
+            var path = LoadLog.CeoLogPath(localAppData ?? "");
+            var directory = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            File.AppendAllText(path, line + System.Environment.NewLine);
+            return line;
         }
 
         private static string AppendOnce(string localAppData, string line)

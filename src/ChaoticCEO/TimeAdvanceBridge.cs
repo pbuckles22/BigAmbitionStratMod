@@ -11,6 +11,8 @@ namespace ChaoticCEO
         private static readonly SleepSkip Gate = new SleepSkip();
         private static readonly FieldInfo? DistanceField =
             typeof(TimeMachine).GetField("_timeDistance", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo? DisableCancelField =
+            typeof(TimeMachine).GetField("_disableCancel", BindingFlags.Instance | BindingFlags.NonPublic);
 
         private static TimeMachine? _machine;
         private static GameSpeedController? _clock;
@@ -33,6 +35,11 @@ namespace ChaoticCEO
         public static bool Skipping()
         {
             return Gate.Started && Running();
+        }
+
+        public static bool IsRunning()
+        {
+            return Running();
         }
 
         public static bool Toggle(string localAppData, string reason = "f6")
@@ -231,6 +238,7 @@ namespace ChaoticCEO
                 var machine = Machine();
                 if (machine != null && machine.isRunning)
                 {
+                    DisableCancelField?.SetValue(machine, false);
                     machine.CancelTimeMachine();
                     cancelled = true;
                 }
