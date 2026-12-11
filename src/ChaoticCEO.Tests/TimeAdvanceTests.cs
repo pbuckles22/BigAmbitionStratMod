@@ -1134,6 +1134,26 @@ public class TimeAdvanceTests
     }
 
     [Fact]
+    public void TimeAdvance_RecordSynced_appends_repeated_same_day_transitions()
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-time-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            TimeAdvance.RecordSynced(dir.FullName, 5, "stop", "f6");
+            TimeAdvance.RecordSynced(dir.FullName, 5, "start", "frame", 153f);
+            TimeAdvance.RecordSynced(dir.FullName, 5, "stop", "f6");
+            TimeAdvance.RecordSynced(dir.FullName, 5, "start", "frame", 153f);
+
+            var lines = File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName));
+            Assert.Equal(4, lines.Length);
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
     public void TimeAdvance_a_running_skip_keeps_the_delivery_day_and_esc_stops_it()
     {
         // Harvest: 1.17.22 days 57–60 moved the truck and opened rent and loan during SkipTime.

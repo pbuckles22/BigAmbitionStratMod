@@ -34,6 +34,8 @@ namespace ChaoticCEO
 
         public const string ResumeSkipLabel = "Resume skip";
 
+        public const float HotkeyDebounceSec = 0.25f;
+
         public static Action? OnResumeSkip;
 
         public static Func<bool>? MeasureBoost;
@@ -95,6 +97,26 @@ namespace ChaoticCEO
             Autopilot.Enabled = false;
             Autopilot.StallPaused = false;
             return Autopilot.Enabled;
+        }
+
+        public static bool AcceptHotkey(float now, float lastAt, float debounceSec = HotkeyDebounceSec)
+        {
+            return lastAt < 0f || now - lastAt >= debounceSec;
+        }
+
+        /// <summary>
+        /// F6 toggles time skip only; autopilot stays enabled when skip is turned off.
+        /// </summary>
+        public static bool ToggleSkipOnly(bool desiredOn)
+        {
+            var on = !desiredOn;
+            if (on)
+            {
+                Autopilot.Enabled = true;
+                Autopilot.StallPaused = false;
+            }
+
+            return on;
         }
 
         /// <summary>

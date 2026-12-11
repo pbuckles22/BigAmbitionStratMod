@@ -6,11 +6,11 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>ChaoticCEO</RootNamespace>
     <AssemblyName>ChaoticCEO</AssemblyName>
-    <Version>1.24.2.7</Version>
-    <AssemblyVersion>1.24.2.7</AssemblyVersion>
-    <FileVersion>1.24.2.7</FileVersion>
+    <Version>1.24.2.13</Version>
+    <AssemblyVersion>1.24.2.13</AssemblyVersion>
+    <FileVersion>1.24.2.13</FileVersion>
     <!-- PublicVersion may include .FIX; NuGet Version/AssemblyVersion stay four-part. -->
-    <PublicVersion>1.24.2.7</PublicVersion>
+    <PublicVersion>1.24.2.13</PublicVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <GameManaged Condition="'$(GameManaged)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Big Ambitions\Big Ambitions_Data\Managed</GameManaged>
   </PropertyGroup>

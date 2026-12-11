@@ -47,6 +47,7 @@ namespace ChaoticCEO
         private int _daytimeFitOutDay;
         private int _daytimeHqDay;
         private float _lastUnscaled;
+        private float _lastF6At = -1f;
 
         public string[] RelativeAssetBundlePaths => Array.Empty<string>();
 
@@ -66,6 +67,7 @@ namespace ChaoticCEO
             _localAppData = localAppData;
             _panelReady = false;
             _lastUnscaled = 0f;
+            _lastF6At = -1f;
             try
             {
                 Application.SetStackTraceLogType(LogType.Log, StackTraceLogType.None);
@@ -310,27 +312,44 @@ namespace ChaoticCEO
         private void ResumeOnHotkey()
         {
             var keyboard = Keyboard.current;
-            var pressed = keyboard != null && keyboard.f6Key.wasPressedThisFrame;
-            if (!pressed && !Input.GetKeyDown(KeyCode.F6))
+            if (keyboard == null || !keyboard.f6Key.wasPressedThisFrame)
             {
                 return;
             }
 
-            var on = TimeAdvanceBridge.Toggle(_localAppData);
+            var now = Time.unscaledTime;
+            if (!Controls.AcceptHotkey(now, _lastF6At))
+            {
+                return;
+            }
+
+            _lastF6At = now;
+            var on = Controls.ToggleSkipOnly(TimeAdvanceBridge.DesiredOn);
+            var cancelled = false;
             if (on)
             {
-                Autopilot.Enabled = true;
+                TimeAdvanceBridge.Resume(_localAppData);
+                _time.ClearWait();
             }
             else
             {
-                Controls.Pause();
+                cancelled = TimeAdvanceBridge.Stop();
                 _time.ClearWait();
+                if (cancelled)
+                {
+                    var current = SaveGameManager.Current;
+                    TimeAdvance.RecordSynced(_localAppData, current == null ? 0 : current.Day, "stop", "f6");
+                }
             }
 
+            var running = TimeAdvanceBridge.IsRunning();
             File.AppendAllText(
                 LoadLog.CeoLogPath(_localAppData),
                 "controls.pressed version=" + LoadLog.Version
-                    + " action=toggle-skip key=f6 on=" + (on ? "true" : "false") + Environment.NewLine);
+                    + " action=toggle-skip key=f6 on=" + (on ? "true" : "false")
+                    + " cancelled=" + (cancelled ? "true" : "false")
+                    + " running=" + (running ? "true" : "false")
+                    + Environment.NewLine);
         }
 
         private void StopOnEscape()

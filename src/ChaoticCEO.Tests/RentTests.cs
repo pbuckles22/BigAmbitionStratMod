@@ -273,7 +273,7 @@ public class RentTests
     [Fact]
     public void IsLotRentable_rejects_lot_with_no_starter_offer()
     {
-        // Harvest: 1.24.2.7 rented 37 3rd Street (Empty Office, $23/day) which had zero starter layouts.
+        // Harvest: 1.24.2.13 rented 37 3rd Street (Empty Office, $23/day) which had zero starter layouts.
         Assert.False(Rent.IsLotRentable(
             availableForRent: true,
             rentedByPlayer: false,
