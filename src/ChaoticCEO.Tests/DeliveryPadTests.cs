@@ -144,4 +144,101 @@ public class DeliveryPadTests
             Directory.Delete(dir.FullName, true);
         }
     }
+
+    [Fact]
+    public void DeliveryPad_installs_the_blueprint_pose_and_rejects_the_prefab_default()
+    {
+        // A1 GymWholesalers. The authored spot is clear. The uniform locker is the prefab default that clips.
+        const float lockerX = 997.25f;
+        const float lockerZ = 5.75f;
+        var installed = DeliveryPad.Install(
+            hasLayoutPad: true,
+            layoutX: 998.785f,
+            layoutZ: 9.475f,
+            anchorLayoutX: 997.755f,
+            anchorLayoutZ: 2.496f,
+            anchorX: 997.755f,
+            anchorZ: 2.496f,
+            buildingYaw: 0f,
+            out var x,
+            out var z);
+
+        Assert.True(installed);
+        Assert.Equal(998.785f, x, 2);
+        Assert.Equal(9.475f, z, 2);
+        Assert.False(DeliveryPad.Near(x, z, lockerX, lockerZ));
+        var truck = DeliveryPad.Install(
+            hasLayoutPad: true,
+            layoutX: 996.902f,
+            layoutZ: 9.138f,
+            anchorLayoutX: 997.755f,
+            anchorLayoutZ: 2.496f,
+            anchorX: 997.755f,
+            anchorZ: 2.496f,
+            buildingYaw: 0f,
+            out var truckX,
+            out var truckZ);
+        Assert.True(truck);
+        Assert.Equal(996.902f, truckX, 2);
+        Assert.Equal(9.138f, truckZ, 2);
+        Assert.False(DeliveryPad.Near(truckX, truckZ, x, z));
+        Assert.False(DeliveryPad.Near(truckX, truckZ, lockerX, lockerZ));
+        Assert.False(DeliveryPad.Install(
+            hasLayoutPad: false,
+            layoutX: 998.785f,
+            layoutZ: 9.475f,
+            anchorLayoutX: 997.755f,
+            anchorLayoutZ: 2.496f,
+            anchorX: lockerX,
+            anchorZ: lockerZ,
+            buildingYaw: 0f,
+            out _,
+            out _));
+        Assert.False(DeliveryPad.Accept(fromBlueprint: false, spots: 1, trucks: 1));
+        Assert.True(DeliveryPad.Accept(fromBlueprint: true, spots: 1, trucks: 1));
+    }
+
+    [Fact]
+    public void Chain_rent_gym_installs_the_blueprint_pad_not_the_prefab_locker()
+    {
+        // Chain: rent → gym catalog → blueprint delivery spot, not the prefab locker
+        const float lockerX = 997.25f;
+        const float lockerZ = 5.75f;
+        var api = GameApi.Live();
+        var rent = Rent.Choose(
+            new[] { new RentLot("ba:street_seventhavenue", 26, 40m) },
+            cash: 15000m,
+            anyRented: false,
+            api);
+        var pick = Starter.Choose(Starter.Catalog(), alreadyOpen: false, api);
+        var installed = DeliveryPad.Install(
+            hasLayoutPad: pick.Layout == "GymWholesalers",
+            layoutX: 998.785f,
+            layoutZ: 9.475f,
+            anchorLayoutX: 997.755f,
+            anchorLayoutZ: 2.496f,
+            anchorX: 1007.755f,
+            anchorZ: 2.496f,
+            buildingYaw: 0f,
+            out var x,
+            out var z);
+
+        Assert.True(rent.Rented);
+        Assert.Equal(26, rent.Number);
+        Assert.Equal("ba:businesstype_gym", pick.BusinessType);
+        Assert.Equal("GymWholesalers", pick.Layout);
+        Assert.True(installed);
+        Assert.Equal(1008.785f, x, 2);
+        Assert.Equal(9.475f, z, 2);
+        Assert.False(DeliveryPad.Near(x, z, lockerX, lockerZ));
+        Assert.True(DeliveryPad.Accept(installed, spots: 1, trucks: 1));
+        Assert.False(DeliveryPad.Accept(fromBlueprint: false, spots: 1, trucks: 1));
+    }
+
+    [Fact]
+    public void DeliveryPad_ReadyForPad_requires_non_pad_furniture_before_logging_kept()
+    {
+        Assert.False(DeliveryPad.ReadyForPad("ba:businesstype_gym", "GymWholesalers", hasNonPadItems: false));
+        Assert.True(DeliveryPad.ReadyForPad("ba:businesstype_gym", "GymWholesalers", hasNonPadItems: true));
+    }
 }

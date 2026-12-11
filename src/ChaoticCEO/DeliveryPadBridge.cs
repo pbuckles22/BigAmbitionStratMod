@@ -9,6 +9,27 @@ namespace ChaoticCEO
 {
     public static class DeliveryPadBridge
     {
+        public static bool HasNonPadItems(BuildingRegistration? building)
+        {
+            if (building?.itemInstances == null)
+            {
+                return false;
+            }
+
+            foreach (var item in building.itemInstances.Values)
+            {
+                if (item != null
+                    && string.IsNullOrEmpty(item.parentId)
+                    && item.itemName != DeliveryPad.Spot
+                    && item.itemName != DeliveryPad.Truck)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         public static int Trim(BuildingRegistration building)
         {
             if (building?.itemInstances == null || !DeliveryPad.Copies(building.businessTypeName))
@@ -57,12 +78,19 @@ namespace ChaoticCEO
             return removed;
         }
 
-        public static void Ensure(BuildingRegistration building, out int spots, out int trucks, out int dropped, out int placed)
+        public static void Ensure(
+            BuildingRegistration building,
+            out int spots,
+            out int trucks,
+            out int dropped,
+            out int placed,
+            out bool fromBlueprint)
         {
             spots = 0;
             trucks = 0;
             dropped = 0;
             placed = 0;
+            fromBlueprint = false;
             if (building?.itemInstances == null || !DeliveryPad.Copies(building.businessTypeName))
             {
                 return;
@@ -70,10 +98,10 @@ namespace ChaoticCEO
 
             if (!Plan(building, out var spot, out var truck))
             {
-                spots = Count(building, DeliveryPad.Spot);
-                trucks = Count(building, DeliveryPad.Truck);
                 return;
             }
+
+            fromBlueprint = true;
 
             var liveSpot = Find(building, DeliveryPad.Spot);
             var liveTruck = Find(building, DeliveryPad.Truck);
@@ -187,7 +215,8 @@ namespace ChaoticCEO
 
         private static Pose PoseOf(LayoutItem layout, LayoutItem layoutAnchor, ItemInstance liveAnchor, float buildingYaw)
         {
-            DeliveryPad.At(
+            DeliveryPad.Install(
+                hasLayoutPad: true,
                 layout.position.x,
                 layout.position.z,
                 layoutAnchor.position.x,
