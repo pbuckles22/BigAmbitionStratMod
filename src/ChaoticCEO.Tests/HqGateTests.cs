@@ -37,7 +37,7 @@ namespace ChaoticCEO.Tests
         [Fact]
         public void StageTwoReady_PassesWhenAtLeastOneStoreReadyDespiteBareStore3()
         {
-            // Harvest 1.24.2.17 soak: Stores #1-#2 Ready, Store #3 rented as empty retail (ready=false),
+            // Harvest 1.24.2.18 soak: Stores #1-#2 Ready, Store #3 rented as empty retail (ready=false),
             // cash $23.5K. Stage 2 HQ must not be blocked by a later bare-lease store.
             var health = new List<StoreHealth>
             {
@@ -184,7 +184,7 @@ namespace ChaoticCEO.Tests
         [Fact]
         public void GhostCleaner_CanAssignToBuildingRejectsEmployeeFromAnotherStore()
         {
-            // Harvest 1.24.2.17 soak: stealing Store #1's cleaner for Store #2 overwrote assignedAddress
+            // Harvest 1.24.2.18 soak: stealing Store #1's cleaner for Store #2 overwrote assignedAddress
             // and left orphaned WorkShifts on Store #1 -> BizMan rendered "New Text / {hours} h".
             Assert.True(StoreOps.CanAssignToBuilding(null, "ba:street_thirdstreet 41"));
             Assert.True(StoreOps.CanAssignToBuilding("", "ba:street_thirdstreet 41"));

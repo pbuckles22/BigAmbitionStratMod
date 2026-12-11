@@ -211,4 +211,97 @@ public class BankLoanTests
             Directory.Delete(dir.FullName, true);
         }
     }
+
+    [Fact]
+    public void BankLoan_fulfill_day5_loan_15500_when_that_offer_is_open()
+    {
+        // Harvest: autopilot.action detail=loan 15500 named Dialogs.BankDialog.LoanRequest
+        // and cash did not rise. LoanRequest is a dialog entry. The take is this offer.
+        var api = GameApi.Live();
+        var offers = new[]
+        {
+            new LoanOffer(500m, 10),
+            new LoanOffer(7750m, 40),
+            new LoanOffer(15500m, 80),
+        };
+        var taken = BankLoan.Fulfill("loan 15500", offers, alreadyBorrowed: false, api);
+        var repeat = BankLoan.Fulfill("loan 15500", offers, alreadyBorrowed: true, api);
+        var overCap = BankLoan.Fulfill(
+            "loan 15500",
+            new[] { new LoanOffer(500m, 10), new LoanOffer(10000m, 50) },
+            alreadyBorrowed: false,
+            api);
+        var day6 = BankLoan.Fulfill(
+            "loan 17055",
+            new[] { new LoanOffer(500m, 10), new LoanOffer(8527m, 40), new LoanOffer(17055m, 90) },
+            alreadyBorrowed: false,
+            api);
+
+        Assert.True(taken.Taken);
+        Assert.Equal(15500m, taken.Amount);
+        Assert.Equal(80, taken.DailyPayment);
+        Assert.Equal("Dialogs.BankDialog.LoanRequest", taken.Call);
+        var repay = BankLoan.Fulfill("repay 15500", offers, alreadyBorrowed: false, api);
+        var noCall = BankLoan.Fulfill("loan 15500", offers, alreadyBorrowed: false, api: null);
+
+        Assert.False(repeat.Taken);
+        Assert.False(overCap.Taken);
+        Assert.False(repay.Taken);
+        Assert.False(noCall.Taken);
+        Assert.True(day6.Taken);
+        Assert.Equal(17055m, day6.Amount);
+        Assert.Equal(90, day6.DailyPayment);
+    }
+
+    [Fact]
+    public void Chain_money_decide_playbook_loan_15500_fulfills_and_records_loan_taken()
+    {
+        // Chain: Money.Decide → WinRun.Next → BankLoan.Fulfill → BankLoan.RecordTake
+        var offers = new[]
+        {
+            new LoanOffer(500m, 10),
+            new LoanOffer(7750m, 40),
+            new LoanOffer(15500m, 80),
+        };
+        var money = Money.Decide(
+            stage: 1,
+            cash: 5700m,
+            dailyCost: 100m,
+            projectedDailyProfit: 200m,
+            offers,
+            loan: null,
+            bestPaybackRate: 1m);
+        Assert.True(money.Chosen);
+        Assert.Equal("loan", money.Action);
+        Assert.Equal(15500m, money.Amount);
+
+        var step = WinRun.Next(
+            stage: 1,
+            opens: Array.Empty<OpenCandidate>(),
+            pendingOpen: "",
+            sites: null,
+            cash: 5700m,
+            reserve: Money.Reserve(100m),
+            money: money,
+            run: null);
+        Assert.Equal("money", step.Kind);
+        Assert.Equal("loan 15500", step.Detail);
+
+        var pick = BankLoan.Fulfill(step.Detail, offers, alreadyBorrowed: false, GameApi.Live());
+        Assert.True(pick.Taken);
+        Assert.Equal(15500m, pick.Amount);
+        Assert.Equal(80, pick.DailyPayment);
+
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-loan-chain-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var line = BankLoan.RecordTake(dir.FullName, pick, day: 5);
+            Assert.Contains("loan.taken version=" + LoadLog.Version + " day=5 amount=15500 ", line);
+            Assert.Contains("dailyPayment=80 ", line);
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
 }
