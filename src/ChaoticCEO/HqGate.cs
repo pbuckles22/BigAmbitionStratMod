@@ -19,6 +19,15 @@ namespace ChaoticCEO
     /// </summary>
     public static class HqGate
     {
+        /// <summary>
+        /// The HQ path may run when autopilot is on, or when only a stuck-store pause is active.
+        /// A user pause or dry run stops it.
+        /// </summary>
+        public static bool MayAdvance(bool autopilotEnabled, bool stallPaused, bool dryRun)
+        {
+            return !dryRun && (autopilotEnabled || stallPaused);
+        }
+
         public const decimal DefaultHqSetupBudget = 15000m;
 
         public const decimal DefaultHqCourseCost = 500m;

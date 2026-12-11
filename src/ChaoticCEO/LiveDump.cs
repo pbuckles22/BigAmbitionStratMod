@@ -391,7 +391,7 @@ namespace ChaoticCEO
                 Health.Latest(localAppData),
                 timeBridge: TimeAdvanceBridge.Defer,
                 actionBridge: (step, call) => ExecutePlaybook(localAppData, step, call));
-            if (Autopilot.Enabled && !Autopilot.DryRun)
+            if (HqGate.MayAdvance(Autopilot.Enabled, Autopilot.StallPaused, Autopilot.DryRun))
             {
                 TryAdvanceHq(localAppData);
             }
@@ -400,7 +400,7 @@ namespace ChaoticCEO
 
         public static string? TryAdvanceHq(string localAppData)
         {
-            if (string.IsNullOrEmpty(localAppData) || !Autopilot.Enabled || Autopilot.DryRun)
+            if (string.IsNullOrEmpty(localAppData) || !HqGate.MayAdvance(Autopilot.Enabled, Autopilot.StallPaused, Autopilot.DryRun))
             {
                 return null;
             }
@@ -439,7 +439,13 @@ namespace ChaoticCEO
             if (action == HqAction.TakeCourse)
             {
                 HqGate.Record(localAppData, "hq.stage2", current.Day, "", 0);
-                return ReleaseCourse(localAppData, current, "", 0, "headquarters");
+                return ReleaseCourse(
+                    localAppData,
+                    current,
+                    "",
+                    0,
+                    "headquarters",
+                    HqGate.MayAdvance(Autopilot.Enabled, Autopilot.StallPaused, Autopilot.DryRun));
             }
 
             if (action == HqAction.RentHq)
@@ -1467,7 +1473,8 @@ namespace ChaoticCEO
             GameInstance current,
             string street,
             int number,
-            string gate)
+            string gate,
+            bool? autopilotOverride = null)
         {
             var day = current.Day;
             var needed = CourseGate.Record(localAppData, gate, day, street, number);
@@ -1485,7 +1492,7 @@ namespace ChaoticCEO
                 Cash(current),
                 street,
                 number,
-                Autopilot.Enabled);
+                autopilotOverride ?? Autopilot.Enabled);
             if (line.StartsWith("course.taken "))
             {
                 return null;
