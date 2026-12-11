@@ -238,6 +238,33 @@ namespace ChaoticCEO
 
     public static class FitOut
     {
+        /// <summary>
+        /// Cashier step applies only to stores that sign a wholesaler contract. Cashier.Hire needs a
+        /// signed contract, and a Gym (Workstation) never signs one, so its register is staffed by shift
+        /// roles (gym trainer) instead. Without this, the cashier step stays open forever and TryFitOut
+        /// starves every later rented store (10.5a.2, live 1.24.2.13: 3rd Street stuck on cashier day 2+).
+        /// </summary>
+        public static bool CashierNeeded(string? businessType)
+        {
+            return Modes.SignsContract(businessType);
+        }
+
+        public static FitOutProgress Progress(
+            string? businessType,
+            bool layout,
+            bool ops,
+            bool capacity,
+            bool contract,
+            bool cashierHired)
+        {
+            return new FitOutProgress(
+                layout,
+                ops,
+                capacity,
+                contract,
+                !CashierNeeded(businessType) || cashierHired);
+        }
+
         public static FitOutPick Decide(
             IReadOnlyList<StoreHealth>? priorStores,
             string? place,
