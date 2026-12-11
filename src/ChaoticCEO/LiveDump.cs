@@ -2268,7 +2268,7 @@ namespace ChaoticCEO
             var rented = new BuildingRent(street, number, true, "");
             var cashier = CashierBridge.HasCashier(building)
                 || (!StarterBridge.Inside(rented) && CashierBridge.Scheduled(building));
-            return new FitOutProgress(layout, ops, capacity, contract, cashier);
+            return FitOut.Progress(building.businessTypeName, layout, ops, capacity, contract, cashier);
         }
 
         private static string MatchCapacityIfNeeded(

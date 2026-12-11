@@ -296,7 +296,7 @@ public class StageOneScaleTests
     public void Chain_midnight_course_miss_then_daytime_school_open_takes_market_demands()
     {
         // Chain: bare store course gate -> midnight miss (reason=hours) -> daytime IsSchoolOpen -> CourseRun.Decide takes course
-        // Harvest 1.24.2.13 soak: Store #2 rented day 4 at midnight, TryFitOut only ran on day.rolled (hour=0/2),
+        // Harvest 1.24.2.14 soak: Store #2 rented day 4 at midnight, TryFitOut only ran on day.rolled (hour=0/2),
         // so market-demands failed with reason=hours every day and Store #2 stayed bare until breaker.tripped.
         Assert.False(CourseRun.IsSchoolOpen(0));
         var midnight = CourseRun.Decide(
