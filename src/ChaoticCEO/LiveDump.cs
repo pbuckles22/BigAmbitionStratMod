@@ -551,7 +551,36 @@ namespace ChaoticCEO
                 return ExecuteRun(localAppData, step.Detail);
             }
 
-            // open / money / others: log through Autopilot; expand bridges as Stage 1 needs them.
+            if (step.Kind == "money" && step.Detail.StartsWith("loan ", StringComparison.Ordinal))
+            {
+                return ExecuteLoan(localAppData, step.Detail);
+            }
+
+            // open / repay / others: log through Autopilot; expand bridges as Stage 1 needs them.
+            return true;
+        }
+
+        private static bool ExecuteLoan(string localAppData, string detail)
+        {
+            var current = SaveGameManager.Current;
+            if (current == null)
+            {
+                return false;
+            }
+
+            var business = TopBar.Yesterday(Days(current), current.Day);
+            var profit = Money.ProjectedProfit(TopBar.ShownProfit(DayTotal(current, business), business));
+            var pick = BankLoan.Fulfill(
+                detail,
+                BankLoanBridge.Offers(profit),
+                BankLoanBridge.HasLoan(),
+                GameApi.Live());
+            if (!pick.Taken || !BankLoanBridge.Take(pick))
+            {
+                return false;
+            }
+
+            BankLoan.RecordTake(localAppData, pick, current.Day);
             return true;
         }
 

@@ -146,6 +146,51 @@ namespace ChaoticCEO
             return new LoanTakePick(true, winner.Amount, winner.DailyPayment, call);
         }
 
+        // Playbook detail "loan 15500" is the offer Money.Decide already chose.
+        // Dialogs.BankDialog.LoanRequest only opens the dialog; it does not pay out.
+        public static LoanTakePick Fulfill(
+            string? detail,
+            IReadOnlyList<LoanOffer>? offers,
+            bool alreadyBorrowed,
+            ApiNote? api)
+        {
+            var call = api == null ? "" : api.Call("loan");
+            if (alreadyBorrowed || offers == null || call.Length == 0 || string.IsNullOrEmpty(detail))
+            {
+                return NoneTake();
+            }
+
+            const string prefix = "loan ";
+            if (!detail.StartsWith(prefix, System.StringComparison.Ordinal))
+            {
+                return NoneTake();
+            }
+
+            if (!decimal.TryParse(
+                detail.Substring(prefix.Length),
+                NumberStyles.Number,
+                CultureInfo.InvariantCulture,
+                out var amount))
+            {
+                return NoneTake();
+            }
+
+            foreach (var offer in offers)
+            {
+                if (offer == null
+                    || offer.Amount != amount
+                    || offer.Amount < MinimumAmount
+                    || offer.DailyPayment <= 0)
+                {
+                    continue;
+                }
+
+                return new LoanTakePick(true, offer.Amount, offer.DailyPayment, call);
+            }
+
+            return NoneTake();
+        }
+
         public static LoanRepayPick Repay(LoanBalance? loan, decimal bestPaybackRate, ApiNote? api)
         {
             var call = api == null ? "" : api.Call("loan repay");
