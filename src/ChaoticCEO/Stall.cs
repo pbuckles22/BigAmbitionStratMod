@@ -155,7 +155,7 @@ namespace ChaoticCEO
             if (pick.Pause)
             {
                 RecordPause(localAppData, health.Place, pick.Gate);
-                Controls.Pause();
+                Controls.StallPause();
                 States.Remove(health.Place);
                 return pick;
             }

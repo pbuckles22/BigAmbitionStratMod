@@ -17,6 +17,9 @@ namespace ChaoticCEO
         public static bool Enabled { get; set; } = true;
 
         public static bool DryRun { get; set; }
+
+        /// <summary>True when autopilot paused itself on a stuck store (not a user pause).</summary>
+        public static bool StallPaused { get; set; }
     }
 
     public sealed class AutopilotDay

@@ -86,12 +86,25 @@ namespace ChaoticCEO
         public static bool Toggle()
         {
             Autopilot.Enabled = !Autopilot.Enabled;
+            Autopilot.StallPaused = false;
             return Autopilot.Enabled;
         }
 
         public static bool Pause()
         {
             Autopilot.Enabled = false;
+            Autopilot.StallPaused = false;
+            return Autopilot.Enabled;
+        }
+
+        /// <summary>
+        /// Autopilot pauses on a stuck store. Only the store's own actions stop; the HQ course keeps going.
+        /// A user pause (F-keys) still stops everything through <see cref="Pause"/>.
+        /// </summary>
+        public static bool StallPause()
+        {
+            Autopilot.Enabled = false;
+            Autopilot.StallPaused = true;
             return Autopilot.Enabled;
         }
 
@@ -104,6 +117,7 @@ namespace ChaoticCEO
         public static bool ResumeSkip(string localAppData)
         {
             Autopilot.Enabled = true;
+            Autopilot.StallPaused = false;
             OnResumeSkip?.Invoke();
             var boosted = MeasureBoost == null ? TimeAdvance.SoakBoostsGameSpeed : MeasureBoost();
             var line = "time.resumed version=" + LoadLog.Version
