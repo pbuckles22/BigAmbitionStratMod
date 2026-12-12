@@ -48,6 +48,10 @@ MinSoakRate = 60.0
 MaxDayWallSec = 13.0
 # Need this many Day 2+ wall samples before the average HWM arms (one spike is OK).
 MinWallAvgSamples = 3
+# Continue log only. The 6-day new-game soak still fails a mean over MaxDayWallSec.
+# A midnight roll over this, or our tick jumping this far with no new staff or building, fails.
+MaxRollMs = 2000.0
+MaxTickJumpMs = 1000.0
 
 
 @dataclass
@@ -72,6 +76,7 @@ class ParsedLog:
     day_rolls: list[dict[str, str]] = field(default_factory=list)
     perf_summaries: list[dict[str, str]] = field(default_factory=list)
     autopilot_days: list[dict[str, str]] = field(default_factory=list)
+    rented_days: set[int] = field(default_factory=set)
     intro_continued: bool = False
     intro_started: bool = False
     intro_closed: bool = False
@@ -284,6 +289,11 @@ def parse_log(text: str) -> ParsedLog:
             parsed.perf_summaries.append(fields)
             continue
 
+        if line.startswith("building.rented "):
+            if day:
+                parsed.rented_days.add(day)
+            continue
+
         if line.startswith("autopilot.day "):
             parsed.autopilot_days.append(fields)
             continue
@@ -459,6 +469,143 @@ def format_wall_report(parsed: ParsedLog) -> str:
         f"mean={avg:.2f} max={max(samples):g} samples={sample_txt}"
         f"{rate_bit} max_mean={MaxDayWallSec:g} "
         f"version={parsed.version or 'missing'}"
+    )
+
+
+@dataclass(frozen=True)
+class ContinueClock:
+    status: str
+    reason: str
+    day: int = 0
+    n: int = 0
+    roll_max: float = 0.0
+    tick_max: float = 0.0
+    jump: float = 0.0
+    wall_mean: float = 0.0
+    version: str = ""
+
+
+def _full_perf_days(parsed: ParsedLog) -> list[dict[str, str]]:
+    """Finished fast-forward days that recorded phase sums. A held continue day is not one."""
+    rows = []
+    for row in parsed.perf_summaries:
+        if "bizMs" not in row and "rollMs" not in row:
+            continue
+        if _num(row, "skipHeld") > 0 or _num(row, "skipActive") <= 0:
+            continue
+        rows.append(row)
+    rows.sort(key=_day)
+    return rows
+
+
+def _tick_ms(row: dict[str, str]) -> float:
+    return _num(row, "fastMs") + _num(row, "bizMs")
+
+
+def _staff_on(parsed: ParsedLog) -> dict[int, int]:
+    latest: dict[int, int] = {}
+    for row in parsed.staff_held:
+        day = _day(row)
+        if day <= 0 or "employees" not in row:
+            continue
+        latest[day] = int(_num(row, "employees"))
+    return latest
+
+
+def _empire_grew(day: int, prev_day: int, staff: dict[int, int], rented: set[int]) -> bool:
+    if day in rented:
+        return True
+    if day not in staff or prev_day not in staff:
+        return True
+    return staff[day] > staff[prev_day]
+
+
+def continue_clock(parsed: ParsedLog) -> ContinueClock:
+    """Continue clock. Wall mean is reported by format_continue_report and does not fail.
+
+    Rate under MinSoakRate and time.idle reason=slow still fail. A full day whose
+    roll exceeds MaxRollMs fails. Our tick (fastMs + bizMs) jumping more than
+    MaxTickJumpMs fails when that day added no staff and rented no building.
+    """
+    version = parsed.version or ""
+    rates = soak_rates(parsed)
+    if rates and min(rates) < MinSoakRate:
+        return ContinueClock("fail", "slow_clock", parsed.max_day, version=version)
+    if any(row.get("reason") == "slow" for row in parsed.time_idles):
+        return ContinueClock("fail", "slow_clock", parsed.max_day, version=version)
+
+    rows = _full_perf_days(parsed)
+    if not rows:
+        return ContinueClock("pending", "log_samples", parsed.max_day, version=version)
+
+    staff = _staff_on(parsed)
+    roll_max = 0.0
+    tick_max = 0.0
+    jump = 0.0
+    prev_tick = None
+    prev_day = 0
+    fail_reason = ""
+    fail_day = 0
+    for row in rows:
+        day = _day(row)
+        roll = _num(row, "rollMs")
+        tick = _tick_ms(row)
+        roll_max = max(roll_max, roll)
+        tick_max = max(tick_max, tick)
+        if prev_tick is not None:
+            delta = tick - prev_tick
+            if delta > jump:
+                jump = delta
+            if (
+                not fail_reason
+                and delta > MaxTickJumpMs
+                and not _empire_grew(day, prev_day, staff, parsed.rented_days)
+            ):
+                fail_reason = "tick_jump"
+                fail_day = day
+        if not fail_reason and roll > MaxRollMs:
+            fail_reason = "roll"
+            fail_day = day
+        prev_tick = tick
+        prev_day = day
+
+    walls = [_num(row, "skipActive") for row in rows]
+    wall_mean = mean(walls)
+    last = _day(rows[-1])
+    if fail_reason:
+        return ContinueClock(
+            "fail",
+            fail_reason,
+            fail_day,
+            len(rows),
+            roll_max,
+            tick_max,
+            jump,
+            wall_mean,
+            version,
+        )
+    return ContinueClock(
+        "pass",
+        "tick",
+        last,
+        len(rows),
+        roll_max,
+        tick_max,
+        jump,
+        wall_mean,
+        version,
+    )
+
+
+def format_continue_report(parsed: ParsedLog) -> str:
+    clock = continue_clock(parsed)
+    return (
+        f"soak.log status={clock.status} reason={clock.reason} "
+        f"day={clock.day} n={clock.n} rollMax={clock.roll_max:.0f} "
+        f"tickMax={clock.tick_max:.0f} jump={clock.jump:.0f} "
+        f"wallMean={clock.wall_mean:.2f} max_roll_ms={MaxRollMs:g} "
+        f"max_tick_jump_ms={MaxTickJumpMs:g} "
+        f"version={clock.version or 'missing'}"
     )
 
 

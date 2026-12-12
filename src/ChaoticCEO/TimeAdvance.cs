@@ -111,6 +111,18 @@ namespace ChaoticCEO
             return escapeDown && desiredOn;
         }
 
+        // The pause menu holds SkipTime. Unpause uses the same allowed flag as before Esc.
+        public static bool SkipWhilePaused(bool paused, bool allowed)
+        {
+            return !paused && allowed;
+        }
+
+        // Fast-forward is its own switch. Autopilot can run at normal speed.
+        public static bool SkipWanted(bool paused, bool readyToSkip)
+        {
+            return SkipWhilePaused(paused, readyToSkip);
+        }
+
         // Scene/fade/goal stops the machine without Toggle/Stop. Keep DesiredOn so Sync rearms.
         public static string AfterMachineStop(bool playerStopped)
         {
@@ -479,6 +491,14 @@ namespace ChaoticCEO
             return AppendOnce(localAppData, line);
         }
 
+        public static string RecordPause(string localAppData, int day)
+        {
+            var line = "time.held version=" + LoadLog.Version
+                + " day=" + day.ToString(CultureInfo.InvariantCulture)
+                + " reason=pause";
+            return AppendLine(localAppData, line);
+        }
+
         private static string AppendLine(string localAppData, string line)
         {
             var path = LoadLog.CeoLogPath(localAppData ?? "");
@@ -782,6 +802,14 @@ namespace ChaoticCEO
         {
             _started = false;
             _sawRunning = false;
+        }
+
+        // Esc cancels the machine for the pause menu and leaves DesiredOn so unpause rearms.
+        public void HoldForPause()
+        {
+            _started = false;
+            _sawRunning = false;
+            ClearRearm();
         }
 
         private void NoteRefusal(float now)

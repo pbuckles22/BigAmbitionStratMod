@@ -230,6 +230,31 @@ namespace ChaoticCEO
             }
         }
 
+        public static bool NameIfBlank(string? localAppData, int day, BuildingRegistration registration)
+        {
+            if (registration == null
+                || registration.businessTypeName != BusinessTypes.Headquarters
+                || !string.IsNullOrEmpty(registration.BusinessName))
+            {
+                return false;
+            }
+
+            var name = Starter.BusinessName(
+                registration.businessTypeName,
+                registration.Neighborhood,
+                registration.StreetName,
+                registration.StreetNumber);
+            if (name.Length == 0)
+            {
+                return false;
+            }
+
+            registration.BusinessName = name;
+            Starter.RecordName(localAppData ?? "", day, registration.StreetName, registration.StreetNumber, name);
+            SaveGameManager.MarkChange();
+            return true;
+        }
+
         private static bool Stamp(BuildingRegistration registration, StarterPick pick)
         {
             try

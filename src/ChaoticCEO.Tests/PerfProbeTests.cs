@@ -1,15 +1,21 @@
+using System.Diagnostics;
+using System.Globalization;
 using ChaoticCEO;
 using Xunit;
 
 public class PerfProbeTests
 {
+    private const string ZeroPhases =
+        "fastMs=0 fastN=0 bizMs=0 bizN=0 rollMs=0 rollN=0 panelMs=0 panelN=0 introMs=0 introN=0 scanMs=0 scanN=0";
+
     [Fact]
     public void PerfProbe_line_is_slim_day_roll_summary()
     {
         // Harvest 18.2b.4d hitch audit: one compact line, not per-tick spam.
         Assert.Equal(
-            "perf.summary day=2 skipActive=12.5 skipHeld=3.25 toggles=1 hitches=4 top=IntroLive topMaxMs=18.5",
-            PerfProbe.Line(2, 12.5f, 3.25f, 1, 4, "IntroLive", 18.5f));
+            "perf.summary day=2 skipActive=12.5 skipHeld=3.25 toggles=1 hitches=4 top=IntroLive topMaxMs=18.5 "
+                + ZeroPhases,
+            PerfProbe.Line(2, 12.5f, 3.25f, 1, 4, "IntroLive", 18.5f, ZeroPhases));
     }
 
     [Fact]
@@ -38,8 +44,56 @@ public class PerfProbeTests
         Assert.Contains("skipHeld=", line);
         var again = PerfProbe.FlushDaySummary(3);
         Assert.Equal(
-            "perf.summary day=3 skipActive=0 skipHeld=0 toggles=0 hitches=0 top=FastTick topMaxMs=0",
+            "perf.summary day=3 skipActive=0 skipHeld=0 toggles=0 hitches=0 top=FastTick topMaxMs=0 "
+                + ZeroPhases,
             again);
+    }
+
+    [Fact]
+    public void PerfProbe_flush_sums_each_phase_and_keeps_the_worst_call()
+    {
+        PerfProbe.Reset();
+        var oneSec = Stopwatch.Frequency;
+        PerfProbe.Add(TimingPhase.BizTick, oneSec);
+        PerfProbe.Add(TimingPhase.BizTick, oneSec / 2);
+        PerfProbe.Add(TimingPhase.FastTick, oneSec / 10);
+        PerfProbe.Add(TimingPhase.DayRoll, oneSec / 5);
+        PerfProbe.Add(TimingPhase.SceneScan, oneSec / 4);
+        var line = PerfProbe.FlushDaySummary(49);
+        Assert.Contains("top=BizTick", line);
+        Assert.Contains("topMaxMs=" + Ms(oneSec), line);
+        Assert.Contains("bizN=2", line);
+        Assert.Contains("bizMs=" + Ms(oneSec + oneSec / 2), line);
+        Assert.Contains("fastN=1", line);
+        Assert.Contains("fastMs=" + Ms(oneSec / 10), line);
+        Assert.Contains("rollN=1", line);
+        Assert.Contains("rollMs=" + Ms(oneSec / 5), line);
+        Assert.Contains("scanN=1", line);
+        Assert.Contains("scanMs=" + Ms(oneSec / 4), line);
+        Assert.Contains("panelN=0", line);
+        Assert.Contains("introN=0", line);
+        var cleared = PerfProbe.FlushDaySummary(50);
+        Assert.Contains("bizN=0", cleared);
+        Assert.Contains("bizMs=0", cleared);
+    }
+
+    [Fact]
+    public void IntroScan_continue_city_stops_the_find_without_a_started_line()
+    {
+        // Continue loads the city with no intro.started line. Title screen stays a scan.
+        Assert.True(IntroScan.ShouldSettle(
+            customizerPresent: false,
+            startedAlready: false,
+            cityReady: true,
+            greyPresent: false));
+        Assert.True(IntroScan.SkipFind(settled: true));
+        Assert.False(IntroScan.ShouldSettle(
+            customizerPresent: false,
+            startedAlready: false,
+            cityReady: false,
+            greyPresent: false));
+        Assert.True(NewGameDismiss.ShouldSettle(alreadyNewGame: false, panelsAbsent: true, cityReady: true));
+        Assert.False(NewGameDismiss.ShouldSettle(alreadyNewGame: false, panelsAbsent: true, cityReady: false));
     }
 
     [Fact]
@@ -51,6 +105,21 @@ public class PerfProbeTests
         Assert.True(IntroScan.ShouldSettle(customizerPresent: false, startedAlready: true));
         Assert.False(IntroScan.ShouldSettle(customizerPresent: true, startedAlready: true));
         Assert.False(IntroScan.ShouldSettle(customizerPresent: false, startedAlready: false));
+        Assert.True(IntroScan.ShouldSettle(
+            customizerPresent: false,
+            startedAlready: false,
+            cityReady: true,
+            greyPresent: false));
+        Assert.False(IntroScan.ShouldSettle(
+            customizerPresent: false,
+            startedAlready: false,
+            cityReady: true,
+            greyPresent: true));
+        Assert.False(IntroScan.ShouldSettle(
+            customizerPresent: false,
+            startedAlready: false,
+            cityReady: false,
+            greyPresent: false));
     }
 
     [Fact]
@@ -81,6 +150,39 @@ public class PerfProbeTests
         Assert.StartsWith("perf.summary day=2 ", line);
         Assert.Contains("skipActive=2", line);
         Assert.Contains("hitches=0", line);
+    }
+
+    [Fact]
+    public void Chain_skipping_through_perf_summary_phase_sums()
+    {
+        // Chain: skipping → LeaveSkipAlone → IntroScan settle → PerfSummary flush → phase sums
+        var skipping = true;
+        Assert.True(TimeAdvance.LeaveSkipAlone(skipping, clockHostile: true));
+        Assert.False(TimeAdvance.LeaveSkipAlone(skipping, clockHostile: false));
+        Assert.Equal(3.0f, TimeAdvance.BusinessInterval);
+        Assert.True(IntroScan.ShouldSettle(customizerPresent: false, startedAlready: true));
+        Assert.True(IntroScan.SkipFind(settled: true));
+        PerfProbe.Reset();
+        PerfProbe.NoteSkip(skipActive: true, unscaledDeltaSec: 2f);
+        var oneSec = Stopwatch.Frequency;
+        PerfProbe.Add(TimingPhase.FastTick, oneSec / 10);
+        PerfProbe.Add(TimingPhase.BizTick, oneSec);
+        PerfProbe.Add(TimingPhase.BizTick, oneSec);
+        var line = PerfProbe.FlushDaySummary(49);
+        Assert.StartsWith("perf.summary day=49 ", line);
+        Assert.Contains("skipActive=2", line);
+        Assert.Contains("top=BizTick", line);
+        Assert.Contains("topMaxMs=" + Ms(oneSec), line);
+        Assert.Contains("bizN=2", line);
+        Assert.Contains("bizMs=" + Ms(oneSec + oneSec), line);
+        Assert.Contains("fastN=1", line);
+        Assert.Contains("fastMs=" + Ms(oneSec / 10), line);
+    }
+
+    private static string Ms(long ticks)
+    {
+        var ms = (float)(ticks * (1000.0 / Stopwatch.Frequency));
+        return ms.ToString("0.##", CultureInfo.InvariantCulture);
     }
 
     private static void Busy(int spins)

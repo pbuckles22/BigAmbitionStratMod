@@ -32,11 +32,12 @@ namespace ChaoticCEO
             return done;
         }
 
-        // Only stop NewGame Finds after this boot already logged intro.newgame.
-        // Absent panels are normal on the title screen — keep scanning.
-        public static bool ShouldSettle(bool alreadyNewGame)
+        // Stop NewGame Finds after this boot logged intro.newgame, or once a continue
+        // has a loaded save and those panels are gone. The title screen has no save,
+        // so absent panels stay a scan.
+        public static bool ShouldSettle(bool alreadyNewGame, bool panelsAbsent = false, bool cityReady = false)
         {
-            return alreadyNewGame;
+            return alreadyNewGame || (panelsAbsent && cityReady);
         }
     }
 }

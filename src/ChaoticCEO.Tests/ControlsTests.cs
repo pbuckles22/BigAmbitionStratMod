@@ -64,7 +64,7 @@ public class ControlsTests
     }
 
     [Fact]
-    public void Controls_ResumeSkip_turns_autopilot_on_and_clears_wait()
+    public void Controls_ResumeSkip_leaves_autopilot_off_and_clears_wait()
     {
         Autopilot.Enabled = false;
         Autopilot.DryRun = false;
@@ -74,7 +74,7 @@ public class ControlsTests
         {
             using var dir = new ControlsTempDir();
             Assert.True(Controls.ResumeSkip(dir.Path));
-            Assert.True(Autopilot.Enabled);
+            Assert.False(Autopilot.Enabled);
             Assert.True(cleared);
             var text = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
             Assert.Contains("time.resumed version=", text);
@@ -197,6 +197,143 @@ public class ControlsTests
     }
 
     [Fact]
+    public void Controls_Esc_leaves_autopilot_enabled()
+    {
+        // Harvest: Esc called Controls.Pause, so looking around left autopilot off.
+        Autopilot.Enabled = true;
+        Autopilot.StallPaused = false;
+        try
+        {
+            Assert.False(Controls.EscPausesAutopilot());
+            Assert.True(Autopilot.Enabled);
+            Assert.True(HqGate.MayAdvance(Autopilot.Enabled, Autopilot.StallPaused, Autopilot.DryRun));
+            Assert.False(Controls.Pause());
+            Assert.False(Autopilot.Enabled);
+        }
+        finally
+        {
+            Autopilot.Enabled = true;
+            Autopilot.StallPaused = false;
+        }
+    }
+
+    [Fact]
+    public void Controls_f6_on_leaves_autopilot_off()
+    {
+        Autopilot.Enabled = false;
+        Autopilot.StallPaused = false;
+        try
+        {
+            var on = Controls.ToggleSkipOnly(desiredOn: false);
+            Assert.True(on);
+            Assert.False(Autopilot.Enabled);
+        }
+        finally
+        {
+            Autopilot.Enabled = true;
+            Autopilot.StallPaused = false;
+        }
+    }
+
+    [Fact]
+    public void Chain_esc_parks_skip_and_unpause_leaves_autopilot_watching()
+    {
+        // Chain: skip running → Esc parks skip → unpause keeps skip off → autopilot stays on
+        Autopilot.Enabled = true;
+        Autopilot.StallPaused = false;
+        Autopilot.DryRun = false;
+        try
+        {
+            var save = new object();
+            var gate = new SleepSkip();
+            Assert.Equal("start", gate.Sync(sceneReady: true, save, allowed: true, running: false, now: 1f));
+            Assert.True(gate.DesiredOn);
+
+            Assert.True(TimeAdvance.EscParks(escapeDown: true, desiredOn: gate.DesiredOn));
+            Assert.False(Controls.EscPausesAutopilot());
+            gate.Stop();
+            Assert.False(gate.DesiredOn);
+            Assert.True(gate.ParkedByUser);
+            Assert.True(Autopilot.Enabled);
+
+            Assert.Equal(
+                "hold",
+                gate.Sync(
+                    sceneReady: true,
+                    save,
+                    allowed: TimeAdvance.SkipWanted(paused: true, readyToSkip: true),
+                    running: false,
+                    now: 2f));
+            Assert.Equal(
+                "hold",
+                gate.Sync(
+                    sceneReady: true,
+                    save,
+                    allowed: TimeAdvance.SkipWanted(paused: false, readyToSkip: true),
+                    running: false,
+                    now: 3f));
+            Assert.False(gate.DesiredOn);
+            Assert.True(Autopilot.Enabled);
+            Assert.True(HqGate.MayAdvance(Autopilot.Enabled, Autopilot.StallPaused, Autopilot.DryRun));
+        }
+        finally
+        {
+            Autopilot.Enabled = true;
+            Autopilot.StallPaused = false;
+            Autopilot.DryRun = false;
+        }
+    }
+
+    [Fact]
+    public void Chain_autopilot_off_then_f6_and_esc_leave_autopilot_off()
+    {
+        // Chain: autopilot off → F6 on starts skip → Esc parks skip → autopilot stays off
+        Autopilot.Enabled = false;
+        Autopilot.StallPaused = false;
+        Autopilot.DryRun = false;
+        try
+        {
+            var save = new object();
+            var gate = new SleepSkip();
+            gate.Stop();
+            Assert.False(gate.DesiredOn);
+
+            var on = Controls.ToggleSkipOnly(gate.DesiredOn);
+            Assert.True(on);
+            Assert.False(Autopilot.Enabled);
+            gate.Resume();
+            Assert.Equal(
+                "start",
+                gate.Sync(
+                    sceneReady: true,
+                    save,
+                    allowed: TimeAdvance.SkipWanted(paused: false, readyToSkip: true),
+                    running: false,
+                    now: 1f));
+            Assert.False(Autopilot.Enabled);
+
+            Assert.True(TimeAdvance.EscParks(escapeDown: true, desiredOn: gate.DesiredOn));
+            Assert.False(Controls.EscPausesAutopilot());
+            gate.Stop();
+            Assert.Equal(
+                "hold",
+                gate.Sync(
+                    sceneReady: true,
+                    save,
+                    allowed: TimeAdvance.SkipWanted(paused: false, readyToSkip: true),
+                    running: false,
+                    now: 2f));
+            Assert.False(Autopilot.Enabled);
+        }
+        finally
+        {
+            Autopilot.Enabled = true;
+            Autopilot.StallPaused = false;
+            Autopilot.DryRun = false;
+        }
+    }
+
+    [Fact]
     public void Controls_ToggleSkipOnly_off_leaves_autopilot_enabled_and_Pause_still_disables_it()
     {
         Autopilot.Enabled = true;
@@ -245,7 +382,14 @@ public class ControlsTests
 
             Assert.False(gate.DesiredOn);
             Assert.True(gate.ParkedByUser);
-            Assert.Equal("hold", gate.Sync(sceneReady: true, save, allowed: Autopilot.Enabled, running: false, now: 2f));
+            Assert.Equal(
+                "hold",
+                gate.Sync(
+                    sceneReady: true,
+                    save,
+                    allowed: TimeAdvance.SkipWanted(paused: false, readyToSkip: true),
+                    running: false,
+                    now: 2f));
             Assert.True(Autopilot.Enabled);
             Assert.True(HqGate.MayAdvance(Autopilot.Enabled, Autopilot.StallPaused, Autopilot.DryRun));
         }
@@ -273,7 +417,14 @@ public class ControlsTests
             var off = Controls.ToggleSkipOnly(gate.DesiredOn);
             Assert.False(off);
             gate.Stop();
-            Assert.Equal("hold", gate.Sync(sceneReady: true, save, allowed: Autopilot.Enabled, running: false, now: 2f));
+            Assert.Equal(
+                "hold",
+                gate.Sync(
+                    sceneReady: true,
+                    save,
+                    allowed: TimeAdvance.SkipWanted(paused: false, readyToSkip: true),
+                    running: false,
+                    now: 2f));
 
             var on = Controls.ToggleSkipOnly(gate.DesiredOn);
             Assert.True(on);
@@ -281,7 +432,14 @@ public class ControlsTests
             Assert.True(gate.DesiredOn);
             Assert.False(gate.ParkedByUser);
             Assert.True(Autopilot.Enabled);
-            Assert.Equal("start", gate.Sync(sceneReady: true, save, allowed: Autopilot.Enabled, running: false, now: 3f));
+            Assert.Equal(
+                "start",
+                gate.Sync(
+                    sceneReady: true,
+                    save,
+                    allowed: TimeAdvance.SkipWanted(paused: false, readyToSkip: true),
+                    running: false,
+                    now: 3f));
         }
         finally
         {

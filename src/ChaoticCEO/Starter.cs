@@ -524,6 +524,11 @@ namespace ChaoticCEO
                 return "Starter Gym";
             }
 
+            if (businessType == BusinessTypes.Headquarters)
+            {
+                return "Headquarters";
+            }
+
             return "";
         }
 

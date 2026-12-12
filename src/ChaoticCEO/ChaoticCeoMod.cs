@@ -62,6 +62,7 @@ namespace ChaoticCEO
             IntroBridge.Reset();
             PerfProbe.Reset();
             StoreHealth.Reset();
+            HrStaff.Reset();
             LoadLog.StartSession(localAppData);
             CrashTrace.Bind(localAppData);
             _localAppData = localAppData;
@@ -80,7 +81,6 @@ namespace ChaoticCEO
             Controls.OnResumeSkip = () =>
             {
                 TimeAdvanceBridge.Resume(_localAppData);
-                Autopilot.Enabled = true;
                 _time.ClearWait();
             };
             Controls.MeasureBoost = () => false;
@@ -174,6 +174,7 @@ namespace ChaoticCEO
             }
 
             _nextBusinessTime = TimeAdvance.BusinessNext(now);
+            AgencyHireBridge.ResetSearch();
             using (PerfProbe.Measure(TimingPhase.BizTick))
             {
                 CrashTrace.Guard("TryExit", pulse, () => LiveDump.TryExit(_outside, _localAppData));
@@ -203,6 +204,7 @@ namespace ChaoticCEO
 
                 CrashTrace.Guard("TryOps", pulse, () => LiveDump.TryOps(_ops, _localAppData));
                 CrashTrace.Guard("TryAgency", pulse, () => LiveDump.TryAgency(_localAppData));
+                CrashTrace.Guard("TryHr", pulse, () => LiveDump.TryHr(_localAppData));
                 CrashTrace.Guard("TryCapacity", pulse, () => LiveDump.TryCapacity(_capacity, _localAppData));
                 CrashTrace.Guard("TryWholesaler", pulse, () => LiveDump.TryWholesaler(_contracts, _localAppData));
                 // Hire/ops keep running on FF — LeaveSkipAlone is clock-hostile only.
@@ -367,7 +369,11 @@ namespace ChaoticCEO
             }
 
             TimeAdvanceBridge.Stop();
-            Controls.Pause();
+            if (Controls.EscPausesAutopilot())
+            {
+                Controls.Pause();
+            }
+
             _time.ClearWait();
             var current = SaveGameManager.Current;
             TimeAdvance.RecordSynced(_localAppData, current == null ? 0 : current.Day, "stop", "esc");

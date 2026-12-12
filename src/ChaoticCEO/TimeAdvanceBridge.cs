@@ -172,6 +172,32 @@ namespace ChaoticCEO
             return Cancel();
         }
 
+        public static bool HoldForPause()
+        {
+            Gate.HoldForPause();
+            return Cancel();
+        }
+
+        public static bool Paused()
+        {
+            try
+            {
+                var clock = Clock();
+                if (clock == null)
+                {
+                    return false;
+                }
+
+                var now = clock.playerGameSpeed;
+                return clock.Paused || now.paused;
+            }
+            catch (System.Exception ex)
+            {
+                CrashTrace.Seen(ex, "TimeAdvanceBridge.Paused.1", "");
+                return false;
+            }
+        }
+
         private static float Start()
         {
             try

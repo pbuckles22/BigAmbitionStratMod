@@ -1884,3 +1884,25 @@ Human check. New game. Store #1 only. Two stores is not this check.
 Not this check: a second store name. Store #2 names are verified at 10.4 after the gate passes.
 
 Human PASS 2026-12-09 on **1.22.1**. Name on the BizMan sign and in the log: `Starter Gym 7AV30 TH` (`store.named … street=ba:street_seventhavenue number=30 name=Starter_Gym_7AV30_TH`). Measured: Judge-Soak `soak.judge status=pass reason=sales day=2 sales=1688.0 version=1.22.1`; `Check-SoakWall` `soak.wall status=pass reason=wall n=5 mean=11.03 max=12.81 max_mean=13 version=1.22.1`. Day 2 to day 6 sales 1688, 1648, 1648, 1688, 1752 at 30 7th.
+
+## Story 10.5b - HR manager
+
+Ship PASS 2026-12-12, public **1.24.3.8**. New game. `soak.judge status=pass reason=sales day=2 sales=1272.0 version=1.24.3.8`. `Check-SoakWall` `status=pass reason=wall n=23 mean=12.12 max=13.31`. Live: `hr.hired` / `hr.seated` / `hr.bound` day 11 at HQ `37 3rd Street`; stores `ready=true`. Esc parks skip and leaves autopilot on. Combined occupancy is **10.5b.1**.
+
+Tier 1: `HrStaffTests` (`MaxEmployees_follows_the_game_skill_bands`, `Train_adds_two_primary_points_until_the_target`, `Workstation_day11_shift_0_picks_officedesk1_and_an_hr_station`, `Decide_orders_when_the_fitted_hq_has_no_hr_person`, `Decide_holds_until_stage_two_hq_is_fitted`, `Decide_hires_a_candidate_and_binds_store_staff_only`, `Decide_caps_the_bind_at_max_and_keeps_staff_already_on_the_plan`, `Decide_a_full_plan_does_not_hire_a_second_manager`, `Grow_hires_a_second_manager_and_cross_assigns_when_the_plan_is_full`, `Grow_orders_when_over_capacity_and_no_spare`, `Grow_cross_assigns_two_managers_when_a_peer_slot_is_open`, `Grow_a_trained_manager_takes_the_overflow_without_another_hire`, `Chain_ReadyToStage2HqThenHrHireAndBind`, `Chain_HrHireThenOverflowHiresAPeer`). Chain: `ready → stage2 gate → course → hq rent → hq fitout → hr hire → hr bind → overflow hire → peer assign`. A 10-skill HR covers 10 store employees. A full plan hires the next manager and each plan holds the other manager so `TrainEmployees` can raise skill. Skill 25 covers 20 and does not hire. Purchasing and logistics staff stay off the plan. Regression: the day-11 `shift=0` workstation pick stays in the suite. The live hire, desk shift, interior install, and plan write are the game-side calls.
+
+Human check. Continue the 31 2nd Street save. This slice hires another HR manager once store staff pass the current cap, and puts the managers on each other's plans. It does not replace the new-game sales gate. The 1.24.3.2 continue clock already held (days 20–38, mean about 12.6s).
+
+1. Quit to the desktop so the new DLL loads. Continue the save that is on 31 2nd Street. Stay outside and let fast-forward run until the store staff count is past the HR cap shown in BizMan (Stephen at skill 45 is 20).
+2. Confirm `%LocalAppData%\ChaoticCEO\ceo.log` has a new `mod.loaded version=1.24.3.8` after the restart.
+3. **PASS if** Stephen has one computer shift and Dorothy has one. **FAIL if** Stephen's row is empty or Dorothy is on two computers. A new `hr.seated` for his id with `shift=1` and `item=` is the log line.
+4. Evidence: `hr.seated`. Version marker: public `1.24.3.8`.
+5. The story soak is still a new game, after this seat check: `python script/Judge-Soak.py --expect-version 1.24.3.8 --day-limit 6 --watch`, then `python script/Check-SoakWall.py --expect-version 1.24.3.8`. This continue does not replace that sales pass.
+
+Continue clock (not the ship gate). The soak stops at day 6. On a continue, `python script/Check-SoakLog.py --expect-version 1.24.3.8` prints `soak.log`. `wallMean=` is reported and a mean over 13 does not fail. A full day fails when `rollMs` is over 2000, or when `fastMs` + `bizMs` jumps more than 1000 ms and that day added no staff and rented no building. Rate under 60 and `time.idle reason=slow` still fail. Tier 1: `Seat_an_empty_row_goes_to_the_manager_with_no_desk`, `Seat_a_desk_the_schedule_does_not_list_is_not_a_station`, `Chain_schedule_grid_then_open_desk`, `Seat_a_stale_shift_does_not_count_and_the_next_desk_is_free`, `Seat_a_closed_day_shift_does_not_count_as_a_desk`, `Seat_an_empty_plan_reclaims_the_unassigned_manager`, `Chain_empty_plan_then_open_desk`, `test_continue_wall_mean_is_reported_and_does_not_fail`, `test_chain_perf_sums_to_continue_log_clock`.
+
+Seat check. Continue the 31 2nd Street save. A desk counts only when `GetAssignableItems` lists it. Stephen's shift on any other item is cleared and he is written onto the next free schedule row. Dorothy stays on her one computer. It does not hire another manager.
+
+1. Quit to the desktop so the new DLL loads. Continue the save. Open BizMan at 31 2nd Street, Schedule, then HR Managers.
+2. **PASS if** Stephen has a shift on one computer and Dorothy is on one computer. **FAIL if** Stephen's row is empty or Dorothy is on two computers.
+3. Evidence: `hr.seated` with his employee id, `shift=1`, and `item=`. Version marker: `mod.loaded version=1.24.3.8`.

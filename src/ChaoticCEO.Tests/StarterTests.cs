@@ -358,6 +358,12 @@ public class StarterTests
             "ba:street_seventhavenue",
             15);
         Assert.Equal("Starter Gift 7AV15 GD", name);
+        var hq = Starter.BusinessName(
+            BusinessTypes.Headquarters,
+            "BA:NEIGHBORHOOD_garmentdistrict",
+            "ba:street_secondstreet",
+            31);
+        Assert.Equal("Headquarters 2ST31 GD", hq);
 
         var priors = new[] { StoreHealth.Healthy("ba:street_seventhavenue 15") };
         var pick = FitOut.Decide(

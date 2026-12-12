@@ -20,6 +20,22 @@ python script/Judge-Soak.py --expect-version <public-version> --day-limit 6 --wa
 4. **PASS** = process exit `0` and `status=pass reason=sales`, **plus** post-run `python script/Check-SoakWall.py --expect-version <ship>` exit `0` on the same live `ceo.log` (`soak.wall … mean=` ≤ 13). **FAIL** = either exit `1`. Anything else is not a ship PASS. Do **not** check soak logs into git; Tier 1 uses temp files.
 5. **One evidence file:** `%LocalAppData%\ChaoticCEO\ceo.log`. Do not add a second mod log for soaks. The judge filters noise; the mod keeps one sink.
 
+## Continue log (not a ship gate)
+
+The soak stops at day 6. A continue past that is a different reading of the same `ceo.log`. It does **not** replace the new-game sales PASS or the Day 2–6 mean wall.
+
+```bash
+python script/Check-SoakLog.py --expect-version <public-version>
+```
+
+`soak.log` prints `wallMean=` and does **not** fail because that mean is over 13. About 10 seconds of a late day is the game. These stay hard fails on a continue:
+
+- `time.advanced` rate under 60, or `time.idle reason=slow`
+- `rollMs` over **2000** on a full fast-forward day (the midnight roll)
+- `fastMs` + `bizMs` jumping more than **1000** ms from the previous full day when that day added no staff and rented no building
+
+A day with `skipHeld` above 0 is the continue itself and is not a sample. A slow climb across many days, while staff or buildings grow, is reported (`jump=`, `tickMax=`) and does not fail. Regression fixtures live in `tests/test_soak_judge.py` (`continue_clock`). Code lives in `script/soak_judge.py`.
+
 ## Applies when
 
 Any ship that can **open a store, hire staff, place shelves, remote layout/ops/cashier, or change morning fit-out** — including every Epic **18.1–18.6** re-land and any later story that claims the store sells.

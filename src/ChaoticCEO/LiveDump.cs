@@ -1144,6 +1144,50 @@ namespace ChaoticCEO
             return Starter.Record(localAppData, chosen, rented, current.Day, hasItems: true);
         }
 
+        public static void TryHr(string localAppData)
+        {
+            // A fitted headquarters is the hire gate. The rent budget was already spent to open it.
+            if (string.IsNullOrEmpty(localAppData) || !InCity())
+            {
+                return;
+            }
+
+            if (!HqGate.MayAdvance(Autopilot.Enabled, Autopilot.StallPaused, Autopilot.DryRun))
+            {
+                return;
+            }
+
+            var current = SaveGameManager.Current;
+            if (current?.BuildingRegistrations == null)
+            {
+                return;
+            }
+
+            foreach (var registration in current.BuildingRegistrations)
+            {
+                if (registration == null
+                    || !registration.RentedByPlayer
+                    || registration.businessTypeName != BusinessTypes.Headquarters
+                    || registration.itemInstances == null
+                    || registration.itemInstances.Count == 0)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    StarterBridge.NameIfBlank(localAppData, current.Day, registration);
+                    HrStaffBridge.Advance(localAppData, current, registration);
+                }
+                catch (System.Exception ex)
+                {
+                    CrashTrace.Seen(ex, "LiveDump.TryHr", registration.StreetName ?? "");
+                }
+
+                return;
+            }
+        }
+
         public static void TryAgency(string localAppData)
         {
             if (string.IsNullOrEmpty(localAppData) || !InCity())
@@ -2125,7 +2169,9 @@ namespace ChaoticCEO
                 return TimeAdvance.RecordCare(localAppData, care, current.Day);
             }
 
-            var allowed = Autopilot.Enabled && ReadyToSkip(localAppData, current.Day, watch);
+            var allowed = TimeAdvance.SkipWanted(
+                TimeAdvanceBridge.Paused(),
+                ReadyToSkip(localAppData, current.Day, watch));
             var action = TimeAdvanceBridge.Sync(localAppData, allowed, "frame");
             if ((action == "start" || TimeAdvanceBridge.Skipping()) && !watch.Waiting(current.Day))
             {

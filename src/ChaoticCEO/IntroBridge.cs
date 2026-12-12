@@ -115,7 +115,7 @@ namespace ChaoticCEO
                         }
                     }
 
-                    if (IntroScan.ShouldSettle(customizer != null, alreadyStarted)
+                    if (IntroScan.ShouldSettle(customizer != null, alreadyStarted, CityReadyNow(), grey != null)
                         && !GreyContinue.HoldFind(
                             alreadyStarted,
                             customizer != null,
@@ -204,7 +204,7 @@ namespace ChaoticCEO
                     }
 
                     var already = IntroDismiss.Already(localAppData, "newgame");
-                    if (NewGameDismiss.ShouldSettle(already))
+                    if (NewGameDismiss.ShouldSettle(already, panel == null && story == null, CityReadyNow()))
                     {
                         _newGameDone = true;
                         return null;
@@ -315,7 +315,9 @@ namespace ChaoticCEO
             try
             {
                 var screenUp = InstanceBehavior<UI.Load.LoadingScreen>.Instance != null;
-                return TimeAdvance.CityReady(UI.Load.LoadScene.isLoading, screenUp);
+                return IntroScan.SaveReady(
+                    SaveGameManager.Current != null,
+                    TimeAdvance.CityReady(UI.Load.LoadScene.isLoading, screenUp));
             }
             catch (System.Exception ex)
             {

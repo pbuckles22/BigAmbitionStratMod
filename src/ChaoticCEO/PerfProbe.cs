@@ -100,7 +100,8 @@ namespace ChaoticCEO
             int toggles,
             int hitches,
             string topPhase,
-            float topMaxMs)
+            float topMaxMs,
+            string phases)
         {
             return "perf.summary day=" + day.ToString(CultureInfo.InvariantCulture)
                 + " skipActive=" + skipActiveSec.ToString("0.##", CultureInfo.InvariantCulture)
@@ -108,7 +109,8 @@ namespace ChaoticCEO
                 + " toggles=" + toggles.ToString(CultureInfo.InvariantCulture)
                 + " hitches=" + hitches.ToString(CultureInfo.InvariantCulture)
                 + " top=" + (topPhase ?? "")
-                + " topMaxMs=" + topMaxMs.ToString("0.##", CultureInfo.InvariantCulture);
+                + " topMaxMs=" + topMaxMs.ToString("0.##", CultureInfo.InvariantCulture)
+                + " " + (phases ?? "");
         }
 
         public static string FlushDaySummary(int completedDay)
@@ -133,9 +135,31 @@ namespace ChaoticCEO
                 _daySkipToggles,
                 _dayHitches,
                 top,
-                topMs);
+                topMs,
+                PhaseFields());
             Reset();
             return line;
+        }
+
+        // DayRoll is nested inside BizTick, and SceneScan is nested inside the
+        // phase that scanned. Each sum is that phase alone. Compare a field to
+        // the same field on another day.
+        private static string PhaseFields()
+        {
+            return Field("fast", TimingPhase.FastTick)
+                + " " + Field("biz", TimingPhase.BizTick)
+                + " " + Field("roll", TimingPhase.DayRoll)
+                + " " + Field("panel", TimingPhase.PanelEnsure)
+                + " " + Field("intro", TimingPhase.IntroLive)
+                + " " + Field("scan", TimingPhase.SceneScan);
+        }
+
+        private static string Field(string name, TimingPhase phase)
+        {
+            ref var bucket = ref Buckets[(int)phase];
+            var ms = (float)(bucket.TotalTicks * TicksToMs);
+            return name + "Ms=" + ms.ToString("0.##", CultureInfo.InvariantCulture)
+                + " " + name + "N=" + bucket.Calls.ToString(CultureInfo.InvariantCulture);
         }
 
         internal static void Add(TimingPhase phase, long ticks)

@@ -2,7 +2,7 @@
 
 **Human-readable current state.** Keep in sync with [AGENT_HANDOFF.md](../AGENT_HANDOFF.md) → *Current state* when milestones ship.
 
-**Last updated:** 2026-12-11 (**10.5a.5** bank loans pay out at **1.24.2.18** — day-5 `loan.taken` 7750 and `loanpayout` 7750; judge PASS)
+**Last updated:** 2026-12-12 (**10.5b** HR Manager at **1.24.3.8** — day-11 hire, seat, and bind at HQ `37 3rd Street`; judge PASS)
 
 ---
 
@@ -16,6 +16,7 @@
 
 | Branch | Role |
 |--------|------|
+| **`feature/10.5b-hr-manager`** | **10.5b** HR Manager, ship **1.24.3.8**. First HR hired, seated, and bound at HQ. Esc parks skip and leaves autopilot on. F6 toggles skip only. Gate: `dotnet test` 1764/1764; pytest 114 passed / 12 skipped; Release `1.24.3.8+1103`, 0 warnings. Human + Judge PASS 2026-12-12 (CMPH): `soak.judge status=pass reason=sales day=2 sales=1272.0 version=1.24.3.8`; `Check-SoakWall` `status=pass reason=wall n=23 mean=12.12 max=13.31`; live `hr.hired` day 11 at `37 3rd Street`; stores `ready=true`. **Out:** **10.5b.1** combined occupancy. Day 23 filled 20/20 with one manager; Claim of a waiting store hire did not start the next HR search. Feature branch kept after CMPH. |
 | **`feature/10.5a.5-bank-loans`** | **10.5a.5** Bank loans pay out, ship **1.24.2.18**. `BankLoan.Fulfill` matches the playbook amount to an open offer; `ExecuteLoan` calls `BankLoanBridge.Take` and writes `loan.taken` only after `ba:transaction_loanpayout`. `Dialogs.BankDialog.LoanRequest` stays a dialog node. Gate: `dotnet test` 1708/1708; pytest 107 passed / 12 skipped; Release `1.24.2.18+1062`, 0 warnings. Human + Judge PASS 2026-12-11 (CMPH): `soak.judge status=pass reason=sales day=2 sales=1328.0 version=1.24.2.18` (`day1_to_day5_sec=174.5`); `Check-SoakWall` `status=pass reason=wall n=6 mean=12.03 max=13.14`; `spend.cash` day 5 `open=12034.09 close=15524.94` with payout `7750`. **Out:** repay still logs without `PayOffLoan`. Landed on `origin/main` @ `3f8e84a`. Kept after CMPH. |
 | **`feature/10.5a3-delivery-pad`** | **10.5a.3** Blueprint delivery spot and hand truck, ship **1.24.2.17**. `DeliveryPad.Install` uses the GymWholesalers pose. `DeliveryPad.Accept` rejects a prefab-default pair. Gate: `dotnet test` 1706/1706; pytest 107 passed / 12 skipped; Release `1.24.2.17+1058`. Human + Judge PASS 2026-12-11 (CMPH): `soak.judge status=pass reason=sales day=2 sales=1272.0 version=1.24.2.17`; `soak.wall status=pass mean=12.22 max=13.22 n=21`. Five `delivery.kept` lines. Landed on `origin/main` @ `f9f973d`. Kept after CMPH. |
 | **`feature/10.5a2-store3-staff-fitout`** | **10.5a.2** Gym cashier gate, ship **1.24.2.14**. A Gym signs no wholesaler contract, so `Cashier.Hire` never succeeded and the fit-out cashier step blocked `TryFitOut` for every later store. `FitOut.CashierNeeded` and `FitOut.Progress` (cashier only for contract-signing stores), wired in `LiveDump.FitProgress`. Gate: `dotnet test` 1703/1703; pytest 107 passed / 12 skipped; Release 0 warnings, installed `1.24.2.14`. Human + Judge PASS 2026-12-10 (CMPH): `soak.judge status=pass reason=sales day=2 sales=1272.0 version=1.24.2.14`; `soak.wall status=pass mean=12.41 max=13.18 n=19`. Stores 6, 26, 34, 36 fitted and Ready in sequence. The 9th Avenue case from the story was not reproduced in this run. Owner CMPH 2026-12-10. Landed on `origin/main` @ `3810644`. Kept after CMPH. |
@@ -222,7 +223,7 @@
 
 ## Next up (maintainers)
 
-- Epic **18** closed at **1.21.14.3** and landed on `main` (Option A `-s ours` reconciliation; unique store naming from `8f331d2` deferred to **10.4**). Next epic or story when asked.
+- **10.5b** landed at **1.24.3.8**. Next story when asked: **10.5b.1** combined occupancy, then **10.5c**.
 - Variants: merge upstream when AgenticTemplate skills/rules change
 - **Promote life lessons → templates / user-global** (see below) after crawl parity or on a docs-only SWAT slice — do not wait for a perfect BA-specific rewrite
 

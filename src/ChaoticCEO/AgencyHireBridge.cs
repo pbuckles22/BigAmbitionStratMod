@@ -12,6 +12,13 @@ namespace ChaoticCEO
     {
         private static bool _loaded;
 
+        public static bool LookingToHire { get; private set; }
+
+        public static void ResetSearch()
+        {
+            LookingToHire = false;
+        }
+
         private static readonly Dictionary<string, AgencyPick> Open = new Dictionary<string, AgencyPick>();
 
         private static readonly Dictionary<string, int> Left = new Dictionary<string, int>();
@@ -36,6 +43,11 @@ namespace ChaoticCEO
             }
 
             Ensure(localAppData);
+            if (!AgencyHire.HqRole(role))
+            {
+                LookingToHire = true;
+            }
+
             if (FindCandidate(registration, role) != null)
             {
                 reason = "";

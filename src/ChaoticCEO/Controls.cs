@@ -99,24 +99,23 @@ namespace ChaoticCEO
             return Autopilot.Enabled;
         }
 
+        // Esc opens the game pause menu. Autopilot stays on so unpause continues the run.
+        public static bool EscPausesAutopilot()
+        {
+            return false;
+        }
+
         public static bool AcceptHotkey(float now, float lastAt, float debounceSec = HotkeyDebounceSec)
         {
             return lastAt < 0f || now - lastAt >= debounceSec;
         }
 
         /// <summary>
-        /// F6 toggles time skip only; autopilot stays enabled when skip is turned off.
+        /// F6 toggles time skip only. Autopilot stays in the state the player left it.
         /// </summary>
         public static bool ToggleSkipOnly(bool desiredOn)
         {
-            var on = !desiredOn;
-            if (on)
-            {
-                Autopilot.Enabled = true;
-                Autopilot.StallPaused = false;
-            }
-
-            return on;
+            return !desiredOn;
         }
 
         /// <summary>
@@ -138,8 +137,6 @@ namespace ChaoticCEO
 
         public static bool ResumeSkip(string localAppData)
         {
-            Autopilot.Enabled = true;
-            Autopilot.StallPaused = false;
             OnResumeSkip?.Invoke();
             var boosted = MeasureBoost == null ? TimeAdvance.SoakBoostsGameSpeed : MeasureBoost();
             var line = "time.resumed version=" + LoadLog.Version

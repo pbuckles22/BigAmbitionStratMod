@@ -1235,6 +1235,23 @@ public class TimeAdvanceTests
     }
 
     [Fact]
+    public void TimeAdvance_SkipWhilePaused_holds_then_unpause_allows_skip()
+    {
+        Assert.False(TimeAdvance.SkipWhilePaused(paused: true, allowed: true));
+        Assert.True(TimeAdvance.SkipWhilePaused(paused: false, allowed: true));
+        Assert.False(TimeAdvance.SkipWhilePaused(paused: false, allowed: false));
+        Assert.False(TimeAdvance.SkipWhilePaused(paused: true, allowed: false));
+    }
+
+    [Fact]
+    public void TimeAdvance_SkipWanted_ignores_autopilot_and_holds_while_paused()
+    {
+        Assert.True(TimeAdvance.SkipWanted(paused: false, readyToSkip: true));
+        Assert.False(TimeAdvance.SkipWanted(paused: true, readyToSkip: true));
+        Assert.False(TimeAdvance.SkipWanted(paused: false, readyToSkip: false));
+    }
+
+    [Fact]
     public void TimeAdvance_EscParks_when_desired_even_if_not_skipping()
     {
         // Harvest 18.2b.4f: EscStops required Skipping (Started&&Running). After a scene
