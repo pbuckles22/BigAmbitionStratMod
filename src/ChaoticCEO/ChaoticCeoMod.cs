@@ -174,7 +174,6 @@ namespace ChaoticCEO
             }
 
             _nextBusinessTime = TimeAdvance.BusinessNext(now);
-            AgencyHireBridge.ResetSearch();
             using (PerfProbe.Measure(TimingPhase.BizTick))
             {
                 CrashTrace.Guard("TryExit", pulse, () => LiveDump.TryExit(_outside, _localAppData));
@@ -205,6 +204,7 @@ namespace ChaoticCEO
                 CrashTrace.Guard("TryOps", pulse, () => LiveDump.TryOps(_ops, _localAppData));
                 CrashTrace.Guard("TryAgency", pulse, () => LiveDump.TryAgency(_localAppData));
                 CrashTrace.Guard("TryHr", pulse, () => LiveDump.TryHr(_localAppData));
+                AgencyHireBridge.ResetSearch();
                 CrashTrace.Guard("TryCapacity", pulse, () => LiveDump.TryCapacity(_capacity, _localAppData));
                 CrashTrace.Guard("TryWholesaler", pulse, () => LiveDump.TryWholesaler(_contracts, _localAppData));
                 // Hire/ops keep running on FF — LeaveSkipAlone is clock-hostile only.

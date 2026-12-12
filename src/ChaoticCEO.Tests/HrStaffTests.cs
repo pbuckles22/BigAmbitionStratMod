@@ -17,6 +17,45 @@ namespace ChaoticCEO.Tests
             return new HrWorker(id, store: true, bound: bound);
         }
 
+        private static List<string> Ids(string prefix, int count)
+        {
+            var ids = new List<string>();
+            for (var i = 0; i < count; i++)
+            {
+                ids.Add(prefix + i.ToString("00"));
+            }
+
+            return ids;
+        }
+
+        private static List<HrWorker> StaffBlock(string prefix, int count)
+        {
+            var staff = new List<HrWorker>();
+            foreach (var id in Ids(prefix, count))
+            {
+                staff.Add(Store(id));
+            }
+
+            return staff;
+        }
+
+        private static List<HrWorker> BoundStaff(IReadOnlyList<string> ids)
+        {
+            var staff = new List<HrWorker>();
+            foreach (var id in ids)
+            {
+                staff.Add(Store(id, bound: true));
+            }
+
+            return staff;
+        }
+
+        private static List<HrWorker> Append(List<HrWorker> staff, HrWorker extra)
+        {
+            staff.Add(extra);
+            return staff;
+        }
+
         [Fact]
         public void MaxEmployees_follows_the_game_skill_bands()
         {
@@ -177,6 +216,90 @@ namespace ChaoticCEO.Tests
         }
 
         [Fact]
+        public void Grow_one_full_manager_is_not_the_search_while_the_other_has_room()
+        {
+            // Combined cap is 20. One plan at 10/10 is not the trigger while the
+            // other still has seats. 15/20 is under 95%.
+            var first = new List<string>();
+            var second = new List<string>();
+            var staff = new List<HrWorker>();
+            for (var i = 0; i < 10; i++)
+            {
+                var id = "a" + i.ToString("00");
+                first.Add(id);
+                staff.Add(Store(id, bound: true));
+            }
+
+            for (var i = 0; i < 5; i++)
+            {
+                var id = "b" + i.ToString("00");
+                second.Add(id);
+                staff.Add(Store(id, bound: true));
+            }
+
+            Assert.False(HrStaff.SearchDue(assigned: 15, cap: 20));
+            var pick = HrStaff.Grow(
+                true,
+                true,
+                "hq",
+                new[]
+                {
+                    new HrDesk("hr-a", 10f, first),
+                    new HrDesk("hr-b", 10f, second),
+                },
+                spare: null,
+                staff,
+                24,
+                "ba:street_thirdstreet",
+                37,
+                lookingToHire: true);
+
+            Assert.Equal(HrStep.Bind, pick.Step);
+            Assert.Equal("", pick.HiredLine);
+        }
+
+        [Fact]
+        public void Grow_combined_95_percent_across_two_managers_orders_the_next()
+        {
+            var first = new List<string>();
+            var second = new List<string>();
+            var staff = new List<HrWorker>();
+            for (var i = 0; i < 10; i++)
+            {
+                var id = "a" + i.ToString("00");
+                first.Add(id);
+                staff.Add(Store(id, bound: true));
+            }
+
+            for (var i = 0; i < 9; i++)
+            {
+                var id = "b" + i.ToString("00");
+                second.Add(id);
+                staff.Add(Store(id, bound: true));
+            }
+
+            Assert.True(HrStaff.SearchDue(assigned: 19, cap: 20));
+            var pick = HrStaff.Grow(
+                true,
+                true,
+                "hq",
+                new[]
+                {
+                    new HrDesk("hr-a", 10f, first),
+                    new HrDesk("hr-b", 10f, second),
+                },
+                spare: null,
+                staff,
+                24,
+                "ba:street_thirdstreet",
+                37,
+                lookingToHire: true);
+
+            Assert.Equal(HrStep.Order, pick.Step);
+            Assert.Equal("", pick.HiredLine);
+        }
+
+        [Fact]
         public void Grow_looking_to_hire_at_95_percent_orders_the_next_hr_manager()
         {
             // Day 22 live: first manager 20/20. Search should have started at 19/20
@@ -259,6 +382,66 @@ namespace ChaoticCEO.Tests
                 lookingToHire: false);
 
             Assert.Equal(HrStep.None, pick.Step);
+        }
+
+        [Fact]
+        public void Chain_two_managers_combined_occupancy_then_hr_search()
+        {
+            // Chain: hr hire → combined cap → 95% occupancy → HR manager search
+            var firstHire = HrStaff.Decide(
+                true,
+                true,
+                "ba:street_thirdstreet 37",
+                "",
+                0f,
+                new HrPerson("hr-a", 10f, candidate: true),
+                StaffBlock("a", 10),
+                20,
+                "ba:street_thirdstreet",
+                37);
+            Assert.Equal(HrStep.Hire, firstHire.Step);
+            Assert.Equal(10, firstHire.MaxEmployees);
+
+            var firstBound = BoundStaff(firstHire.Bind);
+            var second = HrStaff.Grow(
+                true,
+                true,
+                "ba:street_thirdstreet 37",
+                new[] { new HrDesk(firstHire.ManagerId, firstHire.Skill, firstHire.Bind) },
+                new HrPerson("hr-b", 10f, candidate: true),
+                Append(firstBound, Store("a10")),
+                21,
+                "ba:street_thirdstreet",
+                37);
+            Assert.Equal(HrStep.Hire, second.Step);
+            Assert.Equal(10, second.MaxEmployees);
+
+            var cap = firstHire.MaxEmployees + second.MaxEmployees;
+            Assert.Equal(20, cap);
+            Assert.False(HrStaff.SearchDue(assigned: 15, cap: cap));
+            Assert.True(HrStaff.SearchDue(assigned: 19, cap: cap));
+
+            var first = Ids("a", 10);
+            var secondIds = Ids("b", 9);
+            var staff = BoundStaff(first);
+            staff.AddRange(BoundStaff(secondIds));
+            var pick = HrStaff.Grow(
+                true,
+                true,
+                "ba:street_thirdstreet 37",
+                new[]
+                {
+                    new HrDesk(firstHire.ManagerId, firstHire.Skill, first),
+                    new HrDesk(second.ManagerId, second.Skill, secondIds),
+                },
+                spare: null,
+                staff,
+                24,
+                "ba:street_thirdstreet",
+                37,
+                lookingToHire: true);
+
+            Assert.Equal(HrStep.Order, pick.Step);
         }
 
         [Fact]

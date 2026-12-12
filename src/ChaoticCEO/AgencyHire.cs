@@ -74,6 +74,23 @@ namespace ChaoticCEO
 
     public static class AgencyHire
     {
+        public static bool LookingToHire { get; private set; }
+
+        public static void ResetSearch()
+        {
+            LookingToHire = false;
+        }
+
+        public static void NoteClaim(string? skill)
+        {
+            if (string.IsNullOrEmpty(skill) || HqRole(skill))
+            {
+                return;
+            }
+
+            LookingToHire = true;
+        }
+
         public const int BasePrice = 50;
 
         public const int MaxDays = 10;
