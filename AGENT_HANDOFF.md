@@ -139,7 +139,7 @@ When shipping: update **PM_PLAN**, **doc/PROJECT_STATUS.md**, and **Current stat
 ## Current state
 
 - **Product:** Version **1.24.3.11** — **10.5c Pricing Manager** (CMPH 2026-12-12; `soak.walk status=pass reason=pricing day=17`; Judge `status=pass reason=sales day=2 sales=1272.0`; wall `status=pass mean=12.17 max=13.22 n=17`). One Pricing Manager per district, seated at HQ. HQ staff bind onto an HR plan. Morning `audit.summary` includes `unboundHr`. Day-6 sales gate stays. Canon: [doc/requirements/START_TO_WIN.md](doc/requirements/START_TO_WIN.md) + [doc/requirements/MOD_PLAN_AUDIT.md](doc/requirements/MOD_PLAN_AUDIT.md). Ladder: [PM_PLAN.md](PM_PLAN.md). Doctrine: [TEST_PLAN.md](TEST_PLAN.md). Win = four Special Rivals dead (not `$100M`).
-- **On:** `origin/main` after **10.5c** land (see [doc/PROJECT_STATUS.md](doc/PROJECT_STATUS.md)). https://github.com/pbuckles22/BigAmbitionStratMod
+- **On:** `origin/main` @ `f7b683a` (**10.5c** land; see [doc/PROJECT_STATUS.md](doc/PROJECT_STATUS.md)). https://github.com/pbuckles22/BigAmbitionStratMod
 - **Next:** **10.5-cash** Cash-first. Required before **10.5d** or any new open-the-next-store behavior. Loan `repay` still logs without `PayOffLoan`. HQ expansion is not coded. Open owner decision: graphic designer ID mismatch (`graphicsdesignagency` vs game `graphicdesigner`) in `BusinessTypes.cs`/`Modes.cs`/`StoreFamily.cs`.
 - **Blockers:** **15.7** still gated (BizTick, not I/O). Dirty **4b** stash obsolete — do not pop wholesale. Old `stash@{0}` (`1.22.2.4`) superseded by `1.24.1.3` on `main`. SWAT follow-ups tracked in [TECH_DEBT.md](TECH_DEBT.md). Day 1 / continue `TimeAdvanceBridge.Paused` NRE.
 
