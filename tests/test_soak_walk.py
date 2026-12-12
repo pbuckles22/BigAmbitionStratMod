@@ -1,0 +1,289 @@
+"""Soak ladder walker: print each live step through the second HR hire."""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+WALK_PATH = REPO / "script" / "soak_walk.py"
+CLI_PATH = REPO / "script" / "Walk-Soak.py"
+JUDGE_PATH = REPO / "script" / "soak_judge.py"
+
+
+def _load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+walk = _load("soak_walk", WALK_PATH)
+cli = _load("walk_soak_cli", CLI_PATH)
+judge = _load("soak_judge_for_walk", JUDGE_PATH)
+
+VERSION = "1.24.3.10"
+
+
+def _intro() -> str:
+    return "\n".join(
+        [
+            f"mod.loaded version={VERSION} build=3682",
+            f"intro.started version={VERSION} day=1 call=Intro.IntroCharacterCustomizer.StartGame",
+            f"intro.continued version={VERSION} day=1 call=Intro.IntroToGameTransition.Continue",
+            f"time.advanced version={VERSION} day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+            f"autopilot.day version={VERSION} day=2 ran=true",
+        ]
+    )
+
+
+def _sales(day: int = 2, sales: float = 1272.0) -> str:
+    return (
+        f"spend.store version={VERSION} day={day} street=ba:street_seventhavenue "
+        f"number=20 kind=service sales={sales} goods=0 wages=0 rent=0 marketing=0 "
+        f"theft=0 license=0 ongoing=0 profit=900 check=900 gap=0"
+    )
+
+
+def _store(day: int, street: str, number: int) -> str:
+    return "\n".join(
+        [
+            (
+                f"building.rented version={VERSION} day={day} street={street} "
+                f"number={number} call=Helpers.BuildingHelper.RentBuilding"
+            ),
+            (
+                f"layout.loaded version={VERSION} day={day} street={street} "
+                f"number={number} type=ba:businesstype_gym layout=GymWholesalers "
+                f"open=6-22 call=BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet"
+            ),
+            (
+                f"store.health version={VERSION} place={street} {number} "
+                f"g1=true g2=true g3=true g4=true g5=true ready=true "
+                f"customers=200 revenue=1600 profits=100"
+            ),
+        ]
+    )
+
+
+def _hq(day: int = 17) -> str:
+    return "\n".join(
+        [
+            f"hq.stage2 version={VERSION} day=13 street= number=0",
+            f"course.taken version={VERSION} day=16 course=headquarters street= number=0 price=640 hour=6 call=EducationHelper.Command_CompleteCourse",
+            f"hq.rented version={VERSION} day={day} street=ba:street_firststreet number=60",
+        ]
+    )
+
+
+def _hr(day: int, employee: str, skill: int) -> str:
+    return "\n".join(
+        [
+            (
+                f"hr.hired version={VERSION} day={day} street=ba:street_firststreet "
+                f"number=60 employee={employee} skill={skill} max=20 "
+                f"call=Helpers.EmployeeHelper.HireCandidate"
+            ),
+            (
+                f"hr.seated version={VERSION} day={day} street=ba:street_firststreet "
+                f"number=60 employee={employee} "
+                f"assign=Buildings.Office.Headquarters.HrManagerPlan.AssignEmployee "
+                f"max=20 shift=1 item=desk"
+            ),
+            (
+                f"hr.bound version={VERSION} day={day} street=ba:street_firststreet "
+                f"number=60 employee={employee} count=5 replace=true train=2 target=100 staff=a"
+            ),
+        ]
+    )
+
+
+def _live_through_hr2() -> str:
+    return "\n".join(
+        [
+            _intro(),
+            _store(1, "ba:street_seventhavenue", 20),
+            _sales(),
+            "day.rolled version=" + VERSION + " day=3",
+            _store(10, "ba:street_tenthavenue", 24),
+            _store(14, "ba:street_eighthavenue", 2),
+            _hq(),
+            _hr(18, "hr-one", 37),
+            _store(18, "ba:street_ninthavenue", 26),
+            _hr(26, "hr-two", 42),
+            "day.rolled version=" + VERSION + " day=27",
+        ]
+    )
+
+
+def test_walk_live_line_through_second_hr_passes():
+    result = walk.walk_log(_live_through_hr2(), expect_version=VERSION)
+    assert result.status == "pass"
+    assert result.reason == "hr2"
+    assert result.day == 26
+    names = [step.name for step in result.steps if step.status == "pass"]
+    assert "sales" in names
+    assert "store" in names
+    assert "hq" in names
+    assert "hr1" in names
+    assert "hr2" in names
+    text = "\n".join(result.lines)
+    assert "soak.walk step=sales status=pass" in text
+    assert "soak.walk step=hq status=pass" in text
+    assert "soak.walk step=hr1 status=pass" in text
+    assert "soak.walk step=hr2 status=pass" in text
+    assert "soak.walk status=pass reason=hr2" in text
+
+
+def test_walk_stays_pending_after_first_hr_until_second():
+    log = "\n".join(
+        [
+            _intro(),
+            _store(1, "ba:street_seventhavenue", 20),
+            _sales(),
+            _store(10, "ba:street_tenthavenue", 24),
+            _hq(),
+            _hr(18, "hr-one", 37),
+            "day.rolled version=" + VERSION + " day=19",
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_hr2"
+    text = "\n".join(result.lines)
+    assert "soak.walk step=hr1 status=pass" in text
+    assert "soak.walk step=hr2 status=pass" not in text
+    assert "soak.walk status=pending reason=waiting_for_hr2" in text
+
+
+def test_walk_fails_when_day6_has_no_sales():
+    lines = [_intro(), _store(1, "ba:street_seventhavenue", 20)]
+    lines.append(f"autopilot.day version={VERSION} day=2 ran=true")
+    for day in range(1, 7):
+        lines.append(
+            f"spend.store version={VERSION} day={day} street=ba:street_seventhavenue "
+            f"number=20 kind=service sales=0 goods=0 wages=0 rent=87 marketing=0 "
+            f"theft=0 license=0 ongoing=87 profit=-87 check=-87 gap=0"
+        )
+        lines.append(f"day.rolled version={VERSION} day={day + 1}")
+    result = walk.walk_log("\n".join(lines), expect_version=VERSION, day_limit=6)
+    assert result.status == "fail"
+    assert result.reason == "no_sales"
+    assert "soak.walk status=fail reason=no_sales" in "\n".join(result.lines)
+
+
+def test_walk_fails_when_hr_hired_before_hq():
+    log = "\n".join(
+        [
+            _intro(),
+            _store(1, "ba:street_seventhavenue", 20),
+            _sales(),
+            _store(10, "ba:street_tenthavenue", 24),
+            _hr(12, "hr-one", 37),
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "fail"
+    assert result.reason == "hr_before_hq"
+
+
+def test_walk_prints_each_store_open_as_it_lands():
+    result = walk.walk_log(_live_through_hr2(), expect_version=VERSION)
+    store_lines = [line for line in result.lines if "step=store " in line]
+    assert any("number=24" in line and "day=10" in line for line in store_lines)
+    assert any("number=2" in line and "day=14" in line for line in store_lines)
+    assert any("number=26" in line and "day=18" in line for line in store_lines)
+
+
+def test_chain_mod_loaded_sales_store_hq_first_hr_second_hr():
+    """Chain: mod.loaded → sales → store rent → HQ rent → first HR → second HR."""
+    log = _live_through_hr2()
+    judged = judge.judge_log(log, day_limit=6, expect_version=VERSION)
+    assert judged.status == "pass"
+    assert judged.reason == "sales"
+    walked = walk.walk_log(log, expect_version=VERSION)
+    assert walked.status == "pass"
+    assert walked.reason == "hr2"
+    sales_at = next(i for i, step in enumerate(walked.steps) if step.name == "sales")
+    later_store_at = next(
+        i
+        for i, step in enumerate(walked.steps)
+        if step.name == "store" and step.day >= 10
+    )
+    hq_at = next(i for i, step in enumerate(walked.steps) if step.name == "hq")
+    hr1_at = next(i for i, step in enumerate(walked.steps) if step.name == "hr1")
+    hr2_at = next(i for i, step in enumerate(walked.steps) if step.name == "hr2")
+    assert sales_at < later_store_at < hq_at < hr1_at < hr2_at
+    assert walked.steps[hr2_at].day == 26
+
+
+def test_chain_cli_reads_the_log_and_locks_hr2(tmp_path: Path):
+    """Chain: Walk-Soak reads ceo.log → walk_log → status=pass reason=hr2."""
+    log_path = tmp_path / "ceo.log"
+    log_path.write_text(_live_through_hr2() + "\n", encoding="utf-8")
+    code = cli.main(["--log", str(log_path), "--expect-version", VERSION])
+    assert code == 0
+
+
+def test_continue_boot_without_intro_still_walks_second_hr():
+    log = "\n".join(
+        [
+            f"mod.loaded version={VERSION} build=3682",
+            f"game.opened version={VERSION} key=g1",
+            f"autopilot.day version={VERSION} day=8 ran=true",
+            _sales(8, 1896.0),
+            _store(10, "ba:street_tenthavenue", 24),
+            _hq(),
+            _hr(18, "hr-one", 37),
+            _hr(26, "hr-two", 42),
+            f"day.rolled version={VERSION} day=27",
+        ]
+    )
+    judged = judge.judge_log(log, day_limit=6, expect_version=VERSION)
+    assert judged.status == "fail"
+    assert judged.reason == "intro_start"
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "pass"
+    assert result.reason == "hr2"
+
+
+def test_walk_fails_when_hq_rents_before_the_next_store():
+    log = "\n".join(
+        [
+            _intro(),
+            _store(1, "ba:street_seventhavenue", 20),
+            _sales(),
+            _hq(),
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "fail"
+    assert result.reason == "missing_store"
+
+
+def test_walk_watch_slice_without_boot_stays_pending():
+    result = walk.walk_log(_sales(), expect_version=VERSION, require_boot=True)
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_boot"
+
+
+def test_chain_cli_stays_pending_until_the_second_hr(tmp_path: Path):
+    """Chain: Walk-Soak reads a first-HR log → walk_log → exit 2 waiting_for_hr2."""
+    log = "\n".join(
+        [
+            _intro(),
+            _store(1, "ba:street_seventhavenue", 20),
+            _sales(),
+            _store(10, "ba:street_tenthavenue", 24),
+            _hq(),
+            _hr(18, "hr-one", 37),
+            f"day.rolled version={VERSION} day=19",
+        ]
+    )
+    log_path = tmp_path / "ceo.log"
+    log_path.write_text(log + "\n", encoding="utf-8")
+    code = cli.main(["--log", str(log_path), "--expect-version", VERSION])
+    assert code == 2

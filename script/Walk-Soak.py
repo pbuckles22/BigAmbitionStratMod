@@ -1,0 +1,144 @@
+"""Walk the live ceo.log through the latest shipped ladder step.
+
+Preferred order:
+  1. Start this script with --watch FIRST.
+  2. Then start a NEW game in Big Ambitions.
+  3. AFK until soak.walk status=pass reason=hr2, or a fail.
+
+The day-6 sales gate stays. After sales the walker keeps printing store
+opens, HQ, first HR, and second HR. You do not have to guess when to stop
+skip to see whether the second HR hire happened.
+
+Examples:
+  python script/Walk-Soak.py --expect-version 1.24.3.10 --watch
+  python script/Walk-Soak.py --expect-version 1.24.3.10
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import os
+import sys
+import time
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+def _load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _default_log() -> Path:
+    local = os.environ.get("LOCALAPPDATA", "")
+    return Path(local) / "ChaoticCEO" / "ceo.log"
+
+
+def _baseline_size(path: Path) -> int:
+    if not path.is_file():
+        return 0
+    return path.stat().st_size
+
+
+def _new_text(path: Path, baseline: int) -> tuple[str, int]:
+    if not path.is_file():
+        return "", baseline
+    data = path.read_bytes()
+    size = len(data)
+    if size < baseline:
+        baseline = 0
+    chunk = data[baseline:]
+    return chunk.decode("utf-8", errors="replace"), baseline
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Walk ChaoticCEO ceo.log through sales, stores, HQ, and two HR hires"
+    )
+    parser.add_argument("--log", type=Path, default=None, help="ceo.log path")
+    parser.add_argument("--day-limit", type=int, default=6, help="Sales must appear by this day")
+    parser.add_argument("--until-day", type=int, default=40, help="Fail a missing later step after this day")
+    parser.add_argument("--expect-version", default=None, help="Required mod.loaded version")
+    parser.add_argument("--watch", action="store_true", help="Re-read until pass/fail (start before the game)")
+    parser.add_argument("--interval", type=float, default=1.0, help="Watch poll seconds")
+    parser.add_argument("--timeout", type=float, default=0.0, help="Watch timeout seconds (0=none)")
+    args = parser.parse_args(argv)
+
+    walk = _load("soak_walk", REPO / "script" / "soak_walk.py")
+    path = args.log or _default_log()
+    started = time.monotonic()
+    printed: set[str] = set()
+    baseline = _baseline_size(path) if args.watch else 0
+    watch_text = ""
+
+    if args.watch:
+        print(
+            f"soak.walk.watch path={path} day_limit={args.day_limit} "
+            f"expect_version={args.expect_version or 'any'} "
+            f"ignore_bytes={baseline}"
+        )
+        print(
+            "soak.walk.watch Ignoring prior log. Start a NEW game when ready. "
+            "Waiting for a new mod.loaded, then sales, stores, HQ, and two HR hires."
+        )
+        sys.stdout.flush()
+
+    while True:
+        if args.watch:
+            if not path.is_file() and baseline == 0:
+                watch_text = ""
+            else:
+                watch_text, baseline = _new_text(path, baseline)
+            result = walk.walk_log(
+                watch_text,
+                day_limit=args.day_limit,
+                expect_version=args.expect_version,
+                require_boot=True,
+                until_day=args.until_day,
+            )
+        elif not path.is_file():
+            result = walk.WalkResult("pending", "missing_log")
+            result.lines = [walk.format_walk(result)]
+        else:
+            text = path.read_text(encoding="utf-8", errors="replace")
+            result = walk.walk_log(
+                text,
+                day_limit=args.day_limit,
+                expect_version=args.expect_version,
+                require_boot=False,
+                until_day=args.until_day,
+            )
+
+        for line in result.lines:
+            if line not in printed:
+                print(line)
+                printed.add(line)
+                sys.stdout.flush()
+
+        if result.status == "fail":
+            return 1
+        if result.status == "pass":
+            return 0
+        if not args.watch:
+            return 2
+        if args.timeout > 0 and (time.monotonic() - started) >= args.timeout:
+            timeout = walk.WalkResult(
+                "fail",
+                "timeout",
+                result.day,
+                result.sales,
+                result.version,
+            )
+            print(walk.format_walk(timeout))
+            return 1
+        time.sleep(max(1.0, args.interval))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

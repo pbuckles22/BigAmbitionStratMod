@@ -2,7 +2,7 @@
 
 **Human-readable current state.** Keep in sync with [AGENT_HANDOFF.md](../AGENT_HANDOFF.md) → *Current state* when milestones ship.
 
-**Last updated:** 2026-12-12 (**10.5b.1** HR combined occupancy at **1.24.3.9** — second HR manager hired day 26 at HQ `60 1st Street`; judge PASS)
+**Last updated:** 2026-12-12 (**10.5b.2** soak ladder walker at **1.24.3.10** — live walk PASS through second HR hire day 25)
 
 ---
 
@@ -16,6 +16,7 @@
 
 | Branch | Role |
 |--------|------|
+| **`feature/10.5b.2-soak-ladder`** | **10.5b.2** soak ladder walker, ship **1.24.3.10**. `Walk-Soak.py` walks `ceo.log` with the live game: sales, each store open, HQ, first HR, second HR. Prints each step and stops on PASS or FAIL. Day-6 sales gate stays. Gate: `dotnet test` 1772/1772; pytest 125 passed / 12 skipped; Release `1.24.3.10+1109`, 0 warnings. Human + Judge PASS 2026-12-12: `soak.walk status=pass reason=hr2 day=25 sales=1272.0 version=1.24.3.10`; `soak.judge status=pass reason=sales day=2 sales=1272.0`; `Check-SoakWall` `status=pass reason=wall n=24 mean=12.04 max=13.26`. Live: HQ `43 3rd Street` day 14; first `hr.hired` day 16; second `hr.hired` day 25 skill=33. Feature branch kept after CMPH. |
 | **`feature/10.5b.1-hr-occupancy`** | **10.5b.1** HR combined occupancy, ship **1.24.3.9**. Claim of a waiting store hire counts as looking to hire. Next HR search starts at 95% of combined seats. Gate: `dotnet test` 1772/1772; pytest 114 passed / 12 skipped; Release `1.24.3.9+1107`, 0 warnings. Human + Judge PASS 2026-12-12: `soak.judge status=pass reason=sales day=2 sales=1272.0 version=1.24.3.9`; `Check-SoakWall` `status=pass reason=wall n=5 mean=11.39 max=12.8`. Live continue: HQ `60 1st Street` day 17; first `hr.hired` day 18; second `agency.ordered hrmanager` day 25; second `hr.hired` day 26 skill=42. Landed on `origin/main` @ `bf50063`. Feature branch kept after CMPH. |
 | **`feature/10.5b-hr-manager`** | **10.5b** HR Manager, ship **1.24.3.8**. First HR hired, seated, and bound at HQ. Esc parks skip and leaves autopilot on. F6 toggles skip only. Gate: `dotnet test` 1764/1764; pytest 114 passed / 12 skipped; Release `1.24.3.8+1103`, 0 warnings. Human + Judge PASS 2026-12-12 (CMPH): `soak.judge status=pass reason=sales day=2 sales=1272.0 version=1.24.3.8`; `Check-SoakWall` `status=pass reason=wall n=23 mean=12.12 max=13.31`; live `hr.hired` day 11 at `37 3rd Street`; stores `ready=true`. **Out:** **10.5b.1** combined occupancy. Day 23 filled 20/20 with one manager; Claim of a waiting store hire did not start the next HR search. Landed on `origin/main` @ `aeafcd0`. Feature branch kept after CMPH. |
 | **`feature/10.5a.5-bank-loans`** | **10.5a.5** Bank loans pay out, ship **1.24.2.18**. `BankLoan.Fulfill` matches the playbook amount to an open offer; `ExecuteLoan` calls `BankLoanBridge.Take` and writes `loan.taken` only after `ba:transaction_loanpayout`. `Dialogs.BankDialog.LoanRequest` stays a dialog node. Gate: `dotnet test` 1708/1708; pytest 107 passed / 12 skipped; Release `1.24.2.18+1062`, 0 warnings. Human + Judge PASS 2026-12-11 (CMPH): `soak.judge status=pass reason=sales day=2 sales=1328.0 version=1.24.2.18` (`day1_to_day5_sec=174.5`); `Check-SoakWall` `status=pass reason=wall n=6 mean=12.03 max=13.14`; `spend.cash` day 5 `open=12034.09 close=15524.94` with payout `7750`. **Out:** repay still logs without `PayOffLoan`. Landed on `origin/main` @ `3f8e84a`. Kept after CMPH. |
@@ -224,7 +225,7 @@
 
 ## Next up (maintainers)
 
-- **10.5b.1** landed at **1.24.3.9**. Next story when asked: **10.5b.2** soak ladder walker, then **10.5c**.
+- **10.5b.2** landed at **1.24.3.10**. Next story when asked: **10.5c** Pricing Manager.
 - Variants: merge upstream when AgenticTemplate skills/rules change
 - **Promote life lessons → templates / user-global** (see below) after crawl parity or on a docs-only SWAT slice — do not wait for a perfect BA-specific rewrite
 
