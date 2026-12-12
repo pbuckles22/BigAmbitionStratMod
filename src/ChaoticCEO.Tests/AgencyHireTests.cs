@@ -1,7 +1,9 @@
+using System.Collections.Generic;
 using ChaoticCEO;
 
 namespace ChaoticCEO.Tests;
 
+[Collection(nameof(CeoLedgerState))]
 public class AgencyHireTests
 {
     [Fact]
@@ -475,6 +477,191 @@ public class AgencyHireTests
         Assert.Equal("hours", held.Reason);
         Assert.Contains("agency.missed", held.Line);
         Assert.Equal("", AgencyHire.Hired(held, day: 7));
+    }
+
+    [Fact]
+    public void Claim_of_a_waiting_store_hire_counts_as_looking_to_hire()
+    {
+        // Live 1.24.3.8 day 23: agency.hired via Claim. Ready never ran, so the
+        // next HR search never started even though the plan was at 20/20.
+        try
+        {
+            AgencyHire.ResetSearch();
+            Assert.False(AgencyHire.LookingToHire);
+
+            AgencyHire.NoteClaim("ba:skill_gymtrainer");
+            Assert.True(AgencyHire.LookingToHire);
+
+            AgencyHire.ResetSearch();
+            AgencyHire.NoteClaim("ba:skill_customerservice");
+            Assert.True(AgencyHire.LookingToHire);
+
+            AgencyHire.ResetSearch();
+            AgencyHire.NoteClaim("ba:skill_cleaning");
+            Assert.True(AgencyHire.LookingToHire);
+        }
+        finally
+        {
+            AgencyHire.ResetSearch();
+        }
+    }
+
+    [Fact]
+    public void ResetSearch_clears_the_looking_flag_after_the_hr_tick()
+    {
+        try
+        {
+            AgencyHire.ResetSearch();
+            AgencyHire.NoteClaim("ba:skill_gymtrainer");
+            Assert.True(AgencyHire.LookingToHire);
+            AgencyHire.ResetSearch();
+            Assert.False(AgencyHire.LookingToHire);
+        }
+        finally
+        {
+            AgencyHire.ResetSearch();
+        }
+    }
+
+    [Fact]
+    public void Claim_of_an_hr_manager_does_not_count_as_looking_to_hire()
+    {
+        try
+        {
+            AgencyHire.ResetSearch();
+            AgencyHire.NoteClaim("ba:skill_hrmanager");
+            Assert.False(AgencyHire.LookingToHire);
+
+            AgencyHire.NoteClaim("ba:skill_headhunter");
+            Assert.False(AgencyHire.LookingToHire);
+
+            AgencyHire.NoteClaim("");
+            Assert.False(AgencyHire.LookingToHire);
+        }
+        finally
+        {
+            AgencyHire.ResetSearch();
+        }
+    }
+
+    [Fact]
+    public void Chain_claim_then_95_percent_occupancy_then_hr_manager_search()
+    {
+        // Chain: store looking to hire → 95% occupancy → HR manager search
+        try
+        {
+            AgencyHire.ResetSearch();
+            AgencyHire.NoteClaim("ba:skill_gymtrainer");
+            Assert.True(AgencyHire.LookingToHire);
+
+            Assert.Equal(20, HrStaff.MaxEmployees(33f));
+            Assert.True(HrStaff.SearchDue(assigned: 19, cap: 20));
+
+            var assigned = new List<string>();
+            var staff = new List<HrWorker>();
+            for (var i = 0; i < 19; i++)
+            {
+                var id = "s" + i.ToString("00");
+                assigned.Add(id);
+                staff.Add(new HrWorker(id, store: true, bound: true));
+            }
+
+            var pick = HrStaff.Grow(
+                true,
+                true,
+                "ba:street_thirdstreet 37",
+                new[] { new HrDesk("hr-a", 33f, assigned) },
+                spare: null,
+                staff,
+                23,
+                "ba:street_thirdstreet",
+                37,
+                lookingToHire: AgencyHire.LookingToHire);
+
+            Assert.Equal(HrStep.Order, pick.Step);
+            Assert.Equal("", pick.HiredLine);
+
+            var order = AgencyHire.Decide(
+                autopilot: true,
+                basicHr: true,
+                hqRole: AgencyHire.HqRole("ba:skill_hrmanager"),
+                hqCourse: true,
+                hqOffice: true,
+                cash: 5000m,
+                day: 23,
+                hour: 8,
+                campaignOpen: false,
+                skill: "ba:skill_hrmanager",
+                seat: "hq-hr",
+                street: "ba:street_thirdstreet",
+                number: 37);
+
+            Assert.True(order.Order);
+            Assert.StartsWith("agency.ordered ", order.Line);
+            Assert.Contains("skill=ba:skill_hrmanager", order.Line);
+            Assert.Contains("agency=workforce", order.Line);
+        }
+        finally
+        {
+            AgencyHire.ResetSearch();
+        }
+    }
+
+    [Fact]
+    public void Chain_hr_claim_does_not_start_the_next_hr_search()
+    {
+        // Chain: HR claim → looking flag stays clear → 95% occupancy waits
+        try
+        {
+            AgencyHire.ResetSearch();
+            AgencyHire.NoteClaim("ba:skill_hrmanager");
+            Assert.False(AgencyHire.LookingToHire);
+            Assert.True(HrStaff.SearchDue(assigned: 19, cap: 20));
+
+            var assigned = new List<string>();
+            var staff = new List<HrWorker>();
+            for (var i = 0; i < 19; i++)
+            {
+                var id = "s" + i.ToString("00");
+                assigned.Add(id);
+                staff.Add(new HrWorker(id, store: true, bound: true));
+            }
+
+            var pick = HrStaff.Grow(
+                true,
+                true,
+                "ba:street_thirdstreet 37",
+                new[] { new HrDesk("hr-a", 33f, assigned) },
+                spare: null,
+                staff,
+                23,
+                "ba:street_thirdstreet",
+                37,
+                lookingToHire: AgencyHire.LookingToHire);
+
+            Assert.Equal(HrStep.None, pick.Step);
+
+            var held = AgencyHire.Decide(
+                autopilot: true,
+                basicHr: true,
+                hqRole: true,
+                hqCourse: true,
+                hqOffice: true,
+                cash: 5000m,
+                day: 23,
+                hour: 8,
+                campaignOpen: false,
+                skill: "",
+                seat: "hq-hr",
+                street: "ba:street_thirdstreet",
+                number: 37);
+            Assert.False(held.Order);
+            Assert.DoesNotContain("agency.ordered", held.Line);
+        }
+        finally
+        {
+            AgencyHire.ResetSearch();
+        }
     }
 
     [Fact]

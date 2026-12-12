@@ -1885,6 +1885,19 @@ Not this check: a second store name. Store #2 names are verified at 10.4 after t
 
 Human PASS 2026-12-09 on **1.22.1**. Name on the BizMan sign and in the log: `Starter Gym 7AV30 TH` (`store.named … street=ba:street_seventhavenue number=30 name=Starter_Gym_7AV30_TH`). Measured: Judge-Soak `soak.judge status=pass reason=sales day=2 sales=1688.0 version=1.22.1`; `Check-SoakWall` `soak.wall status=pass reason=wall n=5 mean=11.03 max=12.81 max_mean=13 version=1.22.1`. Day 2 to day 6 sales 1688, 1648, 1648, 1688, 1752 at 30 7th.
 
+## Story 10.5b.1 - HR combined occupancy
+
+Ship PASS 2026-12-12, public **1.24.3.9**. New game. `soak.judge status=pass reason=sales day=2 sales=1272.0 version=1.24.3.9`. `Check-SoakWall` `status=pass reason=wall n=5 mean=11.39 max=12.8`. Continue: HQ `60 1st Street` day 17; first `hr.hired` day 18 skill=37 max=20; day 23 Claim filled 20/20; day 25 second `agency.ordered hrmanager`; day 26 second `hr.hired` skill=42 max=20. Continue wall `mean=11.62`.
+
+Tier 1: `Claim_of_a_waiting_store_hire_counts_as_looking_to_hire`, `Claim_of_an_hr_manager_does_not_count_as_looking_to_hire`, `ResetSearch_clears_the_looking_flag_after_the_hr_tick`, `Grow_one_full_manager_is_not_the_search_while_the_other_has_room`, `Grow_combined_95_percent_across_two_managers_orders_the_next`, `Chain_claim_then_95_percent_occupancy_then_hr_manager_search`, `Chain_hr_claim_does_not_start_the_next_hr_search`, `Chain_two_managers_combined_occupancy_then_hr_search`. Chain: `store looking to hire → 95% occupancy → HR manager search`. Regression: the 10.5b HR hire chain stays in the suite.
+
+Human check. New game sales gate first, then continue until the second HR hire. This slice starts the next HR search at 95% of combined seats. Claim of a waiting store hire counts as looking to hire.
+
+1. Quit to the desktop so the new DLL loads. Start `python script/Judge-Soak.py --expect-version 1.24.3.9 --day-limit 6 --watch`, then a new game. Stay outside through day 6. Then `python script/Check-SoakWall.py --expect-version 1.24.3.9`.
+2. Continue that save. Stay outside. Let skip run until BizMan HR Managers shows a second manager, or `ceo.log` has a second `hr.hired`.
+3. **PASS if** the sales judge passed and a second `hr.hired` appears after the first plan reaches 95% occupancy. **FAIL if** Claim fills 20/20 and no second `agency.ordered` with `skill=ba:skill_hrmanager` follows.
+4. Evidence: `agency.ordered … skill=ba:skill_hrmanager`, then `hr.hired`. Version marker: `mod.loaded version=1.24.3.9`.
+
 ## Story 10.5b - HR manager
 
 Ship PASS 2026-12-12, public **1.24.3.8**. New game. `soak.judge status=pass reason=sales day=2 sales=1272.0 version=1.24.3.8`. `Check-SoakWall` `status=pass reason=wall n=23 mean=12.12 max=13.31`. Live: `hr.hired` / `hr.seated` / `hr.bound` day 11 at HQ `37 3rd Street`; stores `ready=true`. Esc parks skip and leaves autopilot on. Combined occupancy is **10.5b.1**.

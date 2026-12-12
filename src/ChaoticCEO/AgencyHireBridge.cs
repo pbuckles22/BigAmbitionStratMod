@@ -12,11 +12,14 @@ namespace ChaoticCEO
     {
         private static bool _loaded;
 
-        public static bool LookingToHire { get; private set; }
+        public static bool LookingToHire
+        {
+            get { return AgencyHire.LookingToHire; }
+        }
 
         public static void ResetSearch()
         {
-            LookingToHire = false;
+            AgencyHire.ResetSearch();
         }
 
         private static readonly Dictionary<string, AgencyPick> Open = new Dictionary<string, AgencyPick>();
@@ -43,10 +46,7 @@ namespace ChaoticCEO
             }
 
             Ensure(localAppData);
-            if (!AgencyHire.HqRole(role))
-            {
-                LookingToHire = true;
-            }
+            AgencyHire.NoteClaim(role);
 
             if (FindCandidate(registration, role) != null)
             {
@@ -186,6 +186,8 @@ namespace ChaoticCEO
                 CrashTrace.Seen(ex, "AgencyHireBridge.Claim", role);
                 return null;
             }
+
+            AgencyHire.NoteClaim(role);
 
             var key = SkillKey(registration.StreetName ?? "", registration.StreetNumber, role);
             if (Open.TryGetValue(key, out var pick))
