@@ -1885,6 +1885,20 @@ Not this check: a second store name. Store #2 names are verified at 10.4 after t
 
 Human PASS 2026-12-09 on **1.22.1**. Name on the BizMan sign and in the log: `Starter Gym 7AV30 TH` (`store.named … street=ba:street_seventhavenue number=30 name=Starter_Gym_7AV30_TH`). Measured: Judge-Soak `soak.judge status=pass reason=sales day=2 sales=1688.0 version=1.22.1`; `Check-SoakWall` `soak.wall status=pass reason=wall n=5 mean=11.03 max=12.81 max_mean=13 version=1.22.1`. Day 2 to day 6 sales 1688, 1648, 1648, 1688, 1752 at 30 7th.
 
+## Story 10.5b.2 - Soak ladder walker
+
+Ship PASS 2026-12-12, public **1.24.3.10**. New game. `soak.walk status=pass reason=hr2 day=25 sales=1272.0 version=1.24.3.10`. `soak.judge status=pass reason=sales day=2 sales=1272.0 version=1.24.3.10`. `Check-SoakWall` `status=pass reason=wall n=24 mean=12.04 max=13.26`. Live: starter `41 3rd Street`; stores opened `6 21st`, `15 7th`, `5 9th`, `36 6th`, `2 9th`; HQ `43 3rd Street` day 14; first `hr.hired` day 16 skill=38; second `hr.hired` day 25 skill=33. Skip stopped day 26 (`time.stopped reason=esc`).
+
+Tier 1: `test_walk_live_line_through_second_hr_passes`, `test_walk_stays_pending_after_first_hr_until_second`, `test_walk_fails_when_day6_has_no_sales`, `test_walk_fails_when_hr_hired_before_hq`, `test_walk_prints_each_store_open_as_it_lands`, `test_continue_boot_without_intro_still_walks_second_hr`, `test_walk_fails_when_hq_rents_before_the_next_store`, `test_walk_watch_slice_without_boot_stays_pending`, `test_chain_mod_loaded_sales_store_hq_first_hr_second_hr`, `test_chain_cli_reads_the_log_and_locks_hr2`, `test_chain_cli_stays_pending_until_the_second_hr`. Chain: `mod.loaded → sales → store rent → HQ rent → first HR → second HR`. Command: `python -m pytest tests/test_soak_walk.py -q`. Regression: `tests/test_soak_judge.py` stays in the suite. Day-6 sales gate stays.
+
+Human check. New game. This slice prints the live ladder and stops when the second HR hire lands. It does not change store-open or HR decisions.
+
+1. Quit to the desktop so `mod.loaded version=1.24.3.10` will load. Start `python script/Walk-Soak.py --expect-version 1.24.3.10 --watch` first, then a **new game**. Go outside the starter store and stay outside.
+2. Leave skip running. The watcher prints `soak.walk step=sales`, each `step=store`, `step=hq`, `step=hr1`, then `step=hr2`. You do not need to guess when to stop skip.
+3. After it stops, run `python script/Check-SoakWall.py --expect-version 1.24.3.10`.
+4. **PASS if** the watcher prints `soak.walk status=pass reason=hr2` and the sales step passed, and Check-SoakWall exits 0. **FAIL if** `status=fail`, sales never pass by day 6, HQ rents with no later store open, an HR hire lands before HQ, or the second `hr.hired` never prints.
+5. Evidence: `soak.walk step=hr2 status=pass` and `hr.hired` twice in `ceo.log`. Version marker: `mod.loaded version=1.24.3.10`.
+
 ## Story 10.5b.1 - HR combined occupancy
 
 Ship PASS 2026-12-12, public **1.24.3.9**. New game. `soak.judge status=pass reason=sales day=2 sales=1272.0 version=1.24.3.9`. `Check-SoakWall` `status=pass reason=wall n=5 mean=11.39 max=12.8`. Continue: HQ `60 1st Street` day 17; first `hr.hired` day 18 skill=37 max=20; day 23 Claim filled 20/20; day 25 second `agency.ordered hrmanager`; day 26 second `hr.hired` skill=42 max=20. Continue wall `mean=11.62`.
