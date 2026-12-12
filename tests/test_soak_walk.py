@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.24.3.10"
+VERSION = "1.24.3.11"
 
 
 def _intro() -> str:
@@ -121,9 +121,8 @@ def _live_through_hr2() -> str:
 
 def test_walk_live_line_through_second_hr_passes():
     result = walk.walk_log(_live_through_hr2(), expect_version=VERSION)
-    assert result.status == "pass"
-    assert result.reason == "hr2"
-    assert result.day == 26
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_pricing"
     names = [step.name for step in result.steps if step.status == "pass"]
     assert "sales" in names
     assert "store" in names
@@ -135,7 +134,7 @@ def test_walk_live_line_through_second_hr_passes():
     assert "soak.walk step=hq status=pass" in text
     assert "soak.walk step=hr1 status=pass" in text
     assert "soak.walk step=hr2 status=pass" in text
-    assert "soak.walk status=pass reason=hr2" in text
+    assert "soak.walk status=pending reason=waiting_for_pricing" in text
 
 
 def test_walk_stays_pending_after_first_hr_until_second():
@@ -205,8 +204,8 @@ def test_chain_mod_loaded_sales_store_hq_first_hr_second_hr():
     assert judged.status == "pass"
     assert judged.reason == "sales"
     walked = walk.walk_log(log, expect_version=VERSION)
-    assert walked.status == "pass"
-    assert walked.reason == "hr2"
+    assert walked.status == "pending"
+    assert walked.reason == "waiting_for_pricing"
     sales_at = next(i for i, step in enumerate(walked.steps) if step.name == "sales")
     later_store_at = next(
         i
@@ -225,7 +224,7 @@ def test_chain_cli_reads_the_log_and_locks_hr2(tmp_path: Path):
     log_path = tmp_path / "ceo.log"
     log_path.write_text(_live_through_hr2() + "\n", encoding="utf-8")
     code = cli.main(["--log", str(log_path), "--expect-version", VERSION])
-    assert code == 0
+    assert code == 2
 
 
 def test_continue_boot_without_intro_still_walks_second_hr():
@@ -246,8 +245,8 @@ def test_continue_boot_without_intro_still_walks_second_hr():
     assert judged.status == "fail"
     assert judged.reason == "intro_start"
     result = walk.walk_log(log, expect_version=VERSION)
-    assert result.status == "pass"
-    assert result.reason == "hr2"
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_pricing"
 
 
 def test_walk_fails_when_hq_rents_before_the_next_store():
@@ -287,3 +286,114 @@ def test_chain_cli_stays_pending_until_the_second_hr(tmp_path: Path):
     log_path.write_text(log + "\n", encoding="utf-8")
     code = cli.main(["--log", str(log_path), "--expect-version", VERSION])
     assert code == 2
+
+
+def _pricing(day: int, employee: str, neighborhood: str) -> str:
+    return "\n".join(
+        [
+            (
+                f"pricing.hired version={VERSION} day={day} street=ba:street_firststreet "
+                f"number=60 employee={employee} skill=12 neighborhood={neighborhood} "
+                f"call=Helpers.EmployeeHelper.HireCandidate"
+            ),
+            (
+                f"pricing.seated version={VERSION} day={day} street=ba:street_firststreet "
+                f"number=60 employee={employee} "
+                f"assign=Buildings.Office.Headquarters.PricingManagerPlan.AssignEmployee "
+                f"shift=1 item=desk"
+            ),
+            (
+                f"pricing.bound version={VERSION} day={day} street=ba:street_firststreet "
+                f"number=60 employee={employee} neighborhood={neighborhood} "
+                f"create=UI.Smartphone.Apps.BizMan.PricingManagers.PricingManagersPlanList.AddPlan "
+                f"assign=Buildings.Office.Headquarters.PricingManagerPlan.AssignEmployee "
+                f"bind=Buildings.Office.Headquarters.PricingManagerPlan.SetSupervisedNeighborhood "
+                f"manual=keep hour=8"
+            ),
+        ]
+    )
+
+
+def _live_through_pricing() -> str:
+    return "\n".join(
+        [
+            _live_through_hr2(),
+            _pricing(27, "pm-one", "ba:neighborhood_garmentdistrict"),
+            "day.rolled version=" + VERSION + " day=28",
+        ]
+    )
+
+
+def test_walk_stays_pending_after_second_hr_until_pricing_bind():
+    result = walk.walk_log(_live_through_hr2(), expect_version=VERSION)
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_pricing"
+    text = "\n".join(result.lines)
+    assert "soak.walk step=hr2 status=pass" in text
+    assert "soak.walk step=pricing status=pass" not in text
+    assert "soak.walk status=pending reason=waiting_for_pricing" in text
+
+
+def test_walk_live_line_through_pricing_bind_passes():
+    result = walk.walk_log(_live_through_pricing(), expect_version=VERSION)
+    assert result.status == "pass"
+    assert result.reason == "pricing"
+    assert result.day == 27
+    names = [step.name for step in result.steps if step.status == "pass"]
+    assert "hr2" in names
+    assert "pricing" in names
+    text = "\n".join(result.lines)
+    assert "soak.walk step=pricing status=pass" in text
+    assert "neighborhood=ba:neighborhood_garmentdistrict" in text
+    assert "soak.walk status=pass reason=pricing" in text
+
+
+def test_walk_fails_when_pricing_hired_before_hr():
+    log = "\n".join(
+        [
+            _intro(),
+            _store(1, "ba:street_seventhavenue", 20),
+            _sales(),
+            _store(10, "ba:street_tenthavenue", 24),
+            _hq(),
+            _pricing(18, "pm-one", "ba:neighborhood_garmentdistrict"),
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "fail"
+    assert result.reason == "pricing_before_hr"
+
+
+def test_walk_fails_on_a_duplicate_district_plan():
+    log = "\n".join(
+        [
+            _live_through_hr2(),
+            _pricing(27, "pm-one", "ba:neighborhood_garmentdistrict"),
+            _pricing(28, "pm-two", "ba:neighborhood_garmentdistrict"),
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "fail"
+    assert result.reason == "duplicate_district"
+
+
+def test_chain_hr2_then_pricing_hire_then_district_bind():
+    """Chain: mod.loaded → sales → store rent → HQ rent → first HR → second HR → pricing hire → district bind."""
+    log = _live_through_pricing()
+    judged = judge.judge_log(log, day_limit=6, expect_version=VERSION)
+    assert judged.status == "pass"
+    walked = walk.walk_log(log, expect_version=VERSION)
+    assert walked.status == "pass"
+    assert walked.reason == "pricing"
+    hr2_at = next(i for i, step in enumerate(walked.steps) if step.name == "hr2")
+    pricing_at = next(i for i, step in enumerate(walked.steps) if step.name == "pricing")
+    assert hr2_at < pricing_at
+    assert walked.steps[pricing_at].day == 27
+
+
+def test_chain_cli_reads_the_log_and_locks_pricing(tmp_path: Path):
+    """Chain: Walk-Soak reads ceo.log → walk_log → status=pass reason=pricing."""
+    log_path = tmp_path / "ceo.log"
+    log_path.write_text(_live_through_pricing() + "\n", encoding="utf-8")
+    code = cli.main(["--log", str(log_path), "--expect-version", VERSION])
+    assert code == 0

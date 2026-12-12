@@ -3,15 +3,15 @@
 Preferred order:
   1. Start this script with --watch FIRST.
   2. Then start a NEW game in Big Ambitions.
-  3. AFK until soak.walk status=pass reason=hr2, or a fail.
+  3. AFK until soak.walk status=pass reason=pricing, or a fail.
 
 The day-6 sales gate stays. After sales the walker keeps printing store
-opens, HQ, first HR, and second HR. You do not have to guess when to stop
-skip to see whether the second HR hire happened.
+opens, HQ, first HR, second HR, and the Pricing Manager district bind.
+You do not have to guess when to stop skip to see whether that bind happened.
 
 Examples:
-  python script/Walk-Soak.py --expect-version 1.24.3.10 --watch
-  python script/Walk-Soak.py --expect-version 1.24.3.10
+  python script/Walk-Soak.py --expect-version 1.24.3.11 --watch
+  python script/Walk-Soak.py --expect-version 1.24.3.11
 """
 
 from __future__ import annotations

@@ -719,7 +719,8 @@ namespace ChaoticCEO
                 Hired(current),
                 stores,
                 staffed,
-                CountBareLeases(current));
+                CountBareLeases(current),
+                CountUnboundHr(current));
         }
 
         private static int CountBareLeases(GameInstance current)
@@ -745,6 +746,40 @@ namespace ChaoticCEO
             }
 
             return BareLease.Count(facts);
+        }
+
+        private static int CountUnboundHr(GameInstance current)
+        {
+            if (current?.EmployeeInstances == null)
+            {
+                return 0;
+            }
+
+            var managers = new HashSet<string>(StringComparer.Ordinal);
+            if (current.hrManagerPlans != null)
+            {
+                foreach (var plan in current.hrManagerPlans)
+                {
+                    if (plan != null && !string.IsNullOrEmpty(plan.assignedEmployeeId))
+                    {
+                        managers.Add(plan.assignedEmployeeId);
+                    }
+                }
+            }
+
+            var marks = new List<HrBindMark>();
+            foreach (var employee in current.EmployeeInstances)
+            {
+                if (employee == null || employee.IsCandidate || string.IsNullOrEmpty(employee.id))
+                {
+                    continue;
+                }
+
+                var manager = managers.Contains(employee.id) || employee.HasSkill(HqPlans.HrSkill);
+                marks.Add(new HrBindMark(employee.id, manager, employee.assignedHrManagerPlanId));
+            }
+
+            return Audit.UnboundHr(marks);
         }
 
         private static void RegisterLists(
@@ -1178,6 +1213,7 @@ namespace ChaoticCEO
                 {
                     StarterBridge.NameIfBlank(localAppData, current.Day, registration);
                     HrStaffBridge.Advance(localAppData, current, registration);
+                    PricingStaffBridge.Advance(localAppData, current, registration);
                 }
                 catch (System.Exception ex)
                 {

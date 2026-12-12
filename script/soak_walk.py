@@ -1,8 +1,9 @@
 """Walk ceo.log with the live game through the latest shipped ladder step.
 
 The day-6 sales gate stays. After sales, the walker prints each store open,
-HQ rent, first HR hire, and second HR hire as those lines land, then stops
-on PASS or FAIL. A continue boot with sales and no intro still walks.
+HQ rent, first HR hire, second HR hire, then the Pricing Manager bind as
+those lines land, then stops on PASS or FAIL. A continue boot with sales
+and no intro still walks.
 """
 
 from __future__ import annotations
@@ -118,6 +119,10 @@ def walk_log(
     stores_after_start: list[WalkStep] = []
     hq_day = 0
     hr_ids: list[str] = []
+    pricing_ids: list[str] = []
+    pricing_districts: dict[str, str] = {}
+    pricing_before_hr = False
+    duplicate_district = False
     stuck = False
 
     for raw in (body or "").splitlines():
@@ -171,6 +176,33 @@ def walk_log(
             )
             continue
 
+        if line.startswith("pricing.hired ") or line.startswith("pricing.bound "):
+            employee = fields.get("employee", "")
+            neighborhood = fields.get("neighborhood", "")
+            if not hr_ids:
+                pricing_before_hr = True
+            if line.startswith("pricing.bound ") and neighborhood:
+                prior = pricing_districts.get(neighborhood, "")
+                if prior and employee and prior != employee:
+                    duplicate_district = True
+                elif employee:
+                    pricing_districts[neighborhood] = employee
+            if line.startswith("pricing.hired "):
+                if employee and employee in pricing_ids:
+                    continue
+                if employee:
+                    pricing_ids.append(employee)
+                steps.append(
+                    WalkStep(
+                        "pricing",
+                        "pass",
+                        day,
+                        f"employee={employee} neighborhood={neighborhood} "
+                        f"street={fields.get('street', '')} number={fields.get('number', '')}",
+                    )
+                )
+            continue
+
         if line.startswith("autopilot.paused ") and fields.get("reason") == "stuck":
             stuck = True
 
@@ -220,12 +252,24 @@ def walk_log(
     if hr_steps and hq_day == 0:
         return finish("fail", "hr_before_hq", hr_steps[0].day)
 
+    if pricing_before_hr:
+        pricing_day = next((step.day for step in steps if step.name == "pricing"), parsed.max_day)
+        return finish("fail", "pricing_before_hr", pricing_day)
+
+    if duplicate_district:
+        return finish("fail", "duplicate_district")
+
     if hq_day and not stores_after_start:
         return finish("fail", "missing_store", hq_day)
 
+    bound = bool(pricing_districts)
+    if any(step.name == "hr2" for step in steps) and bound:
+        pricing = next((step for step in steps if step.name == "pricing"), None)
+        day = pricing.day if pricing is not None else parsed.max_day
+        return finish("pass", "pricing", day)
+
     if any(step.name == "hr2" for step in steps):
-        hr2 = next(step for step in steps if step.name == "hr2")
-        return finish("pass", "hr2", hr2.day)
+        return finish("pending", "waiting_for_pricing")
 
     if parsed.max_day >= until_day:
         if not stores_after_start:
@@ -234,7 +278,9 @@ def walk_log(
             return finish("fail", "missing_hq")
         if not any(step.name == "hr1" for step in steps):
             return finish("fail", "missing_hr1")
-        return finish("fail", "missing_hr2")
+        if not any(step.name == "hr2" for step in steps):
+            return finish("fail", "missing_hr2")
+        return finish("fail", "missing_pricing")
 
     if not stores_after_start:
         return finish("pending", "waiting_for_store")

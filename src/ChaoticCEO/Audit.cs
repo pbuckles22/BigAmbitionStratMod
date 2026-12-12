@@ -75,7 +75,8 @@ namespace ChaoticCEO
             int missingPlans,
             int cashBelowReserve,
             int pinMismatch,
-            int bareLeases = 0)
+            int bareLeases = 0,
+            int unboundHr = 0)
         {
             Unconnected = unconnected;
             EmptySlots = emptySlots;
@@ -86,6 +87,7 @@ namespace ChaoticCEO
             CashBelowReserve = cashBelowReserve;
             PinMismatch = pinMismatch;
             BareLeases = bareLeases < 0 ? 0 : bareLeases;
+            UnboundHr = unboundHr < 0 ? 0 : unboundHr;
         }
 
         public int Unconnected { get; }
@@ -105,6 +107,24 @@ namespace ChaoticCEO
         public int PinMismatch { get; }
 
         public int BareLeases { get; }
+
+        public int UnboundHr { get; }
+    }
+
+    public sealed class HrBindMark
+    {
+        public HrBindMark(string id, bool hrManager, string? planId)
+        {
+            Id = id ?? "";
+            HrManager = hrManager;
+            PlanId = planId ?? "";
+        }
+
+        public string Id { get; }
+
+        public bool HrManager { get; }
+
+        public string PlanId { get; }
     }
 
     public sealed class AuditGuard
@@ -218,7 +238,8 @@ namespace ChaoticCEO
             IReadOnlyList<HiredHand>? hired,
             IReadOnlyList<string>? stores,
             IReadOnlyList<string>? staffed,
-            int bareLeases = 0)
+            int bareLeases = 0,
+            int unboundHr = 0)
         {
             Stops = stops ?? Array.Empty<DeliveryStop>();
             Holds = holds ?? Array.Empty<WarehouseHold>();
@@ -233,6 +254,7 @@ namespace ChaoticCEO
             Stores = stores ?? Array.Empty<string>();
             Staffed = staffed ?? Array.Empty<string>();
             BareLeases = bareLeases < 0 ? 0 : bareLeases;
+            UnboundHr = unboundHr < 0 ? 0 : unboundHr;
         }
 
         public IReadOnlyList<DeliveryStop> Stops { get; }
@@ -261,6 +283,8 @@ namespace ChaoticCEO
 
         public int BareLeases { get; }
 
+        public int UnboundHr { get; }
+
         public AuditWorld WithStops(IReadOnlyList<DeliveryStop>? stops)
         {
             return new AuditWorld(
@@ -276,7 +300,8 @@ namespace ChaoticCEO
                 Hired,
                 Stores,
                 Staffed,
-                BareLeases);
+                BareLeases,
+                UnboundHr);
         }
     }
 
@@ -424,6 +449,30 @@ namespace ChaoticCEO
             return cash < dailyCost * ReserveDays ? 1 : 0;
         }
 
+        public static int UnboundHr(IReadOnlyList<HrBindMark>? employees)
+        {
+            var count = 0;
+            if (employees == null)
+            {
+                return count;
+            }
+
+            foreach (var employee in employees)
+            {
+                if (employee == null || employee.Id.Length == 0 || employee.HrManager)
+                {
+                    continue;
+                }
+
+                if (employee.PlanId.Length == 0)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
         public static int PinMismatch(string? running, string? pinned)
         {
             if (string.IsNullOrEmpty(running) || string.IsNullOrEmpty(pinned))
@@ -447,6 +496,7 @@ namespace ChaoticCEO
                 + " cashBelowReserve=" + counts.CashBelowReserve.ToString(CultureInfo.InvariantCulture)
                 + " pinMismatch=" + counts.PinMismatch.ToString(CultureInfo.InvariantCulture)
                 + " bareLeases=" + counts.BareLeases.ToString(CultureInfo.InvariantCulture)
+                + " unboundHr=" + counts.UnboundHr.ToString(CultureInfo.InvariantCulture)
                 + " healed=" + healed.ToString(CultureInfo.InvariantCulture);
         }
 
@@ -757,7 +807,8 @@ namespace ChaoticCEO
                 MissingPlans(api, pricing, seats, world.Hired),
                 CashBelowReserve(guard.Cash, guard.DailyCost),
                 PinMismatch(guard.Build, LoadLog.PinnedBuild),
-                world.BareLeases);
+                world.BareLeases,
+                world.UnboundHr);
         }
 
         private static int SpendRoom(decimal cash, decimal dailyCost)

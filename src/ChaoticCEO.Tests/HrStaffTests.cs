@@ -17,6 +17,11 @@ namespace ChaoticCEO.Tests
             return new HrWorker(id, store: true, bound: bound);
         }
 
+        private static HrWorker Hq(string id, bool bound = false)
+        {
+            return new HrWorker(id, store: false, bound: bound, hq: true);
+        }
+
         private static List<string> Ids(string prefix, int count)
         {
             var ids = new List<string>();
@@ -576,6 +581,139 @@ namespace ChaoticCEO.Tests
 
             Assert.Equal(HrStep.None, pick.Step);
             Assert.Empty(pick.Bind);
+        }
+
+        [Fact]
+        public void Grow_binds_an_hq_pricing_manager_when_the_plan_has_room()
+        {
+            var pick = HrStaff.Grow(
+                true,
+                true,
+                "ba:street_secondstreet 40",
+                new[] { new HrDesk("hr-a", 26f, new[] { "t00", "t01" }) },
+                spare: null,
+                staff: new[]
+                {
+                    Store("t00", bound: true),
+                    Store("t01", bound: true),
+                    Hq("pm-1"),
+                    new HrWorker("buyer-1", store: false, bound: false),
+                },
+                19,
+                "ba:street_secondstreet",
+                40);
+
+            Assert.Equal(HrStep.Bind, pick.Step);
+            Assert.Equal(new[] { "pm-1" }, pick.Bind);
+            Assert.Contains("staff=pm-1", pick.BoundLine);
+            Assert.DoesNotContain("buyer-1", pick.BoundLine);
+        }
+
+        [Fact]
+        public void Audit_counts_hired_employees_with_no_hr_plan()
+        {
+            var unbound = Audit.UnboundHr(
+                new[]
+                {
+                    new HrBindMark("trainer-a", hrManager: false, planId: "plan-1"),
+                    new HrBindMark("pm-1", hrManager: false, planId: ""),
+                    new HrBindMark("hr-a", hrManager: true, planId: ""),
+                    new HrBindMark("buyer-1", hrManager: false, planId: ""),
+                });
+
+            Assert.Equal(2, unbound);
+            Assert.Equal(0, Audit.UnboundHr(new[]
+            {
+                new HrBindMark("trainer-a", hrManager: false, planId: "plan-1"),
+                new HrBindMark("hr-a", hrManager: true, planId: ""),
+            }));
+        }
+
+        [Fact]
+        public void Chain_pricing_hire_then_hr_bind_then_audit_unbound()
+        {
+            // Chain: hr2 → pricing hire → district bind → hr bind → audit unboundHr
+            var health = new List<StoreHealth> { ReadyGym() };
+            var stage2 = HqGate.StageTwoReady(health, basicHrDone: true, cash: 30000m, reserve: 5000m);
+            Assert.True(stage2);
+
+            var assigned = new List<string>();
+            var staff = new List<HrWorker>();
+            for (var i = 0; i < 10; i++)
+            {
+                var id = "t" + i.ToString("00");
+                assigned.Add(id);
+                staff.Add(Store(id, bound: true));
+            }
+
+            staff.Add(Store("t10"));
+            var second = HrStaff.Grow(
+                stage2,
+                true,
+                "ba:street_secondstreet 40",
+                new[] { new HrDesk("hr-a", 23f, assigned) },
+                new HrPerson("hr-b", 26f, candidate: true),
+                staff,
+                18,
+                "ba:street_secondstreet",
+                40);
+            Assert.Equal(HrStep.Hire, second.Step);
+
+            var pricing = PricingStaff.Decide(
+                stage2,
+                true,
+                hrReady: true,
+                "ba:street_secondstreet 40",
+                new[] { "ba:neighborhood_garmentdistrict" },
+                Array.Empty<PricingPlanMark>(),
+                new PricingPerson("pm-1", 34f, candidate: true),
+                17,
+                "ba:street_secondstreet",
+                40);
+            Assert.Equal(PricingStep.Hire, pricing.Step);
+
+            var afterHire = new List<HrWorker>();
+            foreach (var worker in staff)
+            {
+                afterHire.Add(worker.Bound ? worker : Store(worker.Id, bound: true));
+            }
+
+            afterHire.Add(Hq(pricing.ManagerId));
+            var bound = HrStaff.Grow(
+                stage2,
+                true,
+                "ba:street_secondstreet 40",
+                new[]
+                {
+                    new HrDesk("hr-a", 23f, assigned),
+                    new HrDesk(second.ManagerId, second.Skill, second.Bind),
+                },
+                spare: null,
+                afterHire,
+                19,
+                "ba:street_secondstreet",
+                40);
+            Assert.Equal(HrStep.Bind, bound.Step);
+            Assert.Contains(bound.Links, link => !link.Drop && link.EmployeeId == pricing.ManagerId);
+
+            var before = Audit.UnboundHr(new[]
+            {
+                new HrBindMark(pricing.ManagerId, hrManager: false, planId: ""),
+                new HrBindMark("hr-a", hrManager: true, planId: ""),
+                new HrBindMark(second.ManagerId, hrManager: true, planId: ""),
+            });
+            Assert.Equal(1, before);
+
+            var after = Audit.UnboundHr(new[]
+            {
+                new HrBindMark(pricing.ManagerId, hrManager: false, planId: "plan-b"),
+                new HrBindMark("hr-a", hrManager: true, planId: ""),
+                new HrBindMark(second.ManagerId, hrManager: true, planId: ""),
+            });
+            Assert.Equal(0, after);
+            Assert.Contains(
+                "unboundHr=1",
+                Audit.Summary(19, new AuditCounts(0, 0, 0, 0, 0, 0, 0, 0, unboundHr: 1), 0));
         }
 
         [Fact]

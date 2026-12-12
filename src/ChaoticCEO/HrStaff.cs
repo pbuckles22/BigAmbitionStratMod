@@ -15,11 +15,12 @@ namespace ChaoticCEO
 
     public sealed class HrWorker
     {
-        public HrWorker(string id, bool store, bool bound)
+        public HrWorker(string id, bool store, bool bound, bool hq = false)
         {
             Id = id ?? "";
             Store = store;
             Bound = bound;
+            Hq = hq;
         }
 
         public string Id { get; }
@@ -27,6 +28,8 @@ namespace ChaoticCEO
         public bool Store { get; }
 
         public bool Bound { get; }
+
+        public bool Hq { get; }
     }
 
     public sealed class HrEmployee
@@ -631,7 +634,7 @@ namespace ChaoticCEO
                 {
                     foreach (var worker in staff)
                     {
-                        if (worker != null && worker.Bound && worker.Store && worker.Id.Length > 0 && worker.Id != seated)
+                        if (worker != null && worker.Bound && Bindable(worker) && worker.Id.Length > 0 && worker.Id != seated)
                         {
                             assigned.Add(worker.Id);
                         }
@@ -1108,6 +1111,11 @@ namespace ChaoticCEO
             return roster;
         }
 
+        private static bool Bindable(HrWorker worker)
+        {
+            return worker.Store || worker.Hq;
+        }
+
         private static HashSet<string> StoreIds(IReadOnlyList<HrWorker>? staff)
         {
             var store = new HashSet<string>(StringComparer.Ordinal);
@@ -1118,7 +1126,7 @@ namespace ChaoticCEO
 
             foreach (var worker in staff)
             {
-                if (worker != null && worker.Store && worker.Id.Length > 0)
+                if (worker != null && Bindable(worker) && worker.Id.Length > 0)
                 {
                     store.Add(worker.Id);
                 }
@@ -1137,7 +1145,7 @@ namespace ChaoticCEO
 
             foreach (var worker in staff)
             {
-                if (worker == null || !worker.Store || worker.Bound || worker.Id.Length == 0 || open.Contains(worker.Id))
+                if (worker == null || !Bindable(worker) || worker.Bound || worker.Id.Length == 0 || open.Contains(worker.Id))
                 {
                     continue;
                 }

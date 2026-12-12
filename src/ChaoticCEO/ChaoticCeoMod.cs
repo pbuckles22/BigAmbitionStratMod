@@ -63,6 +63,7 @@ namespace ChaoticCEO
             PerfProbe.Reset();
             StoreHealth.Reset();
             HrStaff.Reset();
+            PricingStaff.Reset();
             LoadLog.StartSession(localAppData);
             CrashTrace.Bind(localAppData);
             _localAppData = localAppData;

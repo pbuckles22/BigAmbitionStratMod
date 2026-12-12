@@ -1101,7 +1101,11 @@ namespace ChaoticCEO
 
                 var onPlan = !string.IsNullOrEmpty(employee.assignedHrManagerPlanId)
                     && planIds.Contains(employee.assignedHrManagerPlanId);
-                workers.Add(new HrWorker(employee.id, IsStore(current, employee.assignedAddress), onPlan));
+                workers.Add(new HrWorker(
+                    employee.id,
+                    IsStore(current, employee.assignedAddress),
+                    onPlan,
+                    IsHq(current, employee.assignedAddress)));
             }
 
             return workers;
@@ -1127,6 +1131,27 @@ namespace ChaoticCEO
                     && type != BusinessTypes.Headquarters
                     && type != BusinessTypes.Warehouse
                     && type != BusinessTypes.Empty;
+            }
+
+            return false;
+        }
+
+        private static bool IsHq(GameInstance current, Address? address)
+        {
+            if (address == null || current.BuildingRegistrations == null)
+            {
+                return false;
+            }
+
+            foreach (var registration in current.BuildingRegistrations)
+            {
+                if (registration == null || registration.Address != address)
+                {
+                    continue;
+                }
+
+                return registration.RentedByPlayer
+                    && registration.businessTypeName == BusinessTypes.Headquarters;
             }
 
             return false;
