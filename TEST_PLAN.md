@@ -1887,6 +1887,22 @@ Not this check: a second store name. Store #2 names are verified at 10.4 after t
 
 Human PASS 2026-12-09 on **1.22.1**. Name on the BizMan sign and in the log: `Starter Gym 7AV30 TH` (`store.named … street=ba:street_seventhavenue number=30 name=Starter_Gym_7AV30_TH`). Measured: Judge-Soak `soak.judge status=pass reason=sales day=2 sales=1688.0 version=1.22.1`; `Check-SoakWall` `soak.wall status=pass reason=wall n=5 mean=11.03 max=12.81 max_mean=13 version=1.22.1`. Day 2 to day 6 sales 1688, 1648, 1648, 1688, 1752 at 30 7th.
 
+## Story 10.5-cash.1c - Stop Pricing Manager hiring
+
+Ship PASS 2026-12-13, public **1.24.3.14**. New game. `soak.judge status=pass reason=sales day=2 sales=3879.6 version=1.24.3.14`. `Check-SoakWall` `status=pass reason=wall n=24 mean=12.13 max=13.31`. `soak.walk status=pass reason=hr2 day=20 sales=3879.6 version=1.24.3.14`. Live: HQ `40 2nd Street`; `hr.hired` day 9 skill=36 and day 20 skill=38; no `pricing.hired`; BizMan Pricing Manager 0 / HR Manager 2.
+
+Public **1.24.3.14**. `UseNativePricingManager = false`. Stages 1–2 skip Pricing Staff order/hire/seat/bind. Walk-Soak exits at `reason=hr2` and does not wait on `reason=pricing`. Keep HR hire/bind. Do not delete 10.5c files.
+
+Tier 1: `UseNativePricingManager_is_false_by_default`, `Decide_skips_order_hire_and_bind_when_native_pricing_manager_is_off`. Chain: `hq fitted → hr hire → no pricing.hired`; walk `hq → hr2 → pass reason=hr2` with no pricing wait. 10.5c native-path locks stay behind `useNativePricingManager: true`. Day-6 sales gate stays.
+
+Human check. New game. This slice stops Pricing Manager hiring; fluid cover from **1b** still runs.
+
+1. Quit to the desktop so `mod.loaded version=1.24.3.14` will load. Start `python script/Judge-Soak.py --expect-version 1.24.3.14 --day-limit 6 --watch` first (optional parallel: `python script/Walk-Soak.py --expect-version 1.24.3.14 --watch`). Then a **new game**. After the city loads, go outside the starter store and stay outside through day 6 (and through second HR if walking).
+2. Leave skip running. After HQ and two HR hires, open `%LocalAppData%\ChaoticCEO\ceo.log` and confirm there is no new-game `pricing.hired`.
+3. After the watcher stops, run `python script/Check-SoakWall.py --expect-version 1.24.3.14`.
+4. **PASS if** Judge-Soak prints `status=pass reason=sales`, Check-SoakWall exits 0, Walk-Soak (if used) prints `status=pass reason=hr2`, and the new-game log has `hr.hired` with no `pricing.hired`. **FAIL if** sales never pass by day 6, a Pricing Manager is hired on the new game, Walk waits on `waiting_for_pricing`, or the wall mean is over 13.
+5. Evidence: `mod.loaded version=1.24.3.14`, `hr.hired`, no `pricing.hired`, `spend.store sales`. Version marker: `mod.loaded version=1.24.3.14`.
+
 ## Story 10.5-cash.1b - Gym cover Regime 1 (ceiling / step-back)
 
 Ship PASS 2026-12-12, public **1.24.3.13**. New game. `soak.judge status=pass reason=sales day=2 sales=4142.25 version=1.24.3.13`. `Check-SoakWall` `status=pass reason=wall n=10 mean=11.87 max=13.22`. Live: Industry City `price.set` day 3 `old=23.67 new=24.85 ceiling=24.91 mode=yield_climb`; Hamptons day 7 `old=31.08 new=32.63 ceiling=32.71`. Cover stayed under the live acceptable ceiling. Day-12 continue still shows a Pricing Manager hire (**10.5-cash.1c**).

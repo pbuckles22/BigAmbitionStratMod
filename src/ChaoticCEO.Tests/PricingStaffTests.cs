@@ -40,7 +40,8 @@ namespace ChaoticCEO.Tests
             IReadOnlyList<string>? districts = null,
             IReadOnlyList<PricingPlanMark>? plans = null,
             PricingPerson? person = null,
-            int day = 18)
+            int day = 18,
+            bool useNativePricingManager = true)
         {
             return PricingStaff.Decide(
                 stageTwo,
@@ -52,7 +53,31 @@ namespace ChaoticCEO.Tests
                 person,
                 day,
                 HqStreet,
-                HqNumber);
+                HqNumber,
+                useNativePricingManager);
+        }
+
+        [Fact]
+        public void UseNativePricingManager_is_false_by_default()
+        {
+            Assert.False(PricingStaff.UseNativePricingManager);
+        }
+
+        [Fact]
+        public void Decide_skips_order_hire_and_bind_when_native_pricing_manager_is_off()
+        {
+            var hire = Decide(person: Candidate(), useNativePricingManager: false);
+            var order = Decide(person: null, useNativePricingManager: false);
+            var bind = Decide(
+                plans: new[] { new PricingPlanMark("", "pm-kept") },
+                person: Candidate("pm-spare"),
+                useNativePricingManager: false);
+
+            Assert.Equal(PricingStep.None, hire.Step);
+            Assert.Equal("", hire.HiredLine);
+            Assert.Equal("", hire.BoundLine);
+            Assert.Equal(PricingStep.None, order.Step);
+            Assert.Equal(PricingStep.None, bind.Step);
         }
 
         [Fact]
@@ -233,6 +258,54 @@ namespace ChaoticCEO.Tests
         }
 
         [Fact]
+        public void Chain_hq_fitted_hr_hire_then_no_pricing_hired_when_native_off()
+        {
+            // Chain: hq fitted → hr hire → no pricing.hired
+            var health = new List<StoreHealth> { ReadyGym() };
+            var stage2 = HqGate.StageTwoReady(health, basicHrDone: true, cash: 30000m, reserve: 5000m);
+            Assert.True(stage2);
+
+            var fit = HqGate.NextAction(stage2, hasHeadquarters: true, hqCourseDone: true, hqFitted: true);
+            Assert.Equal(HqAction.None, fit);
+
+            var hiredStaff = new List<HrWorker>();
+            for (var i = 0; i < 10; i++)
+            {
+                hiredStaff.Add(new HrWorker("t" + i.ToString("00"), store: true, bound: false));
+            }
+
+            var hr = HrStaff.Decide(
+                stage2,
+                hqFitted: true,
+                HqAddress,
+                "",
+                0f,
+                new HrPerson("hr-a", 10f, candidate: true),
+                hiredStaff,
+                20,
+                HqStreet,
+                HqNumber);
+            Assert.Equal(HrStep.Hire, hr.Step);
+            Assert.Contains("hr.hired", hr.HiredLine);
+
+            Assert.False(PricingStaff.UseNativePricingManager);
+            var pricing = PricingStaff.Decide(
+                stage2,
+                hqFitted: true,
+                hrReady: true,
+                HqAddress,
+                new[] { Garment },
+                System.Array.Empty<PricingPlanMark>(),
+                Candidate("pm-1", 12f),
+                26,
+                HqStreet,
+                HqNumber);
+            Assert.Equal(PricingStep.None, pricing.Step);
+            Assert.Equal("", pricing.HiredLine);
+            Assert.DoesNotContain("pricing.hired", pricing.HiredLine);
+        }
+
+        [Fact]
         public void Chain_Hr2ThenPricingHireThenDistrictBind()
         {
             // Chain: hr2 → pricing hire → district bind
@@ -290,7 +363,8 @@ namespace ChaoticCEO.Tests
                 Candidate("pm-1", 12f),
                 26,
                 HqStreet,
-                HqNumber);
+                HqNumber,
+                useNativePricingManager: true);
 
             Assert.Equal(PricingStep.Hire, pick.Step);
             Assert.Equal(Garment, pick.Neighborhood);
@@ -362,7 +436,8 @@ namespace ChaoticCEO.Tests
                 Candidate("pm-1"),
                 26,
                 HqStreet,
-                HqNumber);
+                HqNumber,
+                useNativePricingManager: true);
             Assert.Equal(PricingStep.Hire, first.Step);
             Assert.Equal(Garment, first.Neighborhood);
 
@@ -376,7 +451,8 @@ namespace ChaoticCEO.Tests
                 Candidate("pm-2"),
                 27,
                 HqStreet,
-                HqNumber);
+                HqNumber,
+                useNativePricingManager: true);
             Assert.Equal(PricingStep.Hire, next.Step);
             Assert.Equal(Lower, next.Neighborhood);
             Assert.Equal("pm-2", next.ManagerId);
@@ -401,7 +477,8 @@ namespace ChaoticCEO.Tests
                 Candidate("pm-1"),
                 26,
                 HqStreet,
-                HqNumber);
+                HqNumber,
+                useNativePricingManager: true);
             Assert.Equal(PricingStep.Hire, first.Step);
 
             var again = PricingStaff.Decide(
@@ -414,7 +491,8 @@ namespace ChaoticCEO.Tests
                 Candidate("pm-spare"),
                 27,
                 HqStreet,
-                HqNumber);
+                HqNumber,
+                useNativePricingManager: true);
             Assert.Equal(PricingStep.None, again.Step);
             Assert.Equal("", again.HiredLine);
             Assert.Equal("", again.BoundLine);

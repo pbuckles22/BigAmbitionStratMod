@@ -106,6 +106,8 @@ namespace ChaoticCEO
 
     /// <summary>
     /// Story 10.5c. One Pricing Manager per district, max 7 citywide.
+    /// Story 10.5-cash.1c: Stages 1–2 keep UseNativePricingManager false so
+    /// FluidPricing owns peacetime; this path stays for optional Stage 3+.
     /// Plan create mirrors PricingManagersPlanList.AddPlan
     /// (.decompiled/.../PricingManagersPlanList.cs:63-76).
     /// Assign mirrors PricingManagerPlan.AssignEmployee
@@ -124,6 +126,9 @@ namespace ChaoticCEO
         private static readonly HashSet<string> Noted = new HashSet<string>(StringComparer.Ordinal);
 
         private static object? _save;
+
+        // Stages 1–2 keep this off (10.5-cash.1c). Stage 3+ may flip it on.
+        public static bool UseNativePricingManager { get; } = false;
 
         public const int CityCap = 7;
 
@@ -233,8 +238,14 @@ namespace ChaoticCEO
             PricingPerson? person,
             int day,
             string? street,
-            int number)
+            int number,
+            bool useNativePricingManager = false)
         {
+            if (!useNativePricingManager)
+            {
+                return PricingPick.None();
+            }
+
             if (!stageTwo || !hqFitted || !hrReady || string.IsNullOrWhiteSpace(hqAddress))
             {
                 return PricingPick.None();

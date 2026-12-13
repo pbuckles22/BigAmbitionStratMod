@@ -1,8 +1,9 @@
 """Walk ceo.log with the live game through the latest shipped ladder step.
 
 The day-6 sales gate stays. After sales, the walker prints each store open,
-HQ rent, first HR hire, second HR hire, then the Pricing Manager bind as
-those lines land, then stops on PASS or FAIL. A continue boot with sales
+HQ rent, first HR hire, and second HR hire, then stops on PASS or FAIL.
+Pricing Manager lines are recorded when present but are not a ladder wait
+(10.5-cash.1c: UseNativePricingManager = false). A continue boot with sales
 and no intro still walks.
 """
 
@@ -262,14 +263,9 @@ def walk_log(
     if hq_day and not stores_after_start:
         return finish("fail", "missing_store", hq_day)
 
-    bound = bool(pricing_districts)
-    if any(step.name == "hr2" for step in steps) and bound:
-        pricing = next((step for step in steps if step.name == "pricing"), None)
-        day = pricing.day if pricing is not None else parsed.max_day
-        return finish("pass", "pricing", day)
-
     if any(step.name == "hr2" for step in steps):
-        return finish("pending", "waiting_for_pricing")
+        hr2 = next(step for step in steps if step.name == "hr2")
+        return finish("pass", "hr2", hr2.day)
 
     if parsed.max_day >= until_day:
         if not stores_after_start:
@@ -278,9 +274,7 @@ def walk_log(
             return finish("fail", "missing_hq")
         if not any(step.name == "hr1" for step in steps):
             return finish("fail", "missing_hr1")
-        if not any(step.name == "hr2" for step in steps):
-            return finish("fail", "missing_hr2")
-        return finish("fail", "missing_pricing")
+        return finish("fail", "missing_hr2")
 
     if not stores_after_start:
         return finish("pending", "waiting_for_store")

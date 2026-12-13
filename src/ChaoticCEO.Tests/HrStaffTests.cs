@@ -669,7 +669,8 @@ namespace ChaoticCEO.Tests
                 new PricingPerson("pm-1", 34f, candidate: true),
                 17,
                 "ba:street_secondstreet",
-                40);
+                40,
+                useNativePricingManager: true);
             Assert.Equal(PricingStep.Hire, pricing.Step);
 
             var afterHire = new List<HrWorker>();

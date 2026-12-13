@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.24.3.13"
+VERSION = "1.24.3.14"
 
 
 def _intro() -> str:
@@ -121,20 +121,23 @@ def _live_through_hr2() -> str:
 
 def test_walk_live_line_through_second_hr_passes():
     result = walk.walk_log(_live_through_hr2(), expect_version=VERSION)
-    assert result.status == "pending"
-    assert result.reason == "waiting_for_pricing"
+    assert result.status == "pass"
+    assert result.reason == "hr2"
+    assert result.day == 26
     names = [step.name for step in result.steps if step.status == "pass"]
     assert "sales" in names
     assert "store" in names
     assert "hq" in names
     assert "hr1" in names
     assert "hr2" in names
+    assert "pricing" not in names
     text = "\n".join(result.lines)
     assert "soak.walk step=sales status=pass" in text
     assert "soak.walk step=hq status=pass" in text
     assert "soak.walk step=hr1 status=pass" in text
     assert "soak.walk step=hr2 status=pass" in text
-    assert "soak.walk status=pending reason=waiting_for_pricing" in text
+    assert "soak.walk status=pass reason=hr2" in text
+    assert "waiting_for_pricing" not in text
 
 
 def test_walk_stays_pending_after_first_hr_until_second():
@@ -204,8 +207,8 @@ def test_chain_mod_loaded_sales_store_hq_first_hr_second_hr():
     assert judged.status == "pass"
     assert judged.reason == "sales"
     walked = walk.walk_log(log, expect_version=VERSION)
-    assert walked.status == "pending"
-    assert walked.reason == "waiting_for_pricing"
+    assert walked.status == "pass"
+    assert walked.reason == "hr2"
     sales_at = next(i for i, step in enumerate(walked.steps) if step.name == "sales")
     later_store_at = next(
         i
@@ -217,6 +220,7 @@ def test_chain_mod_loaded_sales_store_hq_first_hr_second_hr():
     hr2_at = next(i for i, step in enumerate(walked.steps) if step.name == "hr2")
     assert sales_at < later_store_at < hq_at < hr1_at < hr2_at
     assert walked.steps[hr2_at].day == 26
+    assert not any(step.name == "pricing" for step in walked.steps)
 
 
 def test_chain_cli_reads_the_log_and_locks_hr2(tmp_path: Path):
@@ -224,7 +228,7 @@ def test_chain_cli_reads_the_log_and_locks_hr2(tmp_path: Path):
     log_path = tmp_path / "ceo.log"
     log_path.write_text(_live_through_hr2() + "\n", encoding="utf-8")
     code = cli.main(["--log", str(log_path), "--expect-version", VERSION])
-    assert code == 2
+    assert code == 0
 
 
 def test_continue_boot_without_intro_still_walks_second_hr():
@@ -245,8 +249,8 @@ def test_continue_boot_without_intro_still_walks_second_hr():
     assert judged.status == "fail"
     assert judged.reason == "intro_start"
     result = walk.walk_log(log, expect_version=VERSION)
-    assert result.status == "pending"
-    assert result.reason == "waiting_for_pricing"
+    assert result.status == "pass"
+    assert result.reason == "hr2"
 
 
 def test_walk_fails_when_hq_rents_before_the_next_store():
@@ -324,28 +328,28 @@ def _live_through_pricing() -> str:
     )
 
 
-def test_walk_stays_pending_after_second_hr_until_pricing_bind():
+def test_walk_does_not_wait_on_pricing_after_second_hr():
     result = walk.walk_log(_live_through_hr2(), expect_version=VERSION)
-    assert result.status == "pending"
-    assert result.reason == "waiting_for_pricing"
+    assert result.status == "pass"
+    assert result.reason == "hr2"
     text = "\n".join(result.lines)
     assert "soak.walk step=hr2 status=pass" in text
     assert "soak.walk step=pricing status=pass" not in text
-    assert "soak.walk status=pending reason=waiting_for_pricing" in text
+    assert "waiting_for_pricing" not in text
 
 
-def test_walk_live_line_through_pricing_bind_passes():
+def test_walk_live_line_through_pricing_bind_still_passes_at_hr2():
     result = walk.walk_log(_live_through_pricing(), expect_version=VERSION)
     assert result.status == "pass"
-    assert result.reason == "pricing"
-    assert result.day == 27
+    assert result.reason == "hr2"
+    assert result.day == 26
     names = [step.name for step in result.steps if step.status == "pass"]
     assert "hr2" in names
     assert "pricing" in names
     text = "\n".join(result.lines)
     assert "soak.walk step=pricing status=pass" in text
     assert "neighborhood=ba:neighborhood_garmentdistrict" in text
-    assert "soak.walk status=pass reason=pricing" in text
+    assert "soak.walk status=pass reason=hr2" in text
 
 
 def test_walk_fails_when_pricing_hired_before_hr():
@@ -377,6 +381,16 @@ def test_walk_fails_on_a_duplicate_district_plan():
     assert result.reason == "duplicate_district"
 
 
+def test_chain_hq_hr2_pass_without_waiting_for_pricing():
+    """Chain: hq fitted → hr1 → hr2 → walk pass reason=hr2 (no pricing wait)."""
+    log = _live_through_hr2()
+    walked = walk.walk_log(log, expect_version=VERSION)
+    assert walked.status == "pass"
+    assert walked.reason == "hr2"
+    assert "pricing.hired" not in log
+    assert not any(step.name == "pricing" for step in walked.steps)
+
+
 def test_chain_hr2_then_pricing_hire_then_district_bind():
     """Chain: mod.loaded → sales → store rent → HQ rent → first HR → second HR → pricing hire → district bind."""
     log = _live_through_pricing()
@@ -384,15 +398,15 @@ def test_chain_hr2_then_pricing_hire_then_district_bind():
     assert judged.status == "pass"
     walked = walk.walk_log(log, expect_version=VERSION)
     assert walked.status == "pass"
-    assert walked.reason == "pricing"
+    assert walked.reason == "hr2"
     hr2_at = next(i for i, step in enumerate(walked.steps) if step.name == "hr2")
     pricing_at = next(i for i, step in enumerate(walked.steps) if step.name == "pricing")
     assert hr2_at < pricing_at
     assert walked.steps[pricing_at].day == 27
 
 
-def test_chain_cli_reads_the_log_and_locks_pricing(tmp_path: Path):
-    """Chain: Walk-Soak reads ceo.log → walk_log → status=pass reason=pricing."""
+def test_chain_cli_reads_the_log_and_locks_hr2_not_pricing(tmp_path: Path):
+    """Chain: Walk-Soak reads ceo.log → walk_log → status=pass reason=hr2."""
     log_path = tmp_path / "ceo.log"
     log_path.write_text(_live_through_pricing() + "\n", encoding="utf-8")
     code = cli.main(["--log", str(log_path), "--expect-version", VERSION])

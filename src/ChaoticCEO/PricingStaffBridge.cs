@@ -20,6 +20,11 @@ namespace ChaoticCEO
                 return;
             }
 
+            if (!PricingStaff.UseNativePricingManager)
+            {
+                return;
+            }
+
             PricingStaff.ResetIfNewSave(current);
             if (current.pricingManagerPlans == null)
             {
