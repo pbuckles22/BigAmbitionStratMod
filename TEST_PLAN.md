@@ -1887,9 +1887,25 @@ Not this check: a second store name. Store #2 names are verified at 10.4 after t
 
 Human PASS 2026-12-09 on **1.22.1**. Name on the BizMan sign and in the log: `Starter Gym 7AV30 TH` (`store.named … street=ba:street_seventhavenue number=30 name=Starter_Gym_7AV30_TH`). Measured: Judge-Soak `soak.judge status=pass reason=sales day=2 sales=1688.0 version=1.22.1`; `Check-SoakWall` `soak.wall status=pass reason=wall n=5 mean=11.03 max=12.81 max_mean=13 version=1.22.1`. Day 2 to day 6 sales 1688, 1648, 1648, 1688, 1752 at 30 7th.
 
+## Story 10.5-cash.1b - Gym cover Regime 1 (ceiling / step-back)
+
+Ship PASS 2026-12-12, public **1.24.3.13**. New game. `soak.judge status=pass reason=sales day=2 sales=4142.25 version=1.24.3.13`. `Check-SoakWall` `status=pass reason=wall n=10 mean=11.87 max=13.22`. Live: Industry City `price.set` day 3 `old=23.67 new=24.85 ceiling=24.91 mode=yield_climb`; Hamptons day 7 `old=31.08 new=32.63 ceiling=32.71`. Cover stayed under the live acceptable ceiling. Day-12 continue still shows a Pricing Manager hire (**10.5-cash.1c**).
+
+This slice adds pure `FluidPricing` Regime 1 for gym cover: units-held +5% climb, refuse writes above `MarketPriceBridge.HighestAcceptable`, profit step-back + 5-day cooldown, and `price.set` evidence. It does not stop Pricing Manager hiring or add drinks.
+
+Tier 1: `FluidPricingTests` (ceiling refuse, units-held climb, profit step-back, cooldown, record). Chain: `day.rolled → FluidPricing → gym cover write` and `gym open → live market seed → bill.quoted → ceiling-capped night → price.set`. Regression: harvest `24.40 → 25.62 → refuse 26.90` and `191 → 11 → step back 25.62` stay in the suite. Day-6 sales gate stays.
+
+Human check. New game. This slice is the ceiling-capped night pass.
+
+1. Quit to the desktop so `mod.loaded version=1.24.3.13` will load. Start `python script/Judge-Soak.py --expect-version 1.24.3.13 --day-limit 6 --watch` first, then a **new game**. After the city loads, go outside the starter store and stay outside through day 6.
+2. Leave skip running. After climbs, open `%LocalAppData%\ChaoticCEO\ceo.log` and confirm `price.set` lines stay at or under `ceiling=`.
+3. After the watcher stops, run `python script/Check-SoakWall.py --expect-version 1.24.3.13`.
+4. **PASS if** Judge-Soak prints `status=pass reason=sales`, Check-SoakWall exits 0, and cover does not stick above the live ceiling with collapsed customers. **FAIL if** sales never pass by day 6, climbs write above `ceiling=`, or the wall mean is over 13.
+5. Evidence: `mod.loaded version=1.24.3.13`, `price.set … ceiling= … mode=`, `spend.store sales`. Version marker: `mod.loaded version=1.24.3.13`.
+
 ## Story 10.5-cash.1 - Gym cover near live market
 
-Ship PASS 2026-12-12, public **1.24.3.12**. New game. `soak.judge status=pass reason=sales day=2 sales=4050.4 version=1.24.3.12`. `Check-SoakWall` `status=pass reason=wall n=11 mean=12.13 max=12.99`. Live: starter `48 3rd Street`; `bill.quoted` day 1 `price=24.40`, day 4 `25.62`, day 5 `26.90`. Day 2–6 starter sales 4050.4, 4660.4, 4893.42, 295.9, 349.7. Prior 10.5c day-2 sales=1272.0 at cover `8.00`. Special case: day-5 sales drop after two climbs is live demand; the satisfaction-hold lock already exists and this soak still passed the day-6 sales gate.
+Ship PASS 2026-12-12, public **1.24.3.12**. New game. `soak.judge status=pass reason=sales day=2 sales=4050.4 version=1.24.3.12`. `Check-SoakWall` `status=pass reason=wall n=11 mean=12.13 max=12.99`. Live: starter `48 3rd Street`; `bill.quoted` day 1 `price=24.40`, day 4 `25.62`, day 5 `26.90`. Day 2–6 starter sales 4050.4, 4660.4, 4893.42, 295.9, 349.7. Prior 10.5c day-2 sales=1272.0 at cover `8.00`. Special case: day-5 sales drop after two climbs is live demand; the satisfaction-hold lock already exists and this soak still passed the day-6 sales gate. **Defect (harvest):** climb used satisfaction only; no live acceptable ceiling — fixed by **10.5-cash.1b**.
 
 This slice seeds gym cover at **0.95× live district market**, never **$8.00**, then climbs **+5%** each night before a Pricing Manager owns that district while satisfaction stays at or above **75%**. It does not add drinks, hours, marketing, or loan repay.
 

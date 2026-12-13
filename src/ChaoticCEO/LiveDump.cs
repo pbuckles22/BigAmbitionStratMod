@@ -2375,6 +2375,8 @@ namespace ChaoticCEO
             Modes.Record(localAppData, quote, day);
         }
 
+        private static readonly Dictionary<string, int> GymCoverCooldown = new Dictionary<string, int>(StringComparer.Ordinal);
+
         private static void ClimbGymCovers(string localAppData, GameInstance current)
         {
             if (current.BuildingRegistrations == null)
@@ -2395,18 +2397,163 @@ namespace ChaoticCEO
                 var entranceFee = BusinessTypeBridge.EntranceFee(registration.businessTypeName);
                 var item = Modes.Fee(registration.businessTypeName, entranceFee);
                 var market = MarketPriceBridge.District(item, registration.Neighborhood);
+                var ceiling = MarketPriceBridge.HighestAcceptable(item, registration.Neighborhood);
                 var currentPrice = CoverPrice(registration, item);
                 var satisfaction = registration.satisfaction == null ? 0m : registration.satisfaction.overall;
                 var owns = MarketPriceBridge.PricingOwns(registration.Neighborhood);
-                var next = GymCover.Night(currentPrice, market, satisfaction, owns, entranceFee);
-                if (!next.Chosen || next.Price == currentPrice)
+                var key = CoverKey(registration, item);
+                GymCoverCooldown.TryGetValue(key, out var cooldown);
+                CoverUnits(registration, item, current.Day, out var priorUnits, out var currentUnits);
+                var trials = CoverTrials(registration, item);
+                var next = GymCover.Night(
+                    currentPrice,
+                    market,
+                    satisfaction,
+                    owns,
+                    ceiling: ceiling,
+                    priorUnits: priorUnits,
+                    currentUnits: currentUnits,
+                    cooldownRemaining: cooldown,
+                    trials: trials,
+                    entranceFee: entranceFee);
+                GymCoverCooldown[key] = next.CooldownRemaining;
+                if (!next.Chosen || !next.Wrote)
                 {
                     continue;
                 }
 
-                BillBridge.Live(registration, next);
-                Modes.Record(localAppData, next, current.Day);
+                var quote = next.AsPricePick();
+                var seedFloor = market > 0m
+                    ? decimal.Round(market * GymCover.SeedFactor, 2, MidpointRounding.AwayFromZero)
+                    : currentPrice;
+                BillBridge.Live(registration, quote);
+                Modes.Record(localAppData, quote, current.Day);
+                FluidPricing.Record(
+                    localAppData,
+                    next,
+                    current.Day,
+                    registration.Neighborhood,
+                    floor: seedFloor,
+                    market: market,
+                    ceiling: ceiling,
+                    competitor: 0m,
+                    utilization: 0m,
+                    satisfaction: satisfaction);
             }
+        }
+
+        private static string CoverKey(BuildingRegistration registration, string item)
+        {
+            return (registration.StreetName ?? "")
+                + "|"
+                + registration.StreetNumber.ToString(CultureInfo.InvariantCulture)
+                + "|"
+                + item;
+        }
+
+        private static void CoverUnits(
+            BuildingRegistration registration,
+            string item,
+            int today,
+            out int priorUnits,
+            out int currentUnits)
+        {
+            priorUnits = 0;
+            currentUnits = 0;
+            if (registration.orderHistory == null || string.IsNullOrEmpty(item))
+            {
+                return;
+            }
+
+            var priorDay = 0;
+            var currentDay = 0;
+            foreach (var entry in registration.orderHistory)
+            {
+                if (entry == null || entry.itemSales == null || entry.dayNumber <= 0)
+                {
+                    continue;
+                }
+
+                var units = 0;
+                foreach (var sale in entry.itemSales)
+                {
+                    if (sale != null && sale.itemName == item)
+                    {
+                        units += sale.amountSold;
+                    }
+                }
+
+                if (units <= 0)
+                {
+                    continue;
+                }
+
+                if (entry.dayNumber >= currentDay)
+                {
+                    priorDay = currentDay;
+                    priorUnits = currentUnits;
+                    currentDay = entry.dayNumber;
+                    currentUnits = units;
+                }
+                else if (entry.dayNumber >= priorDay)
+                {
+                    priorDay = entry.dayNumber;
+                    priorUnits = units;
+                }
+            }
+
+            if (currentDay > 0 && currentDay < today && priorUnits == 0)
+            {
+                priorUnits = currentUnits;
+            }
+        }
+
+        private static List<ItemSoldPerPriceEntry> CoverTrials(BuildingRegistration registration, string item)
+        {
+            var trials = new List<ItemSoldPerPriceEntry>();
+            if (registration.orderHistory == null || string.IsNullOrEmpty(item))
+            {
+                return trials;
+            }
+
+            foreach (var entry in registration.orderHistory)
+            {
+                if (entry == null || entry.itemSales == null)
+                {
+                    continue;
+                }
+
+                foreach (var sale in entry.itemSales)
+                {
+                    if (sale == null || sale.itemName != item)
+                    {
+                        continue;
+                    }
+
+                    if (sale.itemSoldBreakdownEntries == null || sale.itemSoldBreakdownEntries.Length == 0)
+                    {
+                        if (sale.amountSold > 0 && sale.totalPrice > 0f)
+                        {
+                            var unit = sale.totalPrice / sale.amountSold;
+                            trials.Add(new ItemSoldPerPriceEntry(item, unit, sale.amountSold));
+                        }
+
+                        continue;
+                    }
+
+                    foreach (var row in sale.itemSoldBreakdownEntries)
+                    {
+                        if (row == null || row.amount <= 0 || row.price <= 0f)
+                        {
+                            continue;
+                        }
+
+                        trials.Add(new ItemSoldPerPriceEntry(item, row.price, row.amount));
+                    }
+                }
+            }
+
+            return trials;
         }
 
         private static decimal CoverPrice(BuildingRegistration registration, string item)

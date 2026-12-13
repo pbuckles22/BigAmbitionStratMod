@@ -45,5 +45,33 @@ namespace ChaoticCEO
                 return false;
             }
         }
+
+        // Live acceptable ceiling dollars. Vanilla PricingManagerHelper.GetHighestAcceptableCents
+        // (.decompiled/.../PricingManagerHelper.cs:23-30) → ItemHelper.CalculateMaxAcceptablePriceByNeighborhood.
+        public static decimal HighestAcceptable(string? itemName, string? neighborhood)
+        {
+            if (string.IsNullOrEmpty(itemName) || string.IsNullOrEmpty(neighborhood))
+            {
+                return 0m;
+            }
+
+            try
+            {
+                var cents = Buildings.Office.Headquarters.PricingManagerHelper.GetHighestAcceptableCents(
+                    itemName,
+                    neighborhood);
+                if (cents <= 0)
+                {
+                    return 0m;
+                }
+
+                return Convert.ToDecimal(cents, CultureInfo.InvariantCulture) / 100m;
+            }
+            catch (Exception ex)
+            {
+                CrashTrace.Seen(ex, "MarketPriceBridge.HighestAcceptable.1", itemName + " " + neighborhood);
+                return 0m;
+            }
+        }
     }
 }

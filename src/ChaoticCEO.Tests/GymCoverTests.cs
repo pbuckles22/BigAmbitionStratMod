@@ -66,23 +66,63 @@ public class GymCoverTests
     public void GymCover_pre_hq_climb_raises_five_percent_while_satisfaction_holds()
     {
         var seed = GymCover.Seed(GarmentMarket);
-        var climbed = GymCover.Climb(seed.Price, Prices.PriceSatisfied, pricingManagerOwns: false);
-        var held = GymCover.Climb(seed.Price, Prices.PriceSatisfied - 0.01m, pricingManagerOwns: false);
-        var owned = GymCover.Climb(seed.Price, 1m, pricingManagerOwns: true);
-        var percent = GymCover.Climb(seed.Price, 75m, pricingManagerOwns: false);
-        var lowPercent = GymCover.Climb(seed.Price, 74m, pricingManagerOwns: false);
+        var climbed = GymCover.Climb(
+            seed.Price,
+            Prices.PriceSatisfied,
+            pricingManagerOwns: false,
+            floor: seed.Price,
+            ceiling: 40m,
+            priorUnits: 10,
+            currentUnits: 10);
+        var held = GymCover.Climb(
+            seed.Price,
+            Prices.PriceSatisfied - 0.01m,
+            pricingManagerOwns: false,
+            floor: seed.Price,
+            ceiling: 40m,
+            priorUnits: 10,
+            currentUnits: 10,
+            trials: new[] { new ItemSoldPerPriceEntry(Modes.GymCoverCharge, 24.40f, 10) });
+        var owned = GymCover.Climb(seed.Price, 1m, pricingManagerOwns: true, floor: seed.Price, ceiling: 40m);
+        var percent = GymCover.Climb(
+            seed.Price,
+            75m,
+            pricingManagerOwns: false,
+            floor: seed.Price,
+            ceiling: 40m,
+            priorUnits: 10,
+            currentUnits: 10);
+        var lowPercent = GymCover.Climb(
+            seed.Price,
+            74m,
+            pricingManagerOwns: false,
+            floor: seed.Price,
+            ceiling: 40m,
+            priorUnits: 10,
+            currentUnits: 10,
+            trials: new[] { new ItemSoldPerPriceEntry(Modes.GymCoverCharge, 24.40f, 10) });
 
         Assert.True(climbed.Chosen);
         Assert.Equal(Modes.GymCoverCharge, climbed.Item);
         Assert.Equal(decimal.Round(seed.Price * (1m + Prices.PriceStep), 2, MidpointRounding.AwayFromZero), climbed.Price);
         Assert.Equal(25.62m, climbed.Price);
+        Assert.Equal(FluidPricing.ModeYieldClimb, climbed.Mode);
         Assert.True(held.Chosen);
         Assert.Equal(seed.Price, held.Price);
+        Assert.Equal(FluidPricing.ModeProfitStepback, held.Mode);
         Assert.True(owned.Chosen);
         Assert.Equal(seed.Price, owned.Price);
         Assert.Equal(climbed.Price, percent.Price);
         Assert.Equal(seed.Price, lowPercent.Price);
-        var weekend = GymCover.Climb(seed.Price, 0.80m, pricingManagerOwns: false, "ba:itemname_weekendgymfee");
+        var weekend = GymCover.Climb(
+            seed.Price,
+            0.80m,
+            pricingManagerOwns: false,
+            floor: seed.Price,
+            ceiling: 40m,
+            priorUnits: 10,
+            currentUnits: 10,
+            entranceFee: "ba:itemname_weekendgymfee");
         Assert.Equal("ba:itemname_weekendgymfee", weekend.Item);
         Assert.Equal(25.62m, weekend.Price);
     }
@@ -90,13 +130,21 @@ public class GymCoverTests
     [Fact]
     public void GymCover_night_reseeds_a_leftover_labor_eight_from_live_market()
     {
-        var night = GymCover.Night(8.00m, GarmentMarket, 0.80m, pricingManagerOwns: false);
-        var alreadyMarket = GymCover.Night(24.40m, GarmentMarket, 0.80m, pricingManagerOwns: false);
-        var ownedEight = GymCover.Night(8.00m, GarmentMarket, 0.80m, pricingManagerOwns: true);
+        var night = GymCover.Night(8.00m, GarmentMarket, 0.80m, pricingManagerOwns: false, ceiling: 40m);
+        var alreadyMarket = GymCover.Night(
+            24.40m,
+            GarmentMarket,
+            0.80m,
+            pricingManagerOwns: false,
+            ceiling: 40m,
+            priorUnits: 10,
+            currentUnits: 10);
+        var ownedEight = GymCover.Night(8.00m, GarmentMarket, 0.80m, pricingManagerOwns: true, ceiling: 40m);
 
         Assert.True(night.Chosen);
         Assert.Equal(24.40m, night.Price);
         Assert.NotEqual(8.00m, night.Price);
+        Assert.Equal(FluidPricing.ModeSeedMarket, night.Mode);
         Assert.Equal(25.62m, alreadyMarket.Price);
         Assert.Equal(24.40m, ownedEight.Price);
     }
@@ -175,9 +223,16 @@ public class GymCoverTests
         var loaded = Starter.Choose(Starter.Catalog(), alreadyOpen: false, GameApi.Live(), opened.Type);
         var seed = Modes.Standard(loaded.BusinessType, Modes.Fee(loaded.BusinessType), GarmentMarket);
         var seedLine = Modes.Record(dir.Path, seed, day: 1);
-        var climbed = GymCover.Climb(seed.Price, 0.80m, pricingManagerOwns: false);
-        var climbLine = Modes.Record(dir.Path, climbed, day: 2);
-        var blocked = GymCover.Climb(climbed.Price, 0.80m, pricingManagerOwns: true);
+        var climbed = GymCover.Climb(
+            seed.Price,
+            0.80m,
+            pricingManagerOwns: false,
+            floor: seed.Price,
+            ceiling: 40m,
+            priorUnits: 10,
+            currentUnits: 10);
+        var climbLine = Modes.Record(dir.Path, climbed.AsPricePick(), day: 2);
+        var blocked = GymCover.Climb(climbed.Price, 0.80m, pricingManagerOwns: true, floor: seed.Price, ceiling: 40m);
 
         Assert.Equal(Gym, opened.Type);
         Assert.True(seed.Chosen);
@@ -200,8 +255,8 @@ public class GymCoverTests
         var opened = Open.Decide(1, Open.StageOneCandidates(Starter.Catalog(), null, ""), 0m);
         var loaded = Starter.Choose(Starter.Catalog(), alreadyOpen: false, GameApi.Live(), opened.Type);
         var leftover = Modes.Bill(BusinessMode.Workstation, Modes.Labor(18m, 10m, 0m), 2.20m, 0.50m);
-        var night = GymCover.Night(leftover, GarmentMarket, 80m, pricingManagerOwns: false);
-        var line = Modes.Record(dir.Path, night, day: 3);
+        var night = GymCover.Night(leftover, GarmentMarket, 80m, pricingManagerOwns: false, ceiling: 40m);
+        var line = Modes.Record(dir.Path, night.AsPricePick(), day: 3);
 
         Assert.Equal(Gym, opened.Type);
         Assert.True(loaded.Loaded);
