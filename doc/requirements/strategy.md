@@ -32,7 +32,7 @@ The stage is a pure decision. The autopilot never runs a stage's actions before 
 | Stage | Gate in | Supply / engine | Stores and layouts | People and fleet |
 | --- | --- | --- | --- | --- |
 | 1 Gym foundation | New game + Basic HR path | No mandatory wholesaler for Gym/Office | Starter **15-cap Gym** first; safe-district Gym density; <=2 trading per contested | Unmanned Gym bridge Days 1-2 allowed; then trainers = ceil(cap/20) + part-time cleaner |
-| 2 HQ + safe scale | Gym proven + cash for HQ course/lease | HQ automation before mass retail | Gyms + zero-logistics Offices across safe districts | HR, Headhunter, **1 Pricing Manager per district**, then Logistics/Purchasing as retail starts |
+| 2 HQ + safe scale | Gym proven + cash for HQ course/lease | HQ automation before mass retail | Gyms + zero-logistics Offices across safe districts | HR, Headhunter, then Logistics/Purchasing as retail starts (`FluidPricing` owns peacetime; Pricing Manager hire off by default) |
 | 3 Industrial war chest | HQ live + safe scaling | Import hub + Big-3 factories + nightly factory->importer export; 60-day real-estate tax shelter | Blueprinted retail after logistics; factories/WH/HQ never count toward war trigger | LM per WH/factory; PA per importer; Monday 08:00 import cash protected |
 | 4 Special wars | Funded war budget (~$300k–$500k/day safe profit target) | Same | Sequential Special liquidation per START_TO_WIN Phase 6 | Poach defenses before 6-8 contested stores |
 
@@ -50,7 +50,7 @@ The stage is a pure decision. The autopilot never runs a stage's actions before 
 
 - Store N+1 waits on **proven unit ROI**, not a forced billboard on a 15-cap room: G1–G4 true, legal ≤49h hours, cover near live market (never $8.00 for gyms), and **2** consecutive profitable open days (**3** on Hard). Detail: [strategy/01_cash_first_and_finance.md](strategy/01_cash_first_and_finance.md).
 - Early gyms prefer a **30-cap C1/C2** over stacking **15-cap** A1/A2 rooms once cash covers fit-out.
-- Gym cover seeds at **0.95×** live district market and climbs by **PriceStep** before HQ Pricing Manager owns peacetime.
+- Gym cover seeds at **0.95×** live district market, climbs by **PriceStep** only while units hold and sat ≥ 75%, refuses the live acceptable ceiling, and steps back on a dip (**CeilingCooldownDays** = 5). Fluid engine owns peacetime; Pricing Manager hire is off by default. Detail: [strategy/05_pricing_and_monopoly.md](strategy/05_pricing_and_monopoly.md).
 - A gym drinks fridge gets a lightweight wholesaler for Energy Drinks and Soda once cash > reserve + **$2,500**.
 
 ### Store Readiness Gate (G1–G5)
@@ -73,7 +73,7 @@ Stage 1 → 2 also needs **HealthyGoodsStores** ≥ **Stage2Stores**, liquid cas
 | --- | --- | --- |
 | **10.3** | Store #1 is a ready **15-cap Gym** (G1–G5 polymorphic; no wholesaler contract required); `ready=true` for **ProfitProofDays**; stall pause when remedies exhaust | Mass franchise, HQ |
 | **10.4** | Safe-district Gym/Office density + ContestedPeaceCap respected; prior Ready before next open. Waits rewrite vs gift-three-store exit | HQ / warehouse until Stage 2 gate |
-| **10.5** | HQ live: Headhunter + mutually training HRs + **1 Pricing Manager per active district**; Gyms/Offices scaling in safe districts; Contested ≤2 | Factories / Special wars |
+| **10.5** | HQ live: Headhunter + mutually training HRs; `FluidPricing` peacetime; Gyms/Offices scaling in safe districts; Contested ≤2 | Factories / Special wars |
 | **10.6** | Big-3 factory + export path + tax-shelter war chest; funded loss-leader budget | Special wars |
 | **10.7** | Sequential Special Rival kills (Ingrid → Thierry → Jessica → Huang); product win on fourth surrender | LLM / RL; `$100M` is not this exit |
 
@@ -102,10 +102,11 @@ A gate that stays false for **StuckDays** = 3 open days runs that gate’s *If f
 
 ## 4. Prices
 
-- No item stays at the default price.
-- Raise an item by **PriceStep** = 5% while its daily units hold and pricing satisfaction stays at or above **PriceSatisfied** = 75%.
-- When units drop or satisfaction falls below that, step back to the price with the larger (price − wholesale cost) × units (`ItemSoldPerPriceEntry`, story 5.1).
-- Prices are written through `PricingManagerPlan.SetPrice`.
+- No item stays at the default price. Seed at **0.95×** live district market (or default × district index), floored by **MinViablePrice**.
+- Raise by **PriceStep** = 5% while daily units hold, satisfaction ≥ **PriceSatisfied** = 75%, not in cooldown, and the next price is at or under the live acceptable ceiling.
+- When units drop or satisfaction falls, step back to the price with the larger (price − wholesale cost) × units (`ItemSoldPerPriceEntry`) and lock **CeilingCooldownDays** = 5.
+- Cadence is once per `day.rolled`. Competitor scans exclude player-owned stores. `UseNativePricingManager = false` by default.
+- Writes go through `BillBridge` / retail prices pre-HQ, or `PricingManagerPlan.SetPrice` when a plan exists. Detail: [strategy/05_pricing_and_monopoly.md](strategy/05_pricing_and_monopoly.md).
 
 ## 5. Where stock comes from
 
@@ -129,7 +130,7 @@ A gate that stays false for **StuckDays** = 3 open days runs that gate’s *If f
 ## 7. Managers
 
 - Hire HQ roles in order: HR → Headhunter → Pricing → Logistics → Purchasing (START_TO_WIN Phase 3).
-- **Pricing Manager:** strictly **1 per district** (max **7** citywide). Runs daily at 08:00 across all owned businesses in that district. Never undercuts below market price; leaves manual overrides alone; auto-applies the +30% monopoly bonus when trained. Hire low-skill and HR-train to 100%.
+- **Pricing:** `FluidPricing` at `day.rolled` owns peacetime (`UseNativePricingManager = false`). Optional Stage 3+ native Pricing Manager (1 per district, max 7) only when the flag is on and skill ≥ 90%. Never undercuts below market when native; leaves manual overrides alone.
 - **HR Manager:** read live Build 3682 capacity (reported ~50 staff at 100% skill; +2%/day passive training). Pair at least two HRs so HQ can mutually train. Never spend HR training capacity on Factory Workers (skill does not change factory output).
 - **Headhunter:** typically covers **2** HR Managers (read live UI slots). Auto-replace ON for resignations and poaches. Enable demand dealbreakers.
 - Logistics: **1 Logistics Manager per warehouse or factory**. Purchasing: **1 Purchasing Agent per importer contract**.

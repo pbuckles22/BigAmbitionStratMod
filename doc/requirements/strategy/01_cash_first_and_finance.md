@@ -2,7 +2,7 @@
 
 **Canon:** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) outrank this file on conflict. One-sentence locks live in [strategy.md](../strategy.md). Index: [INDEX.md](INDEX.md).
 
-**Stories:** **10.5-cash.1–.11**, **10.5-cash.13**. Tax-shield timing detail also **14.11**.
+**Stories:** **10.5-cash.1–.11**, **10.5-cash.1a–.1d**, **10.5-cash.13**. Tax-shield timing detail also **14.11**. Fluid pricing detail: [05_pricing_and_monopoly.md](05_pricing_and_monopoly.md).
 
 **Calibration:** Community dollar tables are targets until a story locks them with a Tier 1 test.
 
@@ -18,7 +18,7 @@ Forensic anchor (live 1.24.3.12 vs 1.24.3.11): six defects turned gyms into a ca
 
 ## Gym unit economics
 
-1. **Cover charge:** Seed `ba:itemname_gymcovercharge` at **0.95× live district market price**. Never stamp **$8.00**. Climb **+5%/day** (PriceStep) while satisfaction stays at or above **PriceSatisfied** = 75% until HQ Pricing Manager owns peacetime.
+1. **Cover charge:** Seed `ba:itemname_gymcovercharge` at **0.95× live district market price**. Never stamp **$8.00**. Climb **+5%/day** (PriceStep) only while **units hold** and satisfaction ≥ **PriceSatisfied** = 75%, and only when the next price is at or under the live acceptable ceiling (`GetHighestAcceptableCents`). On a unit or satisfaction dip, step back to the best sold `(price − cost) × units` trial and lock **CeilingCooldownDays** = 5. ChaoticCEO owns peacetime (`UseNativePricingManager = false`); do not wait on a Pricing Manager. Detail: [05_pricing_and_monopoly.md](05_pricing_and_monopoly.md) / **10.5-cash.1b**.
 2. **Drinks:** Gyms sell Energy Drinks and Soda from a self-service fridge without a cashier. Attach a lightweight wholesaler for those SKUs once cash > reserve + **$2,500**.
 3. **Capacity ladder:** Prefer **30-cap C1/C2** (and later **75-cap M1**) over stacking **15-cap** A1/A2 rooms once cash covers fit-out. Workout items grant **+2** customer capacity each; boards, lockers, and showers fill fixture capacity.
 4. **District spread:** Open Gyms #2 and #3 in **different** districts. ContestedPeaceCap = 2 trading businesses. Safe districts (Lower Manhattan, Industry City, The Hamptons) have no trading cap.

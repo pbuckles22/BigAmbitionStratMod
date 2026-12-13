@@ -18,11 +18,11 @@ Gemini dropzone dumps under `doc/gemini/` are **not** canon. Agents read these n
 
 | File | Domain | Implements via |
 | --- | --- | --- |
-| [01_cash_first_and_finance.md](01_cash_first_and_finance.md) | Capital velocity, gym pricing, drinks, 15→30→75 caps, marketing knapsack + ROI, loans, tax shield | **10.5-cash.1–.11**, **10.5-cash.13**; tax detail also **14.11** |
+| [01_cash_first_and_finance.md](01_cash_first_and_finance.md) | Capital velocity, gym pricing, drinks, 15→30→75 caps, marketing knapsack + ROI, loans, tax shield | **10.5-cash.1–.11**, **10.5-cash.1a–.1d**, **10.5-cash.13**; tax detail also **14.11** |
 | [02_hours_shifts_and_hr.md](02_hours_shifts_and_hr.md) | Marginal-profit hours, shift partitioner (≤49h), cleaner decoupling, employee-needs monitor, HR occupancy | **10.5-cash.3–.5**, **10.5b / 10.5b.1**, **14.10** |
 | [03_expansion_squatting_rivals.md](03_expansion_squatting_rivals.md) | 7-district matrix, joint payback scorer, lease squat, cinema + 4-rival kill order | **10.5-cash.8–.9**, **10.5d**, **10.7** |
 | [04_logistics_and_factories.md](04_logistics_and_factories.md) | Stage 1–4 supply, two-tier hubs, Freight Truck, Monday 08:00 lock, factory order | **10.5e**, **10.5f**, **10.6** |
-| [05_pricing_and_monopoly.md](05_pricing_and_monopoly.md) | Peacetime Pricing Manager, monopoly bonus, war dump, ceiling cooldown | **10.5c**, **14.21–14.26**, **10.7** |
+| [05_pricing_and_monopoly.md](05_pricing_and_monopoly.md) | Fluid peacetime engine, live ceiling, MinViablePrice, cooldown, war dump; Pricing Manager hire off by default | **10.5-cash.1a–.1d**, **14.21–14.26**, **10.7** (**10.5c** hire gated off by **.1c**) |
 | [06_soak_milestones_and_copilot.md](06_soak_milestones_and_copilot.md) | 1.24.3.12 defect harvest, M1–M11 ladder, walk alarms, BigCopilot oracle | **10.5-cash.12**, **10.5-cash.14–.15**, **10.5-judge**, **10.5-backlog** |
 
 ## Contradiction summary (old → new)
@@ -38,6 +38,7 @@ Gemini dropzone dumps under `doc/gemini/` are **not** canon. Agents read these n
 | Loans | Chunk + partial surplus repay | Full-CAPEX lump; 100% lump-sum payoff only |
 | Warehouses | One hub per broad family | Stage 2 I1; Stage 3–4 import hub + distribution hub per business type |
 | Rival buyouts | Buy bleeding stores | Never buy bleeders; 1¢ snacks + pre-war cinema or 40-day trap |
+| Peacetime prices | Hire district Pricing Manager (**10.5c**) to own peacetime | `FluidPricing` at `day.rolled`; live acceptable ceiling; step-back + 5-day cooldown; **UseNativePricingManager = false** |
 | Cheats | needs.held / staff.held in soaks | Off in validation/production |
 
 ## Older notes (history)
