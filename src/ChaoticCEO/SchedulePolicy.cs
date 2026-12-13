@@ -110,6 +110,8 @@ namespace ChaoticCEO
 
         public const int FtUnrestrictedMax = 50;
 
+        public const int FtHireMax = 49;
+
         public const int PtMinHours = 15;
 
         public const int PtSafeMaxHours = 25;
@@ -243,6 +245,33 @@ namespace ChaoticCEO
             return startHour >= 0 && startHour < endHour && endHour <= 24;
         }
 
+        // 10.5-cash.4. 14h golden = two 7h blocks (49h × 7d). Never an 8h cutter on 19h/24h.
+        public static IReadOnlyList<ShiftWindow> Partition(int openHour, int closeHour, int openDayMask)
+        {
+            if (!LegalShift(openHour, closeHour))
+            {
+                return Array.Empty<ShiftWindow>();
+            }
+
+            var daily = closeHour - openHour;
+            if (daily > GoldenDailyHours)
+            {
+                return Array.Empty<ShiftWindow>();
+            }
+
+            if (daily == GoldenDailyHours)
+            {
+                var mid = openHour + 7;
+                return new[]
+                {
+                    new ShiftWindow(openHour, mid, openDayMask),
+                    new ShiftWindow(mid, closeHour, openDayMask),
+                };
+            }
+
+            return new[] { new ShiftWindow(openHour, closeHour, openDayMask) };
+        }
+
         public static string Record(
             string localAppData,
             StarterPick? pick,
@@ -321,9 +350,7 @@ namespace ChaoticCEO
 
         private static ScheduleTemplate TwoShift(string type, int openHour, int closeHour)
         {
-            var mid = openHour + ((closeHour - openHour) / 2);
-            var shiftA = new ShiftWindow(openHour, mid, AllDaysMask);
-            var shiftB = new ShiftWindow(mid, closeHour, AllDaysMask);
+            var shifts = Partition(openHour, closeHour, AllDaysMask);
             var cleanStart = openHour + 4;
             var cleanEnd = cleanStart + SupportDailyHours;
             var cleaner = new ShiftWindow(cleanStart, cleanEnd, MonToSatMask);
@@ -333,7 +360,7 @@ namespace ChaoticCEO
                 openHour,
                 closeHour,
                 AllDaysMask,
-                new[] { shiftA, shiftB },
+                shifts,
                 cleaner);
         }
     }

@@ -100,6 +100,92 @@ public class SchedulePolicyTests
     }
 
     [Fact]
+    public void Staffed_gym_14h_is_two_49h_blocks_never_three_8h()
+    {
+        var staffed = SchedulePolicy.ForBusiness(Gym, 2, gymStaffed: true);
+        var parts = SchedulePolicy.Partition(staffed.OpenHour, staffed.CloseHour, staffed.OpenDayMask);
+
+        Assert.Equal(6, staffed.OpenHour);
+        Assert.Equal(20, staffed.CloseHour);
+        Assert.Equal(2, parts.Count);
+        Assert.Equal(6, parts[0].StartHour);
+        Assert.Equal(13, parts[0].EndHour);
+        Assert.Equal(13, parts[1].StartHour);
+        Assert.Equal(20, parts[1].EndHour);
+        Assert.Equal(7, parts[0].DailyHours);
+        Assert.Equal(7, parts[1].DailyHours);
+        Assert.Equal(49, parts[0].WeeklyHours);
+        Assert.Equal(49, parts[1].WeeklyHours);
+        Assert.NotEqual(3, parts.Count);
+        Assert.NotEqual(8, parts[0].DailyHours);
+        foreach (var part in parts)
+        {
+            Assert.True(part.WeeklyHours <= SchedulePolicy.FtHireMax);
+        }
+    }
+
+    [Fact]
+    public void Partition_refuses_8h_cutter_on_19h_or_24h_staffed_windows()
+    {
+        var overnight = SchedulePolicy.Partition(5, 24, SchedulePolicy.AllDaysMask);
+        var always = SchedulePolicy.Partition(0, 24, SchedulePolicy.AllDaysMask);
+        var leftover = SchedulePolicy.Partition(6, 22, SchedulePolicy.AllDaysMask);
+
+        Assert.Empty(overnight);
+        Assert.Empty(always);
+        Assert.Empty(leftover);
+    }
+
+    [Fact]
+    public void Chain_open_hours_partition_then_weekly_hours()
+    {
+        // Chain: open hours → partition → weekly hours
+        var staffed = SchedulePolicy.ForBusiness(Gym, 2, gymStaffed: true);
+        var parts = SchedulePolicy.Partition(staffed.OpenHour, staffed.CloseHour, staffed.OpenDayMask);
+        var gift = SchedulePolicy.ForBusiness(Gift, 1);
+        var giftParts = SchedulePolicy.Partition(gift.OpenHour, gift.CloseHour, gift.OpenDayMask);
+
+        Assert.Equal(6, staffed.OpenHour);
+        Assert.Equal(20, staffed.CloseHour);
+        Assert.Equal(staffed.StationShifts.Count, parts.Count);
+        Assert.Equal(staffed.StationShifts[0].StartHour, parts[0].StartHour);
+        Assert.Equal(staffed.StationShifts[0].EndHour, parts[0].EndHour);
+        Assert.Equal(49, parts[0].WeeklyHours);
+        Assert.Equal(49, parts[1].WeeklyHours);
+        Assert.Equal(8, gift.OpenHour);
+        Assert.Equal(16, gift.CloseHour);
+        Assert.Equal(48, Assert.Single(giftParts).WeeklyHours);
+        Assert.True(giftParts[0].WeeklyHours <= SchedulePolicy.FtHireMax);
+    }
+
+    [Fact]
+    public void Chain_open_hours_partition_weekly_hours_then_gym_seats()
+    {
+        // Chain: open hours → partition → weekly hours → gym seats
+        var opened = Open.Decide(1, Open.StageOneCandidates(Starter.Catalog(), null, ""), 0m);
+        var unstaffed = SchedulePolicy.ForBusiness(opened.Type, 1, gymStaffed: false);
+        var staffed = SchedulePolicy.ForBusiness(opened.Type, 2, gymStaffed: true);
+        var parts = SchedulePolicy.Partition(staffed.OpenHour, staffed.CloseHour, staffed.OpenDayMask);
+        var seats = GymShifts.Pair(GymShifts.From(parts));
+
+        Assert.Equal(Gym, opened.Type);
+        Assert.Empty(unstaffed.StationShifts);
+        Assert.Empty(SchedulePolicy.Partition(unstaffed.OpenHour, unstaffed.CloseHour, unstaffed.OpenDayMask));
+        Assert.Equal(2, parts.Count);
+        Assert.Equal(4, seats.Count);
+        foreach (var seat in seats)
+        {
+            Assert.Equal(7, seat.To - seat.From);
+            Assert.True(GymShifts.Hours(seat, parts[0].OpenDaysCount) <= SchedulePolicy.FtHireMax);
+            Assert.Equal(49, GymShifts.Hours(seat, parts[0].OpenDaysCount));
+        }
+
+        Assert.Equal(GymShifts.TrainerSkill, seats[1].Role);
+        Assert.Equal(6, seats[1].From);
+        Assert.Equal(13, seats[1].To);
+    }
+
+    [Fact]
     public void Cleaner_shift_is_decoupled_from_14_hour_store_window()
     {
         var gift = SchedulePolicy.ForBusiness(Gift, 2);

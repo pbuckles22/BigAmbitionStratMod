@@ -223,7 +223,8 @@ public class FacilityDemandTests
                 alreadyOpen: false,
                 api,
                 "ba:businesstype_gym");
-            var seats = GymShifts.Pair(GymShifts.Split(layout.OpenFrom, layout.OpenTo));
+            var staffed = SchedulePolicy.ForBusiness(layout.BusinessType, 2, gymStaffed: true);
+            var seats = GymShifts.Pair(GymShifts.From(staffed.StationShifts));
             var trainers = 0;
             foreach (var seat in seats)
             {
@@ -292,7 +293,8 @@ public class FacilityDemandTests
                 alreadyOpen: false,
                 api,
                 "ba:businesstype_gym");
-            var seats = GymShifts.Pair(GymShifts.Split(layout.OpenFrom, layout.OpenTo));
+            var staffed = SchedulePolicy.ForBusiness(layout.BusinessType, 2, gymStaffed: true);
+            var seats = GymShifts.Pair(GymShifts.From(staffed.StationShifts));
             var held = FacilityDemand.Decide(
                 FacilityDemand.WaterDemand,
                 "trainer-1",

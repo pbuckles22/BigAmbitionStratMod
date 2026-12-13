@@ -18,6 +18,7 @@ Build and test output is not what the human will check. Applies once AGENT_HANDO
    4. **PASS if** / **FAIL if** — one line each, something they can show you.
    5. **Evidence** — the few named log lines that must match that result (secondary).
    6. **Version** — the marker they use to confirm this build, when the product has one.
+   7. **Stop at** — a day count **or** a watcher exit, never “keep playing.” Default store ship: **through in-game day 6, then stop** (`Judge-Soak --day-limit 6`; sales may print on day 2). Variable piece: **`Walk-Soak.py --watch` until `reason=<piece>`** (`--until-day` is the fail ceiling, not a target). Headless: **0 days**. See [TEST_PLAN.md](../../TEST_PLAN.md) → *How long to let skip run*.
 4. If this slice is **not** the full behavior, say that in the ask so they do not fail a thing you did not ship.
 
 Copy the same shape into TEST_PLAN for that story. **Next** must not say only “ask for smoke.”

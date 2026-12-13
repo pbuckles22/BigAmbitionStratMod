@@ -30,15 +30,21 @@
 
 **Strategy soak ladder:** Cash-first and later velocity milestones (M1–M11), Walk-Soak hard-invariant alarms, and the BigCopilot oracle loop (no runtime HTTP) live in [doc/requirements/strategy/06_soak_milestones_and_copilot.md](doc/requirements/strategy/06_soak_milestones_and_copilot.md). Stories **10.5-cash.14–.15** and **10.5-judge** implement pieces of that ladder. The **day-6 sales** Judge-Soak gate above does **not** change.
 
-**Day 6 vs a longer run (tell the human which one):** A mature company is **not** the default store-ship gate. Day-6 Judge-Soak proves the **starter** still sells after this build (hours stamped, drinks contracted, cover, wall). Extra days past 6 on the same `ceo.log` are a **continue reading** ([soak-outcome-gate.mdc](.cursor/rules/soak-outcome-gate.mdc) → *Continue log*) — useful color, not a substitute for the new-game sales PASS.
+**How long to let skip run (required in every human ask):** Put a **Stop at:** line. The human counts days **or** waits for a watcher exit — never “keep playing until it feels mature.” Extra days past that stop on the same `ceo.log` are a **continue reading** ([soak-outcome-gate.mdc](.cursor/rules/soak-outcome-gate.mdc) → *Continue log*), not the ship gate.
+
+| Mode | Command | You stop when | Days |
+| --- | --- | --- | --- |
+| **Sales soak (default store ship)** | `Judge-Soak.py --expect-version <ship> --day-limit 6 --watch` then `Check-SoakWall.py --expect-version <ship>` | Both exit 0 | **Through in-game day 6, then stop.** Sales often print on **day 2**; leave skip on through **day 6** so wall has ≥3 Day 2+ `perf.summary` samples. `--day-limit 6` is also the **fail-by** if sales never appear. |
+| **Piece soak (day is variable)** | `Walk-Soak.py --expect-version <ship> --watch` (optional `--until-day N`) | The process prints `soak.walk status=pass reason=<piece>` (or fail) and **exits** | **Do not count days.** AFK until Python exits. `--until-day` (default **40**) is the **fail ceiling** if the piece never appears — not a target. Name `reason=` (`hr2`, later staffed shifts, marketing, …). Day-6 sales still must pass inside that walk. |
+| **Headless only** | none | n/a | **0 in-game days.** Say “no soak; do not start the game.” |
 
 | Use | When |
 | --- | --- |
-| **Day-6 Judge-Soak only** | The behavior exists on a **new-game starter** by day 6 (stamp, layout, unstaffed gym hours, drinks cash gate, cover seed, wall). Say so in the human ask. |
-| **Walk-Soak / named day > 6** | The behavior **cannot exist** until HQ, Store #2, Stage 2 14h templates, staffed gym, loan payoff, marketing knapsack, HR #2, or a rival. Name the exit (`reason=hr2`, M2, …) and the day. Do **not** ask them to “keep playing until it feels mature.” |
-| **Tier 1 instead of more days** | Stage 2 / staffed / office templates that are pure lookups — lock in `SchedulePolicyTests` (and later Walk-Soak when the live hire path exists). |
+| **Sales soak through day 6** | The behavior exists on a **new-game starter** by day 6 (stamp, layout, unstaffed gym hours, drinks, cover, wall, “no overnight trainers”). |
+| **Piece soak (Walk-Soak)** | The behavior **cannot exist** until HQ, Store #2, Stage 2 14h hire, staffed gym, loan payoff, marketing, HR #2, or a rival. Ship a walker wait for **that** evidence (`reason=`), not a guessed day count. |
+| **Headless / 0 days** | Pure lookup (e.g. 14h `[7,7]` partition) with **no** live hire path on the starter. Lock in Tier 1; do not ask them to wait for a staffed gym. |
 
-Agent duty: every human-check **says** “day-6 is enough” or “Walk-Soak to day N because …”. Silence is a defect — that is how “we never tested a mature company” anxiety starts.
+Agent duty: chat **Stop at: day 6** or **Stop at: Walk-Soak `reason=X` (fail if missing by day N)** or **Stop at: 0 days**. Silence is a defect.
 
 ---
 
@@ -60,9 +66,9 @@ python script/Judge-Soak.py --expect-version <public-version> --day-limit 6 --wa
 It prints `ignore_bytes=…` and stays `pending` (`missing_log` / `waiting_for_boot`) until a **new** `mod.loaded` appears after you started the watch. Prior sales in the old log do **not** count. That is expected.
 
 3. **Then** start a **new game** in Big Ambitions. The mod should auto-press CONTINUE (`intro.continued`) and START GAME after a random name (`intro.started`). Click only if a panel still sticks.
-4. **Go outside** the starter store (street or apartment). Stay outside through **day 6** — do not AFK inside the shop.
+4. **Go outside** the starter store (street or apartment). Stay outside. **Default stop = in-game day 6**, then quit skip. Do not AFK inside the shop. Do not keep going past day 6 “to be sure” unless this story’s **Stop at** is Walk-Soak.
 5. **Clock:** confirm SkipTime is boosted (watcher fails `slow_clock` on `time.idle reason=slow`, a long `time.advanced` with `rate` below 60, or Day 2+ **mean** wall over **13.0 s** from `perf.summary skipActive=` — need ≥3 Day 2+ samples; one spike is OK; watch poll-span mean is fallback).
-6. **PASS if** the judge prints `status=pass reason=sales` and `version=` matches the ship (exit `0`). **FAIL if** `status=fail` (exit `1`), including `slow_clock`, `intro_continue`, `intro_closed`, or `intro_start`. **Pending** (`waiting_for_sales` / `missing_log`) means keep running.
+6. **PASS if** the judge prints `status=pass reason=sales` and `version=` matches the ship (exit `0`). Sales may print on **day 2**; still run skip through **day 6** for the wall. **FAIL if** `status=fail` (exit `1`), including `slow_clock`, `intro_continue`, `intro_closed`, or `intro_start`. **Pending** (`waiting_for_sales` / `missing_log`) means keep running until day 6.
 7. **Post-run wall (foundational — no checked-in log):** after the soak has Day 2+ `perf.summary` lines, run:
 
 ```bash
@@ -1896,6 +1902,25 @@ Human check. New game. Store #1 only. Two stores is not this check.
 Not this check: a second store name. Store #2 names are verified at 10.4 after the gate passes.
 
 Human PASS 2026-12-09 on **1.22.1**. Name on the BizMan sign and in the log: `Starter Gym 7AV30 TH` (`store.named … street=ba:street_seventhavenue number=30 name=Starter_Gym_7AV30_TH`). Measured: Judge-Soak `soak.judge status=pass reason=sales day=2 sales=1688.0 version=1.22.1`; `Check-SoakWall` `soak.wall status=pass reason=wall n=5 mean=11.03 max=12.81 max_mean=13 version=1.22.1`. Day 2 to day 6 sales 1688, 1648, 1648, 1688, 1752 at 30 7th.
+
+## Story 10.5-cash.4 - Template station shifts (14h golden)
+
+Ship PASS 2026-12-13, public **1.24.3.18**. New game. **Stop at: day 6.** `soak.judge status=pass reason=sales day=2 sales=4611.6 version=1.24.3.18`. `Check-SoakWall` `status=pass reason=wall n=8 mean=12.23 max=14.55`. Live: `54 3rd Street`; `schedule.applied hours=0-24 shifts=0`; no `shift.planned`. Continue past day 6 is color, not the gate. Cleaner decoupling stays **10.5-cash.5**.
+
+Public **1.24.3.18**. Station blocks are `SchedulePolicy.Partition`: 14h golden = **[7, 7]** = **49/49**. Windows longer than 14h (19h / 24h / leftover 16h) get **zero** station seats — never an 8h×3 cutter. Unstaffed starter gym stays **00:00–24:00** with **0** trainer seats. Staffed gym (live 14h window) uses **06:00–13:00** + **13:00–20:00**. Cleaner decoupling stays **10.5-cash.5**.
+
+Tier 1: `SchedulePolicyTests` + `GymShiftTests`. Chain: `open hours → partition → weekly hours`. Also `… → gym seats` and `… → shift.planned`. Day-6 sales gate stays.
+
+**Stop at: day 6.** Sales soak. The 14h `[7,7]` lock is headless; staffed-gym hire cannot exist on the starter (Walk-Soak is not this gate).
+
+Human check. New game.
+
+1. Quit to the desktop so `mod.loaded version=1.24.3.18` will load. Start `python script/Judge-Soak.py --expect-version 1.24.3.18 --day-limit 6 --watch` first, then a **new game**. After the city loads, go outside the starter store.
+2. Leave skip running **through in-game day 6, then stop.** `reason=sales` often prints on day 2 — do not stop skip then, and do not keep going past day 6.
+3. Open `%LocalAppData%\ChaoticCEO\ceo.log`: `schedule.applied` `hours=0-24` `shifts=0`, no trainer `shift.planned` on 8h overnight blocks.
+4. After day 6, run `python script/Check-SoakWall.py --expect-version 1.24.3.18`.
+5. **PASS if** Judge-Soak prints `status=pass reason=sales`, Check-SoakWall exits 0, hours stay 00:00–24:00, and trainers are not scheduled across the 24h window. **FAIL if** sales never pass by day 6, 8h×3 overnight trainer blocks appear, hours become 5–24, or the wall mean is over 13.
+6. Evidence: `mod.loaded version=1.24.3.18`, `schedule.applied hours=0-24 shifts=0`, `spend.store sales`. Version marker: `mod.loaded version=1.24.3.18`.
 
 ## Story 10.5-cash.3 - Static SchedulePolicy (unstaffed gym 24/7)
 

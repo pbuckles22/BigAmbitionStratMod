@@ -6,38 +6,43 @@ namespace ChaoticCEO.Tests;
 public class GymShiftTests
 {
     [Fact]
-    public void Gym_open_hours_split_into_two_eight_hour_shifts()
+    public void Gym_open_hours_split_into_two_seven_hour_golden_shifts()
     {
-        var gym = GymShifts.Split(6, 22);
+        var gym = GymShifts.Split(6, 20);
         var gift = GymShifts.Split(8, 16);
 
         Assert.Equal(2, gym.Count);
         Assert.Equal(6, gym[0].From);
-        Assert.Equal(14, gym[0].To);
-        Assert.Equal(14, gym[1].From);
-        Assert.Equal(22, gym[1].To);
+        Assert.Equal(13, gym[0].To);
+        Assert.Equal(13, gym[1].From);
+        Assert.Equal(20, gym[1].To);
+        Assert.Equal(7, gym[0].To - gym[0].From);
+        Assert.Equal(7, gym[1].To - gym[1].From);
         var giftWindow = Assert.Single(gift);
         Assert.Equal(8, giftWindow.From);
         Assert.Equal(16, giftWindow.To);
+        Assert.Empty(GymShifts.Split(0, 24));
+        Assert.Empty(GymShifts.Split(5, 24));
+        Assert.Empty(GymShifts.Split(6, 22));
     }
 
     [Fact]
     public void Gym_shift_pair_names_a_cleaner_and_a_trainer()
     {
-        var seats = GymShifts.Pair(GymShifts.Split(6, 22));
+        var seats = GymShifts.Pair(GymShifts.Split(6, 20));
 
         Assert.Equal(4, seats.Count);
         Assert.Equal(6, seats[0].From);
-        Assert.Equal(14, seats[0].To);
+        Assert.Equal(13, seats[0].To);
         Assert.Equal("Cleaner", seats[0].Role);
         Assert.Equal(6, seats[1].From);
-        Assert.Equal(14, seats[1].To);
+        Assert.Equal(13, seats[1].To);
         Assert.Equal("ba:skill_gymtrainer", seats[1].Role);
-        Assert.Equal(14, seats[2].From);
-        Assert.Equal(22, seats[2].To);
+        Assert.Equal(13, seats[2].From);
+        Assert.Equal(20, seats[2].To);
         Assert.Equal("Cleaner", seats[2].Role);
-        Assert.Equal(14, seats[3].From);
-        Assert.Equal(22, seats[3].To);
+        Assert.Equal(13, seats[3].From);
+        Assert.Equal(20, seats[3].To);
         Assert.Equal("ba:skill_gymtrainer", seats[3].Role);
     }
 
@@ -84,19 +89,58 @@ public class GymShiftTests
     }
 
     [Fact]
-    public void Gym_split_cuts_eight_hour_blocks_from_the_open_start()
+    public void Chain_staffed_gym_open_hours_partition_to_planned_49h_seats()
     {
-        var windows = GymShifts.Split(5, 21);
-        var leftover = GymShifts.Split(6, 23);
+        // Chain: open hours → partition → weekly hours → shift.planned
+        var dir = Directory.CreateDirectory(
+            Path.Combine(Path.GetTempPath(), "ceo-gym-staffed-shifts-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            CeoLedger.Clear();
+            var api = GameApi.Live();
+            var rent = Rent.Choose(
+                new[] { new RentLot("ba:street_seventhavenue", 15, 40m) },
+                cash: 15000m,
+                anyRented: false,
+                api);
+            var rented = Rent.Record(dir.FullName, rent, 1);
+            var template = SchedulePolicy.ForBusiness("ba:businesstype_gym", 2, gymStaffed: true);
+            var parts = SchedulePolicy.Partition(template.OpenHour, template.CloseHour, template.OpenDayMask);
+            var seats = GymShifts.Pair(GymShifts.From(parts));
+            var planned = GymShifts.Record(dir.FullName, rent, 1, seats);
+            var lines = File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName));
 
-        Assert.Equal(2, windows.Count);
-        Assert.Equal(5, windows[0].From);
-        Assert.Equal(13, windows[0].To);
-        Assert.Equal(13, windows[1].From);
-        Assert.Equal(21, windows[1].To);
-        Assert.Equal(3, leftover.Count);
-        Assert.Equal(22, leftover[2].From);
-        Assert.Equal(23, leftover[2].To);
+            Assert.Contains("building.rented ", rented);
+            Assert.Equal(6, template.OpenHour);
+            Assert.Equal(20, template.CloseHour);
+            Assert.Equal(49, parts[0].WeeklyHours);
+            Assert.Equal(49, parts[1].WeeklyHours);
+            Assert.Contains("shift.planned ", planned);
+            Assert.Contains("from=6 to=13 role=ba:skill_gymtrainer", planned);
+            Assert.Contains("from=13 to=20 role=ba:skill_gymtrainer", planned);
+            Assert.DoesNotContain("from=6 to=14", planned);
+            Assert.DoesNotContain("from=14 to=22", planned);
+            Assert.Equal(4, lines.Count(line => line.StartsWith("shift.planned ", StringComparison.Ordinal)));
+        }
+        finally
+        {
+            CeoLedger.Clear();
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void Gym_split_never_cuts_eight_hour_blocks_on_a_14h_window()
+    {
+        var golden = GymShifts.Split(6, 20);
+        var overnight = GymShifts.Split(5, 21);
+
+        Assert.Equal(2, golden.Count);
+        Assert.Equal(7, golden[0].To - golden[0].From);
+        Assert.Equal(7, golden[1].To - golden[1].From);
+        Assert.NotEqual(8, golden[0].To - golden[0].From);
+        Assert.Empty(overnight);
+        Assert.Empty(GymShifts.Split(6, 23));
         Assert.Empty(GymShifts.Split(22, 6));
     }
 
@@ -142,7 +186,7 @@ public class GymShiftTests
     [Fact]
     public void Gym_one_person_takes_one_window()
     {
-        var windows = GymShifts.Split(6, 22);
+        var windows = GymShifts.Split(6, 20);
         var seats = GymShifts.Pair(windows);
         var first = Assert.Single(GymShifts.Assign(windows, null));
         var second = Assert.Single(GymShifts.Assign(windows, windows[1]));
@@ -150,17 +194,18 @@ public class GymShiftTests
 
         Assert.Equal(4, GymShifts.People(seats));
         Assert.Equal(6, first.From);
-        Assert.Equal(14, first.To);
-        Assert.Equal(48, GymShifts.Hours(new GymSeat(first.From, first.To, GymShifts.CleanerRole), 6));
-        Assert.Equal(14, second.From);
-        Assert.Equal(22, second.To);
-        Assert.Equal(48, GymShifts.Hours(new GymSeat(second.From, second.To, GymShifts.TrainerSkill), 6));
-        Assert.Equal(96, GymShifts.Hours(new GymSeat(6, 22, GymShifts.CleanerRole), 6));
+        Assert.Equal(13, first.To);
+        Assert.Equal(49, GymShifts.Hours(new GymSeat(first.From, first.To, GymShifts.CleanerRole), 7));
+        Assert.Equal(13, second.From);
+        Assert.Equal(20, second.To);
+        Assert.Equal(49, GymShifts.Hours(new GymSeat(second.From, second.To, GymShifts.TrainerSkill), 7));
+        Assert.Equal(98, GymShifts.Hours(new GymSeat(6, 20, GymShifts.CleanerRole), 7));
         Assert.Equal(8, gift.From);
         Assert.Equal(16, gift.To);
         foreach (var seat in seats)
         {
-            Assert.Equal(48, GymShifts.Hours(seat, 6));
+            Assert.Equal(49, GymShifts.Hours(seat, 7));
+            Assert.True(GymShifts.Hours(seat, 7) <= SchedulePolicy.FtHireMax);
         }
     }
 

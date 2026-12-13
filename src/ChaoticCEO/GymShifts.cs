@@ -35,7 +35,7 @@ namespace ChaoticCEO
 
     public static class GymShifts
     {
-        public const int Block = 8;
+        public const int Block = 7;
 
         public const string CleanerRole = "Cleaner";
 
@@ -43,34 +43,32 @@ namespace ChaoticCEO
 
         public const string BoardItem = "ba:itemname_fitnessplanningboard";
 
-        public static IReadOnlyList<GymWindow> Split(int openFrom, int openTo)
+        public static IReadOnlyList<GymWindow> From(IReadOnlyList<ShiftWindow>? shifts)
         {
             var windows = new List<GymWindow>();
-            if (openTo <= openFrom)
+            if (shifts == null)
             {
                 return windows;
             }
 
-            if (openTo - openFrom <= Block)
+            foreach (var shift in shifts)
             {
-                windows.Add(new GymWindow(openFrom, openTo));
-                return windows;
-            }
-
-            var cursor = openFrom;
-            while (cursor < openTo)
-            {
-                var end = cursor + Block;
-                if (end > openTo)
+                if (shift != null && shift.DailyHours > 0)
                 {
-                    end = openTo;
+                    windows.Add(new GymWindow(shift.StartHour, shift.EndHour));
                 }
-
-                windows.Add(new GymWindow(cursor, end));
-                cursor = end;
             }
 
             return windows;
+        }
+
+        public static IReadOnlyList<GymWindow> Split(int openFrom, int openTo)
+        {
+            var daily = openTo - openFrom;
+            var mask = daily == SchedulePolicy.GoldenDailyHours
+                ? SchedulePolicy.AllDaysMask
+                : SchedulePolicy.MonToSatMask;
+            return From(SchedulePolicy.Partition(openFrom, openTo, mask));
         }
 
         public static IReadOnlyList<GymSeat> Pair(IReadOnlyList<GymWindow>? windows)

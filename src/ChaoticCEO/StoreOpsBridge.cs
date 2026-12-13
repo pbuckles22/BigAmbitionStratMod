@@ -888,7 +888,12 @@ namespace ChaoticCEO
             out string reason)
         {
             reason = "";
-            var gymHours = SchedulePolicy.ForBusiness(registration.businessTypeName, 1, gymStaffed: false);
+            var live = LiveOpen(registration);
+            var gymStaffed = live.To - live.From == SchedulePolicy.GoldenDailyHours;
+            var gymHours = SchedulePolicy.ForBusiness(
+                registration.businessTypeName,
+                gymStaffed ? 2 : 1,
+                gymStaffed);
             if (gymHours.Archetype == ScheduleArchetype.UnstaffedAlwaysOpen)
             {
                 var unstaffedCleanerId = ItemId(registration, "ba:itemname_cleaningstation");
@@ -908,7 +913,9 @@ namespace ChaoticCEO
                 return true;
             }
 
-            var windows = OpenWindows(registration);
+            var windows = gymHours.StationShifts.Count > 0
+                ? GymShifts.From(gymHours.StationShifts)
+                : OpenWindows(registration);
             if (registration.businessTypeName != BusinessTypes.Gym || windows.Count < 2)
             {
                 return CoverTrainer(registration, localAppData, rent, day, out reason);
@@ -1122,7 +1129,7 @@ namespace ChaoticCEO
             return true;
         }
 
-        private static IReadOnlyList<GymWindow> OpenWindows(BuildingRegistration registration)
+        private static GymWindow LiveOpen(BuildingRegistration registration)
         {
             var from = RemoteOps.StartHour;
             var to = RemoteOps.EndHour;
@@ -1147,7 +1154,13 @@ namespace ChaoticCEO
                 }
             }
 
-            return GymShifts.Split(from, to);
+            return new GymWindow(from, to);
+        }
+
+        private static IReadOnlyList<GymWindow> OpenWindows(BuildingRegistration registration)
+        {
+            var live = LiveOpen(registration);
+            return GymShifts.Split(live.From, live.To);
         }
 
         private static bool Listed(ScheduleDay day, string itemId, string employeeId, GymWindow window)
