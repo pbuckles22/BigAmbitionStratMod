@@ -8,7 +8,7 @@ alwaysApply: false
 
 The receiver can open files. Chat names the note. The note is the only copy of the session delta.
 
-Leave product invariants in `always.mdc`. Leave story done-when lines in `PM_PLAN.md`. Leave chain prefix rules in `integration-chain.mdc`. Leave test locks in the tests. A handoff that restates those is over budget before it starts.
+Leave product invariants in `project-core.mdc`. Leave story done-when lines in `PM_PLAN.md`. Leave chain prefix rules in `testing-gates.mdc`. Leave test locks in the tests. A handoff that restates those is over budget before it starts.
 
 Older notes stay as history. Do not edit them. New notes follow this file.
 

@@ -1,6 +1,9 @@
 ---
 name: incident-triager
-description: Evidence-driven debugging/incident workflow: reproduce, isolate, minimize, fix, verify, and prevent regressions.
+description: >-
+  Evidence-driven debugging and incident workflow — reproduce, isolate, minimize,
+  fix, verify, and prevent regressions. Use when something is broken, flaky, or
+  investigation work risks drifting.
 ---
 
 # Incident Triager — Debug Without Drift

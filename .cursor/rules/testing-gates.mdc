@@ -1,0 +1,30 @@
+---
+description: Two-tier TDD, real integration chains, durable evidence, harvest-to-regression, compile counter, and Judge-Soak sales gate
+alwaysApply: true
+---
+
+# Testing, Integration Chains & Soak Gate
+
+## 1. Two-Tier Testing & Compile Counter
+- **Tier 1 (headless/unit):** Red → green for new/changed behavior; keep green after every edit (`TEST_PLAN.md`).
+- **Tier 2 (live runtime):** Required when behavior spans the game runtime. Run real install + human check before commit.
+- **Merge-ready & Compile counter:** Run `AGENT_HANDOFF.md`'s merge-ready command before commit (plus Markdown linter only if repo already configures one). Count every compile the gate runs (Debug/test + Release) in local gitignored `build_number.txt` (`+N` informational version). A green test run does not replace the Release compile.
+
+## 2. Integration Chain (Mandatory in Same Ship)
+A green unit test proves one piece, not that `1..X` still cooperate.
+- Name the chain on line 1 of the test: `Chain: first → … → this`, starting at the **first shipped behavior** in that flow—never start at the new piece or plant a fake prior-step fixture in the chain test.
+- Call through **real neighbors** via the **real production invoker** using the **real runtime record** format. Assert the concrete value the next stage branches on (not a boolean stand-in) and name the winner when two rules match.
+- Keep both the isolated inner unit test AND the outer chain test; never delete/skip older chain tests; never mock the neighbor you integrate with, grep production source, or reimplement logic in the test.
+- After unit + chain are green, check once for one missing unit case and one missing chain case. Run the full chain suite in merge-ready.
+
+## 3. Evidence & Harvest-to-Regression (Default: Over-Test)
+- Emit **discrete, structured, named events** on meaningful transitions to `%LocalAppData%\ChaoticCEO\ceo.log`. No per-tick/per-frame spam; silent success is a defect; debugger-only `Trace`/`Debug` is not evidence.
+- **Harvest:** Every runtime/soak find expressible without Unity must become a named permanent Tier 1 test/fixture before the next ship. A live soak is never the regression net by itself; never delete older fixtures. Mark true non-harvestable exceptions explicitly as `special case: <reason>`.
+
+## 4. Soak Outcome Gate (Non-Negotiable Hard Gate)
+Applies to **any** ship that can open a store, hire staff, place shelves, change remote layout/ops/cashier, or alter morning fit-out (exempt: docs-only, rules-only, pure headless with no install).
+- **Order of battle:** Start `python script/Judge-Soak.py --expect-version <version> --day-limit 6 --watch` **first**, then start a **new game** (never a continue save), go outside the starter store, and run skip **through in-game day 6** (or `Walk-Soak.py --watch` until `reason=<piece>` for non-starter features).
+- **PASS requires BOTH:** `Judge-Soak.py` exit `0` (`status=pass reason=sales`, fresh `mod.loaded` after watch start) **AND** `python script/Check-SoakWall.py --expect-version <version>` exit `0` (Day 2+ `mean <= 13.0s`, `time.advanced` rate ≥ 60, no `time.idle reason=slow`).
+- **Forbidden:** Calling PASS from proxies (`mod.loaded`, `layout.loaded`, `ops.cleaner`, `hire.cashier`, `g3=true`, headcount), using a continue save as the ship gate, softening the rule in chat, committing/shipping without PASS or explicit waive naming this gate, or checking soak logs into git.
+- **After run:** Quote the exact judge line (`status=… reason=… sales=… version=…`). On FAIL: stop, bisect, harvest fixture into `tests/test_soak_judge.py`.
+- For continue-log checks (`Check-SoakLog.py`), `Walk-Soak`, or regression-vs-special-case details, load the `soak-protocol` skill.

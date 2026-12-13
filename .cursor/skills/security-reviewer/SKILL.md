@@ -1,6 +1,9 @@
 ---
 name: security-reviewer
-description: Lightweight security review for agent work: secrets hygiene, safe logging, least privilege, and threat-model-lite checks.
+description: >-
+  Lightweight security review for agent work — secrets hygiene, safe logging,
+  least privilege, and threat-model-lite checks. Use when handling credentials,
+  logging, networking, or installs.
 ---
 
 # Security Reviewer — Lightweight Safety Gate

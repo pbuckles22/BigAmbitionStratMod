@@ -1,6 +1,9 @@
 ---
 name: green-and-clean
-description: Operating model for disciplined agent work: stay on scope, avoid guessing, decompose work into verifiable chunks, and keep context lean and durable.
+description: >-
+  Operating model for disciplined agent work — stay on scope, avoid guessing,
+  decompose work into verifiable chunks, and keep context lean and durable.
+  Use at the start of non-trivial tasks, when scope is unclear, or before declaring done.
 ---
 
 # Green and Clean — Operating Model

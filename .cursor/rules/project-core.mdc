@@ -1,0 +1,28 @@
+---
+description: BigAmbitions core invariants, sacred strategy precedence, reflection shell vars, and on-demand skill map
+alwaysApply: true
+---
+
+# BigAmbitions Core Invariants
+
+## Project Truth
+- **Win condition:** Four Special Rivals dead (`doc/requirements/START_TO_WIN.md`), NOT `$100M`.
+- **Game pin:** Build **3682**.
+- **Single evidence sink:** `%LocalAppData%\ChaoticCEO\ceo.log` (never add a second mod log).
+- **Tracked truth files:** `PM_PLAN.md`, `AGENT_HANDOFF.md`, `TEST_PLAN.md`, `TECH_DEBT.md`, `RISKS.md`, `RELEASE.md`, `INCIDENTS.md`, `doc/PROJECT_STATUS.md`. Read `PM_PLAN.md` for current story/next work—never guess or rely on stale chat notes.
+- **Skills:** Live in `.cursor/skills/`—do not rename skill titles on upstream merges.
+
+## Sacred Strategy Doctrine
+Numbered files in `doc/requirements/strategy/` (`INDEX.md`, `01`–`06`) are sacred operating doctrine. Stories changing Open, Where, Price, Hours, Marketing, Loans, HR, Logistics, or War must cite and implement the numbered file—never invent conflicting rules.
+- **Precedence:** (1) `START_TO_WIN.md` → (2) `MOD_PLAN_AUDIT.md` → (3) `strategy/INDEX.md` + `01`–`06` → (4) `strategy.md` → (5) older unnumbered notes (history only).
+- `doc/gemini/` and `dropzone/` are transient, never canon. Community dollar tables are calibration until locked by a Tier 1 test.
+
+## Shell Reflection Constraint (Allowlist Hygiene)
+- Prefer fixed scripts: `powershell -File script/Reflect-BaType.ps1 ...` and `powershell -File script/Bump-TestVersion.ps1 ...`. Put loops/locals inside scripts; no long inline reflection one-liners.
+- Never invent ad-hoc `$` variables (`$files`, `$dll`, `$asm`, `$h`, `$t`, etc.) in Shell calls. When a `$` variable is truly required, reuse ONLY: `$GameManaged`, `$BaDll`, `$BaAsm`, `$BaType`, `$BaMember`.
+
+## On-Demand Skills (Load When Triggered)
+- **Debugging / tracing bugs:** Load `debug-triage` skill.
+- **Tier 2 continue logs, `Walk-Soak`, or soak regression classification:** Load `soak-protocol` skill.
+- **Epic close (`SWAT` or final-story `CMPH`):** Load `epic-close-swat` skill.
+- **`gemini this` / `repo to text` / `saved game to text` / `save map`:** Load `gemini-handoff` skill.

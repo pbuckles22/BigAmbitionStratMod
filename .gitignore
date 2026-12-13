@@ -59,6 +59,10 @@ TestResults/
 .cursor/handoff/handoff-*.md
 .cursor/handoff/*-handoff-*.md
 
+# Debug-brief scratch and rules backups (never load as active rules)
+.cursor/tmp/
+doc/handoff/rules-backup*/
+
 # Optional second location for session handoff narratives (see AGENT_HANDOFF.md).
 # If you track a contributor doc under doc/handoff/, use git exclude or ! to allow it.
 doc/handoff/HANDOFF-*.md

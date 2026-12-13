@@ -1,6 +1,9 @@
 ---
 name: release-manager
-description: Establish lightweight release discipline: definition of merge-ready, versioning/changelog habits, and safe rollout/rollback practices.
+description: >-
+  Establish lightweight release discipline — merge-ready definition,
+  versioning/changelog habits, and safe rollout/rollback. Use when preparing to
+  merge a feature branch or declare release-ready.
 ---
 
 # Release Manager — Ship Without Chaos

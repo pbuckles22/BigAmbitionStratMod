@@ -6,18 +6,18 @@ alwaysApply: false
 
 # Handoff checklist
 
-Cadence: [wrap-on-command.mdc](wrap-on-command.mdc). **UCPH** and **CMPH** do not run this swarm. **SWAT** / epic close does.
+Cadence: [ship-workflow.mdc](ship-workflow.mdc). **UCPH** and **CMPH** do not run this swarm. **SWAT** / epic close does.
 
 ## When to write a note
 
 - **UCPH:** parked on the feature branch. Handoff note per [handoff-v2.mdc](handoff-v2.mdc). **On** is not `main`. No Gates section.
 - **CMPH:** this ship is on `main`. Same note. No Gates section.
-- **SWAT / epic close:** last in-scope story, or they typed **SWAT**. Gates below, then [epic-close.mdc](epic-close.mdc).
+- **SWAT / epic close:** last in-scope story, or they typed **SWAT**. Gates below, then [epic-close-swat](../skills/epic-close-swat/SKILL.md).
 - **Mid-flight:** label WIP, blocked, or needs decision. Do not write “ship complete.”
 
 **Git truth:** story, version, `origin/main @ sha` or not-merged, **Do not**, **Next**. The next agent trusts it ([context-bootstrapper](../skills/context-bootstrapper/SKILL.md)).
 
-**CMPH git:** commit, merge `main`, push `origin main`, **keep** the feature branch; never delete it ([no-auto-merge-main.mdc](no-auto-merge-main.mdc)).
+**CMPH git:** commit, merge `main`, push `origin main`, **keep** the feature branch; never delete it ([ship-workflow.mdc](ship-workflow.mdc)).
 
 ## SWAT / epic close only (not on UCPH or mid-epic CMPH)
 

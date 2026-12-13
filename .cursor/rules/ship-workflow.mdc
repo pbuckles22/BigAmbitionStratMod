@@ -1,0 +1,44 @@
+---
+description: Atomic story cycle, Fast Loop, versioning, human check shape, and UCPH/CPP/CMPH/SWAT ship gates
+alwaysApply: true
+---
+
+# Ship Workflow & Gates
+
+## 1. One Story, One Ship (Hard Rule)
+- One `PM_PLAN` story per feature branch (`feature/<story-id>-short-topic`) and commit cycle.
+- Never stack story N+1 onto uncommitted WIP. Waiting on human PASS, smoke, or merge permission is a **pause**, not idle time to code the next feature.
+- Ask the user first before any exception. Docs-only / rules-only commits skip Tier 2 and version bumps, but still do not mix with unfinished ship WIP unless approved.
+
+## 2. Fast Loop (Default Until Ship Command)
+When a change is runnable, prioritize getting a verified build to the human—no plan essays, reviewer skills, or handoff prose until they issue a ship command:
+1. Implement + Tier 1 red/green + real `1..X` integration chain test (`testing-gates.mdc`).
+2. Run the merge-ready command in `AGENT_HANDOFF.md` (count every compile).
+3. If user-visible, bump public version in the same change (`MAJOR.EPIC.COUNTER` or `.FIX` — see Versioning below).
+4. **Run** the documented install/run step and confirm the installed copy matches the build just produced.
+5. Ask for human check using the **7-Point Player Ask** below (and mirror it in `TEST_PLAN.md`).
+6. **Wait for PASS** (or explicit waive) before committing, merging, or closing.
+
+## 3. Versioning (`doc/VERSIONING.md` / `RELEASE.md`)
+- Format: `MAJOR.EPIC.COUNTER[.FIX]`. Read `PM_PLAN.md` and the last shipped version first; **never go backwards or reuse a version**.
+- `EPIC` advances to `max(shipped_epic) + 1` if a lower-numbered epic runs after a higher-numbered one. `COUNTER` is the strictly increasing ship count inside that epic (starts at `.1`; not the story id). `.FIX` (`.1`, `.2`) is a post-ship correction.
+- Keep local compile counter (`build_number.txt`, `+N`) gitignored and never put `+N` in the public version. Docs/rules-only changes without a story id do not bump. State the version in the summary.
+
+## 4. 7-Point Player Ask & Results Reporting
+Never ask before installing the new build. Every runtime ask (chat + handoff `Next`) includes:
+1. **Where they are** (screen/mode)  2. **What they should see** (plain words)  3. **Numbered steps**  4. **PASS if / FAIL if** (1 line each)  5. **Evidence** (named log lines, secondary)  6. **Version** marker  7. **Stop at** (default store ship: **day 6** via `Judge-Soak --day-limit 6`; variable piece: `Walk-Soak.py --watch` until `reason=<piece>`; headless: **0 days**—never "keep playing"). Note clearly if this slice is partial.
+- **After human replies:** Quote measured numbers first in chat (this run vs. prior run + verdict; never just "see the log"). If no runtime session ran, write `Measured: none this turn`.
+
+## 5. Ship Commands (Permission + Work Matrix)
+Green tests or feature pushes are **not** merge permission. Merging to `main` requires **both** completed CMPH work **and** explicit permission in this conversation.
+
+| Command | Scope & Actions | Does NOT Do |
+| :--- | :--- | :--- |
+| **UCPH** ("park the branch") | After PASS/waive: confirm evidence, harvest Tier 1 if needed, merge-ready gate, update truth docs (`PM_PLAN`, `PROJECT_STATUS`, `AGENT_HANDOFF`), commit, `git push -u origin <feature-branch>`, write handoff (`handoff-v2.mdc`), reply with 3-line chat pointer (never paste handoff into chat). | Merge `main`, delete branch, run reviewer skills. |
+| **CPP** (Epic 18 parallel) | Same as UCPH on story branch, then merge into `feature/18-soak-outcome-judge`, push both, handoff. | Merge `main`, delete branch, run reviewer skills. |
+| **CMPH** (`WRAP` / "land it" / "merge/ship to main") | Same as UCPH, then merge locally to `main`, push `origin main`, record land sha in `doc/PROJECT_STATUS.md`. Do not re-ask "merge?" once granted. | Delete feature branch, open PR unless asked, run SWAT (unless final in-scope story of epic). |
+| **SWAT** (Epic close) | Requires explicit `SWAT` or final-story `CMPH`. Load and run `epic-close-swat` skill + `handoff-checklist.mdc`. | Auto-run mid-epic or start next epic unasked. |
+
+## 6. Clean, PowerShell-Safe Commits
+- On Windows PowerShell, pass commit messages via `git commit -m "..."` or `git commit -F <file>`—never Bash `$(cat <<'EOF')` HEREDOC syntax.
+- Use the repo's configured `user.name`/`user.email`. Never add `Co-authored-by: Cursor`, `Made-with: Cursor`, or `--trailer` attribution in commits or PR bodies (also disable Cursor Settings → Agents → Attribution).
