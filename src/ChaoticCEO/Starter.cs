@@ -178,7 +178,18 @@ namespace ChaoticCEO
                 + " open=" + pick.OpenFrom.ToString(CultureInfo.InvariantCulture)
                 + "-" + pick.OpenTo.ToString(CultureInfo.InvariantCulture)
                 + " call=" + call;
-            return AppendOnce(localAppData, line);
+            var stamped = AppendOnce(localAppData, line);
+            if (stamped.Length > 0)
+            {
+                SchedulePolicy.Record(
+                    localAppData,
+                    pick,
+                    rent,
+                    day,
+                    SchedulePolicy.ForBusiness(pick.BusinessType, 1));
+            }
+
+            return stamped;
         }
 
         public static string Record(
@@ -471,15 +482,9 @@ namespace ChaoticCEO
 
         private static void Hours(string businessType, out int openFrom, out int openTo)
         {
-            if (businessType == BusinessTypes.Gym)
-            {
-                openFrom = 6;
-                openTo = 22;
-                return;
-            }
-
-            openFrom = 8;
-            openTo = 16;
+            var template = SchedulePolicy.ForBusiness(businessType, 1);
+            openFrom = template.OpenHour;
+            openTo = template.CloseHour;
         }
 
         private static string StoreName(string businessType)

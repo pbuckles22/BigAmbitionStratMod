@@ -172,8 +172,8 @@ A gate that stays false for **StuckDays** = 3 open days runs that gate’s *If f
 - A store with dirt spots has a cleaner.
 - A store with theft above **TheftMax** = 1% of sales has a guard.
 - A customer demand the store can meet (for example uniforms) is met.
-- Opening hours use **marginal-profit** windows from [strategy/02_hours_shifts_and_hr.md](strategy/02_hours_shifts_and_hr.md); gyms open **05:00–24:00**, not every hour with demand > 0.
-- Shifts use the integer partitioner so no worker exceeds **49** weekly hours; a 19h gym is **[7, 6, 6]**. Cleaners are **1×6h** midday per 15–30 cap store, not mirrored trainer blocks.
+- Opening hours use the static **type + stage** table in [strategy/02_hours_shifts_and_hr.md](strategy/02_hours_shifts_and_hr.md), not yesterday histograms. An unstaffed gym is **00:00–24:00**; a staffed gym is **14h 06:00–20:00**, never **05:00–24:00**. Stage 1 retail stays **08:00–16:00** Mon–Sat.
+- Station shifts are the template’s blocks so no worker exceeds **49** weekly hours (14h golden = **2 × 7h**). Cleaners are **1×6h** midday per 15–30 cap store, not mirrored station blocks.
 - Customer capacity matches the layout. A capacity miss logs one line. It does not retry every frame. Once spend room is at least **RackSpendRoom** = $2,500, a storage rack is added when target stock reaches **RackTriggerRatio** = 85% of that fixture’s space and the floor has room, including in Stage 1. A second register stays a Stage 2 check at 85% of checkout.
 
 **Market and money.**

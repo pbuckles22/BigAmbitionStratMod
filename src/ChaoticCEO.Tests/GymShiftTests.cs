@@ -58,24 +58,23 @@ public class GymShiftTests
                 api);
             var rented = Rent.Record(dir.FullName, rent, 1);
             var pick = Starter.Choose(Starter.Catalog(), alreadyOpen: false, api);
-            var windows = GymShifts.Split(pick.OpenFrom, pick.OpenTo);
-            var seats = GymShifts.Pair(windows);
-            var planned = GymShifts.Record(dir.FullName, rent, 1, seats);
+            var template = SchedulePolicy.ForBusiness(pick.BusinessType, 1, gymStaffed: false);
+            var planned = GymShifts.Record(dir.FullName, rent, 1, GymShifts.Pair(template.StationShifts.Count == 0
+                ? Array.Empty<GymWindow>()
+                : GymShifts.Split(pick.OpenFrom, pick.OpenTo)));
 
             Assert.Contains("building.rented ", rented);
             Assert.Equal("ba:businesstype_gym", pick.BusinessType);
             Assert.Equal("GymWholesalers", pick.Layout);
-            Assert.Equal(2, windows.Count);
-            Assert.Equal(pick.OpenFrom, windows[0].From);
-            Assert.Equal(windows[0].To, windows[1].From);
-            Assert.Equal(pick.OpenTo, windows[1].To);
-            Assert.Equal(4, seats.Count);
-            Assert.Contains("role=Cleaner", planned);
-            Assert.Contains("role=ba:skill_gymtrainer", planned);
-            Assert.Contains("from=" + windows[0].From.ToString(System.Globalization.CultureInfo.InvariantCulture), planned);
-            Assert.Contains("to=" + windows[1].To.ToString(System.Globalization.CultureInfo.InvariantCulture), planned);
-            Assert.Equal(planned, GymShifts.Record(dir.FullName, rent, 1, seats));
-            Assert.Equal(4, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("shift.planned ", StringComparison.Ordinal)));
+            Assert.Equal(0, pick.OpenFrom);
+            Assert.Equal(24, pick.OpenTo);
+            Assert.Equal(ScheduleArchetype.UnstaffedAlwaysOpen, template.Archetype);
+            Assert.Empty(template.StationShifts);
+            Assert.Equal(6, template.CleanerShift?.DailyHours);
+            Assert.Equal("", planned);
+            Assert.DoesNotContain(
+                File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)),
+                line => line.StartsWith("shift.planned ", StringComparison.Ordinal));
         }
         finally
         {
@@ -182,17 +181,11 @@ public class GymShiftTests
                 api);
             var rented = Rent.Record(dir.FullName, rent, 1);
             var pick = Starter.Choose(Starter.Catalog(), alreadyOpen: false, api);
-            var windows = GymShifts.Split(pick.OpenFrom, pick.OpenTo);
-            var seats = GymShifts.Pair(windows);
+            var template = SchedulePolicy.ForBusiness(pick.BusinessType, 1, gymStaffed: false);
             var roster = new List<HeadcountSeat>();
-            foreach (var seat in seats)
+            if (template.CleanerShift != null)
             {
-                if (seat.Role != GymShifts.CleanerRole)
-                {
-                    continue;
-                }
-
-                var window = new GymWindow(seat.From, seat.To);
+                var window = new GymWindow(template.CleanerShift.StartHour, template.CleanerShift.EndHour);
                 roster.Add(new HeadcountSeat(
                     GymShifts.Label(window),
                     Cleaner.Skill,
@@ -206,13 +199,12 @@ public class GymShiftTests
 
             Assert.Contains("building.rented ", rented);
             Assert.Equal("ba:businesstype_gym", pick.BusinessType);
-            Assert.Equal(4, GymShifts.People(seats));
-            Assert.Equal(2, cleaner.Count);
+            Assert.Empty(template.StationShifts);
+            Assert.Equal(1, cleaner.Count);
             Assert.Empty(cleaner.Drop);
-            foreach (var seat in seats)
-            {
-                Assert.Equal(48, GymShifts.Hours(seat, 6));
-            }
+            Assert.Equal(36, GymShifts.Hours(
+                new GymSeat(template.CleanerShift!.StartHour, template.CleanerShift.EndHour, GymShifts.CleanerRole),
+                6));
         }
         finally
         {

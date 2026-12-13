@@ -22,7 +22,7 @@ python script/Judge-Soak.py --expect-version <public-version> --day-limit 6 --wa
 
 ## Continue log (not a ship gate)
 
-The soak stops at day 6. A continue past that is a different reading of the same `ceo.log`. It does **not** replace the new-game sales PASS or the Day 2–6 mean wall.
+The soak stops at day 6. A continue past that is a different reading of the same `ceo.log`. It does **not** replace the new-game sales PASS or the Day 2–6 mean wall. **Day 6 is enough** when the ship’s behavior exists on the new-game starter. Need Walk-Soak / a named day > 6 only when the behavior cannot exist until HQ, Store #2, Stage 2, staffed gym, loans, marketing, or war — say which in the human ask ([TEST_PLAN.md](../../TEST_PLAN.md) → *Day 6 vs a longer run*).
 
 ```bash
 python script/Check-SoakLog.py --expect-version <public-version>

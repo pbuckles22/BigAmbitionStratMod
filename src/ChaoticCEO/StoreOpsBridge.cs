@@ -888,6 +888,26 @@ namespace ChaoticCEO
             out string reason)
         {
             reason = "";
+            var gymHours = SchedulePolicy.ForBusiness(registration.businessTypeName, 1, gymStaffed: false);
+            if (gymHours.Archetype == ScheduleArchetype.UnstaffedAlwaysOpen)
+            {
+                var unstaffedCleanerId = ItemId(registration, "ba:itemname_cleaningstation");
+                if (unstaffedCleanerId.Length > 0 && gymHours.CleanerShift != null)
+                {
+                    var cleanerWindow = new GymWindow(gymHours.CleanerShift.StartHour, gymHours.CleanerShift.EndHour);
+                    FillWindows(
+                        registration,
+                        "Cleaning",
+                        unstaffedCleanerId,
+                        WorkShiftType.Cleaning,
+                        "Cleaner",
+                        new[] { cleanerWindow },
+                        out reason);
+                }
+
+                return true;
+            }
+
             var windows = OpenWindows(registration);
             if (registration.businessTypeName != BusinessTypes.Gym || windows.Count < 2)
             {

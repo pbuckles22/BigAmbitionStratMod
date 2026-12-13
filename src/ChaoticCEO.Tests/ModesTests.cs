@@ -393,8 +393,8 @@ public class ModesTests
         Assert.Equal("", onlyModes.Type);
         Assert.Equal(Gym, loaded.BusinessType);
         Assert.Equal("GymWholesalers", loaded.Layout);
-        Assert.Equal(6, loaded.OpenFrom);
-        Assert.Equal(22, loaded.OpenTo);
+        Assert.Equal(0, loaded.OpenFrom);
+        Assert.Equal(24, loaded.OpenTo);
     }
 
     [Fact]
@@ -504,8 +504,8 @@ public class ModesTests
         Assert.Equal(BusinessMode.Workstation, Modes.Of(loaded.BusinessType));
         Assert.True(health.Stocked);
         Assert.Equal("GymWholesalers", loaded.Layout);
-        Assert.Equal(6, loaded.OpenFrom);
-        Assert.Equal(22, loaded.OpenTo);
+        Assert.Equal(0, loaded.OpenFrom);
+        Assert.Equal(24, loaded.OpenTo);
         Assert.True(loaded.Loaded);
         Assert.True(quote.Chosen);
         Assert.Equal("ba:itemname_gymcovercharge", quote.Item);

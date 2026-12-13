@@ -268,7 +268,7 @@ namespace ChaoticCEO
                 registration.BusinessName = stored;
                 registration.businessTypeName = pick.BusinessType;
                 registration.Layout = pick.Layout;
-                registration.scheduleDays = Week(pick.OpenFrom, pick.OpenTo);
+                registration.scheduleDays = Week(SchedulePolicy.ForBusiness(pick.BusinessType, 1));
                 registration.TemporarilyClose(false);
                 var current = SaveGameManager.Current;
                 if (current != null)
@@ -291,18 +291,29 @@ namespace ChaoticCEO
             }
         }
 
-        private static List<ScheduleDay> Week(int openFrom, int openTo)
+        private static List<ScheduleDay> Week(ScheduleTemplate template)
         {
-            return new List<ScheduleDay>
+            var ordered = new[]
             {
-                Day(DayOfWeekOrdered.Monday, openFrom, openTo, true),
-                Day(DayOfWeekOrdered.Tuesday, openFrom, openTo, true),
-                Day(DayOfWeekOrdered.Wednesday, openFrom, openTo, true),
-                Day(DayOfWeekOrdered.Thursday, openFrom, openTo, true),
-                Day(DayOfWeekOrdered.Friday, openFrom, openTo, true),
-                Day(DayOfWeekOrdered.Saturday, openFrom, openTo, true),
-                Day(DayOfWeekOrdered.Sunday, openFrom, openTo, false),
+                DayOfWeekOrdered.Monday,
+                DayOfWeekOrdered.Tuesday,
+                DayOfWeekOrdered.Wednesday,
+                DayOfWeekOrdered.Thursday,
+                DayOfWeekOrdered.Friday,
+                DayOfWeekOrdered.Saturday,
+                DayOfWeekOrdered.Sunday,
             };
+            var days = new List<ScheduleDay>();
+            for (var i = 0; i < ordered.Length; i++)
+            {
+                days.Add(Day(
+                    ordered[i],
+                    template.OpenHour,
+                    template.CloseHour,
+                    template.IsDayOpen(i)));
+            }
+
+            return days;
         }
 
         private static ScheduleDay Day(DayOfWeekOrdered day, int openFrom, int openTo, bool open)

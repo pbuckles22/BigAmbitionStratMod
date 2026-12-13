@@ -17,7 +17,7 @@ Harvest each defect into a named Tier 1 test before the next long run. Default =
 | 1 | $8.00 Gym Cover | `bill.quoted … gymcovercharge price=8.00` | Seed 0.95× live district market + pre-HQ +5% climb | **10.5-cash.1** |
 | 2 | $0 drink revenue | Cover-only sales despite drinks fridge | Wholesaler for Energy Drink + Soda when cash > reserve + $2,500 | **10.5-cash.2** |
 | 3 | Unstaffed ad burn + no ROI gate | SmallBillboard $500 on zero-sales store-days | Gate G1∧G3∧ peak < 90% cap ∧ Cost < 0.50× gain; 97%+ knapsack | **10.5-cash.6–.7** |
-| 4 | 56h Critical + 3× cleaner | 0–8/8–16/16–24 on trainers and cleaners | Gym 05–24 [7,6,6]; 1×6h cleaner | **10.5-cash.3–.5** |
+| 4 | 56h Critical + 3× cleaner | 0–8/8–16/16–24 on trainers and cleaners | Unstaffed gym 24/7 + 1×6h cleaner; staffed 14h 06–20 [7,7] | **10.5-cash.3–.5** |
 | 5 | Silent repay no-op + loan=0 | `repay` without PayOffLoan; `cost.read loan=0` | 100% lump-sum PayOffLoan; feed loans into cost.read | **10.5-cash.10–.11** |
 | 6 | 15-cap / same-street / self-compete | Four 15-caps; ClusterMin bias | Joint payback; 30-cap; new district; ContestedPeaceCap=2 | **10.5-cash.8–.9** |
 | 7 | Reserve inflation HQ lockout | 7-day reserve $25,502 vs $8,821 | Downstream of #3–#4 | Follows cash-first ladder |

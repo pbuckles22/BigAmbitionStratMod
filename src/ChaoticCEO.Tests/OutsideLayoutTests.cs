@@ -54,7 +54,7 @@ public class OutsideLayoutTests
             Assert.True(leave);
             Assert.Contains("layout.loaded ", loaded);
             Assert.Contains("call=" + RemoteLayout.InsertCall, loaded);
-            Assert.Contains("open=6-22", loaded);
+            Assert.Contains("open=0-24", loaded);
             Assert.DoesNotContain("LoadBusinessLayoutSet", loaded);
         }
         finally

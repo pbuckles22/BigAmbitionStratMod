@@ -123,7 +123,7 @@ public class StarterTests
     }
 
     [Fact]
-    public void Stage_one_opens_a_gym_on_a_six_to_ten_schedule_and_signs_no_contract()
+    public void Stage_one_opens_a_gym_unstaffed_twenty_four_seven_and_signs_no_contract()
     {
         var api = GameApi.Live();
         var chosen = Starter.Choose(Starter.Catalog(), alreadyOpen: false, api);
@@ -138,8 +138,8 @@ public class StarterTests
         Assert.Equal("ba:businesstype_gym", chosen.BusinessType);
         Assert.Equal("GymWholesalers", chosen.Layout);
         Assert.Equal("Starter Gym", chosen.Name);
-        Assert.Equal(6, chosen.OpenFrom);
-        Assert.Equal(22, chosen.OpenTo);
+        Assert.Equal(0, chosen.OpenFrom);
+        Assert.Equal(24, chosen.OpenTo);
         Assert.False(Modes.SignsContract(chosen.BusinessType));
         Assert.False(signed.Signed);
         Assert.Equal("", Wholesaler.ContractType(chosen.BusinessType, "ba:businesstype_giftshop"));
@@ -319,7 +319,7 @@ public class StarterTests
             Assert.Contains("building.rented ", rentLine);
             Assert.Equal("ba:businesstype_gym", pick.BusinessType);
             Assert.Equal("GymWholesalers", pick.Layout);
-            Assert.Contains("open=6-22", stamped);
+            Assert.Contains("open=0-24", stamped);
             Assert.Contains("type=ba:businesstype_gym", stamped);
             Assert.Equal("Cleaner", assigned.Cleaner);
             Assert.Equal("", assigned.Guard);

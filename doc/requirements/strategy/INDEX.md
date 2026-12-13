@@ -19,7 +19,7 @@ Gemini dropzone dumps under `doc/gemini/` are **not** canon. Agents read these n
 | File | Domain | Implements via |
 | --- | --- | --- |
 | [01_cash_first_and_finance.md](01_cash_first_and_finance.md) | Capital velocity, gym pricing, drinks, 15→30→75 caps, marketing knapsack + ROI, loans, tax shield | **10.5-cash.1–.11**, **10.5-cash.1a–.1d**, **10.5-cash.13**; tax detail also **14.11** |
-| [02_hours_shifts_and_hr.md](02_hours_shifts_and_hr.md) | Marginal-profit hours, shift partitioner (≤49h), cleaner decoupling, employee-needs monitor, HR occupancy | **10.5-cash.3–.5**, **10.5b / 10.5b.1**, **14.10** |
+| [02_hours_shifts_and_hr.md](02_hours_shifts_and_hr.md) | Static `SchedulePolicy` templates (4 archetypes + gym unstaffed/staffed), Monday freeze, cleaner decoupling, employee-needs monitor, HR occupancy | **10.5-cash.3–.5**, **10.5b / 10.5b.1**, **14.10** |
 | [03_expansion_squatting_rivals.md](03_expansion_squatting_rivals.md) | 7-district matrix, joint payback scorer, lease squat, cinema + 4-rival kill order | **10.5-cash.8–.9**, **10.5d**, **10.7** |
 | [04_logistics_and_factories.md](04_logistics_and_factories.md) | Stage 1–4 supply, two-tier hubs, Freight Truck, Monday 08:00 lock, factory order | **10.5e**, **10.5f**, **10.6** |
 | [05_pricing_and_monopoly.md](05_pricing_and_monopoly.md) | Fluid peacetime engine, live ceiling, MinViablePrice, cooldown, war dump; Pricing Manager hire off by default | **10.5-cash.1a–.1d**, **14.21–14.26**, **10.7** (**10.5c** hire gated off by **.1c**) |
@@ -33,7 +33,7 @@ Gemini dropzone dumps under `doc/gemini/` are **not** canon. Agents read these n
 | Opener | Gift shop / wait until “maxed” with billboard | Gym → 30-cap C1/C2 across districts; market price + drinks |
 | Site | ClusterMin = 2 same-family street wins | 1 same type per district until all 7 have a flagship; joint payback |
 | Contested | Soft caps 3 / 7 | ContestedPeaceCap = 2 trading stores |
-| Hours | Open every hour with demand > 0 (0–24), 8h blocks | Marginal-profit hours; gym 05:00–24:00; ≤49h partitioner; 1×6h cleaner |
+| Hours | Open every hour with demand > 0 (0–24), 8h blocks; gym 05:00–24:00 | Static type+stage templates; gym unstaffed 24/7 then staffed 14h 06:00–20:00; 1×6h cleaner; Monday freeze |
 | Marketing | Day-1 Small Billboard regardless | Staffed + capacity + Cost < 0.50 × gain; cheapest 97%+ mix |
 | Loans | Chunk + partial surplus repay | Full-CAPEX lump; 100% lump-sum payoff only |
 | Warehouses | One hub per broad family | Stage 2 I1; Stage 3–4 import hub + distribution hub per business type |
