@@ -622,7 +622,7 @@ public class SupplyTests
     }
 
     [Fact]
-    public void Supply_a_hairdresser_needs_hair_and_a_gym_does_not()
+    public void Supply_a_hairdresser_needs_hair_and_a_gym_needs_drinks()
     {
         var needs = new List<GoodsNeed>();
         Supply.Collect(needs, "ba:businesstype_hairdresser", Salon);
@@ -631,7 +631,8 @@ public class SupplyTests
         Supply.Collect(needs, "ba:businesstype_fastfoodrestaurant", First);
 
         Assert.Contains(needs, need => need.Store == Salon && need.Item == Hair);
-        Assert.DoesNotContain(needs, need => need.Store == Side);
+        Assert.Contains(needs, need => need.Store == Side && need.Item == GymDrinks.EnergyDrink);
+        Assert.Contains(needs, need => need.Store == Side && need.Item == Soda);
         Assert.DoesNotContain(needs, need => need.Store == First && need.Item == Hair);
         Assert.Contains(needs, need => need.Store == First && need.Item == Burger);
     }
@@ -738,7 +739,7 @@ public class SupplyTests
         Assert.Equal("W11", salon.Warehouse);
         Assert.Equal(Hair, salon.Item);
         var shot = File.ReadAllText(SupplyNight.SnapshotPath(dir.Path));
-        Assert.Contains("snapshot.taken version=1.24.3.15", shot);
+        Assert.Contains("snapshot.taken version=1.24.3.16", shot);
         Assert.Contains(before, shot);
         Assert.DoesNotContain(Salon, shot);
         var again = Assert.Single(night.Recheck.Unsupplied, gap => gap.Store == Salon);

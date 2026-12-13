@@ -2377,6 +2377,83 @@ namespace ChaoticCEO
 
         private static readonly Dictionary<string, int> FluidCooldown = new Dictionary<string, int>(StringComparer.Ordinal);
 
+        private static void SignGymDrinks(string localAppData, GameInstance current)
+        {
+            if (current.BuildingRegistrations == null)
+            {
+                return;
+            }
+
+            var cash = ToMoney(current.Money);
+            var reserve = Money.Reserve(Operating(current));
+            foreach (var building in current.BuildingRegistrations)
+            {
+                var registration = building as BuildingRegistration;
+                if (registration == null
+                    || !registration.RentedByPlayer
+                    || (registration.businessTypeName ?? "") != BusinessTypes.Gym)
+                {
+                    continue;
+                }
+
+                var street = registration.StreetName ?? "";
+                var number = registration.StreetNumber;
+                var fitted = StoreOpsBridge.HasItems(registration);
+                var already = WholesalerBridge.HasContract(street, number);
+                if (!GymDrinks.Decide(fitted, cash, reserve, already))
+                {
+                    continue;
+                }
+
+                var rented = new BuildingRent(street, number, true, "");
+                var chosen = Starter.Choose(Starter.Catalog(), alreadyOpen: false, GameApi.Live(), BusinessTypes.Gym);
+                var signed = Wholesaler.Sign(rented, chosen, GymDrinks.Offers(), alreadySigned: false, GameApi.Live());
+                if (!signed.Signed)
+                {
+                    continue;
+                }
+
+                if (!WholesalerBridge.Live(signed, BusinessTypes.Gym))
+                {
+                    Wholesaler.Miss(localAppData, signed, current.Day);
+                    continue;
+                }
+
+                Wholesaler.Record(localAppData, signed, current.Day);
+                GymDrinks.Record(localAppData, signed, current.Day);
+                SeedDrinkPrices(localAppData, current, registration);
+            }
+        }
+
+        private static void SeedDrinkPrices(
+            string localAppData,
+            GameInstance current,
+            BuildingRegistration registration)
+        {
+            foreach (var item in GymDrinks.Stock())
+            {
+                if (CoverPrice(registration, item) > 0m)
+                {
+                    continue;
+                }
+
+                var market = MarketPriceBridge.District(item, registration.Neighborhood);
+                if (market <= 0m)
+                {
+                    continue;
+                }
+
+                var quote = new PricePick(item, decimal.Round(market * GymCover.SeedFactor, 2, MidpointRounding.AwayFromZero), true);
+                if (!quote.Chosen || quote.Price <= 0m)
+                {
+                    continue;
+                }
+
+                BillBridge.Live(registration, quote);
+                Modes.Record(localAppData, quote, current.Day);
+            }
+        }
+
         private static void ClimbGymCovers(string localAppData, GameInstance current)
         {
             if (current.BuildingRegistrations == null)
@@ -2600,6 +2677,14 @@ namespace ChaoticCEO
                 if (cover.Length > 0 && seen.Add(cover))
                 {
                     items.Add(cover);
+                }
+
+                foreach (var drink in GymDrinks.Stock())
+                {
+                    if (seen.Add(drink))
+                    {
+                        items.Add(drink);
+                    }
                 }
             }
 
@@ -3572,6 +3657,7 @@ namespace ChaoticCEO
             DailyCost.Record(localAppData, PaybackRate.Line(current.Day, payback));
             var pulse = BuildingSignalRead.Read(ReadBuildings(current));
             DailyCost.Record(localAppData, BuildingSignalRead.Line(current.Day, pulse));
+            SignGymDrinks(localAppData, current);
             ClimbGymCovers(localAppData, current);
             return watch.Tick(
                 localAppData,

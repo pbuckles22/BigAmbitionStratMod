@@ -42,6 +42,7 @@ Build 3682.
 | importer order | UI.Smartphone.Apps.BizMan.PurchasingAgent.PurchasingAgentPlanUI.StartOrder |
 | wholesaler contract drop | Entities.DeliveryContract.Remove |
 | wholesaler contract | Dialogs.WholesaleStoreManagerDialog.StartContract |
+| gym drinks SKUs | `ba:itemname_energydrink` (`ItemNameLegacyMap` 621) + `ba:itemname_sodacan`. Pure `GymDrinks.Stock` / cash gate → `WholesalerBridge.Live` `StartContract` on `day.rolled` once cash > reserve + $2,500 (10.5-cash.2). `Modes.SignsContract` stays false so the cashier step stays skipped. |
 | rent | Helpers.BuildingHelper.RentBuilding |
 | cleaner | CleaningStationController.AssignEmployee |
 | guard | Controllers.SecurityGuardLockerController.AssignEmployee |

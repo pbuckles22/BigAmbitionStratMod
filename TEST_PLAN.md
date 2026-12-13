@@ -1887,6 +1887,22 @@ Not this check: a second store name. Store #2 names are verified at 10.4 after t
 
 Human PASS 2026-12-09 on **1.22.1**. Name on the BizMan sign and in the log: `Starter Gym 7AV30 TH` (`store.named … street=ba:street_seventhavenue number=30 name=Starter_Gym_7AV30_TH`). Measured: Judge-Soak `soak.judge status=pass reason=sales day=2 sales=1688.0 version=1.22.1`; `Check-SoakWall` `soak.wall status=pass reason=wall n=5 mean=11.03 max=12.81 max_mean=13 version=1.22.1`. Day 2 to day 6 sales 1688, 1648, 1648, 1688, 1752 at 30 7th.
 
+## Story 10.5-cash.2 - Gym drinks wholesaler
+
+Ship PASS 2026-12-13, public **1.24.3.16**. New game. `soak.judge status=pass reason=sales day=2 sales=4196.8 version=1.24.3.16`. `Check-SoakWall` `status=pass reason=wall n=11 mean=12.28 max=16.05`. Live: `46 3rd Street`; `drinks.contracted` day 2; energy `sold=63` / soda `sold=46` day 4; no `hire.cashier`. Day-1 `TimeAdvanceBridge.Paused` NRE remains **10.5-cash.12**.
+
+Public **1.24.3.16**. A fitted gym signs a lightweight wholesaler for Energy Drinks and Soda once cash > reserve + **$2,500**. Self-service fridge — cashier still not required. Hours and war dumps stay out.
+
+Tier 1: `GymDrinksTests` (cash gate, SKUs, `drinks.contracted`). Chain: `gym fit-out → drinks contract → drink sales`. Also `gym drinks needs feed cover without a cashier`. Regression: cash-at-buffer-does-not-sign stays. Day-6 sales gate stays.
+
+Human check. New game. This slice is the drinks contract after cover already holds.
+
+1. Quit to the desktop so `mod.loaded version=1.24.3.16` will load. Start `python script/Judge-Soak.py --expect-version 1.24.3.16 --day-limit 6 --watch` first, then a **new game**. After the city loads, go outside the starter store and stay outside through day 6.
+2. Leave skip running. After cash clears reserve + $2,500, open `%LocalAppData%\ChaoticCEO\ceo.log` and read `drinks.contracted` plus drink `contract.cover` / `spend.store sales`.
+3. After the watcher stops, run `python script/Check-SoakWall.py --expect-version 1.24.3.16`.
+4. **PASS if** Judge-Soak prints `status=pass reason=sales`, Check-SoakWall exits 0, and `drinks.contracted` appears with `items=ba:itemname_energydrink,ba:itemname_sodacan` once cash is above the buffer (or cash never cleared in six days — then say so). **FAIL if** sales never pass by day 6, a cashier is hired for the gym, drinks never contract when cash is clearly past reserve + $2,500, or the wall mean is over 13.
+5. Evidence: `mod.loaded version=1.24.3.16`, `drinks.contracted`, `spend.store sales`. Version marker: `mod.loaded version=1.24.3.16`.
+
 ## Story 10.5-cash.1d - Midnight fluid pass for all owned SKUs
 
 Ship PASS 2026-12-13, public **1.24.3.15**. New game. `soak.judge status=pass reason=sales day=2 sales=3879.6 version=1.24.3.15`. `Check-SoakWall` `status=pass reason=wall n=9 mean=11.57 max=13.73`. Live: Garment `price.set` day 3 `old=24.40 new=25.62 ceiling=25.67 mode=capacity_squeeze comp=24.83`; Hamptons day 9 `31.08 → 32.63` under `ceiling=32.71`. No `pricing.hired`.

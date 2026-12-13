@@ -424,6 +424,16 @@ namespace ChaoticCEO
                 return;
             }
 
+            if (businessType == BusinessTypes.Gym)
+            {
+                foreach (var item in GymDrinks.Stock())
+                {
+                    needs.Add(new GoodsNeed(place, item));
+                }
+
+                return;
+            }
+
             var family = StoreFamily.For(businessType);
             if (family != "food" && family != "durables" && family != "specialty")
             {

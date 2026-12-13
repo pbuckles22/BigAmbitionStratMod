@@ -641,6 +641,11 @@ namespace ChaoticCEO
                 return SkuScope.Order(FastFoodKabobStock());
             }
 
+            if (businessType == BusinessTypes.Gym)
+            {
+                return GymDrinks.Stock();
+            }
+
             return Array.Empty<string>();
         }
 
