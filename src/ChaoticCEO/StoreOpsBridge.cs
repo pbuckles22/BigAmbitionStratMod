@@ -943,14 +943,14 @@ namespace ChaoticCEO
                     cleaningId,
                     WorkShiftType.Cleaning,
                     "Cleaner",
-                    windows,
+                    GymShifts.CleanerWindows(gymHours),
                     out reason);
             }
 
             if (boardId.Length > 0
                 && ScheduledId(registration, boardId, WorkShiftType.Default).Length > 0)
             {
-                GymShifts.Record(localAppData ?? "", rent, day, GymShifts.Pair(windows));
+                GymShifts.Record(localAppData ?? "", rent, day, GymShifts.Staff(gymHours));
             }
 
             return true;

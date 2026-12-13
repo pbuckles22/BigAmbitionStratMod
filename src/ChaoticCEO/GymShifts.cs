@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -69,6 +70,40 @@ namespace ChaoticCEO
                 ? SchedulePolicy.AllDaysMask
                 : SchedulePolicy.MonToSatMask;
             return From(SchedulePolicy.Partition(openFrom, openTo, mask));
+        }
+
+        public static IReadOnlyList<GymWindow> CleanerWindows(ScheduleTemplate? template)
+        {
+            if (template?.CleanerShift == null || template.CleanerShift.DailyHours <= 0)
+            {
+                return Array.Empty<GymWindow>();
+            }
+
+            return new[]
+            {
+                new GymWindow(template.CleanerShift.StartHour, template.CleanerShift.EndHour),
+            };
+        }
+
+        public static IReadOnlyList<GymSeat> Staff(ScheduleTemplate? template)
+        {
+            var seats = new List<GymSeat>();
+            if (template == null)
+            {
+                return seats;
+            }
+
+            foreach (var window in From(template.StationShifts))
+            {
+                seats.Add(new GymSeat(window.From, window.To, TrainerSkill));
+            }
+
+            foreach (var window in CleanerWindows(template))
+            {
+                seats.Add(new GymSeat(window.From, window.To, CleanerRole));
+            }
+
+            return seats;
         }
 
         public static IReadOnlyList<GymSeat> Pair(IReadOnlyList<GymWindow>? windows)

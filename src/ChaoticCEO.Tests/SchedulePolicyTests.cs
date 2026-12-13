@@ -166,23 +166,26 @@ public class SchedulePolicyTests
         var unstaffed = SchedulePolicy.ForBusiness(opened.Type, 1, gymStaffed: false);
         var staffed = SchedulePolicy.ForBusiness(opened.Type, 2, gymStaffed: true);
         var parts = SchedulePolicy.Partition(staffed.OpenHour, staffed.CloseHour, staffed.OpenDayMask);
-        var seats = GymShifts.Pair(GymShifts.From(parts));
+        var seats = GymShifts.Staff(staffed);
 
         Assert.Equal(Gym, opened.Type);
         Assert.Empty(unstaffed.StationShifts);
         Assert.Empty(SchedulePolicy.Partition(unstaffed.OpenHour, unstaffed.CloseHour, unstaffed.OpenDayMask));
         Assert.Equal(2, parts.Count);
-        Assert.Equal(4, seats.Count);
-        foreach (var seat in seats)
+        Assert.Equal(3, seats.Count);
+        foreach (var seat in seats.Where(item => item.Role == GymShifts.TrainerSkill))
         {
             Assert.Equal(7, seat.To - seat.From);
             Assert.True(GymShifts.Hours(seat, parts[0].OpenDaysCount) <= SchedulePolicy.FtHireMax);
             Assert.Equal(49, GymShifts.Hours(seat, parts[0].OpenDaysCount));
         }
 
-        Assert.Equal(GymShifts.TrainerSkill, seats[1].Role);
-        Assert.Equal(6, seats[1].From);
-        Assert.Equal(13, seats[1].To);
+        Assert.Equal(GymShifts.TrainerSkill, seats[0].Role);
+        Assert.Equal(6, seats[0].From);
+        Assert.Equal(13, seats[0].To);
+        Assert.Equal(GymShifts.CleanerRole, seats[2].Role);
+        Assert.Equal(10, seats[2].From);
+        Assert.Equal(16, seats[2].To);
     }
 
     [Fact]
@@ -195,6 +198,10 @@ public class SchedulePolicyTests
         Assert.True(gift.CleanerShift!.WeeklyHours <= 42);
         Assert.Equal(6, gym.CleanerShift?.DailyHours);
         Assert.True(gym.CleanerShift!.WeeklyHours <= 42);
+        Assert.Equal(10, gym.CleanerShift.StartHour);
+        Assert.Equal(16, gym.CleanerShift.EndHour);
+        Assert.NotEqual(gym.StationShifts[0].StartHour, gym.CleanerShift.StartHour);
+        Assert.NotEqual(gym.StationShifts[0].EndHour, gym.CleanerShift.EndHour);
         Assert.NotEqual(gift.CloseHour - gift.OpenHour, gift.CleanerShift.DailyHours);
     }
 

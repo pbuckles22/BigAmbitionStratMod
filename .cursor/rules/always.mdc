@@ -39,6 +39,6 @@ Document the toolchain in AGENT_HANDOFF.md and TEST_PLAN.md. Variants add **5–
 - Numbered strategy docs (`doc/requirements/strategy/01`–`06` + `INDEX.md`) are sacred operating doctrine — see `sacred-strategy.mdc`.
 - Store ships: Judge-Soak `status=pass reason=sales` ([soak-outcome-gate.mdc](soak-outcome-gate.mdc)).
 - Evidence: `%LocalAppData%\ChaoticCEO\ceo.log`. Game pin: build **3682**.
-- Next product work: **10.5-cash.5** (cleaner 1×6h) then **.6–.15** in `PM_PLAN.md`.
+- Next product work: **10.5-cash.6** (no campaign until G1 and G3) then **.7–.15** in `PM_PLAN.md`.
 
 **Variant authors:** keep this index. Put stack paths, product invariants, and install/smoke overlays in *their* always.mdc / extra rules — not here.

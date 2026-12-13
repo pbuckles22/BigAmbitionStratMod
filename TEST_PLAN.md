@@ -1903,6 +1903,25 @@ Not this check: a second store name. Store #2 names are verified at 10.4 after t
 
 Human PASS 2026-12-09 on **1.22.1**. Name on the BizMan sign and in the log: `Starter Gym 7AV30 TH` (`store.named … street=ba:street_seventhavenue number=30 name=Starter_Gym_7AV30_TH`). Measured: Judge-Soak `soak.judge status=pass reason=sales day=2 sales=1688.0 version=1.22.1`; `Check-SoakWall` `soak.wall status=pass reason=wall n=5 mean=11.03 max=12.81 max_mean=13 version=1.22.1`. Day 2 to day 6 sales 1688, 1648, 1648, 1688, 1752 at 30 7th.
 
+## Story 10.5-cash.5 - Cleaner 1×6h midday (not mirrored stations)
+
+Ship PASS 2026-12-13, public **1.24.3.19**. New game. **Stop at: day 6.** `soak.judge status=pass reason=sales day=2 sales=4611.6 version=1.24.3.19`. `Check-SoakWall` `status=pass reason=wall n=12 mean=11.91 max=13.41`. Live: `54 3rd Street`; `schedule.applied hours=0-24 shifts=0`; no `shift.planned`. Continue past day 6 is color, not the gate. Marketing until G1/G3 stays **10.5-cash.6**.
+
+Public **1.24.3.19**. Staffed gym cleaner comes from `ScheduleTemplate.CleanerShift` (**10:00–16:00** Mon–Sat, 36h), not two 7h copies of the trainer blocks. `GymShifts.Staff` + `StoreOpsBridge` fill one Cleaning window. Trainers stay **[7,7]** = 49/49. Unstaffed starter still **00:00–24:00** with the same 1×6h cleaner and **0** trainer seats.
+
+Tier 1: `GymShiftTests` + `SchedulePolicyTests`. Chain: `gym staffed → cleaner shift → headcount`. Also `… → shift.planned`. Day-6 sales gate stays.
+
+**Stop at: day 6.** Sales soak. The staffed 14h + 1×6h lock is headless; a 14h gym cannot exist on the starter (Walk-Soak is not this gate).
+
+Human check. New game.
+
+1. Quit to the desktop so `mod.loaded version=1.24.3.19` will load. Start `python script/Judge-Soak.py --expect-version 1.24.3.19 --day-limit 6 --watch` first, then a **new game**. After the city loads, go outside the starter store.
+2. Leave skip running **through in-game day 6, then stop.** `reason=sales` often prints on day 2 — do not stop skip then, and do not keep going past day 6.
+3. Open `%LocalAppData%\ChaoticCEO\ceo.log`: `schedule.applied` `hours=0-24` `shifts=0`. No trainer `shift.planned`. No cleaner `shift.planned` on `from=6 to=13` / `from=13 to=20`.
+4. After day 6, run `python script/Check-SoakWall.py --expect-version 1.24.3.19`.
+5. **PASS if** Judge-Soak prints `status=pass reason=sales`, Check-SoakWall exits 0, hours stay 00:00–24:00, and cleaners are not scheduled as two 7h station copies. **FAIL if** sales never pass by day 6, mirrored 7h cleaner blocks appear, or the wall mean is over 13.
+6. Evidence: `mod.loaded version=1.24.3.19`, `schedule.applied hours=0-24 shifts=0`, `spend.store sales`. Version marker: `mod.loaded version=1.24.3.19`.
+
 ## Story 10.5-cash.4 - Template station shifts (14h golden)
 
 Ship PASS 2026-12-13, public **1.24.3.18**. New game. **Stop at: day 6.** `soak.judge status=pass reason=sales day=2 sales=4611.6 version=1.24.3.18`. `Check-SoakWall` `status=pass reason=wall n=8 mean=12.23 max=14.55`. Live: `54 3rd Street`; `schedule.applied hours=0-24 shifts=0`; no `shift.planned`. Continue past day 6 is color, not the gate. Cleaner decoupling stays **10.5-cash.5**.

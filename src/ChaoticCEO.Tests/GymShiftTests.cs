@@ -27,23 +27,47 @@ public class GymShiftTests
     }
 
     [Fact]
+    public void Staffed_gym_cleaner_is_one_6h_midday_not_two_7h_station_copies()
+    {
+        var staffed = SchedulePolicy.ForBusiness("ba:businesstype_gym", 2, gymStaffed: true);
+        var seats = GymShifts.Staff(staffed);
+        var cleaners = seats.Where(seat => seat.Role == GymShifts.CleanerRole).ToList();
+        var trainers = seats.Where(seat => seat.Role == GymShifts.TrainerSkill).ToList();
+
+        Assert.Equal(6, staffed.OpenHour);
+        Assert.Equal(20, staffed.CloseHour);
+        Assert.Equal(2, trainers.Count);
+        Assert.Equal(6, trainers[0].From);
+        Assert.Equal(13, trainers[0].To);
+        Assert.Equal(13, trainers[1].From);
+        Assert.Equal(20, trainers[1].To);
+        var cleaner = Assert.Single(cleaners);
+        Assert.Equal(10, cleaner.From);
+        Assert.Equal(16, cleaner.To);
+        Assert.Equal(6, cleaner.To - cleaner.From);
+        Assert.NotEqual(7, cleaner.To - cleaner.From);
+        Assert.DoesNotContain(cleaners, seat => seat.From == 6 && seat.To == 13);
+        Assert.DoesNotContain(cleaners, seat => seat.From == 13 && seat.To == 20);
+        Assert.Equal(36, GymShifts.Hours(cleaner, staffed.CleanerShift!.OpenDaysCount));
+        Assert.True(GymShifts.Hours(cleaner, staffed.CleanerShift.OpenDaysCount) <= SchedulePolicy.FtHireMax);
+    }
+
+    [Fact]
     public void Gym_shift_pair_names_a_cleaner_and_a_trainer()
     {
-        var seats = GymShifts.Pair(GymShifts.Split(6, 20));
+        var staffed = SchedulePolicy.ForBusiness("ba:businesstype_gym", 2, gymStaffed: true);
+        var seats = GymShifts.Staff(staffed);
 
-        Assert.Equal(4, seats.Count);
+        Assert.Equal(3, seats.Count);
         Assert.Equal(6, seats[0].From);
         Assert.Equal(13, seats[0].To);
-        Assert.Equal("Cleaner", seats[0].Role);
-        Assert.Equal(6, seats[1].From);
-        Assert.Equal(13, seats[1].To);
+        Assert.Equal("ba:skill_gymtrainer", seats[0].Role);
+        Assert.Equal(13, seats[1].From);
+        Assert.Equal(20, seats[1].To);
         Assert.Equal("ba:skill_gymtrainer", seats[1].Role);
-        Assert.Equal(13, seats[2].From);
-        Assert.Equal(20, seats[2].To);
+        Assert.Equal(10, seats[2].From);
+        Assert.Equal(16, seats[2].To);
         Assert.Equal("Cleaner", seats[2].Role);
-        Assert.Equal(13, seats[3].From);
-        Assert.Equal(20, seats[3].To);
-        Assert.Equal("ba:skill_gymtrainer", seats[3].Role);
     }
 
     [Fact]
@@ -106,7 +130,7 @@ public class GymShiftTests
             var rented = Rent.Record(dir.FullName, rent, 1);
             var template = SchedulePolicy.ForBusiness("ba:businesstype_gym", 2, gymStaffed: true);
             var parts = SchedulePolicy.Partition(template.OpenHour, template.CloseHour, template.OpenDayMask);
-            var seats = GymShifts.Pair(GymShifts.From(parts));
+            var seats = GymShifts.Staff(template);
             var planned = GymShifts.Record(dir.FullName, rent, 1, seats);
             var lines = File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName));
 
@@ -118,9 +142,11 @@ public class GymShiftTests
             Assert.Contains("shift.planned ", planned);
             Assert.Contains("from=6 to=13 role=ba:skill_gymtrainer", planned);
             Assert.Contains("from=13 to=20 role=ba:skill_gymtrainer", planned);
+            Assert.Contains("from=10 to=16 role=Cleaner", planned);
+            Assert.DoesNotContain("from=6 to=13 role=Cleaner", planned);
             Assert.DoesNotContain("from=6 to=14", planned);
             Assert.DoesNotContain("from=14 to=22", planned);
-            Assert.Equal(4, lines.Count(line => line.StartsWith("shift.planned ", StringComparison.Ordinal)));
+            Assert.Equal(3, lines.Count(line => line.StartsWith("shift.planned ", StringComparison.Ordinal)));
         }
         finally
         {
@@ -186,26 +212,130 @@ public class GymShiftTests
     [Fact]
     public void Gym_one_person_takes_one_window()
     {
-        var windows = GymShifts.Split(6, 20);
-        var seats = GymShifts.Pair(windows);
+        var staffed = SchedulePolicy.ForBusiness("ba:businesstype_gym", 2, gymStaffed: true);
+        var windows = GymShifts.From(staffed.StationShifts);
+        var seats = GymShifts.Staff(staffed);
         var first = Assert.Single(GymShifts.Assign(windows, null));
         var second = Assert.Single(GymShifts.Assign(windows, windows[1]));
         var gift = Assert.Single(GymShifts.Assign(GymShifts.Split(8, 16), null));
+        var cleaner = Assert.Single(seats, seat => seat.Role == GymShifts.CleanerRole);
 
-        Assert.Equal(4, GymShifts.People(seats));
+        Assert.Equal(3, GymShifts.People(seats));
         Assert.Equal(6, first.From);
         Assert.Equal(13, first.To);
-        Assert.Equal(49, GymShifts.Hours(new GymSeat(first.From, first.To, GymShifts.CleanerRole), 7));
+        Assert.Equal(49, GymShifts.Hours(new GymSeat(first.From, first.To, GymShifts.TrainerSkill), 7));
         Assert.Equal(13, second.From);
         Assert.Equal(20, second.To);
         Assert.Equal(49, GymShifts.Hours(new GymSeat(second.From, second.To, GymShifts.TrainerSkill), 7));
         Assert.Equal(98, GymShifts.Hours(new GymSeat(6, 20, GymShifts.CleanerRole), 7));
+        Assert.Equal(36, GymShifts.Hours(cleaner, staffed.CleanerShift!.OpenDaysCount));
         Assert.Equal(8, gift.From);
         Assert.Equal(16, gift.To);
-        foreach (var seat in seats)
+        foreach (var seat in seats.Where(item => item.Role == GymShifts.TrainerSkill))
         {
             Assert.Equal(49, GymShifts.Hours(seat, 7));
             Assert.True(GymShifts.Hours(seat, 7) <= SchedulePolicy.FtHireMax);
+        }
+    }
+
+    [Fact]
+    public void Chain_gym_staffed_cleaner_shift_then_headcount()
+    {
+        // Chain: gym staffed → cleaner shift → headcount
+        var staffed = SchedulePolicy.ForBusiness("ba:businesstype_gym", 2, gymStaffed: true);
+        var seats = GymShifts.Staff(staffed);
+        var roster = new List<HeadcountSeat>();
+        foreach (var seat in seats)
+        {
+            if (seat.Role != GymShifts.CleanerRole)
+            {
+                continue;
+            }
+
+            var window = new GymWindow(seat.From, seat.To);
+            roster.Add(new HeadcountSeat(
+                GymShifts.Label(window),
+                Cleaner.Skill,
+                0m,
+                true,
+                "ba:street_seventhavenue 20",
+                GymShifts.Label(window)));
+        }
+
+        var cleaner = Headcount.Cleaner(Headcount.Cashier(1, roster), roster);
+        var stationHours = staffed.StationShifts.Sum(shift => shift.DailyHours);
+
+        Assert.Equal(ScheduleArchetype.TwoShiftExtended, staffed.Archetype);
+        Assert.NotNull(staffed.CleanerShift);
+        Assert.Equal(10, staffed.CleanerShift!.StartHour);
+        Assert.Equal(16, staffed.CleanerShift.EndHour);
+        Assert.NotEqual(stationHours, staffed.CleanerShift.DailyHours);
+        Assert.Equal(1, cleaner.Count);
+        Assert.Empty(cleaner.Drop);
+        Assert.Equal("10-16", cleaner.Keep);
+        Assert.Equal(36, GymShifts.Hours(
+            new GymSeat(staffed.CleanerShift.StartHour, staffed.CleanerShift.EndHour, GymShifts.CleanerRole),
+            staffed.CleanerShift.OpenDaysCount));
+    }
+
+    [Fact]
+    public void Chain_gym_staffed_cleaner_shift_headcount_then_shift_planned()
+    {
+        // Chain: gym staffed → cleaner shift → headcount → shift.planned
+        var dir = Directory.CreateDirectory(
+            Path.Combine(Path.GetTempPath(), "ceo-gym-cleaner-staff-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            CeoLedger.Clear();
+            var api = GameApi.Live();
+            var rent = Rent.Choose(
+                new[] { new RentLot("ba:street_seventhavenue", 20, 40m) },
+                cash: 15000m,
+                anyRented: false,
+                api);
+            var rented = Rent.Record(dir.FullName, rent, 1);
+            var staffed = SchedulePolicy.ForBusiness("ba:businesstype_gym", 2, gymStaffed: true);
+            var seats = GymShifts.Staff(staffed);
+            var roster = new List<HeadcountSeat>();
+            foreach (var seat in seats.Where(item => item.Role == GymShifts.CleanerRole))
+            {
+                var window = new GymWindow(seat.From, seat.To);
+                roster.Add(new HeadcountSeat(
+                    GymShifts.Label(window),
+                    Cleaner.Skill,
+                    0m,
+                    true,
+                    "ba:street_seventhavenue 20",
+                    GymShifts.Label(window)));
+            }
+
+            var cleaner = Headcount.Cleaner(Headcount.Cashier(1, roster), roster);
+            var held = Headcount.Record(dir.FullName, Headcount.Cashier(1, roster), cleaner);
+            var planned = GymShifts.Record(dir.FullName, rent, 1, seats);
+            var lines = File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName));
+            var cleanerPlans = lines.Where(line =>
+                line.StartsWith("shift.planned ", StringComparison.Ordinal)
+                && line.Contains(" role=Cleaner", StringComparison.Ordinal)).ToList();
+            var trainerPlans = lines.Where(line =>
+                line.StartsWith("shift.planned ", StringComparison.Ordinal)
+                && line.Contains(" role=" + GymShifts.TrainerSkill, StringComparison.Ordinal)).ToList();
+
+            Assert.Contains("building.rented ", rented);
+            Assert.Equal(1, cleaner.Count);
+            Assert.Contains("cleaners=1", held);
+            Assert.Contains("shift.planned ", planned);
+            Assert.Single(cleanerPlans);
+            Assert.Contains("from=10 to=16 role=Cleaner", planned);
+            Assert.DoesNotContain("from=6 to=13 role=Cleaner", planned);
+            Assert.DoesNotContain("from=13 to=20 role=Cleaner", planned);
+            Assert.Equal(2, trainerPlans.Count);
+            Assert.Contains("from=6 to=13 role=" + GymShifts.TrainerSkill, planned);
+            Assert.Contains("from=13 to=20 role=" + GymShifts.TrainerSkill, planned);
+        }
+        finally
+        {
+            CeoLedger.Clear();
+            Directory.Delete(dir.FullName, true);
         }
     }
 
