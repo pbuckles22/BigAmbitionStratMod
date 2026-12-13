@@ -1,6 +1,6 @@
 # Strategy rulebook
 
-**Canon:** [START_TO_WIN.md](START_TO_WIN.md) (product bible) and [MOD_PLAN_AUDIT.md](MOD_PLAN_AUDIT.md) (engineering redlines) outrank this file and everything under [strategy/](strategy/) on conflict. Each rule below is one testable sentence. A named threshold uses bold; a story that changes it locks it with a Tier 1 test. Longer notes live in [strategy/](strategy/) — their sample code is not the mod.
+**Canon:** [START_TO_WIN.md](START_TO_WIN.md) (product bible) and [MOD_PLAN_AUDIT.md](MOD_PLAN_AUDIT.md) (engineering redlines) outrank this file on conflict. Numbered operating doctrine lives under [strategy/INDEX.md](strategy/INDEX.md) (`01`–`06`) and outranks this file and older unnumbered notes on conflict. Each rule below is one testable sentence. A named threshold uses bold; a story that changes it locks it with a Tier 1 test. Longer notes live in [strategy/](strategy/) — their sample code is not the mod.
 
 ## Win and boundary
 
@@ -46,6 +46,13 @@ The stage is a pure decision. The autopilot never runs a stage's actions before 
 - A new goods family needs a warehouse for that family before Stage 3 opens a second store of it.
 - **Store readiness before expansion:** do not emit `open` or `where` while `PendingOpen` is set, or while any currently owned business fails the Store Readiness Gate (G1–G5). Store 1 has no prior store to check. Store N+1 waits until stores 1…N are Ready. Stage promotions use the same gate on every owned goods store.
 
+### Cash-first expansion unlock
+
+- Store N+1 waits on **proven unit ROI**, not a forced billboard on a 15-cap room: G1–G4 true, legal ≤49h hours, cover near live market (never $8.00 for gyms), and **2** consecutive profitable open days (**3** on Hard). Detail: [strategy/01_cash_first_and_finance.md](strategy/01_cash_first_and_finance.md).
+- Early gyms prefer a **30-cap C1/C2** over stacking **15-cap** A1/A2 rooms once cash covers fit-out.
+- Gym cover seeds at **0.95×** live district market and climbs by **PriceStep** before HQ Pricing Manager owns peacetime.
+- A gym drinks fridge gets a lightweight wholesaler for Energy Drinks and Soda once cash > reserve + **$2,500**.
+
 ### Store Readiness Gate (G1–G5)
 
 Every owned business must pass all five before expansion or stage promotion:
@@ -76,12 +83,15 @@ A gate that stays false for **StuckDays** = 3 open days runs that gate’s *If f
 
 ## 2. Where
 
-- A street with at least **ClusterMin** = 2 stores of that family wins.
-- Otherwise the building with the larger traffic index per dollar of daily rent wins.
+- The joint payback scorer picks `(district, business type, building)` together; same-type same-district duplication loses until all **7** districts hold one flagship of that type (1 flagship × 7 = one Freight Truck). Detail: [strategy/03_expansion_squatting_rivals.md](strategy/03_expansion_squatting_rivals.md).
+- Legacy **ClusterMin** = 2 same-family street clustering is retired as the winner (it causes self-competition).
+- From Store #2, prefer **30-cap C1/C2** with Traffic Index ≥ **35%** in a **new** district over another 15-cap on the same street.
+- Otherwise the building with the larger projected net daily profit (capacity × promotion × demand × margin − rent − minimum marketing − wages) wins.
 - A tie keeps the later building.
 - A building over the cash reserve is not a choice.
-- The next lot waits until the open stores have proved themselves. If a few days of profit cover it, wait. Otherwise one loan covers the shortfall. Driveability, marketing, and building size wait until there is more money.
+- The next lot waits until Store N clears the cash-first unit-ROI unlock above. If a few days of profit cover the shortfall, wait. Otherwise one **Full-CAPEX** loan covers Deposit + FitOut + SeedStock + 3d wages when daily payment ≤ **LoanCover**.
 - A Contested Special home district holds at most **ContestedPeaceCap** = 2 trading businesses until that rival is the active war target; the 3rd starts war. Safe districts have no trading cap. (Legacy **WholesalerDistrictMax** = 3 / **PreGoldDistrictMax** = 7 are superseded for Special pacing.)
+- Stage 2+ may hold **StrategicReserve** bare leases (zero sales, zero staff, rent in DailyCost) for cinema/theater monopoly locks and pre-war M1/C2 denial; Stage 1 does not squat.
 
 ## 3. Which layout
 
@@ -108,9 +118,10 @@ A gate that stays false for **StuckDays** = 3 open days runs that gate’s *If f
 
 ## 6. Trucks and warehouses
 
-- Every warehouse has two garage slots. Each delivering warehouse has a freight truck and a driver in both.
+- Stage 1 avoids warehouses. Stage 2 rents one I1 hub when retail needs supply. Stage 3–4 uses **one Central Import Hub** plus **one Distribution Hub per business type** ([strategy/04_logistics_and_factories.md](strategy/04_logistics_and_factories.md)).
+- Prefer **Freight Truck T1**; every delivering warehouse has a truck and a driver in both garage slots.
 - An empty slot on a delivering warehouse is the first spend after the cash reserve.
-- A warehouse holds one family. Grow one family at a time. A second family stays on the wholesaler until a warehouse the player already owns can be its home.
+- A Stage 2 warehouse holds one family. Grow one family at a time. A second family stays on the wholesaler until a warehouse the player already owns can be its home. Stage 3+ distribution hubs are per business type, not broad family.
 - A mixed warehouse keeps its largest family. The smaller family’s new imports go to that family’s home. Its stores route to that home. The mixed warehouse sells the leftover down and gets no more orders for that family. There is no call that moves boxes between warehouses.
 - A family that already has stock and no home takes the next empty warehouse that has pallet shelves. A building with no pallet shelves is not a home. An empty warehouse with nothing to receive stays empty.
 - Open a new warehouse for a family when the empire enters that family. A family already on a home gets a second warehouse of that family only when both of its trucks carry more than **TruckBusy** = 85% of their cargo, or when that home already has an import order and is still under **RefillDays** of stock. A normal refill dip, where the home has no order yet, does not claim a second warehouse.
@@ -128,10 +139,11 @@ A gate that stays false for **StuckDays** = 3 open days runs that gate’s *If f
 
 ## 8. Money
 
-- Keep a cash reserve of **ReserveDays** = 7 days of total costs, plus billed tax and unbilled tax at **EstimatedTaxRate** = 25% when the save has no brackets. No ordinary action spends that reserve.
+- Keep a cash reserve of **ReserveDays** = 7 days of total costs, plus billed tax and unbilled tax at **EstimatedTaxRate** = 25% when the save has no brackets, plus pending import invoices due within 48h once importers are live. No ordinary action spends that reserve.
 - Fixtures, trucks, pallet shelves, and buildings lower taxable profit in the period they are bought, for the whole game. Back taxes are paid first, down to **MinSurvivalDays** = 3 of operating cost. In the **TaxShieldWindowDays** = 5 before an assessment, those planned buys may spend up to **TaxShieldDaySpend** = 60% above the operating reserve. Loan principal is not a deduction.
-- The next location waits until the open stores have proved themselves. If a few days of profit cover the shortfall, wait. Otherwise take one loan for that shortfall whose daily repayment is at most **LoanCover** = 50% of projected daily profit. Do not take the bank's maximum.
-- Repay a loan when its interest rate beats the best payback rate on offer.
+- The next location waits until the open stores clear cash-first unit ROI. If a few days of profit cover the shortfall, wait. Otherwise take one **Full-CAPEX** loan (Deposit + FitOut + SeedStock + 3d wages) whose daily repayment is at most **LoanCover** = 50% of projected daily profit. Prefer Vantander over Jensen after Store #1. Do not take the bank's maximum.
+- Repay a loan only as a **100% lump sum** via `PayOffLoan` when Available − Reserve ≥ remaining principal and no higher-ROI store/HQ/warehouse is queued; partial extra payments stay off (1.0 interest is on original principal until $0).
+- `cost.read` includes live loan daily payments.
 - Each day the autopilot spends at most **DaySpend** = 25% of cash above the reserve.
 
 ## 9. Real estate
@@ -159,11 +171,12 @@ A gate that stays false for **StuckDays** = 3 open days runs that gate’s *If f
 - A store with dirt spots has a cleaner.
 - A store with theft above **TheftMax** = 1% of sales has a guard.
 - A customer demand the store can meet (for example uniforms) is met.
-- Opening hours cover the busiest hours of that type.
+- Opening hours use **marginal-profit** windows from [strategy/02_hours_shifts_and_hr.md](strategy/02_hours_shifts_and_hr.md); gyms open **05:00–24:00**, not every hour with demand > 0.
+- Shifts use the integer partitioner so no worker exceeds **49** weekly hours; a 19h gym is **[7, 6, 6]**. Cleaners are **1×6h** midday per 15–30 cap store, not mirrored trainer blocks.
 - Customer capacity matches the layout. A capacity miss logs one line. It does not retry every frame. Once spend room is at least **RackSpendRoom** = $2,500, a storage rack is added when target stock reaches **RackTriggerRatio** = 85% of that fixture’s space and the floor has room, including in Stage 1. A second register stays a Stage 2 check at 85% of checkout.
 
 **Market and money.**
-- A marketing campaign runs when its daily cost is below **MarketingCover** = 50% of the gain it measures.
+- A marketing campaign runs only when G1 and G3 are true, peak customers are below **90%** of usable capacity, and its daily cost is below **MarketingCover** = 50% of the gain it measures; pick the cheapest mix at the **97%+** promotion cliff. Detail: [strategy/01_cash_first_and_finance.md](strategy/01_cash_first_and_finance.md).
 - Taxes and back taxes are paid on time (story 13.4).
 - A rival takeover offer is logged and declined unless it beats payback (story 13.6).
 

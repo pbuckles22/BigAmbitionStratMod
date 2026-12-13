@@ -1,5 +1,7 @@
 # In-Store Capacity Scaling, Golden Layout Progression & Importer SKU Scope Lock Strategy (Exhaustive Engineering Spec)
 
+> **SUPERSEDED on conflict (2026-12-12):** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) + numbered docs in [INDEX.md](INDEX.md) are canon. This note is history.
+
 ## 1. Executive Summary: Two Mid-Game Scaling Bottlenecks Resolved
 
 This specification closes the final two engineering gaps between Stage 1 bootstrap and Stage 4 compounding, and synchronizes in-store shelf capacity with the **$1.5\times$ delivery buffer math (`TargetStock = ceil(AvgDailyBurn * GapDays * 1.5)`)**:

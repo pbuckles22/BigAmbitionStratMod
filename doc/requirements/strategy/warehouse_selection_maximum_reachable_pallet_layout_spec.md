@@ -1,5 +1,7 @@
 # Warehouse Selection, Grid Geometry & Maximum Reachable Pallet Layout Specification
 
+> **SUPERSEDED on conflict (2026-12-12):** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) + numbered docs in [INDEX.md](INDEX.md) are canon. This note is history; hub topology yields to [04_logistics_and_factories.md](04_logistics_and_factories.md).
+
 ## 1. Executive Answer: Which Warehouse Is the Biggest & Best?
 
 In *Big Ambitions* (Build 3682 / 1.0), warehouses are governed by **two separate ceilings**: **Floor Area ($\text{m}^2$)** (how many `2m × 3m` Pallet Shelves fit inside) and **Vehicle Bays** (how many Freight Trucks can dispatch at 02:00 AM).

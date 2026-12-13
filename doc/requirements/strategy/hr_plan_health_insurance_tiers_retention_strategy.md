@@ -1,5 +1,7 @@
 # HR Plan Configuration, Health Insurance Tiers & Retention Strategy (Exhaustive Engineering Spec)
 
+> **SUPERSEDED on conflict (2026-12-12):** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) + numbered docs in [INDEX.md](INDEX.md) are canon. This note is history.
+
 ## 1. Executive Problem Statement: Why `GiveBonus` Alone Fails in *Big Ambitions 1.0*
 
 In `continuous_monitoring_self_heal_strategy_detailed.md` and `overall_growth_strategy_stage_1_to_4.md`:

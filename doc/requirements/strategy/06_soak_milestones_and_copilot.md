@@ -1,0 +1,85 @@
+# 06 — Soak milestones and BigCopilot oracle (sacred)
+
+**Canon:** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) outrank this file. Day-6 sales PASS doctrine stays in [TEST_PLAN.md](../../../TEST_PLAN.md) and [soak-outcome-gate.mdc](../../../.cursor/rules/soak-outcome-gate.mdc). Index: [INDEX.md](INDEX.md).
+
+**Stories:** **10.5-cash.12**, **10.5-cash.14–.15**, **10.5-judge**, **10.5-backlog**.
+
+ChaoticCEO does **not** depend on BigCopilot at runtime. BigCopilot is an optional independent audit oracle beside soaks.
+
+---
+
+## Forensic defect audit (1.24.3.12 vs 1.24.3.11)
+
+Harvest each defect into a named Tier 1 test before the next long run. Default = regression.
+
+| # | Defect | Evidence | Minimal fix | Harvest story |
+| ---: | --- | --- | --- | --- |
+| 1 | $8.00 Gym Cover | `bill.quoted … gymcovercharge price=8.00` | Seed 0.95× live district market + pre-HQ +5% climb | **10.5-cash.1** |
+| 2 | $0 drink revenue | Cover-only sales despite drinks fridge | Wholesaler for Energy Drink + Soda when cash > reserve + $2,500 | **10.5-cash.2** |
+| 3 | Unstaffed ad burn + no ROI gate | SmallBillboard $500 on zero-sales store-days | Gate G1∧G3∧ peak < 90% cap ∧ Cost < 0.50× gain; 97%+ knapsack | **10.5-cash.6–.7** |
+| 4 | 56h Critical + 3× cleaner | 0–8/8–16/16–24 on trainers and cleaners | Gym 05–24 [7,6,6]; 1×6h cleaner | **10.5-cash.3–.5** |
+| 5 | Silent repay no-op + loan=0 | `repay` without PayOffLoan; `cost.read loan=0` | 100% lump-sum PayOffLoan; feed loans into cost.read | **10.5-cash.10–.11** |
+| 6 | 15-cap / same-street / self-compete | Four 15-caps; ClusterMin bias | Joint payback; 30-cap; new district; ContestedPeaceCap=2 | **10.5-cash.8–.9** |
+| 7 | Reserve inflation HQ lockout | 7-day reserve $25,502 vs $8,821 | Downstream of #3–#4 | Follows cash-first ladder |
+| 8 | No unmet-demand monitor + cheats | `unmet=1` unrepaired; needs.held / staff.held | EmployeeNeedsMonitor; strict no-cheats soak | **14.10**, **10.5-cash.15** |
+| 9 | Day-1 NRE | `crash.caught … TimeAdvanceBridge.Paused` | Null-guard TimeMachine | **10.5-cash.12** |
+| 10 | Bare-lease delay | `breaker.tripped bare-open` + course/agency missed hours | Market-demands before Store #2; school/agency hours | **10.5-cash.13** |
+
+---
+
+## Walk-Soak hard-invariant alarms
+
+Day-6 sales gate stays. Add fail-fast alarms so regressions die the morning they appear (**10.5-cash.14**, **10.5-judge**):
+
+1. **ALARM_OVERTIME** — any maxWeeklyHrs > 49 or overtimeCount > 0
+2. **ALARM_UNSTAFFED_MKT** — any store with sales == 0 and marketing > 0
+3. **ALARM_UNDERPRICED** — open Gym with sales/customers below Easy floor (~$12) or Hard floor (~$18) — lock floors when shipping
+4. **ALARM_REPAY_NOOP** — `repay` two days running without principal clearing to 0
+5. **ALARM_CONTESTED_BREACH** — trading stores > 2 in any non-target Special home district
+6. **ALARM_CHEAT_ACTIVE** — under `--strict-nocheats`, any `needs.held` or `staff.held` (**10.5-cash.15**)
+7. **ALARM_CRASH_OR_CLOCK** — `crash.caught`, rollMs > 2000, or unexplained bizMs jump > 1000ms on a day adding no staff/buildings
+
+Suggested morning audit lines (future): `staff.audit`, `marketing.audit`, `empire.kpi`.
+
+---
+
+## Day-indexed milestone ladder (calibration)
+
+Easy/Hard target days are calibration until a story locks them. Progression log (**10.5-backlog**) may print this scorecard.
+
+| ID | Name | Easy day | Hard day | Exit criteria (ceo.log) |
+| --- | --- | ---: | ---: | --- |
+| M1 | Store #1 live & market-priced | ≤3 | ≤5 | sales > 0; rev/cust above floor; maxWeeklyHrs ≤ 49; crash=0 |
+| M2 | 30-cap multi-district | ≤7 | ≤11 | ≥2 stores distinct districts; ≥1 30-cap; unstaffedSpend == 0 |
+| M3 | HQ + HR #1 + Pricing | ≤13 | ≤18 | hq.rented; hr.seated; pricing.bound; unboundHr == 0 |
+| M4 | HR peer-train + Headhunter | ≤18 | ≤25 | hr.peer both ways; 90% HR occupancy trigger; zero unmet hours |
+| M5 | First warehouse & retail chain | ≤25 | ≤35 | I1 + Freight Truck + Smart Delivery + ≥1 flagship Clothing/Jewelry |
+| M6 | Factory #1 | ≤35 | ≤50 | Jewelry or Clothing factory 24/7; zero Monday 08:00 cancel |
+| M7 | First 60-day tax shield | 55–60 | 55–60 | CAPEX inside 5-day pre-tax window; cash above 7-day reserve post-tax |
+| M8–M11 | Sequential 4-rival surrender | ≤140 | ≤180 | Ingrid → Thierry → Jessica → Huang; rival.defeated × 4 |
+
+---
+
+## BigCopilot as audit oracle (not a runtime dependency)
+
+[BigCopilot](https://bigcopilot.com/) / [PeterHartwieg/big-copilot](https://github.com/PeterHartwieg/big-copilot) is Build **3682**-checked, read-only save analytics (browser or `python ba_dashboard.py --watch`). Do **not** wire ChaoticCEO to its HTTP link at runtime — the mod already reads `SaveGameManager.Current` in-process.
+
+### What to port into C# decisions
+
+| Copilot view | Port into |
+| --- | --- |
+| Today action feed | Audit.Check + Walk-Soak alarms |
+| Expansion › Find Location | Joint Payback Scorer + Full-CAPEX loan sizer |
+| Staffing › Demand Plan | ShiftPartitioner + DemandStaffer |
+| Staffing › Crew unmet | EmployeeNeedsMonitor |
+| Marketing › Cheapest 100% | Marketing knapsack + ROI gates |
+| Supply › Plan Imports | Company-wide SKU aggregator + Monday 08:00 reserve |
+| Supply › How Goods Move | Peer profit/capacity anomaly flags |
+
+### Oracle-to-mod loop
+
+1. Launch read-only `--watch` beside every soak (0 ms on ChaoticCEO clock).
+2. At milestones (Days 7, 17, 30, 60) check Today, Operations Comparison, Crew unmet, Supply Short/no plan.
+3. Diff Copilot recommendations against `ceo.log`.
+4. Harvest every gap into a red Tier 1 test and a Walk-Soak alarm.
+5. When a formula is ambiguous, translate MIT-licensed Build 3682 math from big-copilot into pure C# decisions — cite the source in `game-api.md` / strategy comments.

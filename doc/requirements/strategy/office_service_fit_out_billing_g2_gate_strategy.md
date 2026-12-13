@@ -1,5 +1,7 @@
 # Office & Service Fit-Out, Billing, and `G2` Gate Exemption Strategy (Exhaustive Engineering Spec)
 
+> **SUPERSEDED on conflict (2026-12-12):** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) + numbered docs in [INDEX.md](INDEX.md) are canon. This note is history.
+
 ## 1. Executive Problem Statement: The Non-Retail `G2` Deadlock
 
 In `overall_growth_strategy_stage_1_to_4.md` and `logistics_stocking_strategy_detailed.md`, `Open.Decide` pivots new business openings to **`service`** and **`office`** businesses (`ba:businesstype_lawfirm`, `ba:businesstype_webdevelopmentagency`, `ba:businesstype_graphicdesignagency`, `ba:businesstype_hairdresser`, `ba:businesstype_gym`) whenever filled warehouse trucks exceed **`TruckBusy`** ($0.85$).

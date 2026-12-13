@@ -1,6 +1,6 @@
 # Continuous Monitoring & Self-Heal Strategy — Day 1 to Stage 4 Compounding (Exhaustive Engineering Spec)
 
-> **SUPERSEDED on conflict (2026-12-07):** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) are canon. Gift-first / $100M win / war MinViablePrice forever / buy bleeding rivals / ContestedPeaceCap=3 do not override those files.
+> **SUPERSEDED on conflict (2026-12-12):** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) + numbered docs in [INDEX.md](INDEX.md) are canon. This note is history. Gift-first / $100M win / war MinViablePrice forever / buy bleeding rivals / ContestedPeaceCap=3 / ClusterMin street stacks do not override those files.
 
 
 ## 1. Executive Monitor Path (Always-On Closed-Loop Architecture)

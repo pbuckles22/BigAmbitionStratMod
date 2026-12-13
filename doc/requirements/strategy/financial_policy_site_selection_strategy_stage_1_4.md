@@ -1,5 +1,7 @@
 # Financial Policy & Site-Selection Strategy (Exhaustive Engineering Spec)
 
+> **SUPERSEDED on conflict (2026-12-12):** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) + numbered docs in [INDEX.md](INDEX.md) are canon. This note is history.
+
 ## 1. Forensic Root-Cause Diagnosis: Why `1.16.7.3` Stacked Loans & `1.16.7.5` Rented 15 Bare Lots
 
 Tracing the live execution path across `LiveDump.cs`, `Money.cs`, `BankLoan.cs`, `BankLoanBridge.cs`, `Where.cs`, `Rent.cs`, and `WinRun.cs` exposes four interlocking bugs:

@@ -28,6 +28,8 @@
 
 **Harvest rule:** When a soak or human session finds a bad pattern, add a fixture to `tests/test_soak_judge.py` (or a C# Tier 1 for a pure decision) **before** the next long run. Default = **regression**. **Special case** only when it cannot be expressed headless, or is mutually exclusive / one-shot — say so in the checklist. When unsure after a life lesson: **over-test** (add the fixture). See [.cursor/rules/soak-outcome-gate.mdc](.cursor/rules/soak-outcome-gate.mdc) → *Regression vs special case*.
 
+**Strategy soak ladder:** Cash-first and later velocity milestones (M1–M11), Walk-Soak hard-invariant alarms, and the BigCopilot oracle loop (no runtime HTTP) live in [doc/requirements/strategy/06_soak_milestones_and_copilot.md](doc/requirements/strategy/06_soak_milestones_and_copilot.md). Stories **10.5-cash.14–.15** and **10.5-judge** implement pieces of that ladder. The **day-6 sales** Judge-Soak gate above does **not** change.
+
 ---
 
 ## Hands-off soak (Tier 2 — Epic 18 and store ships)

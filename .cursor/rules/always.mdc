@@ -31,5 +31,14 @@ Document the toolchain in AGENT_HANDOFF.md and TEST_PLAN.md. Variants add **5–
 | Gemini drop; **gemini this** without chat export into CONTEXT.md | `gemini-handoff.mdc` → *Hard trigger* |
 | Compound shell / PowerShell chains forcing allowlist prompts | `shell-one-command.mdc` |
 | Branch / commit / push | `github-feature-workflow` skill + AGENT_HANDOFF Git workflow |
+| Strategy invents a rule that contradicts numbered doctrine | `sacred-strategy.mdc` |
+
+## Project invariants (BigAmbitionStratMod)
+
+- Win = four Special Rivals dead (`START_TO_WIN.md`); not `$100M`.
+- Numbered strategy docs (`doc/requirements/strategy/01`–`06` + `INDEX.md`) are sacred operating doctrine — see `sacred-strategy.mdc`.
+- Store ships: Judge-Soak `status=pass reason=sales` ([soak-outcome-gate.mdc](soak-outcome-gate.mdc)).
+- Evidence: `%LocalAppData%\ChaoticCEO\ceo.log`. Game pin: build **3682**.
+- Next product work: **10.5-cash.1–.15** ladder in `PM_PLAN.md`.
 
 **Variant authors:** keep this index. Put stack paths, product invariants, and install/smoke overlays in *their* always.mdc / extra rules — not here.

@@ -1,5 +1,7 @@
 # Logistics & Stocking Strategy — Stage 1 Door Delivery to Stage 4 Rebalancing (Exhaustive Engineering Spec)
 
+> **SUPERSEDED on conflict (2026-12-12):** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) + numbered docs in [INDEX.md](INDEX.md) are canon. This note is history. Prefer [04_logistics_and_factories.md](04_logistics_and_factories.md) for hub topology; prefer [logistics_stocking_strategy_1_5x_buffer_2_open_day_moving_average.md](logistics_stocking_strategy_1_5x_buffer_2_open_day_moving_average.md) for Stage 1 line sizing.
+
 Stage 1 line sizing in this note is superseded by [logistics_stocking_strategy_1_5x_buffer_2_open_day_moving_average.md](logistics_stocking_strategy_1_5x_buffer_2_open_day_moving_average.md). Use that note for burn, target stock, the line amount, and the delivery gap. Warehouse handover, importer prime, and residual cross-family supply below stay in force where they do not set a line amount.
 
 ## 1. Executive Logistics Path (Day 0 $\rightarrow$ Stage 4 Sequence)

@@ -1,5 +1,7 @@
 # 1.0 Tax Deduction, Accrual Reserve & CapEx Timing Strategy (Exhaustive Engineering Spec)
 
+> **SUPERSEDED on conflict (2026-12-12):** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) + numbered docs in [INDEX.md](INDEX.md) are canon. This note remains tax-detail history until absorbed into [01_cash_first_and_finance.md](01_cash_first_and_finance.md) / **14.11**.
+
 ## 1. Executive Summary: Why *Big Ambitions 1.0* Taxes Break Unbuffered Reserve Math
 
 In *Big Ambitions 1.0* (Build 3682, highlighted in Charlie Pryor Ep. 05), the corporate/personal tax system enforces three mechanics that directly impact autonomous cash management:
