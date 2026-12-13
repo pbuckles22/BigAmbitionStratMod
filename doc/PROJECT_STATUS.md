@@ -2,7 +2,7 @@
 
 **Human-readable current state.** Keep in sync with [AGENT_HANDOFF.md](../AGENT_HANDOFF.md) → *Current state* when milestones ship.
 
-**Last updated:** 2026-12-13 (Cursor rules context cleanup CMPH; tip **1.24.3.19**; Next **10.5-cash.6**)
+**Last updated:** 2026-12-13 (Cursor rules context cleanup CMPH @ `464cd58`; tip **1.24.3.19**; Next **10.5-cash.6**)
 
 ---
 
@@ -16,7 +16,7 @@
 
 | Branch | Role |
 |--------|------|
-| **`feature/cursor-rules-context-cleanup`** | Docs/rules only (no version bump). Lean always-on rules (`project-core`, `ship-workflow`, `testing-gates` + scoped `core-first`); on-demand skills `debug-triage`, `gemini-handoff`, `soak-protocol`, `epic-close-swat`; invalid YAML skill frontmatter fixes; `.gitignore` for `.cursor/tmp/` and `rules-backup*`. Turn-1 preamble ~31.1K → ~16.9K. Feature branch kept after CMPH. Next: **10.5-cash.6**. |
+| **`feature/cursor-rules-context-cleanup`** | Docs/rules only (no version bump). Lean always-on rules (`project-core`, `ship-workflow`, `testing-gates` + scoped `core-first`); on-demand skills `debug-triage`, `gemini-handoff`, `soak-protocol`, `epic-close-swat`; invalid YAML skill frontmatter fixes; `.gitignore` for `.cursor/tmp/` and `rules-backup*`. Turn-1 preamble ~31.1K → ~16.9K. Landed on `origin/main` @ `464cd58`. Feature branch kept after CMPH. Next: **10.5-cash.6**. |
 | **`feature/10.5-cash.5-cleaner-shift`** | **10.5-cash.5** gym cleaner 1×6h midday, ship **1.24.3.19**. `GymShifts.Staff` + `StoreOpsBridge` use `CleanerShift` (`10:00–16:00` Mon–Sat), not two 7h station copies. Gate: `dotnet test` 1853/1853; pytest 132 passed / 12 skipped; Release `1.24.3.19+1159`, 0 warnings. Human + Judge PASS 2026-12-13: `soak.judge status=pass reason=sales day=2 sales=4611.6 version=1.24.3.19`; `Check-SoakWall` `status=pass reason=wall n=12 mean=11.91 max=13.41`. Live: `54 3rd Street`; `schedule.applied hours=0-24 shifts=0`; no `shift.planned`. Landed on `origin/main` @ `4bada34`. Feature branch kept after CMPH. Next: **10.5-cash.6**. |
 | **`feature/10.5-cash.4-station-shifts`** | **10.5-cash.4** 14h golden partition `[7,7]` = 49/49, ship **1.24.3.18**. Longer windows get 0 station seats. Gate: `dotnet test` 1850/1850; pytest 132 passed / 12 skipped; Release `1.24.3.18+1155`, 0 warnings. Human + Judge PASS 2026-12-13: `soak.judge status=pass reason=sales day=2 sales=4611.6 version=1.24.3.18`; `Check-SoakWall` `status=pass reason=wall n=8 mean=12.23 max=14.55`. Live: `54 3rd Street`; `schedule.applied hours=0-24 shifts=0`; no `shift.planned`. Landed on `origin/main` @ `b69652a`. Feature branch kept after CMPH. Next: **10.5-cash.5**. |
 | **`feature/10.5-cash.3-gym-hours`** | **10.5-cash.3** static SchedulePolicy, ship **1.24.3.17**. Unstaffed gym 00:00–24:00 / 0 trainer seats; staffed 14h 06:00–20:00 later. Gate: `dotnet test` 1845/1845; pytest 132 passed / 12 skipped; Release `1.24.3.17+1151`, 0 warnings. Human + Judge PASS 2026-12-13: `soak.judge status=pass reason=sales day=2 sales=4611.6 version=1.24.3.17`; `Check-SoakWall` `status=pass reason=wall n=24 mean=11.75 max=13.37`. Live: `54 3rd Street`; `schedule.applied hours=0-24 shifts=0`. Landed on `origin/main` @ `b0ee464`. Feature branch kept after CMPH. Next: **10.5-cash.4**. |
