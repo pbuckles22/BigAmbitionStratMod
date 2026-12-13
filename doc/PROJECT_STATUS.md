@@ -2,13 +2,13 @@
 
 **Human-readable current state.** Keep in sync with [AGENT_HANDOFF.md](../AGENT_HANDOFF.md) → *Current state* when milestones ship.
 
-**Last updated:** 2026-12-13 (**10.5-cash.1c** CMPH @ `ab0d358`; tip **1.24.3.14**; Next **10.5-cash.1d**)
+**Last updated:** 2026-12-13 (**10.5-cash.1d** CMPH pending; tip **1.24.3.15**; Next **10.5-cash.2**)
 
 ---
 
 ## Summary
 
-**BigAmbitionStratMod** — Product canon: [requirements/START_TO_WIN.md](requirements/START_TO_WIN.md) + [requirements/MOD_PLAN_AUDIT.md](requirements/MOD_PLAN_AUDIT.md) + sacred operating doctrine [requirements/strategy/INDEX.md](requirements/strategy/INDEX.md) (`01`–`06`). Special Rival win, Gym-first, Option C hire gate, serial wars. Cash-first ships as mini-wins **10.5-cash.1–.15** (incl. **.1a–.1d** fluid pricing) before **10.5d**. Tip **1.24.3.14** Pricing Manager hire off in Stages 1–2. Epic **19** closed 2026-12-10 at **1.23.23**. Epic **18** closed 2026-12-09 at **1.21.14.3**. One-sentence rules: [requirements/strategy.md](requirements/strategy.md).
+**BigAmbitionStratMod** — Product canon: [requirements/START_TO_WIN.md](requirements/START_TO_WIN.md) + [requirements/MOD_PLAN_AUDIT.md](requirements/MOD_PLAN_AUDIT.md) + sacred operating doctrine [requirements/strategy/INDEX.md](requirements/strategy/INDEX.md) (`01`–`06`). Special Rival win, Gym-first, Option C hire gate, serial wars. Cash-first ships as mini-wins **10.5-cash.1–.15** (incl. **.1a–.1d** fluid pricing) before **10.5d**. Tip **1.24.3.15** midnight `FluidPricing` for all owned SKUs. Epic **19** closed 2026-12-10 at **1.23.23**. Epic **18** closed 2026-12-09 at **1.21.14.3**. One-sentence rules: [requirements/strategy.md](requirements/strategy.md).
 
 ---
 
@@ -16,6 +16,7 @@
 
 | Branch | Role |
 |--------|------|
+| **`feature/10.5-cash.1d-midnight-fluid`** | **10.5-cash.1d** midnight fluid pass, ship **1.24.3.15**. `FluidPricing` competitor scan, ≥85% squeeze, −2% defense, `price.set`. Gate: `dotnet test` 1832/1832; pytest 132 passed / 12 skipped; Release `1.24.3.15+1140`, 0 warnings. Human + Judge PASS 2026-12-13: `soak.judge status=pass reason=sales day=2 sales=3879.6 version=1.24.3.15`; `Check-SoakWall` `status=pass reason=wall n=9 mean=11.57 max=13.73`. Live: GD day 3 `24.40 → 25.62` `mode=capacity_squeeze`; Hamptons day 9 `31.08 → 32.63`; no `pricing.hired`. Landed on `origin/main` @ pending. Feature branch kept after CMPH. Next: **10.5-cash.2**. |
 | **`feature/10.5-cash.1c-no-pricing-hire`** | **10.5-cash.1c** stop Pricing Manager hire, ship **1.24.3.14**. `UseNativePricingManager = false`; `PricingStaff` / `PricingStaffBridge` skip order/hire/seat/bind; Walk-Soak `reason=hr2`. Gate: `dotnet test` 1822/1822; pytest 132 passed / 12 skipped; Release `1.24.3.14+1135`, 0 warnings. Human + Judge PASS 2026-12-13: `soak.judge status=pass reason=sales day=2 sales=3879.6 version=1.24.3.14`; `Check-SoakWall` `status=pass reason=wall n=24 mean=12.13 max=13.31`; `soak.walk status=pass reason=hr2 day=20 sales=3879.6`. Live: HQ `40 2nd Street`; two `hr.hired`; no `pricing.hired`. Landed on `origin/main` @ `ab0d358`. Feature branch kept after CMPH. Next: **10.5-cash.1d**. |
 | **`feature/10.5-cash.1b-gym-fluid-cover`** | **10.5-cash.1b** gym Regime 1, ship **1.24.3.13**. `FluidPricing` + `GymCover.Night`: units-held +5% climb, refuse above `MarketPriceBridge.HighestAcceptable`, profit step-back + 5-day cooldown, `price.set`. Gate: `dotnet test` 1819/1819; pytest 131 passed / 12 skipped; Release `1.24.3.13+1130`, 0 warnings. Human + Judge PASS 2026-12-12: `soak.judge status=pass reason=sales day=2 sales=4142.25 version=1.24.3.13`; `Check-SoakWall` `status=pass reason=wall n=10 mean=11.87 max=13.22`. Live: IC day 3 `23.67 → 24.85` under `ceiling=24.91`; Hamptons day 7 `31.08 → 32.63` under `ceiling=32.71`. Landed on `origin/main` @ `3b8d0fb`. Feature branch kept after CMPH. Next: **10.5-cash.1c**. |
 | **`feature/10.5-cash.1a-fluid-pricing-doctrine`** | **10.5-cash.1a** fluid pricing doctrine (docs only; no version bump). Sacred [05_pricing_and_monopoly.md](requirements/strategy/05_pricing_and_monopoly.md): once-daily `day.rolled`, live acceptable ceiling, MinViablePrice, 4-regime table, `UseNativePricingManager = false`. Synced `01`, `strategy.md`, `INDEX`, PM_PLAN, AGENT_HANDOFF. Landed on `origin/main` @ `54b9e7a`. Feature branch kept after CMPH. |

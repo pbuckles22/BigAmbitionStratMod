@@ -1887,6 +1887,22 @@ Not this check: a second store name. Store #2 names are verified at 10.4 after t
 
 Human PASS 2026-12-09 on **1.22.1**. Name on the BizMan sign and in the log: `Starter Gym 7AV30 TH` (`store.named … street=ba:street_seventhavenue number=30 name=Starter_Gym_7AV30_TH`). Measured: Judge-Soak `soak.judge status=pass reason=sales day=2 sales=1688.0 version=1.22.1`; `Check-SoakWall` `soak.wall status=pass reason=wall n=5 mean=11.03 max=12.81 max_mean=13 version=1.22.1`. Day 2 to day 6 sales 1688, 1648, 1648, 1688, 1752 at 30 7th.
 
+## Story 10.5-cash.1d - Midnight fluid pass for all owned SKUs
+
+Ship PASS 2026-12-13, public **1.24.3.15**. New game. `soak.judge status=pass reason=sales day=2 sales=3879.6 version=1.24.3.15`. `Check-SoakWall` `status=pass reason=wall n=9 mean=11.57 max=13.73`. Live: Garment `price.set` day 3 `old=24.40 new=25.62 ceiling=25.67 mode=capacity_squeeze comp=24.83`; Hamptons day 9 `31.08 → 32.63` under `ceiling=32.71`. No `pricing.hired`.
+
+Public **1.24.3.15**. After gym cover holds volume: once per `day.rolled`, `FluidPricing` prices every owned retail/service SKU. Non-player competitor scan, capacity squeeze at ≥85% util, selective primary defense −2% above MinViablePrice, `price.set`. War dumps / monopoly snap stay out. Pricing Manager hire stays off.
+
+Tier 1: `FluidPricingTests` (min viable, competitor skips player, squeeze, defense vs floor, floor recovery, night pass). Chain: `day.rolled → FluidPricing.Decide → price.set` (retail squeeze + gym cover climb; defense then gym still climbs). Gym 1b harvest locks stay. Day-6 sales gate stays.
+
+Human check. New game. This slice is the all-SKU midnight pass; drinks are not this ship.
+
+1. Quit to the desktop so `mod.loaded version=1.24.3.15` will load. Start `python script/Judge-Soak.py --expect-version 1.24.3.15 --day-limit 6 --watch` first, then a **new game**. After the city loads, go outside the starter store and stay outside through day 6.
+2. Leave skip running. Open `%LocalAppData%\ChaoticCEO\ceo.log` and confirm `price.set` lines include `comp=` and `util=` (gym cover may still `yield_climb` or `capacity_squeeze`).
+3. After the watcher stops, run `python script/Check-SoakWall.py --expect-version 1.24.3.15`.
+4. **PASS if** Judge-Soak prints `status=pass reason=sales`, Check-SoakWall exits 0, and cover/SKU writes stay at or under `ceiling=` with `comp=` from non-player listings only. **FAIL if** sales never pass by day 6, a Pricing Manager is hired, prices write above `ceiling=`, or the wall mean is over 13.
+5. Evidence: `mod.loaded version=1.24.3.15`, `price.set … comp= util= mode=`, `spend.store sales`. Version marker: `mod.loaded version=1.24.3.15`.
+
 ## Story 10.5-cash.1c - Stop Pricing Manager hiring
 
 Ship PASS 2026-12-13, public **1.24.3.14**. New game. `soak.judge status=pass reason=sales day=2 sales=3879.6 version=1.24.3.14`. `Check-SoakWall` `status=pass reason=wall n=24 mean=12.13 max=13.31`. `soak.walk status=pass reason=hr2 day=20 sales=3879.6 version=1.24.3.14`. Live: HQ `40 2nd Street`; `hr.hired` day 9 skill=36 and day 20 skill=38; no `pricing.hired`; BizMan Pricing Manager 0 / HR Manager 2.

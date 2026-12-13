@@ -2375,7 +2375,7 @@ namespace ChaoticCEO
             Modes.Record(localAppData, quote, day);
         }
 
-        private static readonly Dictionary<string, int> GymCoverCooldown = new Dictionary<string, int>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, int> FluidCooldown = new Dictionary<string, int>(StringComparer.Ordinal);
 
         private static void ClimbGymCovers(string localAppData, GameInstance current)
         {
@@ -2384,28 +2384,72 @@ namespace ChaoticCEO
                 return;
             }
 
+            var listings = CompetitorListings(current);
+            var stage = PricingStage(current);
             foreach (var building in current.BuildingRegistrations)
             {
                 var registration = building as BuildingRegistration;
-                if (registration == null
-                    || !registration.RentedByPlayer
-                    || (registration.businessTypeName ?? "") != BusinessTypes.Gym)
+                if (registration == null || !registration.RentedByPlayer)
                 {
                     continue;
                 }
 
-                var entranceFee = BusinessTypeBridge.EntranceFee(registration.businessTypeName);
-                var item = Modes.Fee(registration.businessTypeName, entranceFee);
-                var market = MarketPriceBridge.District(item, registration.Neighborhood);
-                var ceiling = MarketPriceBridge.HighestAcceptable(item, registration.Neighborhood);
-                var currentPrice = CoverPrice(registration, item);
-                var satisfaction = registration.satisfaction == null ? 0m : registration.satisfaction.overall;
+                var family = StoreFamily.For(registration.businessTypeName ?? "");
+                if (!FluidPricing.PricesOwnedFamily(family))
+                {
+                    continue;
+                }
+
+                foreach (var item in OwnedPriceItems(registration))
+                {
+                    PriceOwnedSku(localAppData, current, registration, item, family, stage, listings);
+                }
+            }
+        }
+
+        private static void PriceOwnedSku(
+            string localAppData,
+            GameInstance current,
+            BuildingRegistration registration,
+            string item,
+            string? family,
+            int stage,
+            IReadOnlyList<CompetitorPrice> listings)
+        {
+            var market = MarketPriceBridge.District(item, registration.Neighborhood);
+            var ceiling = MarketPriceBridge.HighestAcceptable(item, registration.Neighborhood);
+            var currentPrice = CoverPrice(registration, item);
+            var satisfaction = registration.satisfaction == null ? 0m : registration.satisfaction.overall;
+            var key = CoverKey(registration, item);
+            FluidCooldown.TryGetValue(key, out var cooldown);
+            CoverUnits(registration, item, current.Day, out var priorUnits, out var currentUnits);
+            var trials = CoverTrials(registration, item);
+            var competitor = FluidPricing.CompetitorLowest(registration.Neighborhood, item, listings);
+            var capacity = registration.customerCapacity > 0 ? registration.customerCapacity : 1;
+            var peak = currentUnits < capacity ? currentUnits : capacity;
+            var utilization = FluidPricing.CapacityUtilization(peak, capacity, capacity);
+            var rent = Convert.ToDecimal(registration.RentPerDay, CultureInfo.InvariantCulture);
+            var floor = FluidPricing.MinViablePrice(
+                0m,
+                FluidPricing.MinMargin(family, stage),
+                dailyRent: rent,
+                dailyStoreUnits: currentUnits);
+            var gymCover = item == Modes.Fee(
+                registration.businessTypeName,
+                BusinessTypeBridge.EntranceFee(registration.businessTypeName));
+            FluidPricePick next;
+            if (gymCover)
+            {
                 var owns = MarketPriceBridge.PricingOwns(registration.Neighborhood);
-                var key = CoverKey(registration, item);
-                GymCoverCooldown.TryGetValue(key, out var cooldown);
-                CoverUnits(registration, item, current.Day, out var priorUnits, out var currentUnits);
-                var trials = CoverTrials(registration, item);
-                var next = GymCover.Night(
+                var seedFloor = market > 0m
+                    ? decimal.Round(market * GymCover.SeedFactor, 2, MidpointRounding.AwayFromZero)
+                    : currentPrice;
+                if (seedFloor > floor)
+                {
+                    floor = seedFloor;
+                }
+
+                next = GymCover.Night(
                     currentPrice,
                     market,
                     satisfaction,
@@ -2415,31 +2459,151 @@ namespace ChaoticCEO
                     currentUnits: currentUnits,
                     cooldownRemaining: cooldown,
                     trials: trials,
-                    entranceFee: entranceFee);
-                GymCoverCooldown[key] = next.CooldownRemaining;
-                if (!next.Chosen || !next.Wrote)
+                    entranceFee: BusinessTypeBridge.EntranceFee(registration.businessTypeName),
+                    competitor: competitor,
+                    utilization: utilization);
+            }
+            else
+            {
+                if (currentPrice <= 0m)
+                {
+                    var seed = decimal.Round(market * FluidPricing.SeedFactor, 2, MidpointRounding.AwayFromZero);
+                    if (seed <= 0m)
+                    {
+                        FluidCooldown[key] = cooldown;
+                        return;
+                    }
+
+                    next = new FluidPricePick(
+                        item,
+                        0m,
+                        seed > floor ? seed : floor,
+                        true,
+                        true,
+                        FluidPricing.ModeSeedMarket,
+                        0);
+                }
+                else
+                {
+                    next = FluidPricing.Decide(
+                        item,
+                        currentPrice,
+                        unitCost: 0m,
+                        floor: floor,
+                        ceiling: ceiling,
+                        market: market,
+                        priorUnits: priorUnits,
+                        currentUnits: currentUnits,
+                        satisfaction: satisfaction,
+                        cooldownRemaining: cooldown,
+                        trials: trials,
+                        competitor: competitor,
+                        utilization: utilization,
+                        primarySku: true);
+                }
+            }
+
+            FluidCooldown[key] = next.CooldownRemaining;
+            if (!next.Chosen || !next.Wrote)
+            {
+                return;
+            }
+
+            var quote = next.AsPricePick();
+            BillBridge.Live(registration, quote);
+            if (gymCover)
+            {
+                Modes.Record(localAppData, quote, current.Day);
+            }
+
+            FluidPricing.Record(
+                localAppData,
+                next,
+                current.Day,
+                registration.Neighborhood,
+                floor: floor,
+                market: market,
+                ceiling: ceiling,
+                competitor: competitor,
+                utilization: utilization,
+                satisfaction: satisfaction);
+        }
+
+        private static List<CompetitorPrice> CompetitorListings(GameInstance current)
+        {
+            var listings = new List<CompetitorPrice>();
+            foreach (var building in current.BuildingRegistrations)
+            {
+                var registration = building as BuildingRegistration;
+                if (registration == null || registration.retailPrices == null)
                 {
                     continue;
                 }
 
-                var quote = next.AsPricePick();
-                var seedFloor = market > 0m
-                    ? decimal.Round(market * GymCover.SeedFactor, 2, MidpointRounding.AwayFromZero)
-                    : currentPrice;
-                BillBridge.Live(registration, quote);
-                Modes.Record(localAppData, quote, current.Day);
-                FluidPricing.Record(
-                    localAppData,
-                    next,
-                    current.Day,
-                    registration.Neighborhood,
-                    floor: seedFloor,
-                    market: market,
-                    ceiling: ceiling,
-                    competitor: 0m,
-                    utilization: 0m,
-                    satisfaction: satisfaction);
+                foreach (var row in registration.retailPrices)
+                {
+                    if (row == null || string.IsNullOrEmpty(row.itemName) || row.price <= 0f)
+                    {
+                        continue;
+                    }
+
+                    listings.Add(
+                        new CompetitorPrice(
+                            registration.Neighborhood ?? "",
+                            row.itemName,
+                            Convert.ToDecimal(row.price, CultureInfo.InvariantCulture),
+                            registration.RentedByPlayer));
+                }
             }
+
+            return listings;
+        }
+
+        private static int PricingStage(GameInstance current)
+        {
+            foreach (var building in current.BuildingRegistrations)
+            {
+                var registration = building as BuildingRegistration;
+                if (registration != null
+                    && registration.RentedByPlayer
+                    && (registration.businessTypeName ?? "") == BusinessTypes.Headquarters)
+                {
+                    return 2;
+                }
+            }
+
+            return 1;
+        }
+
+        private static List<string> OwnedPriceItems(BuildingRegistration registration)
+        {
+            var items = new List<string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            if (registration.retailPrices != null)
+            {
+                foreach (var row in registration.retailPrices)
+                {
+                    if (row == null || string.IsNullOrEmpty(row.itemName) || !seen.Add(row.itemName))
+                    {
+                        continue;
+                    }
+
+                    items.Add(row.itemName);
+                }
+            }
+
+            if ((registration.businessTypeName ?? "") == BusinessTypes.Gym)
+            {
+                var cover = Modes.Fee(
+                    registration.businessTypeName,
+                    BusinessTypeBridge.EntranceFee(registration.businessTypeName));
+                if (cover.Length > 0 && seen.Add(cover))
+                {
+                    items.Add(cover);
+                }
+            }
+
+            return items;
         }
 
         private static string CoverKey(BuildingRegistration registration, string item)

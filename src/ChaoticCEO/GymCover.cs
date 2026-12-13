@@ -38,7 +38,9 @@ namespace ChaoticCEO
             int currentUnits = 0,
             int cooldownRemaining = 0,
             IReadOnlyList<ItemSoldPerPriceEntry>? trials = null,
-            string? entranceFee = null)
+            string? entranceFee = null,
+            decimal competitor = 0m,
+            decimal utilization = 0m)
         {
             var item = Modes.Fee(BusinessTypes.Gym, entranceFee);
             if (item.Length == 0 || currentPrice <= 0m)
@@ -69,7 +71,10 @@ namespace ChaoticCEO
                 currentUnits: currentUnits,
                 satisfaction: satisfaction,
                 cooldownRemaining: cooldownRemaining,
-                trials: trials);
+                trials: trials,
+                competitor: competitor,
+                utilization: utilization,
+                primarySku: true);
         }
 
         public static FluidPricePick Night(
@@ -82,7 +87,9 @@ namespace ChaoticCEO
             int currentUnits = 0,
             int cooldownRemaining = 0,
             IReadOnlyList<ItemSoldPerPriceEntry>? trials = null,
-            string? entranceFee = null)
+            string? entranceFee = null,
+            decimal competitor = 0m,
+            decimal utilization = 0m)
         {
             var seed = Seed(liveDistrictMarket, entranceFee);
             if (currentPrice <= 0m || (currentPrice == LaborEight && seed.Chosen && seed.Price != LaborEight))
@@ -112,7 +119,9 @@ namespace ChaoticCEO
                 currentUnits: currentUnits,
                 cooldownRemaining: cooldownRemaining,
                 trials: trials,
-                entranceFee: entranceFee);
+                entranceFee: entranceFee,
+                competitor: competitor,
+                utilization: utilization);
         }
     }
 }

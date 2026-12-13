@@ -617,6 +617,364 @@ public class FluidPricingTests
         Assert.Equal(4, blocked.CooldownRemaining);
     }
 
+    [Fact]
+    public void FluidPricing_min_viable_uses_margin_and_overhead_floors()
+    {
+        var marginOnly = FluidPricing.MinViablePrice(unitCost: 1.00m, minMargin: 0.35m);
+        var overhead = FluidPricing.MinViablePrice(
+            unitCost: 1.00m,
+            minMargin: 0.35m,
+            dailyRent: 30m,
+            dailyWages: 70m,
+            dailyStoreUnits: 10);
+        var service = FluidPricing.MinViablePrice(unitCost: 0m, minMargin: 0.40m, dailyRent: 30m, dailyWages: 0m);
+
+        Assert.Equal(0.35m, FluidPricing.MinMargin("food", stage: 1));
+        Assert.Equal(0.50m, FluidPricing.MinMargin("food", stage: 2));
+        Assert.Equal(0.40m, FluidPricing.MinMargin("service", stage: 1));
+        Assert.Equal(1.54m, marginOnly);
+        Assert.Equal(4.67m, overhead);
+        Assert.Equal(1.10m, service);
+    }
+
+    [Fact]
+    public void FluidPricing_competitor_lowest_skips_player_owned_listings()
+    {
+        var listings = new[]
+        {
+            new CompetitorPrice("ba:neighborhood_garmentdistrict", Soda, 1.80m, playerOwned: true),
+            new CompetitorPrice("ba:neighborhood_garmentdistrict", Soda, 2.10m, playerOwned: false),
+            new CompetitorPrice("ba:neighborhood_industrycity", Soda, 1.50m, playerOwned: false),
+            new CompetitorPrice("ba:neighborhood_garmentdistrict", Cover, 20.00m, playerOwned: false),
+            new CompetitorPrice("ba:neighborhood_garmentdistrict", Soda, 2.00m, playerOwned: false),
+        };
+
+        var lowest = FluidPricing.CompetitorLowest("ba:neighborhood_garmentdistrict", Soda, listings);
+        var missing = FluidPricing.CompetitorLowest("ba:neighborhood_garmentdistrict", Soda, Array.Empty<CompetitorPrice>());
+
+        Assert.Equal(2.00m, lowest);
+        Assert.Equal(0m, missing);
+        Assert.True(lowest > 1.80m);
+    }
+
+    [Fact]
+    public void FluidPricing_capacity_squeeze_climbs_at_eighty_five_percent_util()
+    {
+        var pick = FluidPricing.Decide(
+            Soda,
+            currentPrice: 2.00m,
+            unitCost: 0.80m,
+            floor: 1.54m,
+            ceiling: 3.00m,
+            market: 2.10m,
+            priorUnits: 40,
+            currentUnits: 40,
+            satisfaction: 0.80m,
+            cooldownRemaining: 0,
+            trials: null,
+            competitor: 1.90m,
+            utilization: 0.85m,
+            primarySku: true);
+
+        Assert.True(pick.Wrote);
+        Assert.Equal(2.10m, pick.Price);
+        Assert.Equal(FluidPricing.ModeCapacitySqueeze, pick.Mode);
+        Assert.Equal(0, pick.CooldownRemaining);
+    }
+
+    [Fact]
+    public void FluidPricing_capacity_squeeze_wins_over_cheaper_rival_and_unit_dip()
+    {
+        var pick = FluidPricing.Decide(
+            Soda,
+            currentPrice: 2.00m,
+            unitCost: 0.80m,
+            floor: 1.54m,
+            ceiling: 3.00m,
+            market: 2.10m,
+            priorUnits: 50,
+            currentUnits: 40,
+            satisfaction: 0.80m,
+            cooldownRemaining: 0,
+            trials: new[] { new ItemSoldPerPriceEntry(Soda, 1.90f, 50) },
+            competitor: 1.70m,
+            utilization: 0.90m,
+            primarySku: true);
+
+        Assert.Equal(FluidPricing.ModeCapacitySqueeze, pick.Mode);
+        Assert.Equal(2.10m, pick.Price);
+        Assert.NotEqual(FluidPricing.ModeSelectiveDefense, pick.Mode);
+        Assert.NotEqual(FluidPricing.ModeProfitStepback, pick.Mode);
+    }
+
+    [Fact]
+    public void FluidPricing_selective_defense_cuts_two_percent_above_min_viable()
+    {
+        var pick = FluidPricing.Decide(
+            Soda,
+            currentPrice: 2.20m,
+            unitCost: 0.80m,
+            floor: 1.54m,
+            ceiling: 3.00m,
+            market: 2.10m,
+            priorUnits: 50,
+            currentUnits: 40,
+            satisfaction: 0.70m,
+            cooldownRemaining: 0,
+            trials: new[] { new ItemSoldPerPriceEntry(Soda, 2.00f, 50) },
+            competitor: 2.00m,
+            utilization: 0.50m,
+            primarySku: true);
+
+        Assert.True(pick.Wrote);
+        Assert.Equal(1.96m, pick.Price);
+        Assert.Equal(FluidPricing.ModeSelectiveDefense, pick.Mode);
+        Assert.True(pick.Price >= 1.54m);
+        Assert.NotEqual(FluidPricing.ModeProfitStepback, pick.Mode);
+    }
+
+    [Fact]
+    public void FluidPricing_selective_defense_holds_floor_and_starts_cooldown_when_cut_would_undercut()
+    {
+        var pick = FluidPricing.Decide(
+            Soda,
+            currentPrice: 1.60m,
+            unitCost: 0.80m,
+            floor: 1.54m,
+            ceiling: 3.00m,
+            market: 2.10m,
+            priorUnits: 50,
+            currentUnits: 20,
+            satisfaction: 0.70m,
+            cooldownRemaining: 0,
+            trials: null,
+            competitor: 1.50m,
+            utilization: 0.40m,
+            primarySku: true);
+
+        Assert.True(pick.Wrote);
+        Assert.Equal(1.54m, pick.Price);
+        Assert.Equal(FluidPricing.ModeSelectiveDefense, pick.Mode);
+        Assert.Equal(FluidPricing.CeilingCooldownDays, pick.CooldownRemaining);
+    }
+
+    [Fact]
+    public void FluidPricing_floor_recovery_snaps_up_before_climb()
+    {
+        var pick = FluidPricing.Decide(
+            Soda,
+            currentPrice: 1.20m,
+            unitCost: 0.80m,
+            floor: 1.54m,
+            ceiling: 3.00m,
+            market: 2.10m,
+            priorUnits: 40,
+            currentUnits: 40,
+            satisfaction: 0.80m,
+            cooldownRemaining: 0,
+            trials: null);
+
+        Assert.True(pick.Wrote);
+        Assert.Equal(1.54m, pick.Price);
+        Assert.Equal(FluidPricing.ModeFloorRecovery, pick.Mode);
+    }
+
+    [Fact]
+    public void FluidPricing_night_prices_every_owned_sku_after_gym_cover_holds()
+    {
+        var skus = new[]
+        {
+            new FluidSku(
+                Cover,
+                currentPrice: Seed,
+                unitCost: 0m,
+                floor: Seed,
+                ceiling: Ceiling,
+                market: Market,
+                priorUnits: 191,
+                currentUnits: 191,
+                satisfaction: 0.80m,
+                cooldownRemaining: 0,
+                competitor: 0m,
+                utilization: 0.50m,
+                primarySku: true),
+            new FluidSku(
+                Soda,
+                currentPrice: 2.00m,
+                unitCost: 0.80m,
+                floor: 1.54m,
+                ceiling: 3.00m,
+                market: 2.10m,
+                priorUnits: 40,
+                currentUnits: 40,
+                satisfaction: 0.80m,
+                cooldownRemaining: 0,
+                competitor: 1.90m,
+                utilization: 0.85m,
+                primarySku: true),
+        };
+
+        var picks = FluidPricing.Night(skus);
+
+        Assert.Equal(2, picks.Count);
+        Assert.Equal(FluidPricing.ModeYieldClimb, picks[0].Mode);
+        Assert.Equal(Climbed, picks[0].Price);
+        Assert.Equal(FluidPricing.ModeCapacitySqueeze, picks[1].Mode);
+        Assert.Equal(2.10m, picks[1].Price);
+    }
+
+    [Fact]
+    public void Chain_day_rolled_fluid_decide_price_set_for_all_owned_skus()
+    {
+        // Chain: day.rolled → FluidPricing.Decide → price.set
+        using var dir = new TempLog();
+        var watch = new DayWatch();
+        watch.Tick(dir.Path, 4, Array.Empty<FinancialDay>(), Array.Empty<DeliveryStop>(), Array.Empty<WarehouseHold>());
+        var rolled = watch.Tick(dir.Path, 5, Array.Empty<FinancialDay>(), Array.Empty<DeliveryStop>(), Array.Empty<WarehouseHold>());
+        var listings = new[]
+        {
+            new CompetitorPrice("ba:neighborhood_garmentdistrict", Soda, 1.50m, playerOwned: true),
+            new CompetitorPrice("ba:neighborhood_garmentdistrict", Soda, 1.90m, playerOwned: false),
+        };
+        var competitor = FluidPricing.CompetitorLowest("ba:neighborhood_garmentdistrict", Soda, listings);
+        var util = FluidPricing.CapacityUtilization(peakHourlyCustomers: 17, buildingCapacity: 20, registerThroughputCap: 20);
+        var floor = FluidPricing.MinViablePrice(0.80m, FluidPricing.MinMargin("food", 1));
+        var soda = FluidPricing.Decide(
+            Soda,
+            currentPrice: 2.00m,
+            unitCost: 0.80m,
+            floor: floor,
+            ceiling: 3.00m,
+            market: 2.10m,
+            priorUnits: 40,
+            currentUnits: 40,
+            satisfaction: 0.80m,
+            cooldownRemaining: 0,
+            trials: null,
+            competitor: competitor,
+            utilization: util,
+            primarySku: true);
+        var sodaLine = FluidPricing.Record(
+            dir.Path,
+            soda,
+            day: 5,
+            district: "ba:neighborhood_garmentdistrict",
+            floor: floor,
+            market: 2.10m,
+            ceiling: 3.00m,
+            competitor: competitor,
+            utilization: util,
+            satisfaction: 0.80m);
+        var cover = FluidPricing.Decide(
+            Cover,
+            currentPrice: Seed,
+            unitCost: 0m,
+            floor: Seed,
+            ceiling: Ceiling,
+            market: Market,
+            priorUnits: 191,
+            currentUnits: 191,
+            satisfaction: 0.80m,
+            cooldownRemaining: 0,
+            trials: null);
+        var coverLine = FluidPricing.Record(
+            dir.Path,
+            cover,
+            day: 5,
+            district: "ba:neighborhood_garmentdistrict",
+            floor: Seed,
+            market: Market,
+            ceiling: Ceiling,
+            competitor: 0m,
+            utilization: 0.50m,
+            satisfaction: 0.80m);
+
+        Assert.StartsWith("day.rolled version=" + LoadLog.Version + " day=5", rolled);
+        Assert.Equal(1.90m, competitor);
+        Assert.Equal(0.85m, util);
+        Assert.Equal(1.23m, floor);
+        Assert.Equal(FluidPricing.ModeCapacitySqueeze, soda.Mode);
+        Assert.Contains("mode=capacity_squeeze", sodaLine);
+        Assert.Contains("comp=1.90", sodaLine);
+        Assert.Equal(FluidPricing.ModeYieldClimb, cover.Mode);
+        Assert.Contains("mode=yield_climb", coverLine);
+        Assert.Contains("new=25.62", coverLine);
+    }
+
+    [Fact]
+    public void Chain_night_pass_defense_then_gym_cover_still_climbs()
+    {
+        // Chain: day.rolled → FluidPricing.Decide → price.set
+        using var dir = new TempLog();
+        var watch = new DayWatch();
+        watch.Tick(dir.Path, 5, Array.Empty<FinancialDay>(), Array.Empty<DeliveryStop>(), Array.Empty<WarehouseHold>());
+        var rolled = watch.Tick(dir.Path, 6, Array.Empty<FinancialDay>(), Array.Empty<DeliveryStop>(), Array.Empty<WarehouseHold>());
+        var picks = FluidPricing.Night(
+            new[]
+            {
+                new FluidSku(
+                    Soda,
+                    currentPrice: 2.20m,
+                    unitCost: 0.80m,
+                    floor: 1.54m,
+                    ceiling: 3.00m,
+                    market: 2.10m,
+                    priorUnits: 50,
+                    currentUnits: 30,
+                    satisfaction: 0.70m,
+                    cooldownRemaining: 0,
+                    competitor: 2.00m,
+                    utilization: 0.50m,
+                    primarySku: true),
+                new FluidSku(
+                    Cover,
+                    currentPrice: Seed,
+                    unitCost: 0m,
+                    floor: Seed,
+                    ceiling: Ceiling,
+                    market: Market,
+                    priorUnits: 191,
+                    currentUnits: 191,
+                    satisfaction: 0.80m,
+                    cooldownRemaining: 0,
+                    competitor: 0m,
+                    utilization: 0.50m,
+                    primarySku: true),
+            });
+        var sodaLine = FluidPricing.Record(
+            dir.Path,
+            picks[0],
+            day: 6,
+            district: "ba:neighborhood_garmentdistrict",
+            floor: 1.54m,
+            market: 2.10m,
+            ceiling: 3.00m,
+            competitor: 2.00m,
+            utilization: 0.50m,
+            satisfaction: 0.70m);
+        var coverLine = FluidPricing.Record(
+            dir.Path,
+            picks[1],
+            day: 6,
+            district: "ba:neighborhood_garmentdistrict",
+            floor: Seed,
+            market: Market,
+            ceiling: Ceiling,
+            competitor: 0m,
+            utilization: 0.50m,
+            satisfaction: 0.80m);
+
+        Assert.StartsWith("day.rolled", rolled);
+        Assert.Equal(FluidPricing.ModeSelectiveDefense, picks[0].Mode);
+        Assert.Equal(1.96m, picks[0].Price);
+        Assert.Contains("mode=selective_defense", sodaLine);
+        Assert.Equal(FluidPricing.ModeYieldClimb, picks[1].Mode);
+        Assert.Equal(Climbed, picks[1].Price);
+        Assert.Contains("mode=yield_climb", coverLine);
+    }
+
+    private const string Soda = "ba:itemname_sodacan";
+
     private sealed class TestRetailPrice
     {
         public TestRetailPrice(string itemName, float price)

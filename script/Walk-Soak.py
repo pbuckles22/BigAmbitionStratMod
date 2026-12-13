@@ -11,8 +11,8 @@ opens, HQ, first HR, and second HR. It does not wait on a Pricing Manager
 second HR hire.
 
 Examples:
-  python script/Walk-Soak.py --expect-version 1.24.3.14 --watch
-  python script/Walk-Soak.py --expect-version 1.24.3.14
+  python script/Walk-Soak.py --expect-version 1.24.3.15 --watch
+  python script/Walk-Soak.py --expect-version 1.24.3.15
 """
 
 from __future__ import annotations
