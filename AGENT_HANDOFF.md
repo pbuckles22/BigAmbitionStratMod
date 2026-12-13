@@ -139,7 +139,7 @@ When shipping: update **PM_PLAN**, **doc/PROJECT_STATUS.md**, and **Current stat
 ## Current state
 
 - **Product:** Version **1.24.3.19** — **10.5-cash.5** gym cleaner 1×6h midday (not mirrored station blocks). Sacred operating doctrine: [doc/requirements/strategy/INDEX.md](doc/requirements/strategy/INDEX.md) (`01`–`06`). Cash-first mini-wins **10.5-cash.1–.15** (incl. **.1a–.1d**) in [PM_PLAN.md](PM_PLAN.md). Day-6 sales gate stays. Canon: [START_TO_WIN.md](doc/requirements/START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](doc/requirements/MOD_PLAN_AUDIT.md) + numbered strategy. Doctrine: [TEST_PLAN.md](TEST_PLAN.md). Win = four Special Rivals dead (not `$100M`).
-- **On:** `origin/main` (10.5-cash.5 CMPH pending land sha; feature branch kept). Tip **1.24.3.19**. Parked cash-first WIP stash on `feature/10.5-cash-max-open-store` is **not** the target. https://github.com/pbuckles22/BigAmbitionStratMod
+- **On:** `origin/main` @ `4bada34` (10.5-cash.5 CMPH; feature branch kept). Tip **1.24.3.19**. Parked cash-first WIP stash on `feature/10.5-cash-max-open-store` is **not** the target. https://github.com/pbuckles22/BigAmbitionStratMod
 - **Next:** **10.5-cash.6** (no campaign until G1 and G3). Full ladder required before **10.5d**. Loan `repay` still logs without `PayOffLoan` (**10.5-cash.10**). HQ expansion is not coded. Open owner decision: graphic designer ID mismatch (`graphicsdesignagency` vs game `graphicdesigner`) in `BusinessTypes.cs`/`Modes.cs`/`StoreFamily.cs`.
 - **Blockers:** **15.7** still gated (BizTick, not I/O). Dirty **4b** stash obsolete — do not pop wholesale. SWAT follow-ups tracked in [TECH_DEBT.md](TECH_DEBT.md). Day 1 / continue `TimeAdvanceBridge.Paused` NRE (**10.5-cash.12**).
 
