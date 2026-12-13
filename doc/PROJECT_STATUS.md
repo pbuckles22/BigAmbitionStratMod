@@ -2,13 +2,13 @@
 
 **Human-readable current state.** Keep in sync with [AGENT_HANDOFF.md](../AGENT_HANDOFF.md) → *Current state* when milestones ship.
 
-**Last updated:** 2026-12-12 (docs: sacred strategy `01`–`06` + **10.5-cash.1–.15** ladder; tip still **1.24.3.11** / **10.5c**)
+**Last updated:** 2026-12-12 (docs-strategy-canon CMPH @ `a523c10`; tip still **1.24.3.11** / **10.5c**; Next **10.5-cash.1**)
 
 ---
 
 ## Summary
 
-**BigAmbitionStratMod** — Product canon: [requirements/START_TO_WIN.md](requirements/START_TO_WIN.md) + [requirements/MOD_PLAN_AUDIT.md](requirements/MOD_PLAN_AUDIT.md) + sacred operating doctrine [requirements/strategy/INDEX.md](requirements/strategy/INDEX.md) (`01`–`06`). Special Rival win, Gym-first, Option C hire gate, serial wars. Cash-first ships as mini-wins **10.5-cash.1–.15** before **10.5d**. Epic **19** closed 2026-12-10 at **1.23.23**. Epic **18** closed 2026-12-09 at **1.21.14.3**. One-sentence rules: [requirements/strategy.md](requirements/strategy.md).
+**BigAmbitionStratMod** — Product canon: [requirements/START_TO_WIN.md](requirements/START_TO_WIN.md) + [requirements/MOD_PLAN_AUDIT.md](requirements/MOD_PLAN_AUDIT.md) + sacred operating doctrine [requirements/strategy/INDEX.md](requirements/strategy/INDEX.md) (`01`–`06`). Special Rival win, Gym-first, Option C hire gate, serial wars. Cash-first ships as mini-wins **10.5-cash.1–.15** before **10.5d**. Docs land `origin/main` @ `a523c10`. Epic **19** closed 2026-12-10 at **1.23.23**. Epic **18** closed 2026-12-09 at **1.21.14.3**. One-sentence rules: [requirements/strategy.md](requirements/strategy.md).
 
 ---
 
@@ -16,7 +16,7 @@
 
 | Branch | Role |
 |--------|------|
-| **`feature/docs-strategy-canon`** | Docs-only: numbered sacred strategy files (`INDEX` + `01`–`06`), legacy note banners, `strategy.md` rewrites, PM_PLAN **10.5-cash.1–.15** ladder, `sacred-strategy.mdc`. No version bump. No production code. Parked cash-first WIP remains on `feature/10.5-cash-max-open-store` stash. |
+| **`feature/docs-strategy-canon`** | Docs-only sacred strategy (`INDEX` + `01`–`06`), PM_PLAN **10.5-cash.1–.15**, `sacred-strategy.mdc`. No version bump. CMPH 2026-12-12: landed `origin/main` @ `a523c10`. Feature branch kept. Parked cash-first WIP remains on `feature/10.5-cash-max-open-store` stash (not the target). |
 | **`feature/10.5c-pricing-manager`** | **10.5c** Pricing Manager, ship **1.24.3.11**. One Pricing Manager per district at HQ. HQ staff bind onto an HR plan. Morning `audit.summary` includes `unboundHr`. Gate: `dotnet test` 1791/1791; pytest 131 passed / 12 skipped; Release `1.24.3.11+1117`, 0 warnings. Human + Judge PASS 2026-12-12: `soak.walk status=pass reason=pricing day=17 sales=1272.0 version=1.24.3.11`; `soak.judge status=pass reason=sales day=2 sales=1272.0`; `Check-SoakWall` `status=pass reason=wall n=17 mean=12.17 max=13.22`. Live: HQ `40 2nd Street`; `pricing.bound` day 17 Garment District; continue bound Shirley to HR and hired a second manager for Industry City; `unboundHr=0`. Landed on `origin/main` @ `f7b683a`. Feature branch kept after CMPH. |
 | **`feature/10.5b.2-soak-ladder`** | **10.5b.2** soak ladder walker, ship **1.24.3.10**. `Walk-Soak.py` walks `ceo.log` with the live game: sales, each store open, HQ, first HR, second HR. Prints each step and stops on PASS or FAIL. Day-6 sales gate stays. Gate: `dotnet test` 1772/1772; pytest 125 passed / 12 skipped; Release `1.24.3.10+1109`, 0 warnings. Human + Judge PASS 2026-12-12: `soak.walk status=pass reason=hr2 day=25 sales=1272.0 version=1.24.3.10`; `soak.judge status=pass reason=sales day=2 sales=1272.0`; `Check-SoakWall` `status=pass reason=wall n=24 mean=12.04 max=13.26`. Live: HQ `43 3rd Street` day 14; first `hr.hired` day 16; second `hr.hired` day 25 skill=33. Landed on `origin/main` @ `afb9b34`. Feature branch kept after CMPH. |
 | **`feature/10.5b.1-hr-occupancy`** | **10.5b.1** HR combined occupancy, ship **1.24.3.9**. Claim of a waiting store hire counts as looking to hire. Next HR search starts at 95% of combined seats. Gate: `dotnet test` 1772/1772; pytest 114 passed / 12 skipped; Release `1.24.3.9+1107`, 0 warnings. Human + Judge PASS 2026-12-12: `soak.judge status=pass reason=sales day=2 sales=1272.0 version=1.24.3.9`; `Check-SoakWall` `status=pass reason=wall n=5 mean=11.39 max=12.8`. Live continue: HQ `60 1st Street` day 17; first `hr.hired` day 18; second `agency.ordered hrmanager` day 25; second `hr.hired` day 26 skill=42. Landed on `origin/main` @ `bf50063`. Feature branch kept after CMPH. |
