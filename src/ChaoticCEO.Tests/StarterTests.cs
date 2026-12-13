@@ -329,8 +329,10 @@ public class StarterTests
             Assert.Equal("", TimeAdvance.OpeningHoldReason(true, true, signed.Signed, needsContract));
             Assert.True(opened);
             Assert.True(TimeAdvance.SkipAllowed(day: 1, dayReady: true, openingDone: opened, settled: true));
-            Assert.True(Modes.Standard(pick.BusinessType).Chosen);
-            Assert.Equal("ba:itemname_gymcovercharge", Modes.Standard(pick.BusinessType).Item);
+            Assert.True(Modes.Standard(pick.BusinessType, liveDistrictMarket: 25.68m).Chosen);
+            Assert.Equal("ba:itemname_gymcovercharge", Modes.Standard(pick.BusinessType, liveDistrictMarket: 25.68m).Item);
+            Assert.Equal(24.40m, Modes.Standard(pick.BusinessType, liveDistrictMarket: 25.68m).Price);
+            Assert.False(Modes.Standard(pick.BusinessType).Chosen);
         }
         finally
         {

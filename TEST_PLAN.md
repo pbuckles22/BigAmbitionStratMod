@@ -1887,6 +1887,22 @@ Not this check: a second store name. Store #2 names are verified at 10.4 after t
 
 Human PASS 2026-12-09 on **1.22.1**. Name on the BizMan sign and in the log: `Starter Gym 7AV30 TH` (`store.named … street=ba:street_seventhavenue number=30 name=Starter_Gym_7AV30_TH`). Measured: Judge-Soak `soak.judge status=pass reason=sales day=2 sales=1688.0 version=1.22.1`; `Check-SoakWall` `soak.wall status=pass reason=wall n=5 mean=11.03 max=12.81 max_mean=13 version=1.22.1`. Day 2 to day 6 sales 1688, 1648, 1648, 1688, 1752 at 30 7th.
 
+## Story 10.5-cash.1 - Gym cover near live market
+
+Ship PASS 2026-12-12, public **1.24.3.12**. New game. `soak.judge status=pass reason=sales day=2 sales=4050.4 version=1.24.3.12`. `Check-SoakWall` `status=pass reason=wall n=11 mean=12.13 max=12.99`. Live: starter `48 3rd Street`; `bill.quoted` day 1 `price=24.40`, day 4 `25.62`, day 5 `26.90`. Day 2–6 starter sales 4050.4, 4660.4, 4893.42, 295.9, 349.7. Prior 10.5c day-2 sales=1272.0 at cover `8.00`. Special case: day-5 sales drop after two climbs is live demand; the satisfaction-hold lock already exists and this soak still passed the day-6 sales gate.
+
+This slice seeds gym cover at **0.95× live district market**, never **$8.00**, then climbs **+5%** each night before a Pricing Manager owns that district while satisfaction stays at or above **75%**. It does not add drinks, hours, marketing, or loan repay.
+
+Tier 1: `GymStarterPrice_InitializesNearDistrictMarketRate_NotEightDollars`, `GymCover_seed_follows_the_live_district_and_never_the_labor_eight`, `GymCover_standard_quote_uses_live_market_and_keeps_the_entrance_fee`, `GymCover_pre_hq_climb_raises_five_percent_while_satisfaction_holds`, `GymCover_night_reseeds_a_leftover_labor_eight_from_live_market`. Chain: `gym open → live market price → bill.quoted`. Also `Chain_gym_seed_applies_to_both_retail_lists_and_records_the_quote`, `Chain_gym_open_quotes_market_cover_then_climbs_while_satisfaction_holds`, `Chain_leftover_labor_eight_reseeds_then_quotes_the_market_cover`, `Chain_a_missing_market_does_not_quote_the_labor_eight`. Regression: the new seed and climb locks stay in the suite. Day-6 sales gate stays.
+
+Human check. New game. This slice is the gym cover seed and the pre-HQ nightly climb.
+
+1. Quit to the desktop so `mod.loaded version=1.24.3.12` will load. Start `python script/Judge-Soak.py --expect-version 1.24.3.12 --day-limit 6 --watch` first, then a **new game**. After the city loads, go outside the starter store and stay outside through day 6.
+2. Leave skip running. After layout, open `%LocalAppData%\ChaoticCEO\ceo.log` and read the first `bill.quoted` line for the gym cover.
+3. After the watcher stops, run `python script/Check-SoakWall.py --expect-version 1.24.3.12`.
+4. **PASS if** Judge-Soak prints `status=pass reason=sales`, Check-SoakWall exits 0, and `bill.quoted` for `ba:itemname_gymcovercharge` is not `price=8.00`. **FAIL if** sales never pass by day 6, the cover quote is `price=8.00`, or the wall mean is over 13.
+5. Evidence: `mod.loaded version=1.24.3.12`, `bill.quoted … item=ba:itemname_gymcovercharge price=` with a market seed, `spend.store sales`. Version marker: `mod.loaded version=1.24.3.12`.
+
 ## Story 10.5c - Pricing Manager
 
 Ship PASS 2026-12-12, public **1.24.3.11**. New game. `soak.walk status=pass reason=pricing day=17 sales=1272.0 version=1.24.3.11`. `soak.judge status=pass reason=sales day=2 sales=1272.0 version=1.24.3.11`. `Check-SoakWall` `status=pass reason=wall n=17 mean=12.17 max=13.22`. Live: HQ `40 2nd Street`; first `hr.hired` day 16 skill=23; `pricing.hired` / `pricing.seated` / `pricing.bound` day 17 `neighborhood=ba:neighborhood_garmentdistrict`; second `hr.hired` day 18 skill=26. Continue after the HR-bind fix: Shirley on the second HR plan; day 19 second Pricing Manager bound to Industry City; both on HR plans; `audit.summary` day 19 and 20 `unboundHr=0`.

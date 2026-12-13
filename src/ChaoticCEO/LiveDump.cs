@@ -2358,7 +2358,14 @@ namespace ChaoticCEO
         private static void QuoteBill(string localAppData, BuildingRegistration registration, StarterPick chosen, int day)
         {
             var entranceFee = BusinessTypeBridge.EntranceFee(chosen.BusinessType);
-            var quote = Modes.Standard(chosen.BusinessType, entranceFee);
+            var market = 0m;
+            if ((chosen.BusinessType ?? "") == BusinessTypes.Gym)
+            {
+                var item = Modes.Fee(chosen.BusinessType, entranceFee);
+                market = MarketPriceBridge.District(item, registration.Neighborhood);
+            }
+
+            var quote = Modes.Standard(chosen.BusinessType, entranceFee, market);
             if (!quote.Chosen)
             {
                 return;
@@ -2366,6 +2373,58 @@ namespace ChaoticCEO
 
             BillBridge.Live(registration, quote);
             Modes.Record(localAppData, quote, day);
+        }
+
+        private static void ClimbGymCovers(string localAppData, GameInstance current)
+        {
+            if (current.BuildingRegistrations == null)
+            {
+                return;
+            }
+
+            foreach (var building in current.BuildingRegistrations)
+            {
+                var registration = building as BuildingRegistration;
+                if (registration == null
+                    || !registration.RentedByPlayer
+                    || (registration.businessTypeName ?? "") != BusinessTypes.Gym)
+                {
+                    continue;
+                }
+
+                var entranceFee = BusinessTypeBridge.EntranceFee(registration.businessTypeName);
+                var item = Modes.Fee(registration.businessTypeName, entranceFee);
+                var market = MarketPriceBridge.District(item, registration.Neighborhood);
+                var currentPrice = CoverPrice(registration, item);
+                var satisfaction = registration.satisfaction == null ? 0m : registration.satisfaction.overall;
+                var owns = MarketPriceBridge.PricingOwns(registration.Neighborhood);
+                var next = GymCover.Night(currentPrice, market, satisfaction, owns, entranceFee);
+                if (!next.Chosen || next.Price == currentPrice)
+                {
+                    continue;
+                }
+
+                BillBridge.Live(registration, next);
+                Modes.Record(localAppData, next, current.Day);
+            }
+        }
+
+        private static decimal CoverPrice(BuildingRegistration registration, string item)
+        {
+            if (registration.retailPrices == null || string.IsNullOrEmpty(item))
+            {
+                return 0m;
+            }
+
+            foreach (var row in registration.retailPrices)
+            {
+                if (row != null && row.itemName == item && row.price > 0f)
+                {
+                    return Convert.ToDecimal(row.price, CultureInfo.InvariantCulture);
+                }
+            }
+
+            return 0m;
         }
 
         private static FitOutProgress FitProgress(string localAppData, BuildingRegistration building)
@@ -3202,6 +3261,7 @@ namespace ChaoticCEO
             DailyCost.Record(localAppData, PaybackRate.Line(current.Day, payback));
             var pulse = BuildingSignalRead.Read(ReadBuildings(current));
             DailyCost.Record(localAppData, BuildingSignalRead.Line(current.Day, pulse));
+            ClimbGymCovers(localAppData, current);
             return watch.Tick(
                 localAppData,
                 current.Day,

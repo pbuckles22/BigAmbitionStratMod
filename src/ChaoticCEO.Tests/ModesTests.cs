@@ -192,7 +192,7 @@ public class ModesTests
         var law = Modes.Quote(Law, lawLabor, 8.50m, 0.50m);
         var web = Modes.Quote(Web, webLabor, 7.50m, 0.50m);
         var graphics = Modes.Quote(Graphics, graphicsLabor, 6.50m, 0.50m);
-        var gym = Modes.Quote(Gym, gymLabor, 2.20m, 0.50m);
+        var gym = Modes.Quote(Gym, gymLabor, 2.20m, 0.50m, liveDistrictMarket: 25.68m);
         var gift = Modes.Quote(Gift, hairLabor, 3.50m, 0.50m);
         var product = Prices.Decide(HairCare, 10m, 10m, 2.50m, 4, 4, 1m, null);
 
@@ -205,8 +205,9 @@ public class ModesTests
         Assert.Equal("ba:itemname_hourlyprogrammerfee", web.Item);
         Assert.Equal(85.00m, graphics.Price);
         Assert.Equal("ba:itemname_hourlygraphicdesignerfee", graphics.Item);
-        Assert.Equal(8.00m, gym.Price);
+        Assert.Equal(24.40m, gym.Price);
         Assert.Equal("ba:itemname_gymcovercharge", gym.Item);
+        Assert.NotEqual(8.00m, gym.Price);
         Assert.False(gift.Chosen);
         Assert.Equal(0m, gift.Price);
         Assert.NotEqual(HairCare, hair.Item);
@@ -224,7 +225,7 @@ public class ModesTests
         var law = Modes.Standard(Law);
         var web = Modes.Standard(Web);
         var graphics = Modes.Standard(Graphics);
-        var gym = Modes.Standard(Gym);
+        var gym = Modes.Standard(Gym, liveDistrictMarket: 25.68m);
         var gift = Modes.Standard(Gift);
         var line = Modes.Record(dir.Path, hair, day: 1);
         var again = Modes.Record(dir.Path, hair, day: 1);
@@ -240,8 +241,10 @@ public class ModesTests
         Assert.Equal("ba:itemname_hourlyprogrammerfee", web.Item);
         Assert.Equal(85.00m, graphics.Price);
         Assert.Equal("ba:itemname_hourlygraphicdesignerfee", graphics.Item);
-        Assert.Equal(8.00m, gym.Price);
+        Assert.Equal(24.40m, gym.Price);
         Assert.Equal("ba:itemname_gymcovercharge", gym.Item);
+        Assert.NotEqual(8.00m, gym.Price);
+        Assert.False(Modes.Standard(Gym).Chosen);
         Assert.False(Modes.Standard(Nightclub).Chosen);
         Assert.False(Modes.Standard("ba:businesstype_recruitmentagency").Chosen);
         Assert.False(gift.Chosen);
@@ -493,7 +496,7 @@ public class ModesTests
             alreadyOpen: false,
             GameApi.Live(),
             "ba:businesstype_empty");
-        var quote = Modes.Standard(loaded.BusinessType);
+        var quote = Modes.Standard(loaded.BusinessType, liveDistrictMarket: 25.68m);
         var health = StoreHealth.Assess(Facts(loaded.BusinessType, workstations: Modes.DeskFloor(loaded.BusinessType)));
 
         Assert.Equal(Gym, opened.Type);
@@ -506,6 +509,8 @@ public class ModesTests
         Assert.True(loaded.Loaded);
         Assert.True(quote.Chosen);
         Assert.Equal("ba:itemname_gymcovercharge", quote.Item);
+        Assert.Equal(24.40m, quote.Price);
+        Assert.NotEqual(8.00m, quote.Price);
         Assert.False(Modes.SignsContract(loaded.BusinessType));
     }
 
@@ -675,7 +680,7 @@ public class ModesTests
         var loaded = Starter.Choose(Starter.StageOne(), alreadyOpen: false, GameApi.Live(), opened.Type);
         var labor = Modes.Labor(18m, 10m, 0m);
         var bill = Modes.Bill(mode, labor, 2.20m, 0.50m);
-        var quote = Modes.Quote(opened.Type, labor, 2.20m, 0.50m);
+        var quote = Modes.Quote(opened.Type, labor, 2.20m, 0.50m, liveDistrictMarket: 25.68m);
         var gift = Modes.Quote(Gift, labor, 2.20m, 0.50m);
         var retail = Prices.Decide("ba:itemname_cheapgift", 10m, 10m, 4m, 8, 8, 1m, null);
 
@@ -685,7 +690,8 @@ public class ModesTests
         Assert.Equal("GymWholesalers", loaded.Layout);
         Assert.False(Modes.SignsContract(opened.Type));
         Assert.Equal(8.00m, bill);
-        Assert.Equal(bill, quote.Price);
+        Assert.Equal(24.40m, quote.Price);
+        Assert.NotEqual(bill, quote.Price);
         Assert.Equal("ba:itemname_gymcovercharge", quote.Item);
         Assert.False(gift.Chosen);
         Assert.NotEqual(quote.Price, retail.Price);
@@ -779,14 +785,15 @@ public class ModesTests
     {
         // Chain: BusinessTypes -> Modes.Fee (entranceFee) -> Modes.Standard -> Modes.Record
         using var dir = new TempLog();
-        var quote = Modes.Standard(BusinessTypes.Gym, "ba:itemname_weekendgymfee");
+        var quote = Modes.Standard(BusinessTypes.Gym, "ba:itemname_weekendgymfee", 25.68m);
         var line = Modes.Record(dir.Path, quote, day: 2);
 
         Assert.True(quote.Chosen);
         Assert.Equal("ba:itemname_weekendgymfee", quote.Item);
-        Assert.Equal(8.00m, quote.Price);
+        Assert.Equal(24.40m, quote.Price);
+        Assert.NotEqual(8.00m, quote.Price);
         Assert.Equal(
-            "bill.quoted version=" + LoadLog.Version + " day=2 item=ba:itemname_weekendgymfee price=8.00",
+            "bill.quoted version=" + LoadLog.Version + " day=2 item=ba:itemname_weekendgymfee price=24.40",
             line);
     }
 

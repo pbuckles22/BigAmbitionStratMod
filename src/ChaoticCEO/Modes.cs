@@ -250,8 +250,14 @@ namespace ChaoticCEO
             decimal labor,
             decimal overhead,
             decimal margin,
-            string? entranceFee = null)
+            string? entranceFee = null,
+            decimal liveDistrictMarket = 0m)
         {
+            if ((businessType ?? "") == BusinessTypes.Gym)
+            {
+                return GymCover.Seed(liveDistrictMarket, entranceFee);
+            }
+
             var item = Fee(businessType, entranceFee);
             var bill = Bill(Of(businessType), labor, overhead, margin);
             if (item.Length == 0 || bill <= 0m)
@@ -262,7 +268,10 @@ namespace ChaoticCEO
             return new PricePick(item, bill, true);
         }
 
-        public static PricePick Standard(string? businessType, string? entranceFee = null)
+        public static PricePick Standard(
+            string? businessType,
+            string? entranceFee = null,
+            decimal liveDistrictMarket = 0m)
         {
             switch (businessType ?? "")
             {
@@ -275,7 +284,7 @@ namespace ChaoticCEO
                 case BusinessTypes.GraphicsDesignAgency:
                     return Quote(businessType, Labor(36m, 1m, 0m), 6.50m, 0.50m, entranceFee);
                 case BusinessTypes.Gym:
-                    return Quote(businessType, Labor(18m, 10m, 0m), 2.20m, 0.50m, entranceFee);
+                    return Quote(businessType, Labor(18m, 10m, 0m), 2.20m, 0.50m, entranceFee, liveDistrictMarket);
                 default:
                     return PricePick.None();
             }

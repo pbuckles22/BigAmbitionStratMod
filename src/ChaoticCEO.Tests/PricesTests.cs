@@ -108,7 +108,7 @@ public class PricesTests
         var retail = new List<TestRetailPrice>();
         var stored = new List<TestRetailPrice>();
         var fee = Modes.Fee(BusinessTypes.Gym, null);
-        var quote = Modes.Standard(BusinessTypes.Gym, fee);
+        var quote = Modes.Standard(BusinessTypes.Gym, fee, 25.68m);
 
         var applied = Prices.ApplyRetailAndStored(
             retail,
@@ -120,9 +120,10 @@ public class PricesTests
 
         Assert.True(applied);
         Assert.Equal(Modes.GymCoverCharge, Assert.Single(retail).ItemName);
-        Assert.Equal(8f, Assert.Single(retail).Price);
+        Assert.Equal(24.40f, Assert.Single(retail).Price);
         Assert.Equal(Modes.GymCoverCharge, Assert.Single(stored).ItemName);
-        Assert.Equal(8f, Assert.Single(stored).Price);
+        Assert.Equal(24.40f, Assert.Single(stored).Price);
+        Assert.NotEqual(8f, Assert.Single(retail).Price);
     }
 
     private sealed class TestRetailPrice
