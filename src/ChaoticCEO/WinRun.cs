@@ -131,7 +131,8 @@ namespace ChaoticCEO
             RunPick? run,
             IReadOnlyList<StoreHealth>? ownedHealth = null,
             TaxPaymentPick? tax = null,
-            decimal truckLoadFraction = 0m)
+            decimal truckLoadFraction = 0m,
+            string? requiredCourse = null)
         {
             var pending = pendingOpen ?? "";
             OpenPick open;
@@ -152,6 +153,12 @@ namespace ChaoticCEO
             else
             {
                 open = Open.Decide(stage, opens, truckLoadFraction, ownedHealth);
+                where = SitePick.None();
+            }
+
+            if (CourseGate.Slug(requiredCourse).Length > 0)
+            {
+                open = OpenPick.None();
                 where = SitePick.None();
             }
 

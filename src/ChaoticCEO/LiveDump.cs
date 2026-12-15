@@ -540,6 +540,7 @@ namespace ChaoticCEO
                         StoreBusinessType(),
                         rent.Street + "_" + rent.Number.ToString(CultureInfo.InvariantCulture),
                         "stage1_gym");
+                    TryFitOut(localAppData);
                     return true;
                 }
 
@@ -1608,6 +1609,44 @@ namespace ChaoticCEO
             }
 
             return line.Length == 0 ? needed : line;
+        }
+
+        public static string? TryMarketDemands(string localAppData)
+        {
+            if (string.IsNullOrEmpty(localAppData) || !InCity())
+            {
+                return null;
+            }
+
+            var current = SaveGameManager.Current;
+            if (current == null || !CourseRun.IsSchoolOpen(current.Hour))
+            {
+                return null;
+            }
+
+            var owned = OwnedStoreHealth(current);
+            if (owned.Count < 1 || !StoreHealthGate.ExpansionAllowed(owned))
+            {
+                return null;
+            }
+
+            var course = CourseBridge.Required(owned.Count);
+            if (course.Length == 0)
+            {
+                return null;
+            }
+
+            foreach (var row in owned)
+            {
+                if (row == null || !row.Ready || !SplitPlace(row.Place, out var street, out var number))
+                {
+                    continue;
+                }
+
+                return ReleaseCourse(localAppData, current, street, number, CourseGate.Slug(course));
+            }
+
+            return null;
         }
 
         public static string? TryFitOut(string localAppData)
@@ -4133,6 +4172,9 @@ namespace ChaoticCEO
             var cargos = ReadGarageCargo(current);
             var due = TaxBillBridge.Due();
             var tax = TaxPolicy.DecidePayment(cash, cost, due.current, due.back, daysUntilDue: TaxBillBridge.DaysUntilDue(current.Day));
+            var requiredCourse = health != null && health.Count > 0
+                ? CourseBridge.Required(health.Count)
+                : "";
             return WinRun.Next(
                 stage,
                 opens,
@@ -4144,7 +4186,8 @@ namespace ChaoticCEO
                 run,
                 health,
                 tax,
-                TruckLoad.Fraction(cargos));
+                TruckLoad.Fraction(cargos),
+                requiredCourse);
         }
 
         private static RunFacts LiveRunFacts(GameInstance current, string? localAppData)

@@ -1987,6 +1987,22 @@ Human check. New game. Installed mod is **1.24.3.24**. No product patch in this 
 
 **2026-12-15 RED.** New game on **1.24.3.24**. Watcher exit 1: `soak.regress status=fail reason=alarm_bare_open day=6 sales=5089.05 version=1.24.3.24`. Starter `21st Street 17`. `ops.verified` day 2 `kept=true`. Store #2 `20 9th Avenue` was `gate=layout` on day 5. `breaker.tripped slug=bare-open` day 6 on that address. `course.missed` market-demands there on days 4 and 5. Named follow-up: **10.5-cash.13**. `Check-SoakWall` was not run; the regress process had already failed. Chain locked: `ops.verified kept=true` then `alarm_bare_open`. With the breaker removed, the winner is `order_course_hq_before_store2_ready`.
 
+## Story 10.5-cash.13 - Market Demands before Store #2
+
+Ship PASS 2026-12-15, public **1.24.3.25**. New game. **Stop at: day 6.** `soak.judge status=pass reason=sales day=2 sales=4660.4 version=1.24.3.25`. `Check-SoakWall` `status=pass reason=wall n=6 mean=11.60 max=12.85`. Live: starter `35 3rd Street`; day 3 `course.missed` `market-demands` `hour=11` `reason=hours` on that starter; day 4 `course.taken` `hour=6` `price=960`; day 6 `building.rented` `7th Avenue 30` and `layout.loaded` the same day. No `breaker.tripped`. No `autopilot.paused`. Prior **1.24.3.24** regress: `status=fail reason=alarm_bare_open day=6 sales=5089.05`, starter `21st Street 17`, Store #2 `20 9th Avenue`. Prior **1.24.3.24** sales soak: sales `4611.6`, wall mean `11.96`. `reason=regress` waits for **10.5-regress-close**. Marketing stays **10.5-cash.6**.
+
+Human check. New game. Installed mod is **1.24.3.25**. The starter gym finishes `market-demands` during school hours, and only then does the mod rent a second store. A bare second lease should not sit through `course.missed`. Full `reason=regress` stays **10.5-regress-close**. Marketing stays **10.5-cash.6**.
+
+1. You are on the desktop, Big Ambitions quit, so the next load writes a new `mod.loaded`. The watcher is already running: `python script/Judge-Soak.py --expect-version 1.24.3.25 --day-limit 6 --watch`.
+2. Start a **new game**. After the city loads, go outside the starter store and stay outside. Leave skip running.
+3. Let skip run through day 6. Day-2 sales are a checkpoint. Do not stop there.
+4. **PASS if** the judge prints `soak.judge status=pass reason=sales` with `version=1.24.3.25`, and `ceo.log` shows `course.taken` `course=market-demands` before the second `building.rented`, with no `breaker.tripped slug=bare-open`. **FAIL if** the second rent appears first, `course.missed` `course=market-demands` is on that second address, or the judge prints `status=fail`.
+5. Evidence: that `soak.judge` line, plus `course.taken` then the second `building.rented`. After the judge exits, run `python script/Check-SoakWall.py --expect-version 1.24.3.25`.
+6. Version marker: `mod.loaded version=1.24.3.25`.
+7. **Stop at: day 6.** This slice is partial: it does not close `reason=regress`.
+
+Tier 1: `WinRun_next_holds_the_second_rent_until_market_demands_is_finished`, `WinRun_next_holds_the_second_rent_while_market_demands_is_only_studied`. Chain: `store 1 ready → market-demands → store 2 rent`. Winner while the course is unfinished: `market-demands`. Missing chain: `store 1 ready → course.missed → store 2 rent`. Winner: `hours`.
+
 **2026-12-15 RED.** New game. Watcher exit 1: `soak.regress status=fail reason=ops_cleaner day=3 sales=4828.68 version=1.24.3.22`. Starter `21st Street 11`. `agency.hired` day 2 cleaning seat `@10-16`. Day-3 `store.health` `g3=true ready=true` with no `clean=`. No `ops.cleaner` line. Named follow-up: **10.5-ops-cleaner**. `Check-SoakWall` was not run; the regress process had already failed.
 
 **2026-12-15 RED.** New game on **1.24.3.23**. Watcher exit 1: `soak.regress status=fail reason=ops_verified day=3 sales=4660.4 version=1.24.3.23`. Starter `60 3rd Street`. `ops.cleaner` day 2 `shift=true person=false placed=false` (`Rodney_Stone`). `g3=true` day 3. No `ops.verified` line. Named follow-up: **10.5-ops-verified**. `Check-SoakWall` was not run; the regress process had already failed. Prior same-day sales soak: sales `4660.4`, wall mean `12.19`.

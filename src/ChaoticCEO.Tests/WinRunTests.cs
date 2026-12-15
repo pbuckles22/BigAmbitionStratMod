@@ -213,6 +213,76 @@ public class WinRunTests
     }
 
     [Fact]
+    public void WinRun_next_holds_the_second_rent_until_market_demands_is_finished()
+    {
+        WinRun.ClearPending();
+        var sites = new[]
+        {
+            new SiteCandidate("ba:street_seventhavenue", 30, familyOnStreet: 0, traffic: 20m, dailyRent: 10m, cost: 5_000m),
+        };
+        var step = WinRun.Next(
+            stage: 1,
+            opens: Open.StageOneCandidates(
+                Starter.StageOne(),
+                new Dictionary<string, int> { ["specialty"] = 1 },
+                "ba:businesstype_gym"),
+            pendingOpen: "ba:businesstype_gym",
+            sites: sites,
+            cash: 20_000m,
+            reserve: 100m,
+            money: MoneyPick.None(),
+            run: RunPick.None(),
+            requiredCourse: "Market Demands");
+
+        Assert.NotEqual("where", step.Kind);
+        Assert.False(step.Chosen);
+        WinRun.ClearPending();
+    }
+
+    [Fact]
+    public void WinRun_next_holds_the_second_rent_while_market_demands_is_only_studied()
+    {
+        var studied = CourseRun.Decide(
+            autopilot: true,
+            course: "market-demands",
+            cash: 20_000m,
+            hour: 8,
+            pricePerHour: 100,
+            requiredMinutes: 900,
+            day: 4,
+            street: "ba:street_twentyfirststreet",
+            number: 17,
+            studiedMinutes: 120);
+        Assert.False(studied.Take);
+        Assert.Equal("studied", studied.Reason);
+        Assert.Equal("market-demands", studied.StillRequired);
+        Assert.Contains("course.studied", studied.Line);
+
+        WinRun.ClearPending();
+        var sites = new[]
+        {
+            new SiteCandidate("ba:street_ninthavenue", 20, familyOnStreet: 0, traffic: 40m, dailyRent: 30m, cost: 4_000m),
+        };
+        var step = WinRun.Next(
+            stage: 1,
+            opens: Open.StageOneCandidates(
+                Starter.StageOne(),
+                new Dictionary<string, int> { ["specialty"] = 1 },
+                "ba:businesstype_gym"),
+            pendingOpen: "ba:businesstype_gym",
+            sites: sites,
+            cash: 20_000m,
+            reserve: 100m,
+            money: MoneyPick.None(),
+            run: RunPick.None(),
+            requiredCourse: studied.StillRequired);
+
+        Assert.NotEqual("where", step.Kind);
+        Assert.False(step.Chosen);
+        WinRun.ClearPending();
+    }
+
+    [Fact]
     public void WinRun_next_new_save_day_loop_clears_pending_when_where_not_chosen_and_suppresses_open()
     {
         // Harvest: days 3–8 blank playbook — PendingOpen set, Where none, money/run starved, open never re-armed same tick.

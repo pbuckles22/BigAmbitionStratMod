@@ -230,6 +230,7 @@ namespace ChaoticCEO
                 if (day > 0 && _daytimeFitOutDay != day && CourseRun.IsSchoolOpen(CurrentHour()))
                 {
                     _daytimeFitOutDay = day;
+                    CrashTrace.Guard("TryMarketDemands", pulse, () => LiveDump.TryMarketDemands(_localAppData));
                     CrashTrace.Guard("TryFitOutDaytime", pulse, () => LiveDump.TryFitOut(_localAppData));
                 }
 

@@ -326,4 +326,151 @@ public class StageOneScaleTests
         Assert.True(daytime.Take);
         Assert.Equal("market-demands", daytime.Course);
     }
+
+    [Fact]
+    public void Chain_store_ready_market_demands_then_store_two_rent()
+    {
+        // Chain: store 1 ready → market-demands → store 2 rent
+        WinRun.ClearPending();
+        var store1 = StoreHealth.Assess(
+            new StoreFacts(
+                place: "ba:street_twentyfirststreet 17",
+                temporarilyClosed: false,
+                neededItems: Array.Empty<string>(),
+                cargoOnHand: new Dictionary<string, int>(),
+                registerStaffed: true,
+                cleanerStaffed: true,
+                staffSatisfaction: 90f,
+                scheduledOpen: true,
+                dailyCustomers: 30,
+                dailyRevenue: 5089.05m,
+                recentOpenDayProfits: new[] { 1200m, 1250m, 1300m },
+                businessType: "ba:businesstype_gym",
+                completeWorkstations: Modes.GymDesks));
+        Assert.True(store1.Ready);
+        Assert.True(StoreHealthGate.ExpansionAllowed(new[] { store1 }));
+
+        var early = CourseRun.Decide(
+            autopilot: true,
+            course: "market-demands",
+            cash: 25_000m,
+            hour: 0,
+            pricePerHour: 100,
+            requiredMinutes: 60,
+            day: 4,
+            street: "ba:street_twentyfirststreet",
+            number: 17);
+        Assert.False(early.Take);
+        Assert.Equal("hours", early.Reason);
+        Assert.Equal("market-demands", early.StillRequired);
+
+        var sites = new[]
+        {
+            new SiteCandidate("ba:street_seventhavenue", 30, familyOnStreet: 0, traffic: 20m, dailyRent: 10m, cost: 5_000m),
+        };
+        var reserve = Money.Reserve(dailyCost: 500m);
+        var blocked = WinRun.Next(
+            stage: 1,
+            opens: Open.StageOneCandidates(Starter.Catalog(), null, "ba:businesstype_gym"),
+            pendingOpen: "ba:businesstype_gym",
+            sites: sites,
+            cash: 25_000m,
+            reserve: reserve,
+            money: MoneyPick.None(),
+            run: RunPick.None(),
+            ownedHealth: new[] { store1 },
+            requiredCourse: early.StillRequired);
+        // Winner while the course is unfinished: market-demands. The rent step stays unchosen.
+        Assert.NotEqual("where", blocked.Kind);
+
+        var taken = CourseRun.Decide(
+            autopilot: true,
+            course: early.StillRequired,
+            cash: 25_000m,
+            hour: CourseRun.OpenHour,
+            pricePerHour: 100,
+            requiredMinutes: 60,
+            day: 4,
+            street: "ba:street_twentyfirststreet",
+            number: 17);
+        Assert.True(taken.Take);
+        Assert.Equal("taken", taken.Reason);
+        Assert.Contains("course=market-demands", taken.Line);
+        Assert.Equal("", taken.StillRequired);
+
+        var rent = WinRun.Next(
+            stage: 1,
+            opens: Open.StageOneCandidates(Starter.Catalog(), null, "ba:businesstype_gym"),
+            pendingOpen: "ba:businesstype_gym",
+            sites: sites,
+            cash: 25_000m,
+            reserve: reserve,
+            money: MoneyPick.None(),
+            run: RunPick.None(),
+            ownedHealth: new[] { store1 },
+            requiredCourse: taken.StillRequired);
+        Assert.Equal("where", rent.Kind);
+        Assert.Equal("ba:street_seventhavenue 30", rent.Detail);
+        WinRun.ClearPending();
+    }
+
+    [Fact]
+    public void Chain_store_ready_course_missed_past_close_holds_store_two()
+    {
+        // Chain: store 1 ready → course.missed → store 2 rent
+        WinRun.ClearPending();
+        var store1 = StoreHealth.Assess(
+            new StoreFacts(
+                place: "ba:street_twentyfirststreet 17",
+                temporarilyClosed: false,
+                neededItems: Array.Empty<string>(),
+                cargoOnHand: new Dictionary<string, int>(),
+                registerStaffed: true,
+                cleanerStaffed: true,
+                staffSatisfaction: 90f,
+                scheduledOpen: true,
+                dailyCustomers: 30,
+                dailyRevenue: 5089.05m,
+                recentOpenDayProfits: new[] { 1200m, 1250m, 1300m },
+                businessType: "ba:businesstype_gym",
+                completeWorkstations: Modes.GymDesks));
+        Assert.True(store1.Ready);
+        Assert.True(CourseRun.IsSchoolOpen(10));
+
+        var missed = CourseRun.Decide(
+            autopilot: true,
+            course: "market-demands",
+            cash: 25_000m,
+            hour: 10,
+            pricePerHour: 100,
+            requiredMinutes: 660,
+            day: 4,
+            street: "ba:street_ninthavenue",
+            number: 20);
+        Assert.False(missed.Take);
+        Assert.Equal("hours", missed.Reason);
+        Assert.Contains("course.missed", missed.Line);
+        Assert.Contains("reason=hours", missed.Line);
+        Assert.Contains("hour=10", missed.Line);
+
+        var sites = new[]
+        {
+            new SiteCandidate("ba:street_seventhavenue", 30, familyOnStreet: 0, traffic: 20m, dailyRent: 10m, cost: 5_000m),
+        };
+        var step = WinRun.Next(
+            stage: 1,
+            opens: Open.StageOneCandidates(Starter.Catalog(), null, "ba:businesstype_gym"),
+            pendingOpen: "ba:businesstype_gym",
+            sites: sites,
+            cash: 25_000m,
+            reserve: Money.Reserve(dailyCost: 500m),
+            money: MoneyPick.None(),
+            run: RunPick.None(),
+            ownedHealth: new[] { store1 },
+            requiredCourse: missed.StillRequired);
+        // Winner: hours. A lesson that runs past close does not unlock the rent.
+        Assert.NotEqual("where", step.Kind);
+        Assert.False(step.Chosen);
+        WinRun.ClearPending();
+    }
 }
