@@ -1,6 +1,6 @@
 # PM_PLAN — BigAmbitionStratMod
 
-In-game advisor and autopilot for Big Ambitions 1.0 (build **3682**). Version scheme `MAJOR.EPIC.COUNTER`. Current public tip **1.24.3.19** (**10.5-cash.5** gym cleaner 1×6h midday). The first ship of a new epic phase is `1.N.1`. When an epic runs after a higher-numbered epic, **EPIC** is `max(shipped_epic) + 1`. Never go backwards.
+In-game advisor and autopilot for Big Ambitions 1.0 (build **3682**). Version scheme `MAJOR.EPIC.COUNTER`. Current public tip **1.24.3.20** (**10.5-cash.12** Day-1 `Paused` null guard). The first ship of a new epic phase is `1.N.1`. When an epic runs after a higher-numbered epic, **EPIC** is `max(shipped_epic) + 1`. Never go backwards.
 
 ## Canon (read first)
 
@@ -233,7 +233,7 @@ Starts after Epic **8**. Public versions `1.16.COUNTER`. **Superseded product pa
     - **10.5-cash.9** `[ ]` Joint site score: from Store #2, prefer **30-cap C1/C2**, traffic **≥ 35%**, a **new district**, ContestedPeaceCap **= 2**. Reject same-type same-district duplicates and same-street 15-cap stacks. Chain: `ROI unlock → site score → rent`.
     - **10.5-cash.10** `[ ]` `repay` calls `PayOffLoan` only as a **100% lump sum** when Available − Reserve covers remaining principal and no higher-ROI spend is queued. Chain: `Money.Decide repay → PayOffLoan → principal 0`.
     - **10.5-cash.11** `[ ]` `cost.read` includes live loan daily payments (`loan=` is not stuck at 0). Chain: `loan.taken → cost.read loan`.
-    - **10.5-cash.12** `[ ]` `TimeAdvanceBridge.Paused` returns false when the clock is null or `playerGameSpeed` is null (Day-1 NRE at `Paused.1`). Chain: `intro load → Paused → no crash.caught`. Until **10.5-regress-close**, the live stop is no `crash.caught` at `TimeAdvanceBridge.Paused.1` plus the Day-6 sales checkpoint.
+    - **10.5-cash.12** `[x]` `TimeAdvanceBridge.Paused` returns false when the clock, `playerGameSpeed`, or `currentGameSpeed` is null (Day-1 NRE at `Paused.1`). Version **1.24.3.20**. Chain: `intro load → Paused → no crash.caught`. Gate: `dotnet test` 1860/1860; pytest 184 passed / 12 skipped; Release 0 warnings. Vault `1.24.3.20+1212`. **Human + Judge PASS 2026-12-14 (CMPH):** `soak.judge status=pass reason=sales day=2 sales=4660.4 version=1.24.3.20`; `Check-SoakWall` `status=pass reason=wall n=7 mean=11.55 max=12.93`. Live: starter `35 3rd Street`; no `crash.caught` at `TimeAdvanceBridge.Paused.1`; day-6 sales `5224.34`. Prior known-RED: `status=fail reason=alarm_crash day=1 sales=0.0 version=1.24.3.19`. Day-7 `autopilot.paused reason=stuck gate=g3` is **10.5-cash.5a**. Until **10.5-regress-close**, this close did **not** require `reason=regress`. **Out:** G3, **10.5-cash.6**.
     - **10.5-cash.13** `[ ]` Finish market-demands (school/agency hours) before renting Store #2 so a bare lease does not sit through `course.missed` / `agency.missed`. Chain: `store 1 ready → market-demands → store 2 rent`.
     - **10.5-cash.14** `[ ]` Walk-Soak alarms: overtime **> 49h**, marketing on a zero-sales store, gym revenue/customer under the Easy floor, repay noop two days running. Day-6 sales gate stays. Chain: `ceo.log → walk alarm → FAIL`.
     - **10.5-cash.15** `[ ]` `--strict-nocheats`: `needs.held` or `staff.held` fails the walk. Chain: `soak boot → no cheat holds`.
@@ -243,15 +243,15 @@ Starts after Epic **8**. Public versions `1.16.COUNTER`. **Superseded product pa
 **Close order (2026-12-14):** one story at a time from the landed tip. Parked stashes and `feature/10.5-regress-full-soak` stay parked. Re-cut a later story from then-main; do not pop a mixed stash wholesale.
 
 1. **10.5-regress** `[x]` — runner + vault landed; **1.24.3.19** known-RED (`alarm_crash` at `Paused.1`).
-2. **10.5-cash.12** — Day-1 `Paused` NRE. Next story.
-3. **10.5-cash.5a** — unstaffed-gym G3 so Ready can go true.
+2. **10.5-cash.12** `[x]` — Day-1 `Paused` NRE landed **1.24.3.20**.
+3. **10.5-cash.5a** — unstaffed-gym G3 so Ready can go true. Next story.
 4. **10.5-regress-close** `[ ]` Re-run `Regress-Soak.py --watch` on the then-current tip. If **10.5-cash.12** and **10.5-cash.5a** (and any other already-planned story the matrix already scores, such as **10.5-cash.13**) produce `soak.regress status=pass reason=regress`, this close is done with no extra product patch. If it is still RED, open a named story for the remaining fail. **10.5-cash.6** waits here.
 5. **10.5-cash.6**, then the rest of the cash-first ladder.
 6. **10.5b.3** only if still wanted after the cash-first blockers. It is parked, not on this ladder.
 
 Until **10.5-regress-close**, a blocker story uses its own named live stop. Full `reason=regress` is the store-ship stop again after that close.
 
-**Next:** **10.5-cash.12** (Day-1 `Paused` NRE). Then **10.5-cash.5a**, **10.5-regress-close**, then **10.5-cash.6**. Cash-first ladder **10.5-cash.1–.15** (incl. **.1a–.1d** and **.5a**) required before **10.5d**. Sacred doctrine: [strategy/INDEX.md](doc/requirements/strategy/INDEX.md). Loan `repay` still logs without paying the balance off (**10.5-cash.10**). HQ expansion is not coded.
+**Next:** **10.5-cash.5a** (unstaffed-gym G3). Then **10.5-regress-close**, then **10.5-cash.6**. Cash-first ladder **10.5-cash.1–.15** (incl. **.1a–.1d** and **.5a**) required before **10.5d**. Sacred doctrine: [strategy/INDEX.md](doc/requirements/strategy/INDEX.md). Loan `repay` still logs without paying the balance off (**10.5-cash.10**). HQ expansion is not coded.
 
 ## Epic 14 — Live readings
 

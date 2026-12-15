@@ -13,11 +13,26 @@ namespace ChaoticCEO
             typeof(TimeMachine).GetField("_timeDistance", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo? DisableCancelField =
             typeof(TimeMachine).GetField("_disableCancel", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo? CurrentSpeedField =
+            typeof(GameSpeedController).GetField("currentGameSpeed", BindingFlags.Instance | BindingFlags.NonPublic);
 
         private static TimeMachine? _machine;
         private static GameSpeedController? _clock;
+        private static bool _clockBound;
         private static BedController[]? _beds;
         private static float _bedsAt;
+
+        internal static void BindClockForTests(GameSpeedController? clock)
+        {
+            _clock = clock;
+            _clockBound = true;
+        }
+
+        internal static void ClearClockForTests()
+        {
+            _clock = null;
+            _clockBound = false;
+        }
 
         public static bool DesiredOn => Gate.DesiredOn;
 
@@ -183,13 +198,33 @@ namespace ChaoticCEO
             try
             {
                 var clock = Clock();
-                if (clock == null)
+                if (_clockBound)
+                {
+                    if (ReferenceEquals(clock, null))
+                    {
+                        return false;
+                    }
+                }
+                else if (clock == null)
                 {
                     return false;
                 }
 
-                var now = clock.playerGameSpeed;
-                return clock.Paused || now.paused;
+                // GameSpeedController.Start leaves currentGameSpeed null until Init.
+                // Paused reads that field and NREs; playerGameSpeed can also still be null.
+                var now = clock!.playerGameSpeed;
+                if (now == null)
+                {
+                    return false;
+                }
+
+                var current = CurrentSpeedField?.GetValue(clock) as GameSpeed;
+                if (current == null)
+                {
+                    return false;
+                }
+
+                return current.paused || now.paused;
             }
             catch (System.Exception ex)
             {
@@ -315,6 +350,11 @@ namespace ChaoticCEO
 
         private static GameSpeedController? Clock()
         {
+            if (_clockBound)
+            {
+                return _clock;
+            }
+
             if (_clock == null)
             {
                 using (PerfProbe.Measure(TimingPhase.SceneScan))

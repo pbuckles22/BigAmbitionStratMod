@@ -1908,6 +1908,24 @@ Not this check: a second store name. Store #2 names are verified at 10.4 after t
 
 Human PASS 2026-12-09 on **1.22.1**. Name on the BizMan sign and in the log: `Starter Gym 7AV30 TH` (`store.named … street=ba:street_seventhavenue number=30 name=Starter_Gym_7AV30_TH`). Measured: Judge-Soak `soak.judge status=pass reason=sales day=2 sales=1688.0 version=1.22.1`; `Check-SoakWall` `soak.wall status=pass reason=wall n=5 mean=11.03 max=12.81 max_mean=13 version=1.22.1`. Day 2 to day 6 sales 1688, 1648, 1648, 1688, 1752 at 30 7th.
 
+## Story 10.5-cash.12 - Day-1 `TimeAdvanceBridge.Paused` NRE
+
+Public **1.24.3.20**. `TimeAdvanceBridge.Paused` returns false when the clock, `playerGameSpeed`, or `currentGameSpeed` is null. It does not write `crash.caught` at `Paused.1`. A live clock still reports pause. Until **10.5-regress-close**, this story does not require `reason=regress`. Unstaffed-gym G3 stays **10.5-cash.5a**.
+
+Tier 1: `TimeAdvancePausedTests`. Chain: `intro load → Paused → no crash.caught`. Also `… → SkipWanted`. Harvest: Day-1 `Paused.1` NRE still fails `alarm_crash` in `tests/test_soak_regress.py`.
+
+Human check. New game. **Stop at: day 6.** Named stop until **10.5-regress-close**: no `crash.caught` at `TimeAdvanceBridge.Paused.1`, plus the Day-6 sales checkpoint.
+
+1. Where: city, outside the starter store. Quit to the desktop so **1.24.3.20** loads.
+2. What you should see: the starter gym opens and skip runs past day 1. The log has no `crash.caught` at `TimeAdvanceBridge.Paused.1`.
+3. Steps: start `python script/Judge-Soak.py --expect-version 1.24.3.20 --day-limit 6 --watch` first. Then start a **new game**. Go outside the starter store. Leave skip on through in-game day 6. Then run `python script/Check-SoakWall.py --expect-version 1.24.3.20`.
+4. **PASS if** there is no `crash.caught` with `where=TimeAdvanceBridge.Paused.1`, Judge-Soak prints `status=pass reason=sales`, and Check-SoakWall exits 0. **FAIL if** that crash line appears, sales stay 0 through day 6, or the wall check fails.
+5. Evidence: `mod.loaded version=1.24.3.20`; no `crash.caught … where=TimeAdvanceBridge.Paused.1`; `spend.store … sales=` above 0 by day 6.
+6. Version marker: public **1.24.3.20**.
+7. **Stop at: day 6.** This slice is partial: G3 / `reason=regress` wait for **10.5-cash.5a** and **10.5-regress-close**.
+
+Ship PASS 2026-12-14, public **1.24.3.20**. New game. **Stop at: day 6.** `soak.judge status=pass reason=sales day=2 sales=4660.4 version=1.24.3.20`. `Check-SoakWall` `status=pass reason=wall n=7 mean=11.55 max=12.93`. Live: starter `35 3rd Street`; no `crash.caught` at `TimeAdvanceBridge.Paused.1`; day-6 sales `5224.34`. Prior known-RED: `status=fail reason=alarm_crash day=1 sales=0.0 version=1.24.3.19`. Day-7 `autopilot.paused reason=stuck gate=g3` is **10.5-cash.5a**. `reason=regress` waits for **10.5-regress-close**.
+
 ## Story 10.5-regress - Full soak runner and DLL vault
 
 Ship PASS 2026-12-14, public **1.24.3.19**. New game. **Stop at: Regress-Soak fail `alarm_crash`.** `soak.regress status=fail reason=alarm_crash day=1 sales=0.0 version=1.24.3.19`. Live: starter `46 3rd Street`; `crash.caught … where=TimeAdvanceBridge.Paused.1`. Prior known-RED: same fail, starter `35 3rd Street`. `reason=regress` waits for **10.5-regress-close**.

@@ -10,7 +10,7 @@ not a ship PASS. A vault copy under .dll-archive/tools/ loads sibling modules
 from the same folder so git checkout rollbacks still judge archived DLLs.
 
 Examples:
-  python script/Regress-Soak.py --expect-version 1.24.3.19 --watch
+  python script/Regress-Soak.py --expect-version 1.24.3.20 --watch
   python .dll-archive/tools/Regress-Soak.py --expect-version 1.24.3.14 --watch
 """
 
