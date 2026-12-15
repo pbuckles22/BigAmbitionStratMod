@@ -1575,3 +1575,154 @@ def test_chain_mod_loaded_hired_cleaner_g3_ops_cleaner_miss():
     assert result.status == "fail"
     assert result.reason == "ops_cleaner"
     assert "soak.regress status=fail reason=ops_cleaner" in text
+
+
+def _live_1_24_3_23_outside_cleaner(bare_open: bool = False) -> str:
+    """Harvest: 2026-12-15 new game on 1.24.3.23.
+
+    The cleaner line landed from outside (person=false, placed=false). store.health
+    has no clean= field and there is no ops.verified line. Store #2 sat bare and
+    tripped bare-open on day 6. The headquarters course landed on day 4, before
+    that store was ready.
+    """
+    street = "ba:street_thirdstreet"
+    number = 60
+    second = "ba:street_tenthavenue"
+    second_no = 19
+    lines = [
+        f"mod.loaded version={VERSION} build=3682",
+        f"intro.started version={VERSION} day=1 call=Intro.IntroCharacterCustomizer.StartGame",
+        f"intro.continued version={VERSION} day=1 call=Intro.IntroToGameTransition.Continue",
+        f"time.advanced version={VERSION} day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+        (
+            f"building.rented version={VERSION} day=1 street={street} "
+            f"number={number} call=Helpers.BuildingHelper.RentBuilding"
+        ),
+        f"store.named version={VERSION} day=1 street={street} number={number} name=Starter_Gym_3ST60_GD",
+        f"bill.quoted version={VERSION} day=1 item=ba:itemname_gymcovercharge price=24.40",
+        (
+            f"layout.stamped version={VERSION} day=1 street={street} number={number} "
+            f"type=ba:businesstype_gym layout=GymWholesalers open=0-24"
+        ),
+        f"schedule.applied version={VERSION} day=1 street={street} number={number} hours=0-24 shifts=0",
+        (
+            f"layout.loaded version={VERSION} day=1 street={street} number={number} "
+            f"type=ba:businesstype_gym layout=GymWholesalers open=0-24"
+        ),
+        (
+            f"ops.assigned version={VERSION} day=1 street={street} number={number} "
+            f"cleaner=Cleaner guard= uniforms=false"
+        ),
+        (
+            f"agency.ordered version={VERSION} day=1 street={street} number={number} "
+            f"skill=ba:skill_cleaning seat=batch agency=anderson price=500"
+        ),
+        f"delivery.kept version={VERSION} day=1 street={street} number={number} spots=1 trucks=1",
+        f"autopilot.day version={VERSION} day=2 ran=true",
+        (
+            f"drinks.contracted version={VERSION} day=2 street={street} number={number} "
+            f"items=ba:itemname_energydrink,ba:itemname_sodacan"
+        ),
+        (
+            f"agency.hired version={VERSION} day=2 street={street} number={number} "
+            f"skill=ba:skill_cleaning seat=Ncba2rvTk0udr5O14PHGdQ==@10-16 agency=anderson"
+        ),
+        (
+            f"ops.cleaner version={VERSION} day=2 street={street} number={number} "
+            f"employee=iCDvhj6jeEScIf75KeBNtA== name=Kelly_Keisler "
+            f"station=Ncba2rvTk0udr5O14PHGdQ== shift=true person=false "
+            f"type=CleanerEmployee placed=false"
+        ),
+        (
+            f"spend.store version={VERSION} day=2 street={street} number={number} "
+            f"kind=service sales=4660.4 goods=0 wages=18.23 rent=23 marketing=0 "
+            f"theft=0 license=0 ongoing=41.23 profit=4619.17 check=4619.17 gap=0"
+        ),
+        f"day.rolled version={VERSION} day=3",
+        (
+            f"store.health version={VERSION} place={street} {number} "
+            f"g1=true g2=true g3=true g4=true g5=true ready=true "
+            f"customers=191 revenue=4660.4 profits=-23|4619.172"
+        ),
+        (
+            f"building.rented version={VERSION} day=4 street={second} "
+            f"number={second_no} call=Helpers.BuildingHelper.RentBuilding"
+        ),
+        f"open.decided version={VERSION} day=4 where={second}_{second_no} why=stage1_gym",
+        (
+            f"course.taken version={VERSION} day=4 course=headquarters street= number=0 "
+            f"price=800 hour=7 call=EducationHelper.Command_CompleteCourse"
+        ),
+        (
+            f"course.missed version={VERSION} day=4 course=market-demands "
+            f"street={second} number={second_no} hour=10 reason=hours"
+        ),
+        f"day.rolled version={VERSION} day=6",
+        (
+            f"store.health version={VERSION} place={second} {second_no} "
+            f"g1=true g2=false g3=false g4=false g5=false ready=false gate=layout "
+            f"customers=0 revenue=0 profits="
+        ),
+        (
+            f"layout.loaded version={VERSION} day=6 street={second} number={second_no} "
+            f"type=ba:businesstype_gym layout=GymWholesalers open=0-24"
+        ),
+        f"day.rolled version={VERSION} day=9",
+        (
+            f"store.health version={VERSION} place={second} {second_no} "
+            f"g1=true g2=true g3=true g4=true g5=true ready=true "
+            f"customers=255 revenue=6575.51 profits=-34|6413.767"
+        ),
+    ]
+    if bare_open:
+        lines.append(
+            f"breaker.tripped version={VERSION} day=6 slug=bare-open "
+            f"street={second} number={second_no}"
+        )
+    return "\n".join(lines)
+
+
+def test_outside_cleaner_without_verified_names_ops_verified():
+    """No bare-open breaker. ops_verified wins over the headquarters course that landed too early."""
+    log = _live_1_24_3_23_outside_cleaner(bare_open=False)
+    result = regress.regress_log(log, expect_version=VERSION, until_day=40)
+    text = "\n".join(result.lines)
+    assert "check=ops_cleaner status=hit" in text
+    assert "check=ops_verified status=miss" in text
+    assert "check=course_hq status=miss" in text
+    assert "order_course_hq_before_store2_ready" in text
+    assert "person=false" in log
+    assert "placed=false" in log
+    assert "ops.verified" not in log
+    assert "clean=" not in log
+    assert result.status == "fail"
+    assert result.reason == "ops_verified"
+    assert "course=market-demands" in log
+    assert "soak.regress status=fail reason=ops_verified" in text
+    assert result.sales == 4660.4
+
+
+def test_chain_mod_loaded_outside_cleaner_bare_open_names_alarm(tmp_path, capsys):
+    """Chain: mod.loaded → ops.cleaner outside → breaker.tripped bare-open → alarm_bare_open.
+
+    Winner when ops_verified, the early headquarters course, and bare-open all miss: alarm_bare_open.
+    """
+    log = _live_1_24_3_23_outside_cleaner(bare_open=True)
+    log_path = tmp_path / "ceo.log"
+    log_path.write_text(log, encoding="utf-8")
+    code = cli.main(["--log", str(log_path), "--expect-version", VERSION])
+    captured = capsys.readouterr()
+    assert code == 1
+    assert "check=mod_loaded status=hit" in captured.out
+    assert "check=ops_cleaner status=hit" in captured.out
+    assert "event=ops.cleaner" in captured.out
+    assert "check=ops_verified status=miss" in captured.out
+    assert "check=course_hq status=miss" in captured.out
+    assert "order_course_hq_before_store2_ready" in captured.out
+    assert "check=alarm_bare_open status=miss" in captured.out
+    assert "gate=layout" in log
+    assert "course=market-demands" in log
+    assert "soak.regress status=fail reason=alarm_bare_open" in captured.out
+    assert "day=6" in captured.out
+    assert "sales=4660.4" in captured.out
+    assert f"version={VERSION}" in captured.out
