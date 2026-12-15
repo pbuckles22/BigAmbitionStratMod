@@ -1791,6 +1791,61 @@ def test_chain_outside_cleaner_verified_kept_true_beats_scene_false():
     assert "soak.regress status=fail reason=ops_verified" not in text
 
 
+def _live_1_24_3_24_verified_bare_open() -> str:
+    """Harvest: 2026-12-15 regress on 1.24.3.24. Starter 21st Street 17.
+
+    Day-2 outside hire writes kept=true. Store #2 at 20 9th Avenue sits gate=layout
+    and trips bare-open on day 6. Sales checkpoint is 5089.05.
+    """
+    log = _live_1_24_3_23_outside_cleaner(bare_open=True)
+    log = log.replace("ba:street_thirdstreet", "ba:street_twentyfirststreet")
+    log = log.replace("ba:street_tenthavenue", "ba:street_ninthavenue")
+    log = log.replace("number=60", "number=17")
+    log = log.replace("number=19", "number=20")
+    log = log.replace("3ST60", "21ST17")
+    log = log.replace("ba:street_twentyfirststreet 60", "ba:street_twentyfirststreet 17")
+    log = log.replace("ba:street_ninthavenue 19", "ba:street_ninthavenue 20")
+    log = log.replace("ninthavenue_19", "ninthavenue_20")
+    log = log.replace("sales=4660.4", "sales=5089.05")
+    log = log.replace("revenue=4660.4", "revenue=5089.05")
+    verified = (
+        f"ops.verified version={VERSION} day=2 street=ba:street_twentyfirststreet number=17 "
+        f"cleaner=Cleaner shift=true person=false type=CleanerEmployee uniform=nopreset kept=true"
+    )
+    return log.replace("placed=false", "placed=false\n" + verified, 1)
+
+
+def test_verified_kept_true_then_bare_open_names_alarm():
+    """kept=true does not clear a later bare-open breaker. Winner: alarm_bare_open."""
+    log = _live_1_24_3_24_verified_bare_open()
+    result = regress.regress_log(log, expect_version=VERSION, until_day=40)
+    text = "\n".join(result.lines)
+    assert "soak.regress check=ops_verified status=hit day=2 kept=true" in text
+    assert "check=alarm_bare_open status=miss" in text
+    assert "gate=layout" in log
+    assert "course=market-demands" in log
+    assert "ba:street_twentyfirststreet" in log
+    assert "ba:street_ninthavenue" in log
+    assert result.status == "fail"
+    assert result.reason == "alarm_bare_open"
+    assert result.sales == 5089.05
+    assert "soak.regress status=fail reason=alarm_bare_open" in text
+
+
+def test_verified_kept_true_without_breaker_is_not_bare_open():
+    """gate=layout alone is not the bare-open alarm. Winner is not alarm_bare_open."""
+    log = _live_1_24_3_24_verified_bare_open()
+    log = "\n".join(line for line in log.splitlines() if "slug=bare-open" not in line)
+    result = regress.regress_log(log, expect_version=VERSION, until_day=40)
+    text = "\n".join(result.lines)
+    assert "soak.regress check=ops_verified status=hit day=2 kept=true" in text
+    assert "check=course_hq status=miss" in text
+    assert "gate=layout" in log
+    assert result.status == "fail"
+    assert result.reason == "order_course_hq_before_store2_ready"
+    assert "soak.regress status=fail reason=order_course_hq_before_store2_ready" in text
+
+
 def test_chain_mod_loaded_outside_cleaner_bare_open_names_alarm(tmp_path, capsys):
     """Chain: mod.loaded → ops.cleaner outside → breaker.tripped bare-open → alarm_bare_open.
 
@@ -1815,3 +1870,46 @@ def test_chain_mod_loaded_outside_cleaner_bare_open_names_alarm(tmp_path, capsys
     assert "day=6" in captured.out
     assert "sales=4660.4" in captured.out
     assert f"version={VERSION}" in captured.out
+
+
+def test_chain_mod_loaded_verified_kept_true_bare_open_names_alarm(tmp_path, capsys):
+    """Chain: mod.loaded → ops.verified kept=true → breaker.tripped bare-open → alarm_bare_open.
+
+    Winner: alarm_bare_open. kept=true is a hit and does not take the fail.
+    """
+    log = _live_1_24_3_24_verified_bare_open()
+    log_path = tmp_path / "ceo.log"
+    log_path.write_text(log, encoding="utf-8")
+    code = cli.main(["--log", str(log_path), "--expect-version", VERSION])
+    captured = capsys.readouterr()
+    assert code == 1
+    assert "check=mod_loaded status=hit" in captured.out
+    assert "soak.regress check=ops_verified status=hit day=2 kept=true" in captured.out
+    assert "check=alarm_bare_open status=miss" in captured.out
+    assert "slug=bare-open" in captured.out
+    assert "course=market-demands" in log
+    assert "soak.regress status=fail reason=alarm_bare_open" in captured.out
+    assert "day=6" in captured.out
+    assert "sales=5089.05" in captured.out
+    assert "version=1.24.3.24" in captured.out
+
+
+def test_chain_mod_loaded_verified_kept_true_early_course_names_order(tmp_path, capsys):
+    """Chain: mod.loaded → ops.verified kept=true → course.taken → order_course_hq_before_store2_ready.
+
+    Winner when the bare-open breaker is absent: order_course_hq_before_store2_ready.
+    """
+    log = _live_1_24_3_24_verified_bare_open()
+    log = "\n".join(line for line in log.splitlines() if "slug=bare-open" not in line)
+    log_path = tmp_path / "ceo.log"
+    log_path.write_text(log, encoding="utf-8")
+    code = cli.main(["--log", str(log_path), "--expect-version", VERSION])
+    captured = capsys.readouterr()
+    assert code == 1
+    assert "check=mod_loaded status=hit" in captured.out
+    assert "soak.regress check=ops_verified status=hit day=2 kept=true" in captured.out
+    assert "check=course_hq status=miss" in captured.out
+    assert "order_course_hq_before_store2_ready" in captured.out
+    assert "slug=bare-open" not in log
+    assert "soak.regress status=fail reason=order_course_hq_before_store2_ready" in captured.out
+    assert "sales=5089.05" in captured.out

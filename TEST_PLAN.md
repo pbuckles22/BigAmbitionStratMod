@@ -1972,18 +1972,20 @@ Tier 1: `tests/test_soak_regress.py`. Chain: `mod.loaded → runner → known-RE
 
 ## Story 10.5-regress-close - First green `reason=regress`
 
-Re-run on public **1.24.3.23** after **10.5-ops-cleaner**. **Stop at: Regress-Soak `reason=regress` (fail ceiling day 40).** If the tip already produces the green line, this close needs no extra product patch. If the runner is still RED, open a named story for the remaining fail. **10.5-cash.6** waits here.
+Re-run on public **1.24.3.24** after **10.5-ops-verified**. **Stop at: Regress-Soak `reason=regress` (fail ceiling day 40).** If the tip already produces the green line, this close needs no extra product patch. If the runner is still RED, open a named story for the remaining fail. **10.5-cash.6** waits here.
 
-Tier 1: `tests/test_soak_regress.py`. A short post-fix log stays `pending` on `waiting_for_*` and does not revive `alarm_crash` or `alarm_stuck`. Chain: `mod.loaded → ops.cleaner outside → breaker.tripped bare-open → alarm_bare_open`. Winner when `ops_verified`, the early headquarters course, and bare-open all miss: `alarm_bare_open`. With no breaker, the winner is `ops_verified`. A `course.missed` market-demands line does not change either winner.
+Tier 1: `tests/test_soak_regress.py`. A short post-fix log stays `pending` on `waiting_for_*` and does not revive `alarm_crash` or `alarm_stuck`. Chain: `mod.loaded → ops.verified kept=true → breaker.tripped bare-open → alarm_bare_open`. Winner: `alarm_bare_open`. With no breaker, the winner is `order_course_hq_before_store2_ready`. The older chain, where `ops_verified` misses, still names `alarm_bare_open` when the breaker is present and `ops_verified` when it is not. A `course.missed` market-demands line does not change the winner.
 
-Human check. New game. Installed mod is **1.24.3.23**. No product patch in this story unless the live run names a new fail.
+Human check. New game. Installed mod is **1.24.3.24**. No product patch in this story unless the live run names a new fail.
 
-1. Quit Big Ambitions to the desktop so the next load writes a new `mod.loaded`. The watcher is already running: `python script/Regress-Soak.py --expect-version 1.24.3.23 --watch`.
+1. Quit Big Ambitions to the desktop so the next load writes a new `mod.loaded`. The watcher is already running: `python script/Regress-Soak.py --expect-version 1.24.3.24 --watch`.
 2. Start a **new game**. After the city loads, go outside the starter store and stay outside. Leave skip running.
 3. Day-2 sales are a checkpoint. Do not stop there. Keep skip on until the Python process exits.
-4. **PASS if** it prints `soak.regress status=pass reason=regress` with `version=1.24.3.23` and exits 0. **FAIL if** it prints `status=fail` (any reason) or the day-40 ceiling arrives with a step still missing.
-5. Evidence: that `soak.regress` line. After it exits, run `python script/Check-SoakWall.py --expect-version 1.24.3.23`. Version marker: `mod.loaded version=1.24.3.23`.
+4. **PASS if** it prints `soak.regress status=pass reason=regress` with `version=1.24.3.24` and exits 0. **FAIL if** it prints `status=fail` (any reason) or the day-40 ceiling arrives with a step still missing.
+5. Evidence: that `soak.regress` line. After it exits, run `python script/Check-SoakWall.py --expect-version 1.24.3.24`. Version marker: `mod.loaded version=1.24.3.24`.
 6. **Stop at: Regress-Soak `reason=regress` (fail ceiling day 40).** This is the full close. Marketing stays **10.5-cash.6**.
+
+**2026-12-15 RED.** New game on **1.24.3.24**. Watcher exit 1: `soak.regress status=fail reason=alarm_bare_open day=6 sales=5089.05 version=1.24.3.24`. Starter `21st Street 17`. `ops.verified` day 2 `kept=true`. Store #2 `20 9th Avenue` was `gate=layout` on day 5. `breaker.tripped slug=bare-open` day 6 on that address. `course.missed` market-demands there on days 4 and 5. Named follow-up: **10.5-cash.13**. `Check-SoakWall` was not run; the regress process had already failed. Chain locked: `ops.verified kept=true` then `alarm_bare_open`. With the breaker removed, the winner is `order_course_hq_before_store2_ready`.
 
 **2026-12-15 RED.** New game. Watcher exit 1: `soak.regress status=fail reason=ops_cleaner day=3 sales=4828.68 version=1.24.3.22`. Starter `21st Street 11`. `agency.hired` day 2 cleaning seat `@10-16`. Day-3 `store.health` `g3=true ready=true` with no `clean=`. No `ops.cleaner` line. Named follow-up: **10.5-ops-cleaner**. `Check-SoakWall` was not run; the regress process had already failed.
 
