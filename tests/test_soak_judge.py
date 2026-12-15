@@ -561,11 +561,11 @@ def test_phase_sums_still_leave_skipActive_as_the_wall():
         "panelMs=0 panelN=0 introMs=0 introN=0 scanMs=40 scanN=2"
     )
     lines = [
-        "mod.loaded version=1.24.3.23 build=3682",
-        "intro.started version=1.24.3.23 day=1 call=Intro.IntroCharacterCustomizer.StartGame",
-        "time.advanced version=1.24.3.23 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+        "mod.loaded version=1.24.3.24 build=3682",
+        "intro.started version=1.24.3.24 day=1 call=Intro.IntroCharacterCustomizer.StartGame",
+        "time.advanced version=1.24.3.24 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
         (
-            "spend.store version=1.24.3.23 day=2 street=ba:street_seventhavenue number=15 "
+            "spend.store version=1.24.3.24 day=2 street=ba:street_seventhavenue number=15 "
             "kind=retail sales=900 goods=100 wages=0 rent=87 marketing=0 theft=0 "
             "license=0 ongoing=87 profit=713 check=713 gap=0"
         ),
@@ -579,7 +579,7 @@ def test_phase_sums_still_leave_skipActive_as_the_wall():
     assert parsed.perf_summaries[0]["skipActive"] == "14.0"
     samples = judge.day2_plus_wall_samples(parsed)
     assert samples == [14.0, 14.0, 14.0]
-    result = judge.judge_parsed(parsed, day_limit=6, expect_version="1.24.3.23")
+    result = judge.judge_parsed(parsed, day_limit=6, expect_version="1.24.3.24")
     assert result.status == "fail"
     assert result.reason == "slow_clock"
 
@@ -596,13 +596,13 @@ def test_continue_wall_mean_is_reported_and_does_not_fail():
     """Days 51–52: wall mean over 13 is the game. Our tick did not jump. Roll stayed under 2s."""
     log = "\n".join(
         [
-            "mod.loaded version=1.24.3.23 build=3682",
-            "time.advanced version=1.24.3.23 day=51 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
-            "staff.held version=1.24.3.23 day=51 employees=47 raised=1 aged=0 complaints=0 poach=0 sick=0",
+            "mod.loaded version=1.24.3.24 build=3682",
+            "time.advanced version=1.24.3.24 day=51 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+            "staff.held version=1.24.3.24 day=51 employees=47 raised=1 aged=0 complaints=0 poach=0 sick=0",
             _perf(51, 13.92, 11, 3700, 1090),
-            "staff.held version=1.24.3.23 day=52 employees=47 raised=1 aged=0 complaints=0 poach=0 sick=0",
+            "staff.held version=1.24.3.24 day=52 employees=47 raised=1 aged=0 complaints=0 poach=0 sick=0",
             _perf(52, 15.72, 468, 3076, 1090),
-            "staff.held version=1.24.3.23 day=53 employees=47 raised=1 aged=0 complaints=0 poach=0 sick=0",
+            "staff.held version=1.24.3.24 day=53 employees=47 raised=1 aged=0 complaints=0 poach=0 sick=0",
             _perf(53, 13.03, 506, 3295, 1191),
         ]
     )
@@ -623,8 +623,8 @@ def test_continue_wall_mean_is_reported_and_does_not_fail():
 def test_continue_roll_over_two_seconds_fails():
     log = "\n".join(
         [
-            "mod.loaded version=1.24.3.23 build=3682",
-            "staff.held version=1.24.3.23 day=55 employees=51 raised=0 aged=0 complaints=0 poach=0 sick=0",
+            "mod.loaded version=1.24.3.24 build=3682",
+            "staff.held version=1.24.3.24 day=55 employees=51 raised=0 aged=0 complaints=0 poach=0 sick=0",
             _perf(55, 16.07, 13, 4296, 2500),
         ]
     )
@@ -637,10 +637,10 @@ def test_continue_roll_over_two_seconds_fails():
 def test_continue_tick_jump_without_growth_fails():
     log = "\n".join(
         [
-            "mod.loaded version=1.24.3.23 build=3682",
-            "staff.held version=1.24.3.23 day=56 employees=51 raised=0 aged=0 complaints=0 poach=0 sick=0",
+            "mod.loaded version=1.24.3.24 build=3682",
+            "staff.held version=1.24.3.24 day=56 employees=51 raised=0 aged=0 complaints=0 poach=0 sick=0",
             _perf(56, 12.98, 14, 4150, 1100),
-            "staff.held version=1.24.3.23 day=57 employees=51 raised=0 aged=0 complaints=0 poach=0 sick=0",
+            "staff.held version=1.24.3.24 day=57 employees=51 raised=0 aged=0 complaints=0 poach=0 sick=0",
             _perf(57, 15.67, 14, 5600, 1100),
         ]
     )
@@ -653,21 +653,21 @@ def test_continue_tick_jump_without_growth_fails():
 def test_continue_tick_jump_is_allowed_when_staff_or_a_building_grows():
     hired = "\n".join(
         [
-            "mod.loaded version=1.24.3.23 build=3682",
-            "staff.held version=1.24.3.23 day=54 employees=47 raised=0 aged=0 complaints=0 poach=0 sick=0",
+            "mod.loaded version=1.24.3.24 build=3682",
+            "staff.held version=1.24.3.24 day=54 employees=47 raised=0 aged=0 complaints=0 poach=0 sick=0",
             _perf(54, 13.44, 500, 3600, 1100),
-            "staff.held version=1.24.3.23 day=55 employees=51 raised=0 aged=0 complaints=0 poach=0 sick=0",
+            "staff.held version=1.24.3.24 day=55 employees=51 raised=0 aged=0 complaints=0 poach=0 sick=0",
             _perf(55, 14.00, 500, 5200, 1100),
         ]
     )
     assert judge.continue_clock(judge.parse_log(hired)).status == "pass"
     rented = "\n".join(
         [
-            "mod.loaded version=1.24.3.23 build=3682",
-            "staff.held version=1.24.3.23 day=57 employees=51 raised=0 aged=0 complaints=0 poach=0 sick=0",
+            "mod.loaded version=1.24.3.24 build=3682",
+            "staff.held version=1.24.3.24 day=57 employees=51 raised=0 aged=0 complaints=0 poach=0 sick=0",
             _perf(57, 13.00, 100, 3000, 1100),
-            "building.rented version=1.24.3.23 day=58 street=ba:street_ninthavenue number=26 call=Helpers.BuildingHelper.RentBuilding",
-            "staff.held version=1.24.3.23 day=58 employees=51 raised=0 aged=0 complaints=0 poach=0 sick=0",
+            "building.rented version=1.24.3.24 day=58 street=ba:street_ninthavenue number=26 call=Helpers.BuildingHelper.RentBuilding",
+            "staff.held version=1.24.3.24 day=58 employees=51 raised=0 aged=0 complaints=0 poach=0 sick=0",
             _perf(58, 15.74, 100, 4500, 1100),
         ]
     )
@@ -677,9 +677,9 @@ def test_continue_tick_jump_is_allowed_when_staff_or_a_building_grows():
 def test_continue_partial_day_and_a_slow_rate_stay_out_of_the_wall_mean():
     partial = "\n".join(
         [
-            "mod.loaded version=1.24.3.23 build=3682",
+            "mod.loaded version=1.24.3.24 build=3682",
             _perf(50, 3.26, 298, 935, 5000, held=72.13),
-            "staff.held version=1.24.3.23 day=51 employees=47 raised=0 aged=0 complaints=0 poach=0 sick=0",
+            "staff.held version=1.24.3.24 day=51 employees=47 raised=0 aged=0 complaints=0 poach=0 sick=0",
             _perf(51, 13.92, 11, 3700, 1090),
         ]
     )
@@ -688,16 +688,16 @@ def test_continue_partial_day_and_a_slow_rate_stay_out_of_the_wall_mean():
     assert clock.reason == "tick"
     slow = "\n".join(
         [
-            "mod.loaded version=1.24.3.23 build=3682",
-            "time.advanced version=1.24.3.23 day=2 span=365d rate=40 reason=frame call=Timemachine.TimeMachine.SkipTime",
+            "mod.loaded version=1.24.3.24 build=3682",
+            "time.advanced version=1.24.3.24 day=2 span=365d rate=40 reason=frame call=Timemachine.TimeMachine.SkipTime",
             _perf(2, 12.0, 10, 800, 400),
         ]
     )
     assert judge.continue_clock(judge.parse_log(slow)).reason == "slow_clock"
     idle = "\n".join(
         [
-            "mod.loaded version=1.24.3.23 build=3682",
-            "time.idle version=1.24.3.23 day=3 reason=slow",
+            "mod.loaded version=1.24.3.24 build=3682",
+            "time.idle version=1.24.3.24 day=3 reason=slow",
             _perf(3, 12.0, 10, 800, 400),
         ]
     )
@@ -707,11 +707,11 @@ def test_continue_partial_day_and_a_slow_rate_stay_out_of_the_wall_mean():
 def test_chain_perf_sums_to_continue_log_clock():
     # Chain: mod.loaded → perf.summary phase sums → continue log clock, wall mean reported
     lines = [
-        "mod.loaded version=1.24.3.23 build=3682",
-        "time.advanced version=1.24.3.23 day=51 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
-        "staff.held version=1.24.3.23 day=51 employees=47 raised=1 aged=0 complaints=0 poach=0 sick=0",
+        "mod.loaded version=1.24.3.24 build=3682",
+        "time.advanced version=1.24.3.24 day=51 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+        "staff.held version=1.24.3.24 day=51 employees=47 raised=1 aged=0 complaints=0 poach=0 sick=0",
         _perf(51, 13.92, 11, 3700, 1090),
-        "staff.held version=1.24.3.23 day=52 employees=47 raised=1 aged=0 complaints=0 poach=0 sick=0",
+        "staff.held version=1.24.3.24 day=52 employees=47 raised=1 aged=0 complaints=0 poach=0 sick=0",
         _perf(52, 15.72, 468, 3076, 1090),
     ]
     parsed = judge.parse_log("\n".join(lines))
@@ -1036,21 +1036,21 @@ def test_chain_watch_marks_to_day1_to_day5_summary():
 
 
 def test_route_forecast_day_does_not_fail_autopilot_absent():
-    """Harvest 1.24.3.23: routes.written day=3 is the delivery day, logged before autopilot.day.
+    """Harvest 1.24.3.24: routes.written day=3 is the delivery day, logged before autopilot.day.
 
     The clock is day.rolled. A forecast must not fail autopilot_absent while the roll is still day 2 and sales are unlogged.
     """
     # Chain: mod.loaded → routes.written forecast → day.rolled day=2 → still waiting for sales
     log = """
-mod.loaded version=1.24.3.23 build=3682
-intro.started version=1.24.3.23 day=1 call=Intro.IntroCharacterCustomizer.StartGame
-intro.continued version=1.24.3.23 day=1 call=Intro.IntroToGameTransition.Continue
-time.advanced version=1.24.3.23 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
-spend.store version=1.24.3.23 day=1 street=ba:street_thirdstreet number=35 kind=service sales=0 goods=0 wages=0 rent=23 marketing=0 theft=0 license=0 ongoing=23 profit=-23 check=-23 gap=0
-routes.written version=1.24.3.23 routes=2 warehouses=0 warehouse=ba:street_firststreet 37 destination=ba:street_thirdstreet 35 item=ba:itemname_energydrink day=3
-day.rolled version=1.24.3.23 day=2
+mod.loaded version=1.24.3.24 build=3682
+intro.started version=1.24.3.24 day=1 call=Intro.IntroCharacterCustomizer.StartGame
+intro.continued version=1.24.3.24 day=1 call=Intro.IntroToGameTransition.Continue
+time.advanced version=1.24.3.24 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
+spend.store version=1.24.3.24 day=1 street=ba:street_thirdstreet number=35 kind=service sales=0 goods=0 wages=0 rent=23 marketing=0 theft=0 license=0 ongoing=23 profit=-23 check=-23 gap=0
+routes.written version=1.24.3.24 routes=2 warehouses=0 warehouse=ba:street_firststreet 37 destination=ba:street_thirdstreet 35 item=ba:itemname_energydrink day=3
+day.rolled version=1.24.3.24 day=2
 """.strip()
-    result = judge.judge_log(log, day_limit=6, expect_version="1.24.3.23")
+    result = judge.judge_log(log, day_limit=6, expect_version="1.24.3.24")
     assert result.status == "pending"
     assert result.reason == "waiting_for_sales"
 
@@ -1062,14 +1062,14 @@ def test_selling_store_with_no_autopilot_day_fails_as_autopilot_absent():
     Sales alone passed the judge. From 1.24.2.18 a roll past day 2 with no autopilot.day line fails.
     """
     log = """
-mod.loaded version=1.24.3.23 build=3750
-intro.started version=1.24.3.23 day=1 call=Intro.IntroCharacterCustomizer.StartGame
-intro.continued version=1.24.3.23 day=1 call=Intro.IntroToGameTransition.Continue
-time.advanced version=1.24.3.23 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
-spend.store version=1.24.3.23 day=2 street=ba:street_seventhavenue number=20 kind=service sales=1688 goods=0 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=1524 check=1524 gap=0
-day.rolled version=1.24.3.23 day=3
+mod.loaded version=1.24.3.24 build=3750
+intro.started version=1.24.3.24 day=1 call=Intro.IntroCharacterCustomizer.StartGame
+intro.continued version=1.24.3.24 day=1 call=Intro.IntroToGameTransition.Continue
+time.advanced version=1.24.3.24 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
+spend.store version=1.24.3.24 day=2 street=ba:street_seventhavenue number=20 kind=service sales=1688 goods=0 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=1524 check=1524 gap=0
+day.rolled version=1.24.3.24 day=3
 """.strip()
-    result = judge.judge_log(log, day_limit=6, expect_version="1.24.3.23")
+    result = judge.judge_log(log, day_limit=6, expect_version="1.24.3.24")
     assert result.status == "fail"
     assert result.reason == "autopilot_absent"
     line = judge.format_judgment(result)
@@ -1078,15 +1078,15 @@ day.rolled version=1.24.3.23 day=3
 
 def test_selling_store_with_autopilot_day_passes_sales():
     log = """
-mod.loaded version=1.24.3.23 build=3750
-intro.started version=1.24.3.23 day=1 call=Intro.IntroCharacterCustomizer.StartGame
-intro.continued version=1.24.3.23 day=1 call=Intro.IntroToGameTransition.Continue
-time.advanced version=1.24.3.23 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
-spend.store version=1.24.3.23 day=2 street=ba:street_seventhavenue number=20 kind=service sales=1688 goods=0 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=1524 check=1524 gap=0
-autopilot.day version=1.24.3.23 day=2 ran=true
-day.rolled version=1.24.3.23 day=3
+mod.loaded version=1.24.3.24 build=3750
+intro.started version=1.24.3.24 day=1 call=Intro.IntroCharacterCustomizer.StartGame
+intro.continued version=1.24.3.24 day=1 call=Intro.IntroToGameTransition.Continue
+time.advanced version=1.24.3.24 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
+spend.store version=1.24.3.24 day=2 street=ba:street_seventhavenue number=20 kind=service sales=1688 goods=0 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=1524 check=1524 gap=0
+autopilot.day version=1.24.3.24 day=2 ran=true
+day.rolled version=1.24.3.24 day=3
 """.strip()
-    result = judge.judge_log(log, day_limit=6, expect_version="1.24.3.23")
+    result = judge.judge_log(log, day_limit=6, expect_version="1.24.3.24")
     assert result.status == "pass"
     assert result.reason == "sales"
 

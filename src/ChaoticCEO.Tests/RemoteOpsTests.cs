@@ -768,4 +768,315 @@ public class RemoteOpsTests
             Directory.Delete(dir.FullName, true);
         }
     }
+
+    [Fact]
+    public void An_outside_cleaning_hire_logs_ops_verified_kept_true()
+    {
+        var dir = Directory.CreateDirectory(
+            Path.Combine(Path.GetTempPath(), "ceo-ops-verified-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            CeoLedger.Clear();
+            var api = GameApi.Live();
+            var rent = new BuildingRent("ba:street_thirdstreet", 60, true, "");
+            var noted = StoreOps.NoteHiredCleaner(
+                dir.FullName,
+                rent,
+                2,
+                "Cleaning",
+                "iCDvhj6jeEScIf75KeBNtA==",
+                "Kelly Keisler",
+                "Ncba2rvTk0udr5O14PHGdQ==");
+            var layout = Starter.Choose(Starter.StageOne(), alreadyOpen: false, api);
+            var assigned = StoreOps.Assign(layout, StoreOps.Opening(), StoreFixtures.GiftShopWholesalers(), api);
+            var scene = StoreOps.Verify(
+                dir.FullName,
+                assigned,
+                rent,
+                2,
+                shift: true,
+                person: false,
+                type: "CleanerEmployee",
+                uniform: "p1");
+            var verified = "ops.verified version=" + LoadLog.Version
+                + " day=2 street=ba:street_thirdstreet number=60 cleaner=Cleaner shift=true person=false type=CleanerEmployee uniform=nopreset kept=true";
+
+            Assert.Contains("person=false", noted);
+            Assert.Contains("placed=false", noted);
+            Assert.Contains("shift=true", noted);
+            Assert.False(StoreOps.Kept(assigned, shift: true, person: false, type: "CleanerEmployee", uniform: "p1"));
+            Assert.Contains("kept=false", scene);
+            Assert.Contains(verified, File.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
+        }
+        finally
+        {
+            CeoLedger.Clear();
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void A_skill_cleaning_hire_verifies_once_and_a_trainer_does_not()
+    {
+        var dir = Directory.CreateDirectory(
+            Path.Combine(Path.GetTempPath(), "ceo-ops-verified-once-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            CeoLedger.Clear();
+            var rent = new BuildingRent("ba:street_thirdstreet", 60, true, "");
+            var noted = StoreOps.NoteHiredCleaner(
+                dir.FullName,
+                rent,
+                2,
+                "ba:skill_cleaning",
+                "iCDvhj6jeEScIf75KeBNtA==",
+                "",
+                "station-1");
+            var again = StoreOps.NoteHiredCleaner(
+                dir.FullName,
+                rent,
+                2,
+                "ba:skill_cleaning",
+                "iCDvhj6jeEScIf75KeBNtA==",
+                "Cleaner",
+                "station-1");
+            var trainer = StoreOps.NoteHiredCleaner(
+                dir.FullName,
+                rent,
+                2,
+                "ba:skill_gymtrainer",
+                "trainer-1",
+                "Trainer",
+                "board-1");
+            var blank = StoreOps.NoteHiredCleaner(
+                dir.FullName,
+                rent,
+                2,
+                "ba:skill_cleaning",
+                "",
+                "Cleaner",
+                "station-1");
+            var nowhere = StoreOps.NoteHiredCleaner(
+                dir.FullName,
+                null,
+                2,
+                "ba:skill_cleaning",
+                "iCDvhj6jeEScIf75KeBNtA==",
+                "Cleaner",
+                "station-1");
+            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+
+            Assert.Contains("name=Cleaner", noted);
+            Assert.Equal(noted, again);
+            Assert.Equal("", trainer);
+            Assert.Equal("", blank);
+            Assert.Equal("", nowhere);
+            Assert.Equal(1, text.Split("ops.verified ").Length - 1);
+            Assert.Contains("kept=true", text);
+            Assert.DoesNotContain("kept=false", text);
+        }
+        finally
+        {
+            CeoLedger.Clear();
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void A_second_store_outside_hire_logs_its_own_kept_line()
+    {
+        var dir = Directory.CreateDirectory(
+            Path.Combine(Path.GetTempPath(), "ceo-ops-verified-two-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            CeoLedger.Clear();
+            var starter = new BuildingRent("ba:street_thirdstreet", 60, true, "");
+            var second = new BuildingRent("ba:street_seventhavenue", 22, true, "");
+            var first = StoreOps.NoteHiredCleaner(
+                dir.FullName,
+                starter,
+                2,
+                "ba:skill_cleaning",
+                "iCDvhj6jeEScIf75KeBNtA==",
+                "Kelly Keisler",
+                "station-1");
+            var other = StoreOps.NoteHiredCleaner(
+                dir.FullName,
+                second,
+                2,
+                "Cleaning",
+                "second-cleaner",
+                "Robin Stone",
+                "station-2");
+            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var starterVerified = "ops.verified version=" + LoadLog.Version
+                + " day=2 street=ba:street_thirdstreet number=60 cleaner=Cleaner shift=true person=false type=CleanerEmployee uniform=nopreset kept=true";
+            var secondVerified = "ops.verified version=" + LoadLog.Version
+                + " day=2 street=ba:street_seventhavenue number=22 cleaner=Cleaner shift=true person=false type=CleanerEmployee uniform=nopreset kept=true";
+
+            Assert.Contains("street=ba:street_thirdstreet", first);
+            Assert.Contains("name=Robin_Stone", other);
+            Assert.Contains("placed=false", other);
+            Assert.Contains(starterVerified, text);
+            Assert.Contains(secondVerified, text);
+            Assert.Equal(2, text.Split("ops.verified ").Length - 1);
+            Assert.Equal(2, text.Split("kept=true").Length - 1);
+        }
+        finally
+        {
+            CeoLedger.Clear();
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void Chain_outside_cleaner_logs_ops_verified_kept()
+    {
+        // Chain: ops.cleaner outside → ops.verified kept=true → regress
+        // Winner: kept=true. A scene read with no person writes kept=false and does not win.
+        var dir = Directory.CreateDirectory(
+            Path.Combine(Path.GetTempPath(), "ceo-ops-verified-chain-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            CeoLedger.Clear();
+            var api = GameApi.Live();
+            var ordered = AgencyHire.Decide(
+                autopilot: true,
+                basicHr: true,
+                hqRole: false,
+                hqCourse: false,
+                hqOffice: false,
+                cash: 500m,
+                day: 1,
+                hour: 8,
+                campaignOpen: false,
+                skill: "ba:skill_cleaning",
+                seat: "Ncba2rvTk0udr5O14PHGdQ==@10-16",
+                street: "ba:street_thirdstreet",
+                number: 60);
+            var hired = AgencyHire.Hired(ordered, day: 2, seat: "iCDvhj6jeEScIf75KeBNtA==@10-16");
+            var recorded = AgencyHire.Record(dir.FullName, hired);
+            var rent = new BuildingRent(ordered.Street, ordered.Number, true, "");
+            var noted = StoreOps.NoteHiredCleaner(
+                dir.FullName,
+                rent,
+                2,
+                ordered.Skill,
+                "iCDvhj6jeEScIf75KeBNtA==",
+                "Kelly Keisler",
+                "Ncba2rvTk0udr5O14PHGdQ==");
+            var layout = Starter.Choose(Starter.StageOne(), alreadyOpen: false, api);
+            var assigned = StoreOps.Assign(layout, StoreOps.Opening(), StoreFixtures.GiftShopWholesalers(), api);
+            var scene = StoreOps.Verify(
+                dir.FullName,
+                assigned,
+                rent,
+                1,
+                shift: true,
+                person: false,
+                type: "CleanerEmployee",
+                uniform: "");
+            var trainerOrder = AgencyHire.Decide(
+                autopilot: true,
+                basicHr: true,
+                hqRole: false,
+                hqCourse: false,
+                hqOffice: false,
+                cash: 500m,
+                day: 1,
+                hour: 8,
+                campaignOpen: false,
+                skill: "ba:skill_gymtrainer",
+                seat: "board@6-14",
+                street: "ba:street_thirdstreet",
+                number: 60);
+            var trainerHired = AgencyHire.Hired(trainerOrder, day: 2, seat: "trainer-1@6-14");
+            var trainerRecorded = AgencyHire.Record(dir.FullName, trainerHired);
+            var trainerNoted = StoreOps.NoteHiredCleaner(
+                dir.FullName,
+                rent,
+                2,
+                trainerOrder.Skill,
+                "trainer-1",
+                "Trainer",
+                "board-1");
+            var verified = "ops.verified version=" + LoadLog.Version
+                + " day=2 street=ba:street_thirdstreet number=60 cleaner=Cleaner shift=true person=false type=CleanerEmployee uniform=nopreset kept=true";
+            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+
+            Assert.Contains("skill=ba:skill_cleaning", recorded);
+            Assert.Contains("person=false", noted);
+            Assert.Contains("placed=false", noted);
+            Assert.Contains(verified, text);
+            Assert.Contains("kept=false", scene);
+            Assert.Contains("skill=ba:skill_gymtrainer", trainerRecorded);
+            Assert.Equal("", trainerNoted);
+            Assert.True(text.IndexOf(noted, StringComparison.Ordinal) < text.IndexOf(verified, StringComparison.Ordinal));
+            Assert.True(text.IndexOf(verified, StringComparison.Ordinal) < text.IndexOf(scene, StringComparison.Ordinal));
+            Assert.Equal(1, text.Split("kept=true").Length - 1);
+        }
+        finally
+        {
+            CeoLedger.Clear();
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void Chain_gym_open_assigned_cleaner_verifies_kept()
+    {
+        // Chain: gym open → ops.assigned → ops.cleaner outside → ops.verified kept=true
+        // Winner: kept=true on day 2. A later same-day hire does not write a second line.
+        var dir = Directory.CreateDirectory(
+            Path.Combine(Path.GetTempPath(), "ceo-ops-verified-gym-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            CeoLedger.Clear();
+            var api = GameApi.Live();
+            var rent = new BuildingRent("ba:street_thirdstreet", 60, true, api.Call("rent"));
+            var chosen = Starter.Choose(Starter.StageOne(), alreadyOpen: false, api, BusinessTypes.Gym);
+            var assigned = StoreOps.Assign(
+                chosen,
+                StoreOps.Opening(),
+                new StoreFixtures(true, false, false),
+                api);
+            var written = StoreOps.Record(dir.FullName, assigned, rent, 1);
+            var noted = StoreOps.NoteHiredCleaner(
+                dir.FullName,
+                rent,
+                2,
+                "ba:skill_cleaning",
+                "iCDvhj6jeEScIf75KeBNtA==",
+                "Kelly Keisler",
+                "Ncba2rvTk0udr5O14PHGdQ==");
+            var again = StoreOps.NoteHiredCleaner(
+                dir.FullName,
+                rent,
+                2,
+                "ba:skill_cleaning",
+                "iCDvhj6jeEScIf75KeBNtA==",
+                "Kelly Keisler",
+                "Ncba2rvTk0udr5O14PHGdQ==");
+            var verified = "ops.verified version=" + LoadLog.Version
+                + " day=2 street=ba:street_thirdstreet number=60 cleaner=Cleaner shift=true person=false type=CleanerEmployee uniform=nopreset kept=true";
+            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+
+            Assert.Equal(BusinessTypes.Gym, chosen.BusinessType);
+            Assert.Contains("ops.assigned ", written);
+            Assert.Contains("cleaner=Cleaner", written);
+            Assert.Contains("uniforms=false", written);
+            Assert.Contains("person=false", noted);
+            Assert.Contains("placed=false", noted);
+            Assert.Equal(noted, again);
+            Assert.Contains(verified, text);
+            Assert.True(text.IndexOf(written, StringComparison.Ordinal) < text.IndexOf(noted, StringComparison.Ordinal));
+            Assert.True(text.IndexOf(noted, StringComparison.Ordinal) < text.IndexOf(verified, StringComparison.Ordinal));
+            Assert.Equal(1, text.Split("ops.verified ").Length - 1);
+        }
+        finally
+        {
+            CeoLedger.Clear();
+            Directory.Delete(dir.FullName, true);
+        }
+    }
 }

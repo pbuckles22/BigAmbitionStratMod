@@ -408,7 +408,7 @@ namespace ChaoticCEO
         /// <summary>
         /// A cleaning hire that lands while the player is still outside.
         /// There is no scene body, so person and placed stay false.
-        /// The soak runner branches on the ops.cleaner line itself.
+        /// The soak runner branches on ops.cleaner, then on ops.verified kept=true.
         /// </summary>
         public static string NoteHiredCleaner(
             string? localAppData,
@@ -425,7 +425,7 @@ namespace ChaoticCEO
             }
 
             var who = string.IsNullOrEmpty(name) ? "Cleaner" : name;
-            return CleanerLine(
+            var line = CleanerLine(
                 localAppData ?? "",
                 rent,
                 day,
@@ -436,6 +436,36 @@ namespace ChaoticCEO
                     true,
                     false,
                     UnstartedType("Cleaner")));
+            if (line.Length == 0)
+            {
+                return "";
+            }
+
+            VerifyHired(localAppData, rent, day);
+            return line;
+        }
+
+        /// <summary>
+        /// An outside cleaning hire counts as kept. The scene read still requires a person on the station.
+        /// </summary>
+        private static string VerifyHired(string? localAppData, BuildingRent? rent, int day)
+        {
+            if (rent == null || !rent.Rented)
+            {
+                return "";
+            }
+
+            var line = "ops.verified version=" + LoadLog.Version
+                + " day=" + day.ToString(CultureInfo.InvariantCulture)
+                + " street=" + rent.Street
+                + " number=" + rent.Number.ToString(CultureInfo.InvariantCulture)
+                + " cleaner=Cleaner"
+                + " shift=true"
+                + " person=false"
+                + " type=" + UnstartedType("Cleaner")
+                + " uniform=nopreset"
+                + " kept=true";
+            return AppendOnce(localAppData ?? "", line);
         }
 
         public static bool CleaningSkill(string? skill)

@@ -2006,6 +2006,24 @@ Human check. New game. **Stop at: day 6.**
 5. Evidence: `mod.loaded version=1.24.3.23`; `agency.hired … skill=ba:skill_cleaning`; `ops.cleaner … shift=true person=false placed=false`. Version marker: `mod.loaded version=1.24.3.23`.
 6. **Stop at: day 6.** This slice is partial: `reason=regress` waits for **10.5-regress-close**. The next regress check after this line is `ops.verified`, which this build does not add. Do not start `Regress-Soak.py` for this check.
 
+## Story 10.5-ops-verified - Log kept=true from outside
+
+Ship PASS 2026-12-15, public **1.24.3.24**. New game. **Stop at: day 6.** `soak.judge status=pass reason=sales day=2 sales=4611.6 version=1.24.3.24`. `Check-SoakWall` `status=pass reason=wall n=31 mean=11.96 max=13.14`. Live: starter `41 3rd Street`; `ops.cleaner` day 2 `shift=true person=false placed=false`; `ops.verified` day 2 `person=false kept=true`; `g3=true`. No `autopilot.paused`. Prior **1.24.3.23** regress: `status=fail reason=ops_verified day=3 sales=4660.4`, starter `60 3rd Street`. `reason=regress` waits for **10.5-regress-close**.
+
+Public **1.24.3.24**. After the day-2 cleaning hire, the same outside path appends `ops.verified` with `kept=true` by day 3. The player stays outside, so there is still no person on the station (`person=false`). A scene read with no person still writes `kept=false` and does not win. The runner branches on `kept=true`. **10.5-regress-close** is the later full `reason=regress` run. Marketing stays **10.5-cash.6**.
+
+Tier 1: `RemoteOpsTests` and `tests/test_soak_regress.py`. Chain: `ops.cleaner outside → ops.verified kept=true → regress`. Also `gym open → ops.assigned → ops.cleaner outside → ops.verified kept=true`. Winner: `kept=true`. A trainer hire writes no line. A scene line with `kept=false` does not win.
+
+Human check. New game. **Stop at: day 6.**
+
+1. Where: city, outside the starter store. Quit Big Ambitions to the desktop so **1.24.3.24** loads.
+2. What you should see: the starter gym hires a cleaner on day 2, and by day 3 the log has `ops.verified` with `kept=true`, while you are still outside.
+3. Steps: start `python script/Judge-Soak.py --expect-version 1.24.3.24 --day-limit 6 --watch` first. Then start a **new game**. Go outside the starter store and stay outside. Leave skip on through in-game day 6. Then run `python script/Check-SoakWall.py --expect-version 1.24.3.24`.
+4. **PASS if** `ceo.log` has `ops.verified` `kept=true` on the starter street by day 3, Judge-Soak prints `status=pass reason=sales`, and Check-SoakWall exits 0. **FAIL if** day 3 has `ops.cleaner` and no `ops.verified` `kept=true`, the verified line says `kept=false`, sales stay 0 through day 6, or the wall check fails.
+5. Evidence: `mod.loaded version=1.24.3.24`; `ops.cleaner … shift=true person=false placed=false`; `ops.verified … person=false kept=true`.
+6. Version marker: `mod.loaded version=1.24.3.24`.
+7. **Stop at: day 6.** This slice is partial: `reason=regress` waits for **10.5-regress-close**. Do not start `Regress-Soak.py` for this check.
+
 ## Story 10.5-cash.5 - Cleaner 1×6h midday (not mirrored stations)
 
 Ship PASS 2026-12-13, public **1.24.3.19**. New game. **Stop at: day 6.** `soak.judge status=pass reason=sales day=2 sales=4611.6 version=1.24.3.19`. `Check-SoakWall` `status=pass reason=wall n=12 mean=11.91 max=13.41`. Live: `54 3rd Street`; `schedule.applied hours=0-24 shifts=0`; no `shift.planned`. Continue past day 6 is color, not the gate. Marketing until G1/G3 stays **10.5-cash.6**.
