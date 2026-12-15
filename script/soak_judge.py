@@ -765,15 +765,18 @@ def judge_parsed(
 
     # The playbook (open / where / money) runs only through autopilot.day. A roll past day 2
     # with none means Store #2 can never open, even when Store #1 sells.
+    # The clock is day.rolled. routes.written day= is the delivery day and can land
+    # before autopilot.day on the same roll.
+    rolled = max((_day(row) for row in parsed.day_rolls), default=0)
     if (
         _autopilot_roll_applies(version)
-        and parsed.max_day >= 3
+        and rolled >= 3
         and not parsed.autopilot_days
     ):
         return Judgment(
             "fail",
             "autopilot_absent",
-            parsed.max_day,
+            rolled,
             parsed.max_sales,
             version,
         )

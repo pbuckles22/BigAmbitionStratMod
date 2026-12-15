@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -195,6 +196,47 @@ namespace ChaoticCEO
                 + " placed=" + placed.ToString(CultureInfo.InvariantCulture);
         }
 
+        public static string PadPath(string? localAppData)
+        {
+            return Path.Combine(localAppData ?? "", LoadLog.ModId, "delivery-kept.txt");
+        }
+
+        public static void Archive(string? localAppData, string? gameDirectory)
+        {
+            if (string.IsNullOrEmpty(localAppData) || string.IsNullOrEmpty(gameDirectory))
+            {
+                return;
+            }
+
+            var source = PadPath(localAppData);
+            if (!File.Exists(source))
+            {
+                return;
+            }
+
+            Directory.CreateDirectory(gameDirectory);
+            File.Copy(source, Path.Combine(gameDirectory, "delivery-kept.txt"), true);
+        }
+
+        public static void Forget(string? path)
+        {
+            if (string.IsNullOrEmpty(path))
+            {
+                return;
+            }
+
+            var pad = Path.Combine(Path.GetDirectoryName(path) ?? "", "delivery-kept.txt");
+            lock (Gate)
+            {
+                ByPath.Remove(pad);
+            }
+
+            if (File.Exists(pad))
+            {
+                File.Delete(pad);
+            }
+        }
+
         public static bool Kept(string? localAppData, string? street, int number)
         {
             if (string.IsNullOrEmpty(localAppData))
@@ -202,27 +244,11 @@ namespace ChaoticCEO
                 return false;
             }
 
-            var path = LoadLog.CeoLogPath(localAppData);
-            if (!File.Exists(path))
+            var key = Key(street, number);
+            lock (Gate)
             {
-                return false;
+                return Known(localAppData).Contains(key);
             }
-
-            var mark = " street=" + (street ?? "")
-                + " number=" + number.ToString(CultureInfo.InvariantCulture)
-                + " ";
-            foreach (var existing in File.ReadAllLines(path))
-            {
-                if (existing.StartsWith("delivery.kept ")
-                    && existing.Contains(" version=" + LoadLog.Version + " ")
-                    && existing.Contains(mark)
-                    && existing.Contains(" spots=1 trucks=1 "))
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         public static string Record(string? localAppData, string line)
@@ -233,15 +259,9 @@ namespace ChaoticCEO
             }
 
             var path = LoadLog.CeoLogPath(localAppData);
-            if (File.Exists(path))
+            if (Already(localAppData, line))
             {
-                foreach (var existing in File.ReadAllLines(path))
-                {
-                    if (existing == line)
-                    {
-                        return line;
-                    }
-                }
+                return line;
             }
 
             var directory = Path.GetDirectoryName(path);
@@ -251,7 +271,158 @@ namespace ChaoticCEO
             }
 
             File.AppendAllText(path, line + System.Environment.NewLine);
+            Note(localAppData, line);
             return line;
+        }
+
+        private static readonly object Gate = new object();
+
+        private static readonly Dictionary<string, HashSet<string>> ByPath = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+
+        private static HashSet<string> Known(string localAppData)
+        {
+            var pad = PadPath(localAppData);
+            if (ByPath.TryGetValue(pad, out var known))
+            {
+                return known;
+            }
+
+            var read = File.Exists(pad) ? ReadKeys(pad) : Seed(localAppData, pad);
+            ByPath[pad] = read;
+            return read;
+        }
+
+        private static HashSet<string> Seed(string localAppData, string pad)
+        {
+            var read = new HashSet<string>(StringComparer.Ordinal);
+            var kept = new List<string>();
+            var ceo = LoadLog.CeoLogPath(localAppData);
+            if (File.Exists(ceo))
+            {
+                foreach (var existing in File.ReadAllLines(ceo))
+                {
+                    if (TryKey(existing, out var key) && read.Add(key))
+                    {
+                        kept.Add(existing);
+                    }
+                }
+            }
+
+            var directory = Path.GetDirectoryName(pad);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            File.WriteAllLines(pad, kept);
+            return read;
+        }
+
+        private static HashSet<string> ReadKeys(string pad)
+        {
+            var read = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var existing in File.ReadAllLines(pad))
+            {
+                if (TryKey(existing, out var key))
+                {
+                    read.Add(key);
+                }
+            }
+
+            return read;
+        }
+
+        private static bool Already(string localAppData, string line)
+        {
+            if (TryKey(line, out var key))
+            {
+                lock (Gate)
+                {
+                    return Known(localAppData).Contains(key);
+                }
+            }
+
+            var path = LoadLog.CeoLogPath(localAppData);
+            if (!File.Exists(path))
+            {
+                return false;
+            }
+
+            foreach (var existing in File.ReadAllLines(path))
+            {
+                if (existing == line)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static void Note(string localAppData, string line)
+        {
+            if (!TryKey(line, out var key))
+            {
+                return;
+            }
+
+            var pad = PadPath(localAppData);
+            lock (Gate)
+            {
+                if (!ByPath.TryGetValue(pad, out var known))
+                {
+                    known = File.Exists(pad) ? ReadKeys(pad) : new HashSet<string>(StringComparer.Ordinal);
+                    ByPath[pad] = known;
+                }
+
+                if (!known.Add(key))
+                {
+                    return;
+                }
+            }
+
+            var directory = Path.GetDirectoryName(pad);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            File.AppendAllText(pad, line + Environment.NewLine);
+        }
+
+        private static bool TryKey(string line, out string key)
+        {
+            key = "";
+            if (!line.StartsWith("delivery.kept ", StringComparison.Ordinal)
+                || line.IndexOf(" version=" + LoadLog.Version + " ", StringComparison.Ordinal) < 0
+                || line.IndexOf(" spots=1 trucks=1 ", StringComparison.Ordinal) < 0)
+            {
+                return false;
+            }
+
+            var streetAt = line.IndexOf(" street=", StringComparison.Ordinal);
+            var numberAt = line.IndexOf(" number=", StringComparison.Ordinal);
+            if (streetAt < 0 || numberAt <= streetAt)
+            {
+                return false;
+            }
+
+            var street = line.Substring(streetAt + " street=".Length, numberAt - (streetAt + " street=".Length));
+            var rest = line.Substring(numberAt + " number=".Length);
+            var stop = rest.IndexOf(' ');
+            var token = stop < 0 ? rest : rest.Substring(0, stop);
+            if (!int.TryParse(token, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) || number <= 0)
+            {
+                return false;
+            }
+
+            key = Key(street, number);
+            return true;
+        }
+
+        private static string Key(string? street, int number)
+        {
+            return (street ?? "") + "\n" + number.ToString(CultureInfo.InvariantCulture);
         }
     }
 }

@@ -1908,6 +1908,24 @@ Not this check: a second store name. Store #2 names are verified at 10.4 after t
 
 Human PASS 2026-12-09 on **1.22.1**. Name on the BizMan sign and in the log: `Starter Gym 7AV30 TH` (`store.named … street=ba:street_seventhavenue number=30 name=Starter_Gym_7AV30_TH`). Measured: Judge-Soak `soak.judge status=pass reason=sales day=2 sales=1688.0 version=1.22.1`; `Check-SoakWall` `soak.wall status=pass reason=wall n=5 mean=11.03 max=12.81 max_mean=13 version=1.22.1`. Day 2 to day 6 sales 1688, 1648, 1648, 1688, 1752 at 30 7th.
 
+## Story 10.5-pad-cache - Remember a delivery pad
+
+Public **1.24.3.22**. A kept delivery pad is written once to `ceo.log` and copied into `delivery-kept.txt` for the current game. Later checks read that file, not `ceo.log`. An old save with only `ceo.log` lines is copied into the file once. `LoadLog.StartSession` stores that file under `games/<n>/delivery-kept.txt` and starts the new game without it. An older version line still does not count.
+
+Tier 1: `DeliveryPadTests`. Chain: `rent → gym catalog → record kept pad → remembered after the log moves on`. Also `rent → gym catalog → record kept pad → new session forgets it`.
+
+Human check. New game. The day-194 minutes will not show up in a day-6 run. This check confirms the new build still sells.
+
+1. Where: city, outside the starter store. Quit to the desktop so **1.24.3.22** loads.
+2. What you should see: the starter gym sells. The log version is **1.24.3.22**.
+3. Steps: start `python script/Judge-Soak.py --expect-version 1.24.3.22 --day-limit 6 --watch` first. Then start a **new game**. Go outside the starter store. Leave skip on through in-game day 6. Then run `python script/Check-SoakWall.py --expect-version 1.24.3.22`.
+4. **PASS if** Judge-Soak prints `status=pass reason=sales` and Check-SoakWall exits 0. **FAIL if** sales stay 0 through day 6, the wall check fails, or `mod.loaded` is not **1.24.3.22**.
+5. Evidence: `mod.loaded version=1.24.3.22`; `spend.store … sales=` above 0 by day 6.
+6. Version marker: public **1.24.3.22**.
+7. **Stop at: day 6.** The late-game re-read is locked in Tier 1. This soak does not replay day 194.
+
+Ship PASS 2026-12-14, public **1.24.3.22**. New game. **Stop at: day 6.** `soak.judge status=pass reason=sales day=2 sales=4611.6 version=1.24.3.22`. `Check-SoakWall` `status=pass reason=wall n=6 mean=11.19 max=12.98`. Live: starter `41 3rd Street` `g3=true`; day-2 sales `4611.6`; `20 9th Avenue` later `gate=layout`, then day-7 sales `6577.99`. No `autopilot.paused`. `day.rolled` names the day just entered, so the soak number is one ahead of the summary on screen. A `routes.written` delivery date is not that clock.
+
 ## Story 10.5-cash.5a - Unstaffed-gym G3
 
 Public **1.24.3.21.2**. When `!FitOut.CashierNeeded(type)` and the gym is unstaffed (`StationRequired` false), G3 is cleaner plus satisfaction, with no register. A staffed gym still needs specialists. Unstaffed gyms ignore vanilla `warnedLastHourAboutNoEmployee` from the empty trainer board. A rented lot with an empty business type is gate `layout`, not G3: `store.health` includes `gate=layout`, and autopilot does not pause `stuck gate=g3` on it. `slug=no-pick` names `building`, `type`, `offers`, and `branch` (`clone-empty`, `no-offer`, or `already-open`). `stall.remedy` includes `attempted=false` when the hire did not run. Marketing stays **10.5-cash.6**. Until **10.5-regress-close**, this story does not require `reason=regress`.

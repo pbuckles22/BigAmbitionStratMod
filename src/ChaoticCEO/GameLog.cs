@@ -95,6 +95,7 @@ namespace ChaoticCEO
             }
 
             File.WriteAllText(archive, text);
+            DeliveryPad.Archive(localAppData, directory);
             return archive;
         }
 
@@ -124,6 +125,7 @@ namespace ChaoticCEO
                 path,
                 LoadLog.Line(LoadLog.PinnedBuild) + Environment.NewLine + opened + Environment.NewLine);
             NamedBlock.Forget(path);
+            DeliveryPad.Forget(path);
         }
 
         private static void AppendOpened(string localAppData, string opened)

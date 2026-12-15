@@ -241,4 +241,99 @@ public class DeliveryPadTests
         Assert.False(DeliveryPad.ReadyForPad("ba:businesstype_gym", "GymWholesalers", hasNonPadItems: false));
         Assert.True(DeliveryPad.ReadyForPad("ba:businesstype_gym", "GymWholesalers", hasNonPadItems: true));
     }
+
+    [Fact]
+    public void DeliveryPad_remembers_a_kept_pad_after_the_log_moves_on()
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-pad-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var folder = Path.Combine(dir.FullName, LoadLog.ModId);
+            Directory.CreateDirectory(folder);
+            var log = Path.Combine(folder, "ceo.log");
+            var line = DeliveryPad.Line(4, "ba:street_seventhavenue", 20, 1, 1, 0, 0);
+            File.WriteAllText(log, line + Environment.NewLine);
+
+            Assert.True(DeliveryPad.Kept(dir.FullName, "ba:street_seventhavenue", 20));
+
+            File.WriteAllText(log, "day.rolled day=5" + Environment.NewLine);
+
+            Assert.Contains("number=20", File.ReadAllText(DeliveryPad.PadPath(dir.FullName)));
+            Assert.True(DeliveryPad.Kept(dir.FullName, "ba:street_seventhavenue", 20));
+            Assert.False(DeliveryPad.Kept(dir.FullName, "ba:street_seventhavenue", 21));
+
+            DeliveryPad.Record(dir.FullName, DeliveryPad.Line(6, "ba:street_seventhavenue", 21, 1, 1, 0, 0));
+            File.WriteAllText(log, "day.rolled day=7" + Environment.NewLine);
+            Assert.True(DeliveryPad.Kept(dir.FullName, "ba:street_seventhavenue", 21));
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void Chain_rent_gym_remembers_the_kept_pad_after_the_log_moves_on()
+    {
+        // Chain: rent → gym catalog → record kept pad → remembered after the log moves on
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-pad-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var api = GameApi.Live();
+            var rent = Rent.Choose(
+                new[] { new RentLot("ba:street_seventhavenue", 22, 40m) },
+                cash: 15000m,
+                anyRented: false,
+                api);
+            var pick = Starter.Choose(Starter.Catalog(), alreadyOpen: false, api);
+            var line = DeliveryPad.Line(3, rent.Street, rent.Number, 1, 1, 0, 0);
+            DeliveryPad.Record(dir.FullName, line);
+            Assert.True(DeliveryPad.Kept(dir.FullName, rent.Street, rent.Number));
+            var log = Path.Combine(dir.FullName, LoadLog.ModId, "ceo.log");
+            File.WriteAllText(log, "day.rolled day=4" + Environment.NewLine);
+
+            Assert.True(rent.Rented);
+            Assert.Equal(22, rent.Number);
+            Assert.Equal("ba:businesstype_gym", pick.BusinessType);
+            Assert.Equal("GymWholesalers", pick.Layout);
+            Assert.True(DeliveryPad.Kept(dir.FullName, rent.Street, rent.Number));
+            Assert.False(DeliveryPad.Kept(dir.FullName, rent.Street, rent.Number + 1));
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void Chain_rent_gym_new_session_forgets_the_kept_pad()
+    {
+        // Chain: rent → gym catalog → record kept pad → new session archives it and forgets it
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-pad-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var api = GameApi.Live();
+            var rent = Rent.Choose(
+                new[] { new RentLot("ba:street_seventhavenue", 22, 40m) },
+                cash: 15000m,
+                anyRented: false,
+                api);
+            var pick = Starter.Choose(Starter.Catalog(), alreadyOpen: false, api);
+            DeliveryPad.Record(dir.FullName, DeliveryPad.Line(3, rent.Street, rent.Number, 1, 1, 0, 0));
+            Assert.True(DeliveryPad.Kept(dir.FullName, rent.Street, rent.Number));
+
+            LoadLog.StartSession(dir.FullName);
+
+            var archived = Path.Combine(dir.FullName, LoadLog.ModId, "games", "1", "delivery-kept.txt");
+            Assert.True(rent.Rented);
+            Assert.Equal("ba:businesstype_gym", pick.BusinessType);
+            Assert.Contains("number=" + rent.Number.ToString(), File.ReadAllText(archived));
+            Assert.False(File.Exists(DeliveryPad.PadPath(dir.FullName)));
+            Assert.False(DeliveryPad.Kept(dir.FullName, rent.Street, rent.Number));
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
 }
