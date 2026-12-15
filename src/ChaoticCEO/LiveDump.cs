@@ -2882,13 +2882,16 @@ namespace ChaoticCEO
             {
                 case "layout":
                 {
+                    IReadOnlyList<StarterOffer> offers;
                     StarterPick chosen;
+                    var api = GameApi.Live();
                     try
                     {
+                        offers = StarterBridge.Offers(registration);
                         chosen = Starter.Choose(
-                            StarterBridge.Offers(registration),
+                            offers,
                             alreadyOpen: false,
-                            GameApi.Live(),
+                            api,
                             registration.businessTypeName);
                     }
                     catch (Exception ex)
@@ -2899,7 +2902,27 @@ namespace ChaoticCEO
 
                     if (Starter.Hold(chosen))
                     {
-                        return NamedBlock.Record(localAppData, current.Day, "fitout", "no-pick", street, number);
+                        var buildingType = "";
+                        try
+                        {
+                            var building = registration.BuildingCached
+                                ?? Helpers.BuildingHelper.GetBuilding(registration.Address);
+                            buildingType = building?.BuildingType ?? "";
+                        }
+                        catch (Exception ex)
+                        {
+                            CrashTrace.Seen(ex, "LiveDump.RunFitOutStep.2", "");
+                        }
+
+                        var detail = Starter.NoPickLine(
+                            current.Day,
+                            street,
+                            number,
+                            buildingType,
+                            registration.businessTypeName,
+                            offers.Count,
+                            Starter.EmptyBranch(offers, false, api, registration.businessTypeName));
+                        return NamedBlock.RecordExact(localAppData, detail, "fitout", "no-pick");
                     }
 
                     if (!chosen.Loaded)
@@ -4472,7 +4495,9 @@ namespace ChaoticCEO
                             recentOpenDayProfits: profits,
                             businessType: type,
                             stylingStations: stations.Styling,
-                            completeWorkstations: stations.Workstations)));
+                            completeWorkstations: stations.Workstations,
+                            stationRequired: StationRequired(building, type),
+                            bare: bare)));
             }
 
             return rows;
@@ -4492,16 +4517,49 @@ namespace ChaoticCEO
                 building.warnedLastHourAboutNoEmployee);
             var register = fromShifts.RegisterStaffed || CashierBridge.HasCashier(building);
             var cleaner = fromShifts.CleanerStaffed || StoreOpsBridge.HasCleaner(building);
+            var type = building.businessTypeName ?? "";
+            var stationRequired = StationRequired(building, type);
             var satisfaction = StoreStaff.Satisfaction(
                 register,
                 cleaner,
                 building.warnedLastHourAboutNoEmployee,
-                ReadEmployeeSatisfactions(building));
+                ReadEmployeeSatisfactions(building),
+                type,
+                stationRequired);
             return StoreStaff.Sense(
                 register,
                 cleaner,
                 satisfaction,
                 employeeHeadcount: building.aiEmployees == null ? 0 : building.aiEmployees.Count);
+        }
+
+        // Same 14h golden window StoreOpsBridge uses to treat a gym as staffed.
+        private static bool StationRequired(BuildingRegistration building, string? type)
+        {
+            var from = RemoteOps.StartHour;
+            var to = RemoteOps.EndHour;
+            if (building?.scheduleDays != null)
+            {
+                foreach (var day in building.scheduleDays)
+                {
+                    if (day == null || !day.isOpen || day.openingHourSlots == null || day.openingHourSlots.Count == 0)
+                    {
+                        continue;
+                    }
+
+                    var slot = day.openingHourSlots[0];
+                    if (slot == null)
+                    {
+                        continue;
+                    }
+
+                    from = slot.startingHour;
+                    to = slot.endingHour;
+                    break;
+                }
+            }
+
+            return StoreHealth.StationRequired(type, from, to);
         }
 
         // 19.4.5: reads real employee satisfaction (0..100) for player staff assigned to this building.

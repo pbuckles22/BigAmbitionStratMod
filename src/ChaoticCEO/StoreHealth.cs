@@ -34,7 +34,9 @@ namespace ChaoticCEO
             IReadOnlyList<decimal>? recentOpenDayProfits,
             string? businessType = null,
             int stylingStations = 0,
-            int completeWorkstations = 0)
+            int completeWorkstations = 0,
+            bool stationRequired = true,
+            bool bare = false)
         {
             Place = place ?? "";
             TemporarilyClosed = temporarilyClosed;
@@ -50,6 +52,8 @@ namespace ChaoticCEO
             BusinessType = businessType ?? "";
             StylingStations = stylingStations;
             CompleteWorkstations = completeWorkstations;
+            StationRequired = stationRequired;
+            Bare = bare;
         }
 
         public string Place { get; }
@@ -79,6 +83,10 @@ namespace ChaoticCEO
         public int StylingStations { get; }
 
         public int CompleteWorkstations { get; }
+
+        public bool StationRequired { get; }
+
+        public bool Bare { get; }
     }
 
     public sealed class DaySales
@@ -126,7 +134,8 @@ namespace ChaoticCEO
             string place = "",
             int customers = 0,
             decimal revenue = 0m,
-            IReadOnlyList<decimal>? recentOpenDayProfits = null)
+            IReadOnlyList<decimal>? recentOpenDayProfits = null,
+            bool untyped = false)
         {
             Open = open;
             Stocked = stocked;
@@ -137,6 +146,7 @@ namespace ChaoticCEO
             Customers = customers;
             Revenue = revenue;
             RecentOpenDayProfits = recentOpenDayProfits ?? Array.Empty<decimal>();
+            Untyped = untyped;
         }
 
         public bool Open { get; }
@@ -157,6 +167,8 @@ namespace ChaoticCEO
 
         public IReadOnlyList<decimal> RecentOpenDayProfits { get; }
 
+        public bool Untyped { get; }
+
         public bool Ready => Open && Stocked && Staffed && Selling && Profitable;
 
         public static StoreHealth Healthy(string place = "")
@@ -174,6 +186,33 @@ namespace ChaoticCEO
             return !bare && todayIsOpen == true;
         }
 
+        // 10.5-cash.5a. Unstaffed gym (no cashier, no station seats) is G3 on cleaner + satisfaction.
+        // A staffed gym still needs specialists. Retail still needs a register.
+        public static bool StationRequired(string? businessType, int openHour, int closeHour)
+        {
+            if ((businessType ?? "") == BusinessTypes.Gym
+                && !FitOut.CashierNeeded(businessType)
+                && closeHour - openHour != SchedulePolicy.GoldenDailyHours)
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        public static bool StaffedProof(StoreFacts? facts)
+        {
+            if (facts == null)
+            {
+                return false;
+            }
+
+            var stationOk = !NeedsStation(facts) || facts.RegisterStaffed;
+            return stationOk
+                && facts.CleanerStaffed
+                && facts.StaffSatisfaction >= StoreHealthGate.SatisfactionFloor;
+        }
+
         public static StoreHealth Assess(StoreFacts? facts)
         {
             if (facts == null)
@@ -181,11 +220,24 @@ namespace ChaoticCEO
                 return new StoreHealth(false, false, false, false, false);
             }
 
+            if (facts.Bare)
+            {
+                return new StoreHealth(
+                    !facts.TemporarilyClosed,
+                    false,
+                    false,
+                    false,
+                    false,
+                    facts.Place,
+                    facts.DailyCustomers,
+                    facts.DailyRevenue,
+                    facts.RecentOpenDayProfits,
+                    untyped: true);
+            }
+
             var open = !facts.TemporarilyClosed;
             var stocked = ReadStocked(facts);
-            var staffed = facts.RegisterStaffed
-                && facts.CleanerStaffed
-                && facts.StaffSatisfaction >= StoreHealthGate.SatisfactionFloor;
+            var staffed = StaffedProof(facts);
             var selling = !facts.ScheduledOpen
                 || (facts.DailyCustomers > 0 && facts.DailyRevenue > 0m);
             var profitable = ProfitableProof(facts.RecentOpenDayProfits);
@@ -199,6 +251,18 @@ namespace ChaoticCEO
                 facts.DailyCustomers,
                 facts.DailyRevenue,
                 facts.RecentOpenDayProfits);
+        }
+
+        private static bool NeedsStation(StoreFacts facts)
+        {
+            if (!FitOut.CashierNeeded(facts.BusinessType)
+                && facts.BusinessType == BusinessTypes.Gym
+                && !facts.StationRequired)
+            {
+                return false;
+            }
+
+            return true;
         }
 
         private static bool ReadStocked(StoreFacts facts)
@@ -389,6 +453,7 @@ namespace ChaoticCEO
                 + " g4=" + Flag(health.Selling)
                 + " g5=" + Flag(health.Profitable)
                 + " ready=" + Flag(health.Ready)
+                + (health.Untyped ? " gate=layout" : "")
                 + " customers=" + health.Customers.ToString(CultureInfo.InvariantCulture)
                 + " revenue=" + FormatAmount(health.Revenue)
                 + " profits=" + FormatProfits(health.RecentOpenDayProfits);
@@ -492,7 +557,7 @@ namespace ChaoticCEO
     {
         public static StoreHealPick Decide(StoreHealth? health)
         {
-            if (health == null)
+            if (health == null || health.Untyped)
             {
                 return StoreHealPick.None();
             }

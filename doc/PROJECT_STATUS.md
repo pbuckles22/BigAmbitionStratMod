@@ -2,13 +2,13 @@
 
 **Human-readable current state.** Keep in sync with [AGENT_HANDOFF.md](../AGENT_HANDOFF.md) → *Current state* when milestones ship.
 
-**Last updated:** 2026-12-14 (**10.5-cash.12** CMPH @ `98b7f68`; tip **1.24.3.20**; Next **10.5-cash.5a**, then **10.5-regress-close**)
+**Last updated:** 2026-12-14 (**10.5-cash.5a** CMPH; tip **1.24.3.21.2**; Next **10.5-regress-close**, then **10.5-cash.6**)
 
 ---
 
 ## Summary
 
-**BigAmbitionStratMod** — Product canon: [requirements/START_TO_WIN.md](requirements/START_TO_WIN.md) + [requirements/MOD_PLAN_AUDIT.md](requirements/MOD_PLAN_AUDIT.md) + sacred operating doctrine [requirements/strategy/INDEX.md](requirements/strategy/INDEX.md) (`01`–`06`). Special Rival win, Gym-first, Option C hire gate, serial wars. Cash-first ships as mini-wins **10.5-cash.1–.15** (incl. **.1a–.1d** fluid pricing) before **10.5d**. Tip **1.24.3.20** Day-1 `Paused` null guard. Epic **19** closed 2026-12-10 at **1.23.23**. Epic **18** closed 2026-12-09 at **1.21.14.3**. One-sentence rules: [requirements/strategy.md](requirements/strategy.md).
+**BigAmbitionStratMod** — Product canon: [requirements/START_TO_WIN.md](requirements/START_TO_WIN.md) + [requirements/MOD_PLAN_AUDIT.md](requirements/MOD_PLAN_AUDIT.md) + sacred operating doctrine [requirements/strategy/INDEX.md](requirements/strategy/INDEX.md) (`01`–`06`). Special Rival win, Gym-first, Option C hire gate, serial wars. Cash-first ships as mini-wins **10.5-cash.1–.15** (incl. **.1a–.1d** fluid pricing) before **10.5d**. Tip **1.24.3.21.2** unstaffed-gym G3 and bare-lease `gate=layout`. Epic **19** closed 2026-12-10 at **1.23.23**. Epic **18** closed 2026-12-09 at **1.21.14.3**. One-sentence rules: [requirements/strategy.md](requirements/strategy.md).
 
 ---
 
@@ -16,6 +16,7 @@
 
 | Branch | Role |
 |--------|------|
+| **`feature/10.5-cash.5a-gym-g3`** | **10.5-cash.5a** unstaffed-gym G3 and bare-lease `gate=layout`, public **1.24.3.21.2**. An unstaffed gym is Staffed on cleaner plus satisfaction. An empty lease does not pause autopilot as G3. `no-pick` names building, type, offers, and branch. Gate: `dotnet test` 1877/1877; pytest 187 passed / 12 skipped; Release `1.24.3.21.2+1222`, 0 warnings. Human + Judge PASS 2026-12-14: `soak.judge status=pass reason=sales day=2 sales=4660.4 version=1.24.3.21.2`; `Check-SoakWall` `status=pass reason=wall n=11 mean=12.12 max=12.81`. Live: starter `60 3rd Street`; `g3=true` from day 3; day-7 sales `5213.72`; `7th Avenue 22` `gate=layout` while bare. No `autopilot.paused`. Feature branch kept after CMPH. Next: **10.5-regress-close**. |
 | **`feature/10.5-cash.12-paused-null`** | **10.5-cash.12** Day-1 `Paused` null guard, public **1.24.3.20**. `TimeAdvanceBridge.Paused` returns false when the clock, `playerGameSpeed`, or `currentGameSpeed` is null. Gate: `dotnet test` 1860/1860; pytest 184 passed / 12 skipped; Release 0 warnings. Vault `1.24.3.20+1212`. Human + Judge PASS 2026-12-14: `soak.judge status=pass reason=sales day=2 sales=4660.4 version=1.24.3.20`; `Check-SoakWall` `status=pass reason=wall n=7 mean=11.55 max=12.93`. Live: starter `35 3rd Street`; no `crash.caught` at `TimeAdvanceBridge.Paused.1`; day-6 sales `5224.34`. Prior known-RED: `alarm_crash` at `Paused.1` on **1.24.3.19**. Landed on `origin/main` @ `98b7f68`. Feature branch kept after CMPH. Old branch `feature/10.5-regress-full-soak` kept. Parked stashes stay parked. Next: **10.5-cash.5a**. |
 | **`feature/10.5-regress-runner-vault`** | **10.5-regress** runner + DLL vault, public **1.24.3.19**. No product C# patch. Known-RED: `soak.regress status=fail reason=alarm_crash day=1 sales=0.0 version=1.24.3.19` at `TimeAdvanceBridge.Paused.1`. Gate: `dotnet test` 1853/1853; pytest 184 passed / 12 skipped. Vault `1.24.3.19+1207`. Human PASS 2026-12-14. Landed on `origin/main` @ `879d083`. Feature branch kept after CMPH. Old branch `feature/10.5-regress-full-soak` kept. Parked stashes stay parked. Next: **10.5-cash.12**. |
 | **`feature/cursor-rules-context-cleanup`** | Docs/rules only (no version bump). Lean always-on rules (`project-core`, `ship-workflow`, `testing-gates` + scoped `core-first`); on-demand skills `debug-triage`, `gemini-handoff`, `soak-protocol`, `epic-close-swat`; invalid YAML skill frontmatter fixes; `.gitignore` for `.cursor/tmp/` and `rules-backup*`. Turn-1 preamble ~31.1K → ~16.9K. Landed on `origin/main` @ `464cd58`. Feature branch kept after CMPH. Next: **10.5-cash.6**. |

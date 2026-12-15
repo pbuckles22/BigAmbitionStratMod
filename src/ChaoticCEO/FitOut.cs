@@ -74,9 +74,21 @@ namespace ChaoticCEO
             bool registerStaffed,
             bool cleanerStaffed,
             bool warnedNoEmployee,
-            IReadOnlyList<float>? employeeSatisfactions)
+            IReadOnlyList<float>? employeeSatisfactions,
+            string? businessType = null,
+            bool stationRequired = true)
         {
-            if (!registerStaffed || !cleanerStaffed || warnedNoEmployee)
+            var needsStation = stationRequired
+                || FitOut.CashierNeeded(businessType)
+                || (businessType ?? "") != BusinessTypes.Gym;
+            // Unstaffed gym: vanilla warnedLastHourAboutNoEmployee stays true because
+            // BusinessHelper.HasMissingRequiredEmployee ignores cleaning stations and wants a
+            // Default trainer on the fitness planning board. That warning is the unstaffed
+            // design, not a G3 miss. Still require a cleaner and the satisfaction floor.
+            var unstaffedGym = !needsStation;
+            if ((needsStation && !registerStaffed)
+                || !cleanerStaffed
+                || (warnedNoEmployee && !unstaffedGym))
             {
                 return 0f;
             }

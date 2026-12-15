@@ -38,7 +38,17 @@ namespace ChaoticCEO
 
         public static string FailedGate(StoreHealth? health)
         {
-            if (health == null || health.Ready)
+            if (health == null)
+            {
+                return "";
+            }
+
+            if (health.Untyped)
+            {
+                return "layout";
+            }
+
+            if (health.Ready)
             {
                 return "";
             }
@@ -96,7 +106,7 @@ namespace ChaoticCEO
             IReadOnlyList<string>? tried)
         {
             var gate = FailedGate(health);
-            if (gate.Length == 0 || falseDays < StuckDays)
+            if (gate.Length == 0 || gate == "layout" || falseDays < StuckDays)
             {
                 return StallPick.None();
             }
@@ -123,7 +133,7 @@ namespace ChaoticCEO
             }
 
             var gate = FailedGate(health);
-            if (gate.Length == 0)
+            if (gate.Length == 0 || gate == "layout")
             {
                 States.Remove(health.Place);
                 return StallPick.None();
@@ -184,13 +194,14 @@ namespace ChaoticCEO
             return line;
         }
 
-        public static string RemedyLine(int day, string? place, string? gate, string? action)
+        public static string RemedyLine(int day, string? place, string? gate, string? action, bool attempted = false)
         {
             return "stall.remedy version=" + LoadLog.Version
                 + " day=" + day.ToString(CultureInfo.InvariantCulture)
                 + " place=" + (place ?? "")
                 + " gate=" + (gate ?? "")
-                + " action=" + (action ?? "");
+                + " action=" + (action ?? "")
+                + " attempted=" + (attempted ? "true" : "false");
         }
 
         public static string RecordRemedy(

@@ -117,23 +117,7 @@ namespace ChaoticCEO
                 return None();
             }
 
-            StarterOffer? winner = null;
-            foreach (var offer in offers)
-            {
-                if (offer == null
-                    || !StageOneType(offer.BusinessType)
-                    || offer.Layout.Length == 0
-                    || offer.DailyProfit < 0m)
-                {
-                    continue;
-                }
-
-                if (winner == null || offer.DailyProfit >= winner.DailyProfit)
-                {
-                    winner = offer;
-                }
-            }
-
+            var winner = Winner(offers);
             if (winner == null)
             {
                 return None();
@@ -540,6 +524,88 @@ namespace ChaoticCEO
         public static bool Hold(StarterPick? pick)
         {
             return pick == null || (!pick.Loaded && pick.BusinessType.Length == 0);
+        }
+
+        /// <summary>
+        /// Why <see cref="Choose"/> returned an empty pick. A known business type is not this path.
+        /// </summary>
+        public static string EmptyBranch(
+            IReadOnlyList<StarterOffer>? offers,
+            bool alreadyOpen,
+            ApiNote? api,
+            string? businessType = null)
+        {
+            var known = businessType ?? "";
+            if (known == BusinessTypes.Empty)
+            {
+                known = "";
+            }
+
+            if (known.Length > 0)
+            {
+                return "";
+            }
+
+            if (alreadyOpen)
+            {
+                return "already-open";
+            }
+
+            var call = api == null ? "" : api.Call("clone");
+            if (offers == null || call.Length == 0)
+            {
+                return "clone-empty";
+            }
+
+            return Winner(offers) == null ? "no-offer" : "";
+        }
+
+        public static string NoPickLine(
+            int day,
+            string street,
+            int number,
+            string? buildingType,
+            string? businessType,
+            int offers,
+            string? branch)
+        {
+            return NamedBlock.Line(day, "fitout", "no-pick", street, number)
+                + " building=" + OneToken(buildingType)
+                + " type=" + OneToken(businessType)
+                + " offers=" + offers.ToString(CultureInfo.InvariantCulture)
+                + " branch=" + OneToken(branch);
+        }
+
+        private static StarterOffer? Winner(IReadOnlyList<StarterOffer> offers)
+        {
+            StarterOffer? winner = null;
+            foreach (var offer in offers)
+            {
+                if (offer == null
+                    || !StageOneType(offer.BusinessType)
+                    || offer.Layout.Length == 0
+                    || offer.DailyProfit < 0m)
+                {
+                    continue;
+                }
+
+                if (winner == null || offer.DailyProfit >= winner.DailyProfit)
+                {
+                    winner = offer;
+                }
+            }
+
+            return winner;
+        }
+
+        private static string OneToken(string? value)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                return "";
+            }
+
+            return value.Replace(' ', '_');
         }
 
         public static bool Settle(StarterWatch? watch, object? save, StarterPick? pick)

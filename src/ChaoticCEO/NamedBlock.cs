@@ -37,7 +37,11 @@ namespace ChaoticCEO
 
         public static string Record(string? localAppData, int day, string where, string slug, string street, int number)
         {
-            var line = Line(day, where, slug, street, number);
+            return RecordExact(localAppData, Line(day, where, slug, street, number), where, slug);
+        }
+
+        public static string RecordExact(string? localAppData, string line, string where, string slug)
+        {
             if (string.IsNullOrEmpty(localAppData))
             {
                 return line;

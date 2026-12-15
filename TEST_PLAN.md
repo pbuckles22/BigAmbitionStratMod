@@ -1908,6 +1908,24 @@ Not this check: a second store name. Store #2 names are verified at 10.4 after t
 
 Human PASS 2026-12-09 on **1.22.1**. Name on the BizMan sign and in the log: `Starter Gym 7AV30 TH` (`store.named … street=ba:street_seventhavenue number=30 name=Starter_Gym_7AV30_TH`). Measured: Judge-Soak `soak.judge status=pass reason=sales day=2 sales=1688.0 version=1.22.1`; `Check-SoakWall` `soak.wall status=pass reason=wall n=5 mean=11.03 max=12.81 max_mean=13 version=1.22.1`. Day 2 to day 6 sales 1688, 1648, 1648, 1688, 1752 at 30 7th.
 
+## Story 10.5-cash.5a - Unstaffed-gym G3
+
+Public **1.24.3.21.2**. When `!FitOut.CashierNeeded(type)` and the gym is unstaffed (`StationRequired` false), G3 is cleaner plus satisfaction, with no register. A staffed gym still needs specialists. Unstaffed gyms ignore vanilla `warnedLastHourAboutNoEmployee` from the empty trainer board. A rented lot with an empty business type is gate `layout`, not G3: `store.health` includes `gate=layout`, and autopilot does not pause `stuck gate=g3` on it. `slug=no-pick` names `building`, `type`, `offers`, and `branch` (`clone-empty`, `no-offer`, or `already-open`). `stall.remedy` includes `attempted=false` when the hire did not run. Marketing stays **10.5-cash.6**. Until **10.5-regress-close**, this story does not require `reason=regress`.
+
+Tier 1: `GymG3Tests`, `BareLayoutStallTests`. Chain: `gym open → cleaner → G3 → no stuck pause`. Also `rent bare → no-pick → gate is layout → no stuck pause`. Staffed-gym specialists still required. Harvest: **1.24.3.21** live `47 3rd Street` hired a cleaner, `g3=false`, day-7 `autopilot.paused reason=stuck gate=g3`. **1.24.3.21.1** continue: `9th Avenue 13` stayed `kind=other`, `slug=no-pick`, then `stuck gate=g3`. **1.24.3.20** stall fixture still fails `alarm_stuck` in `tests/test_soak_regress.py`.
+
+Human check. New game. Named stop until **10.5-regress-close**: unstaffed gym G3 true, no day-7 stuck pause, plus the Day-6 sales checkpoint.
+
+1. Where: city, outside the starter store. Quit to the desktop so **1.24.3.21.2** loads.
+2. What you should see: the starter gym sells with a cleaner and no trainers. `store.health` shows `g3=true`. A later empty lease, if one is rented, shows `slug=no-pick` with `branch=` and `store.health … gate=layout`. Skip does not pause `stuck gate=g3` on that lot.
+3. Steps: start `python script/Judge-Soak.py --expect-version 1.24.3.21.2 --day-limit 6 --watch` first. Then start a **new game**. Go outside the starter store. Leave skip on through in-game **day 7**, then until the first `block.named … slug=no-pick` if the run gets that far. Then run `python script/Check-SoakWall.py --expect-version 1.24.3.21.2`.
+4. **PASS if** Judge-Soak prints `status=pass reason=sales`, Check-SoakWall exits 0, a starter `store.health` line has `g3=true`, and there is no `autopilot.paused reason=stuck gate=g3`. If a `slug=no-pick` line appears, it includes `branch=` and that address has `gate=layout`. **FAIL if** sales stay 0 through day 6, `g3` stays false after the cleaner is hired, a stuck `gate=g3` line appears, the wall check fails, or a `kind=other` lot pauses on G3.
+5. Evidence: `mod.loaded version=1.24.3.21.2`; `schedule.applied … archetype=UnstaffedAlwaysOpen hours=0-24 shifts=0`; `store.health … g3=true`; `block.named … slug=no-pick … branch=`; `store.health … gate=layout`; no `autopilot.paused … reason=stuck gate=g3`.
+6. Version marker: public **1.24.3.21.2**.
+7. **Stop at: the first `slug=no-pick` after day 7.** Day 7 still has to show starter `g3=true`. If no empty lease appears, stop at day 7 and say the bare line was not reached. This slice is partial: `reason=regress` waits for **10.5-regress-close**. Marketing stays **10.5-cash.6**.
+
+Live FAIL 2026-12-14 on **1.24.3.21**. New game. **Stop at: day 7.** `soak.judge status=pass reason=sales day=2 sales=4782.4 version=1.24.3.21`. `Check-SoakWall` `status=pass reason=wall n=9 mean=11.83 max=13.26`. Live: starter `47 3rd Street`; cleaner hired day 2; `g3=false` every day; day 7 `autopilot.paused reason=stuck gate=g3`. Cause: vanilla empty-trainer warning zeroed satisfaction.
+
 ## Story 10.5-cash.12 - Day-1 `TimeAdvanceBridge.Paused` NRE
 
 Public **1.24.3.20**. `TimeAdvanceBridge.Paused` returns false when the clock, `playerGameSpeed`, or `currentGameSpeed` is null. It does not write `crash.caught` at `Paused.1`. A live clock still reports pause. Until **10.5-regress-close**, this story does not require `reason=regress`. Unstaffed-gym G3 stays **10.5-cash.5a**.
