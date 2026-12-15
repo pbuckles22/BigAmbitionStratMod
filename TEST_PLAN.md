@@ -8,7 +8,8 @@
 
 | Signal | Role |
 |--------|------|
-| `spend.store sales` > 0 by day 6 (new game) | **PASS lock** for Epic 18 and later store ships |
+| `spend.store sales` > 0 by day 6 (new game) | **Checkpoint** inside the store-ship soak. Day-6 sales alone is not a ship PASS. |
+| `soak.regress status=pass reason=regress` | **PASS lock** for store ships after **10.5-regress-close**: sales + shipped matrix through Store #2 Ready, HQ, and HR #2. Until that close, blocker stories use the named stop in their checklist. |
 | `crash.caught` on `CashierBridge` / `StoreOpsBridge`, or `cashier.missed reason=exception` | **FAIL** `cashier_exception` (outranks sales) |
 | `cleaner.missed reason=ops-station-not-initialized-frame0` | **FAIL** `frame0_cleaner_miss` (retryable reason must not Miss) |
 | `ops.verified kept=false` + `staff.held employees≥1` + sales=0 | **FAIL** `ghost_staff` |
@@ -28,23 +29,25 @@
 
 **Harvest rule:** When a soak or human session finds a bad pattern, add a fixture to `tests/test_soak_judge.py` (or a C# Tier 1 for a pure decision) **before** the next long run. Default = **regression**. **Special case** only when it cannot be expressed headless, or is mutually exclusive / one-shot — say so in the checklist. When unsure after a life lesson: **over-test** (add the fixture). See [.cursor/rules/soak-outcome-gate.mdc](.cursor/rules/soak-outcome-gate.mdc) → *Regression vs special case*.
 
-**Strategy soak ladder:** Cash-first and later velocity milestones (M1–M11), Walk-Soak hard-invariant alarms, and the BigCopilot oracle loop (no runtime HTTP) live in [doc/requirements/strategy/06_soak_milestones_and_copilot.md](doc/requirements/strategy/06_soak_milestones_and_copilot.md). Stories **10.5-cash.14–.15** and **10.5-judge** implement pieces of that ladder. The **day-6 sales** Judge-Soak gate above does **not** change.
+**Strategy soak ladder:** Cash-first and later velocity milestones (M1–M11), Walk-Soak hard-invariant alarms, and the BigCopilot oracle loop (no runtime HTTP) live in [doc/requirements/strategy/06_soak_milestones_and_copilot.md](doc/requirements/strategy/06_soak_milestones_and_copilot.md). Stories **10.5-cash.14–.15** and **10.5-judge** implement pieces of that ladder. Day-6 sales stays a **checkpoint**. After **10.5-regress-close**, the store-ship stop is `python script/Regress-Soak.py --expect-version <ship> --watch` until `soak.regress status=pass reason=regress`. **10.5-regress** itself lands the runner on known-RED **1.24.3.19**. **10.5-cash.12** and **10.5-cash.5a** use their own named stops until that close.
 
 **How long to let skip run (required in every human ask):** Put a **Stop at:** line. The human counts days **or** waits for a watcher exit — never “keep playing until it feels mature.” Extra days past that stop on the same `ceo.log` are a **continue reading** ([soak-outcome-gate.mdc](.cursor/rules/soak-outcome-gate.mdc) → *Continue log*), not the ship gate.
 
 | Mode | Command | You stop when | Days |
 | --- | --- | --- | --- |
-| **Sales soak (default store ship)** | `Judge-Soak.py --expect-version <ship> --day-limit 6 --watch` then `Check-SoakWall.py --expect-version <ship>` | Both exit 0 | **Through in-game day 6, then stop.** Sales often print on **day 2**; leave skip on through **day 6** so wall has ≥3 Day 2+ `perf.summary` samples. `--day-limit 6` is also the **fail-by** if sales never appear. |
+| **Full regress (default store ship)** | `Regress-Soak.py --expect-version <ship> --watch` | Process prints `soak.regress status=pass reason=regress` and exits 0 | **Do not count days.** AFK until Python exits. Day-6 sales is a checkpoint inside the run. `--until-day` (default **40**) is the **fail ceiling**, not a target. Continue saves are color only. |
+| **Sales checkpoint** | `Judge-Soak.py --expect-version <ship> --day-limit 6 --watch` then `Check-SoakWall.py --expect-version <ship>` | Both exit 0 | Sales often print on **day 2**; leave skip on through **day 6** so wall has ≥3 Day 2+ `perf.summary` samples. This is **not** a store-ship PASS by itself. |
 | **Piece soak (day is variable)** | `Walk-Soak.py --expect-version <ship> --watch` (optional `--until-day N`) | The process prints `soak.walk status=pass reason=<piece>` (or fail) and **exits** | **Do not count days.** AFK until Python exits. `--until-day` (default **40**) is the **fail ceiling** if the piece never appears — not a target. Name `reason=` (`hr2`, later staffed shifts, marketing, …). Day-6 sales still must pass inside that walk. |
 | **Headless only** | none | n/a | **0 in-game days.** Say “no soak; do not start the game.” |
 
 | Use | When |
 | --- | --- |
-| **Sales soak through day 6** | The behavior exists on a **new-game starter** by day 6 (stamp, layout, unstaffed gym hours, drinks, cover, wall, “no overnight trainers”). |
+| **Full regress (`reason=regress`)** | Default store ship after **10.5-regress-close**. New game. Sales, Store #2 Ready, HQ, and HR #2 must all land. Until that close, use the story’s named stop. |
+| **Sales soak through day 6** | Checkpoint only. The behavior exists on a **new-game starter** by day 6 (stamp, layout, unstaffed gym hours, drinks, cover, wall, “no overnight trainers”). |
 | **Piece soak (Walk-Soak)** | The behavior **cannot exist** until HQ, Store #2, Stage 2 14h hire, staffed gym, loan payoff, marketing, HR #2, or a rival. Ship a walker wait for **that** evidence (`reason=`), not a guessed day count. |
 | **Headless / 0 days** | Pure lookup (e.g. 14h `[7,7]` partition) with **no** live hire path on the starter. Lock in Tier 1; do not ask them to wait for a staffed gym. |
 
-Agent duty: chat **Stop at: day 6** or **Stop at: Walk-Soak `reason=X` (fail if missing by day N)** or **Stop at: 0 days**. Silence is a defect.
+Agent duty: chat **Stop at: Regress-Soak `reason=regress` (fail ceiling day 40)** or **Stop at: Walk-Soak `reason=X` (fail if missing by day N)** or **Stop at: 0 days**. Day-6 sales alone is a checkpoint, not the stop. Silence is a defect.
 
 ---
 
@@ -58,7 +61,7 @@ Where: desk optional. Autopilot / time advance may run. You do not need to watch
 2. In the repo root, **start the watcher before the game**:
 
 ```bash
-python script/Judge-Soak.py --expect-version <public-version> --day-limit 6 --watch
+python script/Regress-Soak.py --expect-version <public-version> --watch
 ```
 
 (`--interval` defaults to **1** so Day 2+ wall spans are not quantized to 30s buckets.)
@@ -66,9 +69,9 @@ python script/Judge-Soak.py --expect-version <public-version> --day-limit 6 --wa
 It prints `ignore_bytes=…` and stays `pending` (`missing_log` / `waiting_for_boot`) until a **new** `mod.loaded` appears after you started the watch. Prior sales in the old log do **not** count. That is expected.
 
 3. **Then** start a **new game** in Big Ambitions. The mod should auto-press CONTINUE (`intro.continued`) and START GAME after a random name (`intro.started`). Click only if a panel still sticks.
-4. **Go outside** the starter store (street or apartment). Stay outside. **Default stop = in-game day 6**, then quit skip. Do not AFK inside the shop. Do not keep going past day 6 “to be sure” unless this story’s **Stop at** is Walk-Soak.
+4. **Go outside** the starter store (street or apartment). Stay outside. **Default stop = `soak.regress status=pass reason=regress`**, or fail / day-40 ceiling. Do not AFK inside the shop. Do not quit after day-6 sales.
 5. **Clock:** confirm SkipTime is boosted (watcher fails `slow_clock` on `time.idle reason=slow`, a long `time.advanced` with `rate` below 60, or Day 2+ **mean** wall over **13.0 s** from `perf.summary skipActive=` — need ≥3 Day 2+ samples; one spike is OK; watch poll-span mean is fallback).
-6. **PASS if** the judge prints `status=pass reason=sales` and `version=` matches the ship (exit `0`). Sales may print on **day 2**; still run skip through **day 6** for the wall. **FAIL if** `status=fail` (exit `1`), including `slow_clock`, `intro_continue`, `intro_closed`, or `intro_start`. **Pending** (`waiting_for_sales` / `missing_log`) means keep running until day 6.
+6. **PASS if** the runner prints `soak.regress status=pass reason=regress` and `version=` matches the ship (exit `0`). Sales may print on **day 2**; that is a checkpoint. **FAIL if** `status=fail` (exit `1`), including `slow_clock`, `intro_continue`, `intro_closed`, or `intro_start`. **Pending** (`waiting_for_*` / `missing_log`) means keep running until the matrix through HR #2 lands or day 40.
 7. **Post-run wall (foundational — no checked-in log):** after the soak has Day 2+ `perf.summary` lines, run:
 
 ```bash
@@ -76,15 +79,17 @@ python script/Check-SoakWall.py --expect-version <public-version>
 ```
 
 That reads the live `%LocalAppData%\ChaoticCEO\ceo.log`, prints `soak.wall … mean=… samples=…`, and fails if Day 2+ mean drifts over **13.0 s** or rate &lt; 60. Tier 1 locks this with **temp** `.log` files (never commit a soak log).
-8. Evidence: judge line + `soak.wall` line. Secondary: `spend.store` / `perf.summary` in `ceo.log`.
+8. Evidence: `soak.regress` line + `soak.wall` line. Secondary: `spend.store` / `perf.summary` in `ceo.log`.
 9. Version marker: the public version under test.
 
-One-shot after day 6 (if you forgot `--watch`):
+One-shot after the run (if you forgot `--watch`):
 
 ```bash
-python script/Judge-Soak.py --expect-version <public-version> --day-limit 6
+python script/Regress-Soak.py --expect-version <public-version>
 python script/Check-SoakWall.py --expect-version <public-version>
 ```
+
+Day-6 `Judge-Soak.py --day-limit 6` remains a sales checkpoint only.
 
 Hard agent rule: [.cursor/rules/soak-outcome-gate.mdc](.cursor/rules/soak-outcome-gate.mdc).
 
@@ -1902,6 +1907,18 @@ Human check. New game. Store #1 only. Two stores is not this check.
 Not this check: a second store name. Store #2 names are verified at 10.4 after the gate passes.
 
 Human PASS 2026-12-09 on **1.22.1**. Name on the BizMan sign and in the log: `Starter Gym 7AV30 TH` (`store.named … street=ba:street_seventhavenue number=30 name=Starter_Gym_7AV30_TH`). Measured: Judge-Soak `soak.judge status=pass reason=sales day=2 sales=1688.0 version=1.22.1`; `Check-SoakWall` `soak.wall status=pass reason=wall n=5 mean=11.03 max=12.81 max_mean=13 version=1.22.1`. Day 2 to day 6 sales 1688, 1648, 1648, 1688, 1752 at 30 7th.
+
+## Story 10.5-regress - Full soak runner and DLL vault
+
+Ship PASS 2026-12-14, public **1.24.3.19**. New game. **Stop at: Regress-Soak fail `alarm_crash`.** `soak.regress status=fail reason=alarm_crash day=1 sales=0.0 version=1.24.3.19`. Live: starter `46 3rd Street`; `crash.caught … where=TimeAdvanceBridge.Paused.1`. Prior known-RED: same fail, starter `35 3rd Street`. `reason=regress` waits for **10.5-regress-close**.
+
+Public **1.24.3.19** stays. This story restores the ship-gate runner and the untracked DLL vault. It does not patch product C#. Day-6 sales is a checkpoint. Marketing until G1/G3 stays **10.5-cash.6**. Gym-cleaner matrix rows since **1.24.3.21** skip on this tip. **1.24.3.19** logs `price.set` on a write; a silent hold does not fail `price_set`.
+
+Tier 1: `tests/test_soak_regress.py`. Chain: `mod.loaded → runner → known-RED alarm_crash → vault`. Vault: `powershell -File script/Archive-Dll.ps1`.
+
+## Story 10.5-regress-close - First green `reason=regress`
+
+Re-run after **10.5-cash.12** and **10.5-cash.5a**. **Stop at: Regress-Soak `reason=regress` (fail ceiling day 40).** If those stories already produce the green line, this close needs no extra product patch. If the runner is still RED, open a named story for the remaining fail. **10.5-cash.6** waits here.
 
 ## Story 10.5-cash.5 - Cleaner 1×6h midday (not mirrored stations)
 

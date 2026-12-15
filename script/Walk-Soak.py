@@ -24,7 +24,8 @@ import sys
 import time
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent
 
 
 def _load(name: str, path: Path):
@@ -71,7 +72,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timeout", type=float, default=0.0, help="Watch timeout seconds (0=none)")
     args = parser.parse_args(argv)
 
-    walk = _load("soak_walk", REPO / "script" / "soak_walk.py")
+    sibling = HERE / "soak_walk.py"
+    walk_path = sibling if sibling.is_file() else (REPO / "script" / "soak_walk.py")
+    walk = _load("soak_walk", walk_path)
     path = args.log or _default_log()
     started = time.monotonic()
     printed: set[str] = set()

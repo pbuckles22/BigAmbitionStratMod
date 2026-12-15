@@ -69,4 +69,8 @@ doc/handoff/HANDOFF-*.md
 
 # Full decompiled game DLLs (script/Decompile-GameDll.ps1). Never commit.
 .decompiled/
+
+# Local mod DLL vault + rollback-survivable soak tools (never commit binaries).
+.dll-archive/*
+!.dll-archive/README.md
 doc/handoff/*-HANDOFF-*.md

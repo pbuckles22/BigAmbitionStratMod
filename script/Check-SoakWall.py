@@ -17,11 +17,13 @@ import os
 import sys
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent
 
 
 def _load_judge():
-    path = REPO / "script" / "soak_judge.py"
+    sibling = HERE / "soak_judge.py"
+    path = sibling if sibling.is_file() else (REPO / "script" / "soak_judge.py")
     spec = importlib.util.spec_from_file_location("soak_judge", path)
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None

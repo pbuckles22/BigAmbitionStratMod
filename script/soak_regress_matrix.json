@@ -1,0 +1,453 @@
+{
+  "schema": 2,
+  "story": "10.5-regress",
+  "until_day_default": 40,
+  "day_limit_default": 6,
+  "notes": "by_day uses finished days: day.rolled day=N finishes in-game day N-1. Calendar day=1 before midnight is still finished_day=0.",
+  "checks": [
+    {
+      "id": "mod_loaded",
+      "since": "1.3.2",
+      "kind": "event",
+      "event": "mod.loaded",
+      "by_day": 1,
+      "required": true
+    },
+    {
+      "id": "intro_started",
+      "since": "1.21.2.2",
+      "kind": "event",
+      "event": "intro.started",
+      "by_day": 1,
+      "requires": ["mod_loaded"],
+      "required": true
+    },
+    {
+      "id": "intro_continued",
+      "since": "1.21.10",
+      "kind": "event",
+      "event": "intro.continued",
+      "by_day": 1,
+      "requires": ["intro_started"],
+      "required": true
+    },
+    {
+      "id": "time_advanced",
+      "since": "1.21.2",
+      "kind": "time_advanced",
+      "by_day": 1,
+      "requires": ["intro_continued"],
+      "required": true
+    },
+    {
+      "id": "building_rented",
+      "since": "1.21.1",
+      "kind": "event",
+      "event": "building.rented",
+      "by_day": 1,
+      "requires": ["mod_loaded"],
+      "required": true
+    },
+    {
+      "id": "layout_stamped",
+      "since": "1.21.2.13",
+      "kind": "place_event",
+      "event": "layout.stamped",
+      "by_day": 1,
+      "requires": ["building_rented"],
+      "required": true
+    },
+    {
+      "id": "layout_loaded",
+      "since": "1.21.2",
+      "kind": "place_event",
+      "event": "layout.loaded",
+      "by_day": 1,
+      "requires": ["layout_stamped"],
+      "required": true
+    },
+    {
+      "id": "store_named",
+      "since": "1.22.1",
+      "kind": "place_event",
+      "event": "store.named",
+      "by_day": 1,
+      "requires": ["building_rented"],
+      "required": true
+    },
+    {
+      "id": "schedule_unstaffed_gym",
+      "since": "1.24.3.17",
+      "kind": "schedule_unstaffed",
+      "by_day": 1,
+      "requires": ["layout_stamped"],
+      "required": true
+    },
+    {
+      "id": "delivery_kept",
+      "since": "1.21.13.5",
+      "kind": "delivery_kept",
+      "by_day": 1,
+      "requires": ["layout_loaded"],
+      "required": true
+    },
+    {
+      "id": "bill_quoted_not_eight",
+      "since": "1.24.3.12",
+      "kind": "bill_quoted_not_eight",
+      "by_day": 1,
+      "requires": ["building_rented"],
+      "required": true
+    },
+    {
+      "id": "ops_assigned",
+      "since": "1.21.3",
+      "kind": "place_event",
+      "event": "ops.assigned",
+      "by_day": 1,
+      "requires": ["layout_loaded"],
+      "required": true
+    },
+    {
+      "id": "agency_ordered",
+      "since": "1.21.14",
+      "kind": "event",
+      "event": "agency.ordered",
+      "by_day": 1,
+      "requires": ["layout_loaded"],
+      "required": true
+    },
+    {
+      "id": "agency_hired",
+      "since": "1.21.14",
+      "kind": "event",
+      "event": "agency.hired",
+      "by_day": 2,
+      "requires": ["agency_ordered"],
+      "required": true
+    },
+    {
+      "id": "gym_cleaning_ordered",
+      "since": "1.24.3.21",
+      "kind": "gym_cleaning_ordered",
+      "by_day": 1,
+      "requires": ["layout_loaded"],
+      "required": true
+    },
+    {
+      "id": "gym_cleaner_hired",
+      "since": "1.24.3.21",
+      "kind": "gym_cleaner_hired",
+      "by_day": 2,
+      "requires": ["gym_cleaning_ordered"],
+      "required": true
+    },
+    {
+      "id": "gym_cleaner_seat",
+      "since": "1.24.3.21",
+      "kind": "gym_cleaner_seat",
+      "by_day": 2,
+      "requires": ["gym_cleaner_hired"],
+      "required": true
+    },
+    {
+      "id": "ops_cleaner",
+      "since": "1.21.3",
+      "kind": "ops_cleaner",
+      "by_day": 3,
+      "requires": ["ops_assigned"],
+      "required": true
+    },
+    {
+      "id": "ops_verified",
+      "since": "1.21.3",
+      "kind": "ops_verified",
+      "by_day": 3,
+      "requires": ["ops_cleaner"],
+      "required": true
+    },
+    {
+      "id": "autopilot_day",
+      "since": "1.24.1",
+      "kind": "autopilot_day",
+      "by_day": 2,
+      "requires": ["mod_loaded"],
+      "required": true
+    },
+    {
+      "id": "facility_outcome",
+      "since": "1.21.12",
+      "kind": "facility_outcome",
+      "by_day": 4,
+      "requires": ["layout_loaded"],
+      "required": false,
+      "optional": true
+    },
+    {
+      "id": "g3_staffed",
+      "since": "1.21.1",
+      "kind": "g3_staffed",
+      "by_day": 3,
+      "requires": ["ops_assigned"],
+      "required": true
+    },
+    {
+      "id": "retail_cashier_hired",
+      "since": "1.21.1",
+      "kind": "retail_cashier_hired",
+      "by_day": 40,
+      "required": true
+    },
+    {
+      "id": "retail_register_g3",
+      "since": "1.21.1",
+      "kind": "retail_register_g3",
+      "by_day": 40,
+      "requires": ["retail_cashier_hired"],
+      "required": true
+    },
+    {
+      "id": "drinks_contracted",
+      "since": "1.24.3.16",
+      "kind": "event",
+      "event": "drinks.contracted",
+      "by_day": 4,
+      "requires": ["layout_loaded"],
+      "required": true
+    },
+    {
+      "id": "price_set",
+      "since": "1.24.3.13",
+      "kind": "event",
+      "event": "price.set",
+      "by_day": 4,
+      "requires": ["bill_quoted_not_eight"],
+      "required": false,
+      "optional": true
+    },
+    {
+      "id": "store1_ready",
+      "since": "1.21.1",
+      "kind": "store1_ready",
+      "by_day": 4,
+      "requires": ["g3_staffed"],
+      "required": true
+    },
+    {
+      "id": "sales",
+      "since": "1.18.7",
+      "kind": "sales",
+      "by_day": 6,
+      "requires": ["layout_loaded"],
+      "required": true
+    },
+    {
+      "id": "open_decided",
+      "since": "1.24.1",
+      "kind": "event",
+      "event": "open.decided",
+      "by_day": 8,
+      "requires": ["store1_ready", "sales"],
+      "required": true
+    },
+    {
+      "id": "store2_loaded",
+      "since": "1.24.1",
+      "kind": "store2_loaded",
+      "by_day": 10,
+      "requires": ["open_decided"],
+      "required": true
+    },
+    {
+      "id": "store2_g3_staffed",
+      "since": "1.24.1",
+      "kind": "store2_g3_staffed",
+      "by_day": 12,
+      "requires": ["store2_loaded"],
+      "required": true
+    },
+    {
+      "id": "store2_ready",
+      "since": "1.24.1",
+      "kind": "store2_ready",
+      "by_day": 14,
+      "requires": ["store2_g3_staffed"],
+      "required": true
+    },
+    {
+      "id": "course_hq",
+      "since": "1.24.2",
+      "kind": "course_hq",
+      "by_day": 20,
+      "requires": ["store2_ready"],
+      "required": true
+    },
+    {
+      "id": "hq_rented",
+      "since": "1.24.2",
+      "kind": "event",
+      "event": "hq.rented",
+      "by_day": 22,
+      "requires": ["course_hq"],
+      "required": true
+    },
+    {
+      "id": "hq_fitted",
+      "since": "1.24.2",
+      "kind": "event",
+      "event": "hq.fitted",
+      "by_day": 22,
+      "requires": ["hq_rented"],
+      "required": false,
+      "optional": true
+    },
+    {
+      "id": "hr1",
+      "since": "1.24.3.8",
+      "kind": "hr_count",
+      "min_count": 1,
+      "by_day": 25,
+      "requires": ["hq_rented"],
+      "required": true
+    },
+    {
+      "id": "hr_seated",
+      "since": "1.24.3.8",
+      "kind": "event",
+      "event": "hr.seated",
+      "by_day": 25,
+      "requires": ["hr1"],
+      "required": true
+    },
+    {
+      "id": "hr_bound",
+      "since": "1.24.3.8",
+      "kind": "event",
+      "event": "hr.bound",
+      "by_day": 25,
+      "requires": ["hr_seated"],
+      "required": true
+    },
+    {
+      "id": "hr2",
+      "since": "1.24.3.9",
+      "kind": "hr_count",
+      "min_count": 2,
+      "by_day": 40,
+      "requires": ["hr1"],
+      "required": true
+    },
+    {
+      "id": "no_pricing_hired",
+      "since": "1.24.3.14",
+      "kind": "absent",
+      "event": "pricing.hired",
+      "by_day": 40,
+      "required": true
+    },
+    {
+      "id": "loan_taken",
+      "since": "1.24.2.18",
+      "kind": "event",
+      "event": "loan.taken",
+      "required": false,
+      "optional": true
+    },
+    {
+      "id": "cost_read",
+      "since": "1.17.15",
+      "kind": "event",
+      "event": "cost.read",
+      "required": false,
+      "optional": true
+    },
+    {
+      "id": "audit_unbound_hr",
+      "since": "1.24.3.8",
+      "kind": "audit_unbound_hr",
+      "required": false,
+      "optional": true
+    },
+    {
+      "id": "marketing_g1_g3",
+      "since": "99.0.0",
+      "kind": "skip",
+      "skip_reason": "not_shipped",
+      "required": false
+    },
+    {
+      "id": "warehouse",
+      "since": "99.0.0",
+      "kind": "skip",
+      "skip_reason": "not_shipped",
+      "required": false
+    },
+    {
+      "id": "factory",
+      "since": "99.0.0",
+      "kind": "skip",
+      "skip_reason": "not_shipped",
+      "required": false
+    },
+    {
+      "id": "rival_defeat",
+      "since": "99.0.0",
+      "kind": "skip",
+      "skip_reason": "not_shipped",
+      "required": false
+    }
+  ],
+  "alarms": [
+    {
+      "id": "alarm_crash",
+      "kind": "alarm_crash",
+      "since": "1.0.0"
+    },
+    {
+      "id": "alarm_stuck",
+      "kind": "alarm_stuck",
+      "since": "1.24.2"
+    },
+    {
+      "id": "alarm_cheat_holds",
+      "kind": "alarm_cheat_holds",
+      "since": "1.0.0",
+      "strict_nocheats_only": true
+    },
+    {
+      "id": "alarm_unstaffed_mkt",
+      "kind": "alarm_unstaffed_mkt",
+      "since": "1.0.0"
+    },
+    {
+      "id": "alarm_pricing_hired",
+      "kind": "alarm_pricing_hired",
+      "since": "1.24.3.14"
+    },
+    {
+      "id": "alarm_g3_selling_mismatch",
+      "kind": "alarm_g3_selling_mismatch",
+      "since": "1.21.1"
+    },
+    {
+      "id": "alarm_g3_stall_early",
+      "kind": "alarm_g3_stall_early",
+      "since": "1.24.2"
+    },
+    {
+      "id": "alarm_g3_regression",
+      "kind": "alarm_g3_regression",
+      "since": "1.21.1"
+    },
+    {
+      "id": "alarm_silent_noop",
+      "kind": "alarm_silent_noop",
+      "since": "1.0.0"
+    },
+    {
+      "id": "alarm_bare_open",
+      "kind": "alarm_bare_open",
+      "since": "1.0.0"
+    }
+  ]
+}

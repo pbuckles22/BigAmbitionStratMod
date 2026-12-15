@@ -21,7 +21,9 @@ UntilDay = 40
 
 
 def _load_judge():
-    path = REPO / "script" / "soak_judge.py"
+    here = Path(__file__).resolve().parent
+    sibling = here / "soak_judge.py"
+    path = sibling if sibling.is_file() else (REPO / "script" / "soak_judge.py")
     spec = importlib.util.spec_from_file_location("soak_judge", path)
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
