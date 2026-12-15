@@ -12,7 +12,7 @@ REGRESS_PATH = REPO / "script" / "soak_regress.py"
 CLI_PATH = REPO / "script" / "Regress-Soak.py"
 MATRIX_PATH = REPO / "script" / "soak_regress_matrix.json"
 
-VERSION = "1.24.3.22"
+VERSION = "1.24.3.23"
 PRIOR = "1.24.3.20"
 
 
@@ -394,7 +394,7 @@ def test_bill_quoted_eight_fails():
 
 
 def test_older_version_skips_later_checks():
-    old = VERSION.replace("1.24.3.22", "1.21.4")
+    old = VERSION.replace("1.24.3.23", "1.21.4")
     log = "\n".join(
         [
             f"mod.loaded version={old} build=3682",
@@ -673,7 +673,7 @@ def test_chain_mod_loaded_day1_midnight_ops_starter_g3_stop_at_g3():
 
 
 def test_live_day1_named_and_bill_before_layout_loaded_is_not_an_order_fail():
-    """Harvest 1.24.3.22 soak: store.named and bill.quoted land before layout.loaded."""
+    """Harvest 1.24.3.23 soak: store.named and bill.quoted land before layout.loaded."""
     log = "\n".join(
         [
             f"mod.loaded version={VERSION} build=3682",
@@ -715,7 +715,7 @@ def test_live_day1_named_and_bill_before_layout_loaded_is_not_an_order_fail():
 
 
 def test_ops_cleaner_hits_from_health_clean_when_ops_cleaner_line_never_logs():
-    """Harvest 1.24.3.22 soak: remote gym hired a cleaner and g3 went true, but ops.cleaner never logged."""
+    """Harvest 1.24.3.23 soak: remote gym hired a cleaner and g3 went true, but ops.cleaner never logged."""
     street = "ba:street_thirdstreet"
     number = 35
     log = "\n".join(
@@ -899,8 +899,8 @@ def test_gym_profit_without_cleaning_order_does_not_miss_on_1_24_3_19():
 
 def test_gym_profit_without_cleaning_order_misses_from_1_24_3_21():
     log = _live_gym_starter().replace(
-        "agency.ordered version=1.24.3.22 day=1 street=ba:street_thirdstreet number=54 skill=ba:skill_cleaning",
-        "agency.ordered version=1.24.3.22 day=1 street=ba:street_thirdstreet number=54 skill=ba:skill_personaltrainer",
+        "agency.ordered version=1.24.3.23 day=1 street=ba:street_thirdstreet number=54 skill=ba:skill_cleaning",
+        "agency.ordered version=1.24.3.23 day=1 street=ba:street_thirdstreet number=54 skill=ba:skill_personaltrainer",
     )
     result = regress.regress_log(log, expect_version=VERSION, until_day=3)
     by_id = {check.id: check for check in result.checks}
@@ -972,7 +972,7 @@ def test_retail_store_still_requires_cashier_and_register_g3():
 
 
 def test_chain_gym_unstaffed_sales_g3_scores_cleaner_rows():
-    """Chain: mod.loaded → gym 0-24 → sales cashiers=0 → g3 reqReg=false → cleaner rows hit from 1.24.3.22."""
+    """Chain: mod.loaded → gym 0-24 → sales cashiers=0 → g3 reqReg=false → cleaner rows hit from 1.24.3.23."""
     result = regress.regress_log(_live_gym_starter(), expect_version=VERSION, until_day=40)
     text = "\n".join(result.lines)
     assert "check=mod_loaded status=hit" in text
@@ -1318,14 +1318,14 @@ def test_chain_store2_ready_then_hq_course_order_fail():
 
 
 def _livefail_1_24_3_19_day1_crash() -> str:
-    """Harvest: 2026-12-14 new-game Regress-Soak on 1.24.3.22 died day 1 alarm_crash."""
+    """Harvest: 2026-12-14 new-game Regress-Soak on 1.24.3.23 died day 1 alarm_crash."""
     return "\n".join(
         [
-            "mod.loaded version=1.24.3.22 build=3682",
-            "intro.started version=1.24.3.22 day=1 call=Intro.IntroCharacterCustomizer.StartGame",
-            "intro.continued version=1.24.3.22 day=1 call=Intro.IntroToGameTransition.Continue",
+            "mod.loaded version=1.24.3.23 build=3682",
+            "intro.started version=1.24.3.23 day=1 call=Intro.IntroCharacterCustomizer.StartGame",
+            "intro.continued version=1.24.3.23 day=1 call=Intro.IntroToGameTransition.Continue",
             (
-                "crash.caught version=1.24.3.22 where=TimeAdvanceBridge.Paused.1 "
+                "crash.caught version=1.24.3.23 where=TimeAdvanceBridge.Paused.1 "
                 "type=NullReferenceException slug=UNHANDLED day=1 payload=- "
                 "trail=Dump{day=1}>RuntimeDump{day=1}>Stop{day=1}>Resume{day=1}>"
                 "Escape{day=1}>BeginGame{day=1}>TryIntro{day=1}>HoldNeeds{day=1}>"
@@ -1347,7 +1347,7 @@ def test_livefail_1_24_3_19_paused_nre_fails_alarm_crash():
     text = "\n".join(result.lines)
     assert "check=alarm_crash status=miss" in text
     assert "where=TimeAdvanceBridge.Paused.1" in text
-    assert "version=1.24.3.22" in text
+    assert "version=1.24.3.23" in text
 
 
 def test_chain_mod_loaded_intro_paused_crash_known_red():
@@ -1367,36 +1367,36 @@ def test_chain_mod_loaded_intro_paused_crash_known_red():
 
 
 def _livefail_1_24_3_19_unstaffed_g3_stall() -> str:
-    """Harvest: same 1.24.3.22 run kept selling with g3=false, then paused stuck gate=g3."""
+    """Harvest: same 1.24.3.23 run kept selling with g3=false, then paused stuck gate=g3."""
     return "\n".join(
         [
             _livefail_1_24_3_19_day1_crash(),
-            "building.rented version=1.24.3.22 day=1 street=ba:street_thirdstreet number=35 call=Helpers.BuildingHelper.RentBuilding",
-            "layout.stamped version=1.24.3.22 day=1 street=ba:street_thirdstreet number=35 type=ba:businesstype_gym layout=GymWholesalers open=0-24 call=BuildingRegistration.Stamp",
-            "schedule.applied version=1.24.3.22 day=1 street=ba:street_thirdstreet number=35 type=ba:businesstype_gym archetype=UnstaffedAlwaysOpen hours=0-24 days=127 shifts=0",
-            "layout.loaded version=1.24.3.22 day=1 street=ba:street_thirdstreet number=35 type=ba:businesstype_gym layout=GymWholesalers open=0-24 call=BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet",
-            "ops.assigned version=1.24.3.22 day=1 street=ba:street_thirdstreet number=35 cleaner=Cleaner guard= uniforms=false cleanerCall=CleaningStationController.AssignEmployee guardCall= uniformsCall=",
-            "time.advanced version=1.24.3.22 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
-            "agency.hired version=1.24.3.22 day=2 street=ba:street_thirdstreet number=35 skill=ba:skill_cleaning seat=N4b7j4C4UGeSDjc6Clkkg==@10-16 agency=anderson price=500 call=Helpers.EmployeeHelper.HireCandidate",
-            "headcount.held version=1.24.3.22 day=3 cashiers=0 cleaners=1 dropped=0",
-            "autopilot.day version=1.24.3.22 day=2 ran=true",
-            "spend.store version=1.24.3.22 day=2 street=ba:street_thirdstreet number=35 kind=service sales=4660.4 goods=0 wages=45.6854 rent=23 marketing=0 theft=0 license=0 ongoing=68.6854 profit=4591.714 check=4591.7146 gap=-0.0006",
-            "store.health version=1.24.3.22 place=ba:street_thirdstreet 35 g1=true g2=true g3=false g4=true g5=true ready=false customers=191 revenue=4660.4 profits=-23|4591.714",
-            "autopilot.day version=1.24.3.22 day=3 ran=true",
-            "day.rolled version=1.24.3.22 day=3",
-            "store.health version=1.24.3.22 place=ba:street_thirdstreet 35 g1=true g2=true g3=false g4=true g5=true ready=false customers=182 revenue=4834.36 profits=-23|4591.714|4701.178",
-            "stall.remedy version=1.24.3.22 day=4 place=ba:street_thirdstreet 35 gate=g3 action=restaff",
-            "autopilot.day version=1.24.3.22 day=4 ran=true",
-            "day.rolled version=1.24.3.22 day=4",
-            "autopilot.day version=1.24.3.22 day=5 ran=true",
-            "day.rolled version=1.24.3.22 day=5",
-            "autopilot.day version=1.24.3.22 day=6 ran=true",
-            "day.rolled version=1.24.3.22 day=6",
-            "spend.store version=1.24.3.22 day=6 street=ba:street_thirdstreet number=35 kind=service sales=5206.4 goods=45.3862 wages=45.6854 rent=23 marketing=0 theft=0 license=0 ongoing=68.6854 profit=5092.328 check=5092.3284 gap=-0.0004",
-            "day.rolled version=1.24.3.22 day=7",
-            "store.health version=1.24.3.22 place=ba:street_thirdstreet 35 g1=true g2=true g3=false g4=true g5=true ready=false customers=201 revenue=5206.4 profits=-23|4591.714|4701.178|4773.748|5008.948|5092.328",
-            "autopilot.paused version=1.24.3.22 reason=stuck gate=g3 place=ba:street_thirdstreet 35",
-            "autopilot.day version=1.24.3.22 day=7 ran=false",
+            "building.rented version=1.24.3.23 day=1 street=ba:street_thirdstreet number=35 call=Helpers.BuildingHelper.RentBuilding",
+            "layout.stamped version=1.24.3.23 day=1 street=ba:street_thirdstreet number=35 type=ba:businesstype_gym layout=GymWholesalers open=0-24 call=BuildingRegistration.Stamp",
+            "schedule.applied version=1.24.3.23 day=1 street=ba:street_thirdstreet number=35 type=ba:businesstype_gym archetype=UnstaffedAlwaysOpen hours=0-24 days=127 shifts=0",
+            "layout.loaded version=1.24.3.23 day=1 street=ba:street_thirdstreet number=35 type=ba:businesstype_gym layout=GymWholesalers open=0-24 call=BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet",
+            "ops.assigned version=1.24.3.23 day=1 street=ba:street_thirdstreet number=35 cleaner=Cleaner guard= uniforms=false cleanerCall=CleaningStationController.AssignEmployee guardCall= uniformsCall=",
+            "time.advanced version=1.24.3.23 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+            "agency.hired version=1.24.3.23 day=2 street=ba:street_thirdstreet number=35 skill=ba:skill_cleaning seat=N4b7j4C4UGeSDjc6Clkkg==@10-16 agency=anderson price=500 call=Helpers.EmployeeHelper.HireCandidate",
+            "headcount.held version=1.24.3.23 day=3 cashiers=0 cleaners=1 dropped=0",
+            "autopilot.day version=1.24.3.23 day=2 ran=true",
+            "spend.store version=1.24.3.23 day=2 street=ba:street_thirdstreet number=35 kind=service sales=4660.4 goods=0 wages=45.6854 rent=23 marketing=0 theft=0 license=0 ongoing=68.6854 profit=4591.714 check=4591.7146 gap=-0.0006",
+            "store.health version=1.24.3.23 place=ba:street_thirdstreet 35 g1=true g2=true g3=false g4=true g5=true ready=false customers=191 revenue=4660.4 profits=-23|4591.714",
+            "autopilot.day version=1.24.3.23 day=3 ran=true",
+            "day.rolled version=1.24.3.23 day=3",
+            "store.health version=1.24.3.23 place=ba:street_thirdstreet 35 g1=true g2=true g3=false g4=true g5=true ready=false customers=182 revenue=4834.36 profits=-23|4591.714|4701.178",
+            "stall.remedy version=1.24.3.23 day=4 place=ba:street_thirdstreet 35 gate=g3 action=restaff",
+            "autopilot.day version=1.24.3.23 day=4 ran=true",
+            "day.rolled version=1.24.3.23 day=4",
+            "autopilot.day version=1.24.3.23 day=5 ran=true",
+            "day.rolled version=1.24.3.23 day=5",
+            "autopilot.day version=1.24.3.23 day=6 ran=true",
+            "day.rolled version=1.24.3.23 day=6",
+            "spend.store version=1.24.3.23 day=6 street=ba:street_thirdstreet number=35 kind=service sales=5206.4 goods=45.3862 wages=45.6854 rent=23 marketing=0 theft=0 license=0 ongoing=68.6854 profit=5092.328 check=5092.3284 gap=-0.0004",
+            "day.rolled version=1.24.3.23 day=7",
+            "store.health version=1.24.3.23 place=ba:street_thirdstreet 35 g1=true g2=true g3=false g4=true g5=true ready=false customers=201 revenue=5206.4 profits=-23|4591.714|4701.178|4773.748|5008.948|5092.328",
+            "autopilot.paused version=1.24.3.23 reason=stuck gate=g3 place=ba:street_thirdstreet 35",
+            "autopilot.day version=1.24.3.23 day=7 ran=false",
         ]
     )
 
@@ -1432,3 +1432,146 @@ def test_chain_livefail_waived_crash_sales_then_alarm_stuck():
     assert result.status == "fail"
     assert result.reason == "alarm_stuck"
     assert "soak.regress status=fail reason=alarm_stuck" in text
+
+
+def test_post_fix_tip_names_next_wait_not_old_alarms():
+    """1.24.3.23 cleared Paused.1 and unstaffed-gym G3. A short run names the next wait."""
+    log = "\n".join([_intro(), _starter_fitout()])
+    result = regress.regress_log(log, expect_version=VERSION, until_day=40)
+    text = "\n".join(result.lines)
+    assert result.status == "pending", text
+    assert result.reason.startswith("waiting_for_"), text
+    assert "check=alarm_crash status=miss" not in text
+    assert "check=alarm_stuck status=miss" not in text
+    assert "reason=alarm_crash" not in text
+    assert "reason=alarm_stuck" not in text
+    assert f"version={VERSION}" in text
+
+
+def test_chain_mod_loaded_runner_reason_regress(tmp_path, capsys):
+    """Chain: mod.loaded → runner → reason=regress."""
+    log_path = tmp_path / "ceo.log"
+    log_path.write_text(_full_regress_log(), encoding="utf-8")
+    code = cli.main(["--log", str(log_path), "--expect-version", VERSION])
+    captured = capsys.readouterr()
+    assert code == 0
+    assert "check=mod_loaded status=hit" in captured.out
+    assert "soak.regress status=pass reason=regress" in captured.out
+    assert f"version={VERSION}" in captured.out
+
+
+def _livefail_1_24_3_22_ops_cleaner() -> str:
+    """Harvest: 2026-12-15 new game. Cleaner hired, G3 true, ops.cleaner never logged."""
+    street = "ba:street_twentyfirststreet"
+    number = 11
+    return "\n".join(
+        [
+            f"mod.loaded version={VERSION} build=3682",
+            f"intro.started version={VERSION} day=1 call=Intro.IntroCharacterCustomizer.StartGame",
+            f"intro.continued version={VERSION} day=1 call=Intro.IntroToGameTransition.Continue",
+            f"time.advanced version={VERSION} day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+            (
+                f"building.rented version={VERSION} day=1 street={street} "
+                f"number={number} call=Helpers.BuildingHelper.RentBuilding"
+            ),
+            f"store.named version={VERSION} day=1 street={street} number={number} name=Starter_Gym_11_IC",
+            f"bill.quoted version={VERSION} day=1 item=ba:itemname_gymcovercharge price=23.67",
+            (
+                f"layout.stamped version={VERSION} day=1 street={street} number={number} "
+                f"type=ba:businesstype_gym layout=GymWholesalers open=0-24"
+            ),
+            f"schedule.applied version={VERSION} day=1 street={street} number={number} hours=0-24 shifts=0",
+            (
+                f"layout.loaded version={VERSION} day=1 street={street} number={number} "
+                f"type=ba:businesstype_gym layout=GymWholesalers open=0-24"
+            ),
+            (
+                f"agency.ordered version={VERSION} day=1 street={street} number={number} "
+                f"skill=ba:skill_cleaning seat=batch agency=anderson price=500"
+            ),
+            (
+                f"ops.assigned version={VERSION} day=1 street={street} number={number} "
+                f"cleaner=Cleaner guard= uniforms=false"
+            ),
+            f"delivery.kept version={VERSION} day=1 street={street} number={number} spots=1 trucks=1",
+            f"day.rolled version={VERSION} day=2",
+            f"autopilot.day version={VERSION} day=2 ran=true",
+            (
+                f"drinks.contracted version={VERSION} day=2 street={street} number={number} "
+                f"items=ba:itemname_energydrink,ba:itemname_sodacan"
+            ),
+            (
+                f"agency.hired version={VERSION} day=2 street={street} number={number} "
+                f"skill=ba:skill_cleaning seat=E8ynD3uSm0WqWT0UCjuBw==@10-16 agency=anderson"
+            ),
+            f"headcount.held version={VERSION} day=3 cashiers=0 cleaners=1 dropped=0",
+            (
+                f"spend.store version={VERSION} day=2 street={street} number={number} "
+                f"kind=service sales=4828.68 goods=0 wages=18.99 rent=22 marketing=0 "
+                f"theft=0 license=0 ongoing=40.99 profit=4787.69 check=4787.69 gap=0"
+            ),
+            f"day.rolled version={VERSION} day=3",
+            (
+                f"store.health version={VERSION} place={street} {number} "
+                f"g1=true g2=true g3=true g4=true g5=true ready=true "
+                f"customers=204 revenue=4828.68 profits=-22|4787.69"
+            ),
+            f"day.rolled version={VERSION} day=4",
+        ]
+    )
+
+
+def test_livefail_1_24_3_22_g3_without_ops_cleaner_fails():
+    result = regress.regress_log(
+        _livefail_1_24_3_22_ops_cleaner(),
+        expect_version=VERSION,
+        until_day=40,
+    )
+    text = "\n".join(result.lines)
+    assert result.status == "fail", text
+    assert result.reason == "ops_cleaner"
+    assert "check=ops_cleaner status=miss" in text
+    assert "check=gym_cleaner_hired status=hit" in text
+    assert "check=g3_staffed status=hit" in text
+    assert "clean=" not in _livefail_1_24_3_22_ops_cleaner()
+    assert result.sales == 4828.68
+
+
+def test_chain_agency_hired_ops_cleaner_line_hits_regress():
+    """Chain: agency.hired cleaning → ops.cleaner → regress."""
+    street = "ba:street_twentyfirststreet"
+    number = 11
+    hired = _livefail_1_24_3_22_ops_cleaner()
+    line = (
+        f"ops.cleaner version={VERSION} day=2 street={street} number={number} "
+        f"employee=E8ynD3uSm0WqWT0UCjuBw== name=Cleaner station=station-1 "
+        f"shift=true person=false type=CleanerEmployee placed=false"
+    )
+    log = hired.replace(
+        f"day.rolled version={VERSION} day=4",
+        line + "\n" + f"day.rolled version={VERSION} day=4",
+    )
+    result = regress.regress_log(log, expect_version=VERSION, until_day=40)
+    text = "\n".join(result.lines)
+    assert "check=gym_cleaner_hired status=hit" in text
+    assert "check=ops_cleaner status=hit" in text
+    assert "event=ops.cleaner" in text
+    assert result.reason != "ops_cleaner"
+    assert "clean=" not in hired
+
+
+def test_chain_mod_loaded_hired_cleaner_g3_ops_cleaner_miss():
+    """Chain: mod.loaded → agency.hired cleaning → store.health g3=true → ops_cleaner."""
+    result = regress.regress_log(
+        _livefail_1_24_3_22_ops_cleaner(),
+        expect_version=VERSION,
+        until_day=40,
+    )
+    text = "\n".join(result.lines)
+    assert "check=mod_loaded status=hit" in text
+    assert "check=agency_hired status=hit" in text
+    assert "check=g3_staffed status=hit" in text
+    assert "check=ops_cleaner status=miss" in text
+    assert result.status == "fail"
+    assert result.reason == "ops_cleaner"
+    assert "soak.regress status=fail reason=ops_cleaner" in text

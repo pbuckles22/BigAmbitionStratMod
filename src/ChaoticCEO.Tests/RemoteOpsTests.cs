@@ -611,4 +611,161 @@ public class RemoteOpsTests
             Directory.Delete(dir.FullName, true);
         }
     }
+
+    [Fact]
+    public void A_day2_cleaning_hire_outside_the_store_logs_ops_cleaner()
+    {
+        var dir = Directory.CreateDirectory(
+            Path.Combine(Path.GetTempPath(), "ceo-hired-cleaner-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            CeoLedger.Clear();
+            var rent = new BuildingRent("ba:street_twentyfirststreet", 11, true, "");
+            var noted = StoreOps.NoteHiredCleaner(
+                dir.FullName,
+                rent,
+                2,
+                "Cleaning",
+                "E8ynD3uSm0WqWT0UCjuBw==",
+                "Cleaner",
+                "station-1");
+            var blank = StoreOps.NoteHiredCleaner(
+                dir.FullName,
+                rent,
+                2,
+                "Cleaning",
+                "",
+                "Cleaner",
+                "station-1");
+            var trainer = StoreOps.NoteHiredCleaner(
+                dir.FullName,
+                rent,
+                2,
+                "ba:skill_gymtrainer",
+                "trainer-1",
+                "Trainer",
+                "board-1");
+
+            Assert.StartsWith("ops.cleaner ", noted);
+            Assert.Contains("day=2", noted);
+            Assert.Contains("street=ba:street_twentyfirststreet", noted);
+            Assert.Contains("number=11", noted);
+            Assert.Contains("employee=E8ynD3uSm0WqWT0UCjuBw==", noted);
+            Assert.Contains("name=Cleaner", noted);
+            Assert.Contains("station=station-1", noted);
+            Assert.Contains("shift=true", noted);
+            Assert.Contains("person=false", noted);
+            Assert.Contains("type=CleanerEmployee", noted);
+            Assert.Contains("placed=false", noted);
+            Assert.Equal("", blank);
+            Assert.Equal("", trainer);
+            var again = StoreOps.NoteHiredCleaner(
+                dir.FullName,
+                rent,
+                2,
+                "Cleaning",
+                "E8ynD3uSm0WqWT0UCjuBw==",
+                "Cleaner",
+                "station-1");
+            var nowhere = StoreOps.NoteHiredCleaner(
+                dir.FullName,
+                null,
+                2,
+                "ba:skill_cleaning",
+                "E8ynD3uSm0WqWT0UCjuBw==",
+                "Cleaner",
+                "station-1");
+            Assert.Equal(noted, again);
+            Assert.Equal("", nowhere);
+            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("ops.cleaner ")));
+        }
+        finally
+        {
+            CeoLedger.Clear();
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void Chain_agency_hired_cleaning_logs_ops_cleaner()
+    {
+        // Chain: agency.hired cleaning → ops.cleaner → regress
+        // Winner: the cleaning hire. A trainer hire in the same log does not write ops.cleaner.
+        var dir = Directory.CreateDirectory(
+            Path.Combine(Path.GetTempPath(), "ceo-hired-cleaner-chain-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            CeoLedger.Clear();
+            var ordered = AgencyHire.Decide(
+                autopilot: true,
+                basicHr: true,
+                hqRole: false,
+                hqCourse: false,
+                hqOffice: false,
+                cash: 500m,
+                day: 1,
+                hour: 8,
+                campaignOpen: false,
+                skill: "ba:skill_cleaning",
+                seat: "station-1@10-16",
+                street: "ba:street_twentyfirststreet",
+                number: 11);
+            var hired = AgencyHire.Hired(ordered, day: 2, seat: "E8ynD3uSm0WqWT0UCjuBw==@10-16");
+            var recorded = AgencyHire.Record(dir.FullName, hired);
+            var rent = new BuildingRent(ordered.Street, ordered.Number, true, "");
+            var noted = StoreOps.NoteHiredCleaner(
+                dir.FullName,
+                rent,
+                2,
+                ordered.Skill,
+                "E8ynD3uSm0WqWT0UCjuBw==",
+                "Cleaner",
+                "station-1");
+            var trainerOrder = AgencyHire.Decide(
+                autopilot: true,
+                basicHr: true,
+                hqRole: false,
+                hqCourse: false,
+                hqOffice: false,
+                cash: 500m,
+                day: 1,
+                hour: 8,
+                campaignOpen: false,
+                skill: "ba:skill_gymtrainer",
+                seat: "board@6-14",
+                street: "ba:street_twentyfirststreet",
+                number: 11);
+            var trainerHired = AgencyHire.Hired(trainerOrder, day: 2, seat: "trainer-1@6-14");
+            var trainerRecorded = AgencyHire.Record(dir.FullName, trainerHired);
+            var trainerNoted = StoreOps.NoteHiredCleaner(
+                dir.FullName,
+                rent,
+                2,
+                trainerOrder.Skill,
+                "trainer-1",
+                "Trainer",
+                "board-1");
+            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+
+            Assert.Contains("agency.hired ", recorded);
+            Assert.Contains("skill=ba:skill_cleaning", recorded);
+            Assert.Contains("street=ba:street_twentyfirststreet", recorded);
+            Assert.Contains("number=11", recorded);
+            Assert.StartsWith("ops.cleaner ", noted);
+            Assert.Contains("shift=true", noted);
+            Assert.Contains("employee=E8ynD3uSm0WqWT0UCjuBw==", noted);
+            Assert.Contains("street=" + ordered.Street, noted);
+            Assert.Contains("number=" + ordered.Number.ToString(), noted);
+            Assert.Contains("skill=ba:skill_gymtrainer", trainerRecorded);
+            Assert.Equal("", trainerNoted);
+            Assert.True(text.IndexOf(recorded, StringComparison.Ordinal) < text.IndexOf(noted, StringComparison.Ordinal));
+            Assert.Equal(1, text.Split("ops.cleaner ").Length - 1);
+            Assert.DoesNotContain("clean=", text);
+        }
+        finally
+        {
+            CeoLedger.Clear();
+            Directory.Delete(dir.FullName, true);
+        }
+    }
 }

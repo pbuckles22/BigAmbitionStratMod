@@ -907,6 +907,9 @@ namespace ChaoticCEO
                         WorkShiftType.Cleaning,
                         "Cleaner",
                         new[] { cleanerWindow },
+                        localAppData,
+                        rent,
+                        day,
                         out reason);
                 }
 
@@ -931,6 +934,9 @@ namespace ChaoticCEO
                     WorkShiftType.Default,
                     "Trainer",
                     windows,
+                    localAppData,
+                    rent,
+                    day,
                     out reason);
             }
 
@@ -944,6 +950,9 @@ namespace ChaoticCEO
                     WorkShiftType.Cleaning,
                     "Cleaner",
                     GymShifts.CleanerWindows(gymHours),
+                    localAppData,
+                    rent,
+                    day,
                     out reason);
             }
 
@@ -963,6 +972,9 @@ namespace ChaoticCEO
             WorkShiftType kind,
             string name,
             IReadOnlyList<GymWindow> windows,
+            string? localAppData,
+            BuildingRent? rent,
+            int day,
             out string reason)
         {
             reason = "";
@@ -985,7 +997,18 @@ namespace ChaoticCEO
             var need = missing.Count;
             foreach (var window in missing)
             {
-                if (HireWindow(registration, skill, itemId, kind, name, window, need, out reason))
+                if (HireWindow(
+                    registration,
+                    skill,
+                    itemId,
+                    kind,
+                    name,
+                    window,
+                    need,
+                    localAppData,
+                    rent,
+                    day,
+                    out reason))
                 {
                     need--;
                     continue;
@@ -1014,6 +1037,9 @@ namespace ChaoticCEO
             string name,
             GymWindow window,
             int candidates,
+            string? localAppData,
+            BuildingRent? rent,
+            int day,
             out string reason)
         {
             reason = "";
@@ -1038,6 +1064,10 @@ namespace ChaoticCEO
                 return false;
             }
 
+            var who = hired.characterData != null && !string.IsNullOrEmpty(hired.characterData.name)
+                ? hired.characterData.name
+                : name;
+            StoreOps.NoteHiredCleaner(localAppData, rent, day, skill, hired.id, who, itemId);
             return true;
         }
 

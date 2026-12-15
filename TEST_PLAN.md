@@ -1972,7 +1972,37 @@ Tier 1: `tests/test_soak_regress.py`. Chain: `mod.loaded → runner → known-RE
 
 ## Story 10.5-regress-close - First green `reason=regress`
 
-Re-run after **10.5-cash.12** and **10.5-cash.5a**. **Stop at: Regress-Soak `reason=regress` (fail ceiling day 40).** If those stories already produce the green line, this close needs no extra product patch. If the runner is still RED, open a named story for the remaining fail. **10.5-cash.6** waits here.
+Re-run on public **1.24.3.22** after **10.5-cash.12** and **10.5-cash.5a**. **Stop at: Regress-Soak `reason=regress` (fail ceiling day 40).** If those stories already produce the green line, this close needs no extra product patch. If the runner is still RED, open a named story for the remaining fail. **10.5-cash.6** waits here.
+
+Tier 1: `tests/test_soak_regress.py`. A short post-fix log stays `pending` on `waiting_for_*` and does not revive `alarm_crash` or `alarm_stuck`. Chain: `mod.loaded → runner → reason=regress`.
+
+Human check. New game. Installed mod is **1.24.3.22+1227**. No product patch in this story unless the live run names a new fail.
+
+1. Quit Big Ambitions to the desktop so the next load writes a new `mod.loaded`. The watcher is already running: `python script/Regress-Soak.py --expect-version 1.24.3.22 --watch`.
+2. Start a **new game**. After the city loads, go outside the starter store and stay outside. Leave skip running.
+3. Day-2 sales are a checkpoint. Do not stop there. Keep skip on until the Python process exits.
+4. **PASS if** it prints `soak.regress status=pass reason=regress` with `version=1.24.3.22` and exits 0. **FAIL if** it prints `status=fail` (any reason) or the day-40 ceiling arrives with a step still missing.
+5. Evidence: that `soak.regress` line. After it exits, run `python script/Check-SoakWall.py --expect-version 1.24.3.22`. Version marker: `mod.loaded version=1.24.3.22`.
+6. **Stop at: Regress-Soak `reason=regress` (fail ceiling day 40).** This is the full close. Marketing stays **10.5-cash.6**.
+
+**2026-12-15 RED.** New game. Watcher exit 1: `soak.regress status=fail reason=ops_cleaner day=3 sales=4828.68 version=1.24.3.22`. Starter `21st Street 11`. `agency.hired` day 2 cleaning seat `@10-16`. Day-3 `store.health` `g3=true ready=true` with no `clean=`. No `ops.cleaner` line. Named follow-up: **10.5-ops-cleaner**. `Check-SoakWall` was not run; the regress process had already failed.
+
+## Story 10.5-ops-cleaner - Log the hired cleaner from outside
+
+Ship PASS 2026-12-15, public **1.24.3.23**. New game. **Stop at: day 6.** `soak.judge status=pass reason=sales day=2 sales=4660.4 version=1.24.3.23`. `Check-SoakWall` `status=pass reason=wall n=9 mean=12.19 max=13.32`. Live: starter `60 3rd Street`; `agency.hired` day 2 `skill=ba:skill_cleaning`; `ops.cleaner` day 2 `shift=true person=false placed=false`; `g3=true`. No `autopilot.paused`. Prior **1.24.3.22** regress: `status=fail reason=ops_cleaner day=3 sales=4828.68`, starter `21st Street 11`. Prior **1.24.3.22** sales soak: sales `4611.6`, wall mean `11.19`. `reason=regress` waits for **10.5-regress-close**. `ops.verified` is still not written from outside.
+
+Public **1.24.3.23**. A day-2 cleaning hire on the unstaffed starter gym appends `ops.cleaner` while the player stays outside. `shift=true`, `person=false`, `placed=false`. The runner branches on that line. `store.health` still has no `clean=` field. `ops.verified` is out of this slice. **10.5-regress-close** is the later full `reason=regress` run. Marketing stays **10.5-cash.6**.
+
+Tier 1: `RemoteOpsTests`. Chain: `agency.hired cleaning → ops.cleaner → regress`. Winner: the cleaning hire. A trainer hire does not write `ops.cleaner`.
+
+Human check. New game. **Stop at: day 6.**
+
+1. Where: city, outside the starter store. Quit Big Ambitions to the desktop so **1.24.3.23** loads.
+2. What you should see: the starter gym hires a cleaner on day 2, and the log has an `ops.cleaner` line by day 3, while you are still outside.
+3. Steps: start `python script/Judge-Soak.py --expect-version 1.24.3.23 --day-limit 6 --watch` first. Then start a **new game**. Go outside the starter store and stay outside. Leave skip on through in-game day 6. Then run `python script/Check-SoakWall.py --expect-version 1.24.3.23`.
+4. **PASS if** `ceo.log` has `ops.cleaner` with `shift=true` on the starter street by day 3, Judge-Soak prints `status=pass reason=sales`, and Check-SoakWall exits 0. **FAIL if** day 3 has `agency.hired` for cleaning and no `ops.cleaner`, sales stay 0 through day 6, or the wall check fails.
+5. Evidence: `mod.loaded version=1.24.3.23`; `agency.hired … skill=ba:skill_cleaning`; `ops.cleaner … shift=true person=false placed=false`. Version marker: `mod.loaded version=1.24.3.23`.
+6. **Stop at: day 6.** This slice is partial: `reason=regress` waits for **10.5-regress-close**. The next regress check after this line is `ops.verified`, which this build does not add. Do not start `Regress-Soak.py` for this check.
 
 ## Story 10.5-cash.5 - Cleaner 1×6h midday (not mirrored stations)
 

@@ -405,6 +405,44 @@ namespace ChaoticCEO
             return AppendOnce(localAppData, line);
         }
 
+        /// <summary>
+        /// A cleaning hire that lands while the player is still outside.
+        /// There is no scene body, so person and placed stay false.
+        /// The soak runner branches on the ops.cleaner line itself.
+        /// </summary>
+        public static string NoteHiredCleaner(
+            string? localAppData,
+            BuildingRent? rent,
+            int day,
+            string? skill,
+            string? employeeId,
+            string? name,
+            string? stationId)
+        {
+            if (!CleaningSkill(skill) || string.IsNullOrEmpty(employeeId))
+            {
+                return "";
+            }
+
+            var who = string.IsNullOrEmpty(name) ? "Cleaner" : name;
+            return CleanerLine(
+                localAppData ?? "",
+                rent,
+                day,
+                new StoreOpsCleaner(
+                    employeeId,
+                    who,
+                    stationId ?? "",
+                    true,
+                    false,
+                    UnstartedType("Cleaner")));
+        }
+
+        public static bool CleaningSkill(string? skill)
+        {
+            return skill == "Cleaning" || skill == CleanerSkill;
+        }
+
         public const string CleanerSkill = GameIds.SkillCleaning;
 
         public static string UniformPreset(IEnumerable<string>? savedIds, string? businessDefaultId)
