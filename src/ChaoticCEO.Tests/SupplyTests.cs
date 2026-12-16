@@ -739,7 +739,7 @@ public class SupplyTests
         Assert.Equal("W11", salon.Warehouse);
         Assert.Equal(Hair, salon.Item);
         var shot = File.ReadAllText(SupplyNight.SnapshotPath(dir.Path));
-        Assert.Contains("snapshot.taken version=1.24.3.25", shot);
+        Assert.Contains("snapshot.taken version=1.24.3.26", shot);
         Assert.Contains(before, shot);
         Assert.DoesNotContain(Salon, shot);
         var again = Assert.Single(night.Recheck.Unsupplied, gap => gap.Store == Salon);
@@ -949,6 +949,113 @@ public class SupplyTests
 
         Assert.Equal(1, plans);
         Assert.Equal(10, shorts);
+    }
+
+    [Fact]
+    public void Supply_latest_open_day_stays_when_sales_history_grows()
+    {
+        var needs = new List<GoodsNeed>();
+        var burn = new List<DailyUnits>();
+        var ticks = new List<SaleTick>();
+        for (var day = 1; day <= 700; day++)
+        {
+            ticks.Add(new SaleTick(Burger, day, day == 700 ? 40 : 3));
+        }
+
+        ticks.Add(new SaleTick(Burger, 701, 0));
+        Supply.FromStore(
+            needs,
+            burn,
+            "ba:businesstype_fastfoodrestaurant",
+            First,
+            new[] { Burger },
+            ticks);
+
+        var kept = Assert.Single(burn);
+        Assert.Equal(700, kept.Day);
+        Assert.Equal(40, kept.Units);
+    }
+
+    [Fact]
+    public void Chain_order_history_fold_keeps_the_latest_sale_then_the_gap()
+    {
+        // Chain: order history → latest sale → supply gap
+        var folded = new Supply.LatestSales();
+        for (var day = 1; day <= 700; day++)
+        {
+            folded.Add(Burger, day, day == 50 ? 100 : 2);
+        }
+
+        folded.Add(Burger, 701, 0);
+        var ticks = folded.Ticks();
+        var needs = new List<GoodsNeed>();
+        var burn = new List<DailyUnits>();
+        Supply.FromStore(
+            needs,
+            burn,
+            "ba:businesstype_fastfoodrestaurant",
+            First,
+            new[] { Burger },
+            ticks);
+        var list = Supply.List(
+            Array.Empty<DeliveryStop>(),
+            Array.Empty<WarehouseHold>(),
+            needs,
+            burn);
+        var one = Supply.List(
+            Array.Empty<DeliveryStop>(),
+            Array.Empty<WarehouseHold>(),
+            needs,
+            new[] { new DailyUnits(First, Burger, 700, 2) });
+
+        var kept = Assert.Single(ticks);
+        Assert.Equal(700, kept.Day);
+        Assert.Equal(2, kept.Units);
+        Assert.Equal(
+            Assert.Single(one.Unsupplied).Target,
+            Assert.Single(list.Unsupplied).Target);
+    }
+
+    [Fact]
+    public void Chain_store_sales_latest_day_sets_the_same_gap_as_one_day()
+    {
+        // Chain: store sales → latest open day → supply gap
+        var longNeeds = new List<GoodsNeed>();
+        var longBurn = new List<DailyUnits>();
+        var shortNeeds = new List<GoodsNeed>();
+        var shortBurn = new List<DailyUnits>();
+        var history = new List<SaleTick>();
+        for (var day = 1; day <= 700; day++)
+        {
+            history.Add(new SaleTick(Burger, day, 4));
+            history.Add(new SaleTick(Soda, day, day == 700 ? 9 : 1));
+        }
+
+        Supply.FromStore(
+            longNeeds,
+            longBurn,
+            "ba:businesstype_fastfoodrestaurant",
+            First,
+            new[] { Burger, Soda },
+            history);
+        Supply.FromStore(
+            shortNeeds,
+            shortBurn,
+            "ba:businesstype_fastfoodrestaurant",
+            First,
+            new[] { Burger, Soda },
+            new[] { new SaleTick(Burger, 700, 4), new SaleTick(Soda, 700, 9) });
+        var grown = Supply.List(Array.Empty<DeliveryStop>(), Array.Empty<WarehouseHold>(), longNeeds, longBurn);
+        var oneDay = Supply.List(Array.Empty<DeliveryStop>(), Array.Empty<WarehouseHold>(), shortNeeds, shortBurn);
+
+        Assert.Equal(2, longBurn.Count);
+        Assert.Equal(oneDay.Unsupplied.Count, grown.Unsupplied.Count);
+        Assert.Equal(
+            Assert.Single(oneDay.Unsupplied, gap => gap.Item == Burger).Target,
+            Assert.Single(grown.Unsupplied, gap => gap.Item == Burger).Target);
+        Assert.Equal(
+            Assert.Single(oneDay.Unsupplied, gap => gap.Item == Soda).Target,
+            Assert.Single(grown.Unsupplied, gap => gap.Item == Soda).Target);
     }
 
     private static DailyUnits[] Days(int units)

@@ -136,7 +136,7 @@ namespace ChaoticCEO
                 {
                     foreach (var lot in lots)
                     {
-                        if (lot == null || !BareLease.IsBare(lot))
+                        if (lot == null || !lot.CanFit || !BareLease.IsBare(lot))
                         {
                             continue;
                         }
@@ -189,7 +189,7 @@ namespace ChaoticCEO
 
         private static string One(int morning, int firstDay, BareLeaseFact? lot)
         {
-            if (lot == null || firstDay <= 0 || morning <= firstDay || !BareLease.IsBare(lot))
+            if (lot == null || !lot.CanFit || firstDay <= 0 || morning <= firstDay || !BareLease.IsBare(lot))
             {
                 return "";
             }

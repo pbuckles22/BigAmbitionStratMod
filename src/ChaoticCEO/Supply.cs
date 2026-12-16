@@ -400,6 +400,8 @@ namespace ChaoticCEO
                 return;
             }
 
+            var latestDay = new Dictionary<string, int>(StringComparer.Ordinal);
+            var latestUnits = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (var tick in ticks)
             {
                 if (tick == null || tick.Units <= 0 || !sold.Contains(tick.Item))
@@ -407,7 +409,50 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                burn.Add(new DailyUnits(place, tick.Item, tick.Day, tick.Units));
+                if (!latestDay.TryGetValue(tick.Item, out var day) || tick.Day >= day)
+                {
+                    latestDay[tick.Item] = tick.Day;
+                    latestUnits[tick.Item] = tick.Units;
+                }
+            }
+
+            foreach (var item in sold)
+            {
+                if (!latestUnits.TryGetValue(item, out var units))
+                {
+                    continue;
+                }
+
+                burn.Add(new DailyUnits(place, item, latestDay[item], units));
+            }
+        }
+
+        public sealed class LatestSales
+        {
+            private readonly Dictionary<string, SaleTick> _rows = new Dictionary<string, SaleTick>(StringComparer.Ordinal);
+
+            public void Add(string? item, int day, int units)
+            {
+                if (string.IsNullOrEmpty(item) || units <= 0)
+                {
+                    return;
+                }
+
+                if (!_rows.TryGetValue(item, out var have) || day >= have.Day)
+                {
+                    _rows[item] = new SaleTick(item, day, units);
+                }
+            }
+
+            public List<SaleTick> Ticks()
+            {
+                var ticks = new List<SaleTick>(_rows.Count);
+                foreach (var tick in _rows.Values)
+                {
+                    ticks.Add(tick);
+                }
+
+                return ticks;
             }
         }
 

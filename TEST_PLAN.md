@@ -1987,6 +1987,22 @@ Human check. New game. Installed mod is **1.24.3.24**. No product patch in this 
 
 **2026-12-15 RED.** New game on **1.24.3.24**. Watcher exit 1: `soak.regress status=fail reason=alarm_bare_open day=6 sales=5089.05 version=1.24.3.24`. Starter `21st Street 17`. `ops.verified` day 2 `kept=true`. Store #2 `20 9th Avenue` was `gate=layout` on day 5. `breaker.tripped slug=bare-open` day 6 on that address. `course.missed` market-demands there on days 4 and 5. Named follow-up: **10.5-cash.13**. `Check-SoakWall` was not run; the regress process had already failed. Chain locked: `ops.verified kept=true` then `alarm_bare_open`. With the breaker removed, the winner is `order_course_hq_before_store2_ready`.
 
+## Story 10.5-continue-flat - Skip a no-offer lease, keep the day clock flat
+
+Ship PASS 2026-12-15, public **1.24.3.26**. New game. **Stop at: day 6.** `soak.judge status=pass reason=sales day=2 sales=4611.6 version=1.24.3.26`. `Check-SoakWall` `status=pass reason=wall n=6 mean=11.96 max=13.03`. Live: starter `54 3rd Street`; day 6 `7th Avenue 30`. No `breaker.tripped`. No `branch=no-offer`. Day 1 wall `166.4s` was `skipHeld=157.11` and `skipActive=9.01`. Prior **1.24.3.25** sales soak: sales `4660.4`, wall mean `11.60`. A 700-day continue is not re-proven. `reason=regress` waits for **10.5-regress-close**.
+
+Public **1.24.3.26**. A later rent requires a starter layout. A leased shell with no layout does not hold every later rent. The midnight supply burn, price trials, and health-log read stay on the latest day instead of the whole history. Headless: `dotnet test` 1901/1901; pytest 201 passed / 12 skipped; Release `1.24.3.26+1248`, 0 warnings. **Stop at: day 6.** This slice is partial: a day-6 pass does not prove a 700-day continue stays under the 2-second roll.
+
+Human check. New game. Installed mod is **1.24.3.26**.
+
+1. You are on the desktop, Big Ambitions quit, so the next load writes a new `mod.loaded`. The watcher is already running: `python script/Judge-Soak.py --expect-version 1.24.3.26 --day-limit 6 --watch`.
+2. Start a **new game**. After the city loads, go outside the starter store and stay outside. Leave skip running.
+3. Let skip run through day 6. Day-2 sales are a checkpoint. Do not stop there.
+4. **PASS if** the judge prints `soak.judge status=pass reason=sales` with `version=1.24.3.26`, and there is no `breaker.tripped slug=bare-open`. **FAIL if** the judge prints `status=fail`, or a `building.rented` line is followed by `block.named` `branch=no-offer` on that same address.
+5. Evidence: that `soak.judge` line. After the judge exits, run `python script/Check-SoakWall.py --expect-version 1.24.3.26`.
+6. Version marker: `mod.loaded version=1.24.3.26`.
+7. **Stop at: day 6.**
+
 ## Story 10.5-cash.13 - Market Demands before Store #2
 
 Ship PASS 2026-12-15, public **1.24.3.25**. New game. **Stop at: day 6.** `soak.judge status=pass reason=sales day=2 sales=4660.4 version=1.24.3.25`. `Check-SoakWall` `status=pass reason=wall n=6 mean=11.60 max=12.85`. Live: starter `35 3rd Street`; day 3 `course.missed` `market-demands` `hour=11` `reason=hours` on that starter; day 4 `course.taken` `hour=6` `price=960`; day 6 `building.rented` `7th Avenue 30` and `layout.loaded` the same day. No `breaker.tripped`. No `autopilot.paused`. Prior **1.24.3.24** regress: `status=fail reason=alarm_bare_open day=6 sales=5089.05`, starter `21st Street 17`, Store #2 `20 9th Avenue`. Prior **1.24.3.24** sales soak: sales `4611.6`, wall mean `11.96`. `reason=regress` waits for **10.5-regress-close**. Marketing stays **10.5-cash.6**.

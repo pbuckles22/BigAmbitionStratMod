@@ -198,4 +198,72 @@ public class WhereTests
         Assert.Equal("ba:street_eighthavenue", pick.Street);
         Assert.Equal(22, pick.Number);
     }
+
+    [Fact]
+    public void Later_store_rejects_a_lot_with_no_layout_offer()
+    {
+        Assert.False(Where.OffersLayout(false));
+        Assert.True(Where.OffersLayout(true));
+    }
+
+    [Fact]
+    public void Chain_first_store_offer_screen_skips_a_no_offer_lot_for_the_later_rent()
+    {
+        // Chain: Rent.IsLotRentable → Where.DecideLaterStore
+        // Winner: no starter offer. Tenth Avenue has the better traffic ratio.
+        var tenth = new SiteCandidate(
+            "ba:street_tenthavenue",
+            30,
+            familyOnStreet: 0,
+            traffic: 80m,
+            dailyRent: 10m,
+            cost: 1000m);
+        var seventh = new SiteCandidate(
+            "ba:street_seventhavenue",
+            30,
+            familyOnStreet: 0,
+            traffic: 20m,
+            dailyRent: 40m,
+            cost: 5000m);
+
+        var pick = Where.DecideLaterStore(
+            new[] { tenth, seventh },
+            new[] { false, true },
+            cash: 20000m,
+            reserve: 0m);
+
+        Assert.True(pick.Chosen);
+        Assert.Equal("ba:street_seventhavenue", pick.Street);
+        Assert.Equal(30, pick.Number);
+    }
+
+    [Fact]
+    public void Chain_no_offer_lot_does_not_rent_when_it_is_the_only_lot_cash_can_buy()
+    {
+        // Chain: Rent.IsLotRentable → Where.DecideLaterStore
+        // Winner: no starter offer. The cheap lot is the only one inside the cash room.
+        var cheap = new SiteCandidate(
+            "ba:street_tenthavenue",
+            30,
+            familyOnStreet: 0,
+            traffic: 80m,
+            dailyRent: 10m,
+            cost: 1000m);
+        var dear = new SiteCandidate(
+            "ba:street_seventhavenue",
+            30,
+            familyOnStreet: 0,
+            traffic: 20m,
+            dailyRent: 40m,
+            cost: 9000m);
+
+        var pick = Where.DecideLaterStore(
+            new[] { cheap, dear },
+            new[] { false, true },
+            cash: 2000m,
+            reserve: 0m);
+
+        Assert.False(pick.Chosen);
+        Assert.Equal("", pick.Street);
+    }
 }

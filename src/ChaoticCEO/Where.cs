@@ -235,5 +235,53 @@ namespace ChaoticCEO
                 ? SitePick.None()
                 : new SitePick(winner.Street, winner.Number, true);
         }
+
+        public static bool OffersLayout(bool hasStarterOffer)
+        {
+            return Rent.IsLotRentable(
+                availableForRent: true,
+                rentedByPlayer: false,
+                dlcOwned: true,
+                buildingOwnedByPlayer: false,
+                rivalsFeatureEnabled: false,
+                ownerIsActiveSpecialRival: false,
+                hasStarterOffer: hasStarterOffer);
+        }
+
+        public static IReadOnlyList<SiteCandidate> OpenForLaterStore(
+            IReadOnlyList<SiteCandidate>? sites,
+            IReadOnlyList<bool>? hasStarterOffer)
+        {
+            var open = new List<SiteCandidate>();
+            if (sites == null)
+            {
+                return open;
+            }
+
+            for (var index = 0; index < sites.Count; index++)
+            {
+                var site = sites[index];
+                var hasOffer = hasStarterOffer != null
+                    && index < hasStarterOffer.Count
+                    && hasStarterOffer[index];
+                if (site == null || !OffersLayout(hasOffer))
+                {
+                    continue;
+                }
+
+                open.Add(site);
+            }
+
+            return open;
+        }
+
+        public static SitePick DecideLaterStore(
+            IReadOnlyList<SiteCandidate>? sites,
+            IReadOnlyList<bool>? hasStarterOffer,
+            decimal cash,
+            decimal reserve)
+        {
+            return DecideStageOne(OpenForLaterStore(sites, hasStarterOffer), cash, reserve);
+        }
     }
 }

@@ -4,12 +4,13 @@ namespace ChaoticCEO
 {
     public sealed class BareLeaseFact
     {
-        public BareLeaseFact(bool rented, string? businessType, string? street, int number)
+        public BareLeaseFact(bool rented, string? businessType, string? street, int number, bool canFit = true)
         {
             Rented = rented;
             BusinessType = businessType ?? "";
             Street = street ?? "";
             Number = number;
+            CanFit = canFit;
         }
 
         public bool Rented { get; }
@@ -19,6 +20,8 @@ namespace ChaoticCEO
         public string Street { get; }
 
         public int Number { get; }
+
+        public bool CanFit { get; }
     }
 
     public static class BareLease

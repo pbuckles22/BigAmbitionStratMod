@@ -36,6 +36,50 @@ public class PricesTests
     }
 
     [Fact]
+    public void Folded_trials_keep_the_same_step_back_as_the_full_history()
+    {
+        var item = "ba:itemname_energydrink";
+        var trials = new List<ItemSoldPerPriceEntry>();
+        for (var day = 0; day < 700; day++)
+        {
+            trials.Add(new ItemSoldPerPriceEntry(item, 2.5f, 4));
+            trials.Add(new ItemSoldPerPriceEntry(item, 3.1f, day == 699 ? 20 : 2));
+        }
+
+        var folded = Prices.FoldTrials(trials);
+        var full = FluidPricing.Decide(
+            item,
+            currentPrice: 4m,
+            unitCost: 1m,
+            floor: 2m,
+            ceiling: 6m,
+            market: 3m,
+            priorUnits: 20,
+            currentUnits: 8,
+            satisfaction: 0.9m,
+            cooldownRemaining: 0,
+            trials: trials,
+            utilization: 0.2m);
+        var compact = FluidPricing.Decide(
+            item,
+            currentPrice: 4m,
+            unitCost: 1m,
+            floor: 2m,
+            ceiling: 6m,
+            market: 3m,
+            priorUnits: 20,
+            currentUnits: 8,
+            satisfaction: 0.9m,
+            cooldownRemaining: 0,
+            trials: folded,
+            utilization: 0.2m);
+
+        Assert.Equal(3, folded.Count);
+        Assert.Equal(full.Price, compact.Price);
+        Assert.Equal(full.Mode, compact.Mode);
+    }
+
+    [Fact]
     public void Prices_a_tie_keeps_the_later_price()
     {
         var price = Prices.Lock(

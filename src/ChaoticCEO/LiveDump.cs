@@ -97,7 +97,7 @@ namespace ChaoticCEO
                 }
             }
 
-            var ticks = new List<SaleTick>();
+            var latest = new Supply.LatestSales();
             if (building.orderHistory != null)
             {
                 foreach (var entry in building.orderHistory)
@@ -114,10 +114,12 @@ namespace ChaoticCEO
                             continue;
                         }
 
-                        ticks.Add(new SaleTick(sale.itemName, entry.dayNumber, sale.amountSold));
+                        latest.Add(sale.itemName, entry.dayNumber, sale.amountSold);
                     }
                 }
             }
+
+            var ticks = latest.Ticks();
 
             var store = new StoreRecord(
                 building.BusinessName,
@@ -851,11 +853,30 @@ namespace ChaoticCEO
                     continue;
                 }
 
+                var canFit = true;
+                if (BareLease.IsBare(new BareLeaseFact(
+                    building.RentedByPlayer,
+                    building.businessTypeName,
+                    building.StreetName,
+                    building.StreetNumber)))
+                {
+                    try
+                    {
+                        canFit = StarterBridge.Offers(building).Count > 0;
+                    }
+                    catch (Exception ex)
+                    {
+                        CrashTrace.Seen(ex, "LiveDump.WatchBare.1", "");
+                        canFit = true;
+                    }
+                }
+
                 facts.Add(new BareLeaseFact(
                     building.RentedByPlayer,
                     building.businessTypeName,
                     building.StreetName,
-                    building.StreetNumber));
+                    building.StreetNumber,
+                    canFit));
             }
 
             return BareOpen.Watch(localAppData, current.Day, facts);
@@ -2841,7 +2862,7 @@ namespace ChaoticCEO
                 }
             }
 
-            return trials;
+            return Prices.FoldTrials(trials);
         }
 
         private static decimal CoverPrice(BuildingRegistration registration, string item)
@@ -4476,6 +4497,7 @@ namespace ChaoticCEO
                 return rows;
             }
 
+            var statementDays = Days(current);
             foreach (var building in current.BuildingRegistrations)
             {
                 if (building == null
@@ -4512,7 +4534,7 @@ namespace ChaoticCEO
                 var statementProfits = bare
                     ? Array.Empty<decimal>()
                     : StoreHealth.StatementProfits(
-                        Days(current),
+                        statementDays,
                         building.StreetName,
                         building.StreetNumber,
                         current.Day);
@@ -4907,14 +4929,26 @@ namespace ChaoticCEO
                     }
                 }
 
+                var hasOffer = false;
+                try
+                {
+                    hasOffer = StarterBridge.Offers(registration).Count > 0;
+                }
+                catch (Exception ex)
+                {
+                    CrashTrace.Seen(ex, "LiveDump.SiteCandidates.1", "");
+                }
+
                 if (!RentableFor(registration, wanted)
+                    || !Where.OffersLayout(hasOffer)
                     || !Rent.IsLotRentable(
                         registration.AvailableForRent,
                         registration.RentedByPlayer,
                         dlcOwned,
                         registration.BuildingOwnedByPlayer,
                         rivalsEnabled,
-                        activeRival))
+                        activeRival,
+                        hasStarterOffer: hasOffer))
                 {
                     continue;
                 }

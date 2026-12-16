@@ -213,5 +213,54 @@ namespace ChaoticCEO
                 ? null
                 : new PricePick(winner.Item, (decimal)winner.Price, true);
         }
+
+        public static List<ItemSoldPerPriceEntry> FoldTrials(IReadOnlyList<ItemSoldPerPriceEntry>? trials)
+        {
+            var folded = new List<ItemSoldPerPriceEntry>();
+            if (trials == null)
+            {
+                return folded;
+            }
+
+            var order = new List<float>();
+            var low = new Dictionary<float, ItemSoldPerPriceEntry>();
+            var high = new Dictionary<float, ItemSoldPerPriceEntry>();
+            foreach (var entry in trials)
+            {
+                if (entry == null || entry.Amount <= 0 || entry.Price <= 0f)
+                {
+                    continue;
+                }
+
+                if (!low.TryGetValue(entry.Price, out var least))
+                {
+                    order.Add(entry.Price);
+                    low[entry.Price] = entry;
+                    high[entry.Price] = entry;
+                    continue;
+                }
+
+                if (entry.Amount < least.Amount)
+                {
+                    low[entry.Price] = entry;
+                }
+
+                if (entry.Amount >= high[entry.Price].Amount)
+                {
+                    high[entry.Price] = entry;
+                }
+            }
+
+            foreach (var price in order)
+            {
+                folded.Add(high[price]);
+                if (low[price].Amount != high[price].Amount)
+                {
+                    folded.Add(low[price]);
+                }
+            }
+
+            return folded;
+        }
     }
 }
