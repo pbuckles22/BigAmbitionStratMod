@@ -96,7 +96,7 @@ public class GymG3Tests
     [Fact]
     public void Unstaffed_gym_empty_trainer_warning_does_not_zero_cleaner_satisfaction()
     {
-        // Harvest 1.24.3.26 live: 47 3rd Street hired a cleaner, hours stayed 0-24, g3 stayed false.
+        // Harvest 1.24.3.27 live: 47 3rd Street hired a cleaner, hours stayed 0-24, g3 stayed false.
         // Vanilla BusinessHelper.HasMissingRequiredEmployee ignores cleaning stations and wants a
         // Default trainer on the fitness planning board. Unstaffed gyms have none, so
         // warnedLastHourAboutNoEmployee stays true and Satisfaction returned 0.
@@ -203,7 +203,7 @@ public class GymG3Tests
     public void Chain_live_unstaffed_gym_warning_cleaner_G3_ready()
     {
         // Missing chain: gym open → cleaner hire → empty-trainer warning → G3 → Ready
-        // Harvest: 1.24.3.26 47 3rd Street, cleaners=1, g3=false, day-7 stuck gate=g3.
+        // Harvest: 1.24.3.27 47 3rd Street, cleaners=1, g3=false, day-7 stuck gate=g3.
         var template = SchedulePolicy.ForBusiness(BusinessTypes.Gym, 1, gymStaffed: false);
         var stationRequired = StoreHealth.StationRequired(
             BusinessTypes.Gym,

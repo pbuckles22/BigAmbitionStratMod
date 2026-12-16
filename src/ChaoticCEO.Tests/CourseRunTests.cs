@@ -91,11 +91,80 @@ public class CourseRunTests
             number: 7);
 
         Assert.False(late.Take);
-        Assert.Equal("hours", late.Reason);
+        Assert.Equal("studied", late.Reason);
+        Assert.Equal(540, late.SessionMinutes);
+        Assert.Equal("basic-hr", late.StillRequired);
+        Assert.Contains("done=540/600", late.Line);
         Assert.False(closes.Take);
         Assert.Equal("hours", closes.Reason);
         Assert.True(finishes.Take);
         Assert.Equal(300, finishes.Price);
+    }
+
+    [Fact]
+    public void CourseRun_banks_until_close_and_finishes_the_next_school_day()
+    {
+        var day1 = CourseRun.Decide(
+            autopilot: true,
+            course: "market-demands",
+            cash: 25_000m,
+            hour: 9,
+            pricePerHour: 80,
+            requiredMinutes: 720,
+            day: 3,
+            street: "ba:street_twentyfirststreet",
+            number: 15);
+
+        Assert.False(day1.Take);
+        Assert.Equal("studied", day1.Reason);
+        Assert.Equal(660, day1.SessionMinutes);
+        Assert.Equal(880, day1.Price);
+        Assert.Equal("market-demands", day1.StillRequired);
+        Assert.Contains("course.studied", day1.Line);
+        Assert.Contains("done=660/720", day1.Line);
+        Assert.Contains("hour=9", day1.Line);
+
+        var day2 = CourseRun.Decide(
+            autopilot: true,
+            course: "market-demands",
+            cash: 25_000m,
+            hour: 10,
+            pricePerHour: 80,
+            requiredMinutes: 720,
+            day: 4,
+            street: "ba:street_twentyfirststreet",
+            number: 15,
+            studiedMinutes: day1.SessionMinutes);
+
+        Assert.True(day2.Take);
+        Assert.Equal("taken", day2.Reason);
+        Assert.Equal(60, day2.SessionMinutes);
+        Assert.Equal(80, day2.Price);
+        Assert.Equal("", day2.StillRequired);
+        Assert.Contains("course.taken", day2.Line);
+        Assert.Contains("hour=10", day2.Line);
+    }
+
+    [Fact]
+    public void CourseRun_before_open_banks_nothing_and_waits_for_school()
+    {
+        var early = CourseRun.Decide(
+            autopilot: true,
+            course: "market-demands",
+            cash: 25_000m,
+            hour: 4,
+            pricePerHour: 80,
+            requiredMinutes: 720,
+            day: 3,
+            street: "ba:street_twentyfirststreet",
+            number: 15);
+
+        Assert.False(early.Take);
+        Assert.Equal("hours", early.Reason);
+        Assert.Equal(0, early.SessionMinutes);
+        Assert.Equal("market-demands", early.StillRequired);
+        Assert.Contains("reason=hours", early.Line);
+        Assert.Contains("hour=4", early.Line);
     }
 
     [Fact]

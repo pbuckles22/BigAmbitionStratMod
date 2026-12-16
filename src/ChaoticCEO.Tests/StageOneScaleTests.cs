@@ -415,13 +415,13 @@ public class StageOneScaleTests
     }
 
     [Fact]
-    public void Chain_store_ready_course_missed_past_close_holds_store_two()
+    public void Chain_store_ready_course_studied_then_next_day_rents_store_two()
     {
-        // Chain: store 1 ready → course.missed → store 2 rent
+        // Chain: store 1 ready → market-demands studied → next day taken → store 2 rent
         WinRun.ClearPending();
         var store1 = StoreHealth.Assess(
             new StoreFacts(
-                place: "ba:street_twentyfirststreet 17",
+                place: "ba:street_twentyfirststreet 15",
                 temporarilyClosed: false,
                 neededItems: Array.Empty<string>(),
                 cargoOnHand: new Dictionary<string, int>(),
@@ -430,34 +430,34 @@ public class StageOneScaleTests
                 staffSatisfaction: 90f,
                 scheduledOpen: true,
                 dailyCustomers: 30,
-                dailyRevenue: 5089.05m,
+                dailyRevenue: 4923.36m,
                 recentOpenDayProfits: new[] { 1200m, 1250m, 1300m },
                 businessType: "ba:businesstype_gym",
                 completeWorkstations: Modes.GymDesks));
         Assert.True(store1.Ready);
-        Assert.True(CourseRun.IsSchoolOpen(10));
+        Assert.True(CourseRun.IsSchoolOpen(9));
 
-        var missed = CourseRun.Decide(
+        var studied = CourseRun.Decide(
             autopilot: true,
             course: "market-demands",
             cash: 25_000m,
-            hour: 10,
-            pricePerHour: 100,
-            requiredMinutes: 660,
-            day: 4,
-            street: "ba:street_ninthavenue",
-            number: 20);
-        Assert.False(missed.Take);
-        Assert.Equal("hours", missed.Reason);
-        Assert.Contains("course.missed", missed.Line);
-        Assert.Contains("reason=hours", missed.Line);
-        Assert.Contains("hour=10", missed.Line);
+            hour: 9,
+            pricePerHour: 80,
+            requiredMinutes: 720,
+            day: 3,
+            street: "ba:street_twentyfirststreet",
+            number: 15);
+        Assert.False(studied.Take);
+        Assert.Equal("studied", studied.Reason);
+        Assert.Equal(660, studied.SessionMinutes);
+        Assert.Contains("course.studied", studied.Line);
+        Assert.Contains("done=660/720", studied.Line);
 
         var sites = new[]
         {
-            new SiteCandidate("ba:street_seventhavenue", 30, familyOnStreet: 0, traffic: 20m, dailyRent: 10m, cost: 5_000m),
+            new SiteCandidate("ba:street_seventhavenue", 22, familyOnStreet: 0, traffic: 20m, dailyRent: 10m, cost: 5_000m),
         };
-        var step = WinRun.Next(
+        var held = WinRun.Next(
             stage: 1,
             opens: Open.StageOneCandidates(Starter.Catalog(), null, "ba:businesstype_gym"),
             pendingOpen: "ba:businesstype_gym",
@@ -467,10 +467,39 @@ public class StageOneScaleTests
             money: MoneyPick.None(),
             run: RunPick.None(),
             ownedHealth: new[] { store1 },
-            requiredCourse: missed.StillRequired);
-        // Winner: hours. A lesson that runs past close does not unlock the rent.
-        Assert.NotEqual("where", step.Kind);
-        Assert.False(step.Chosen);
+            requiredCourse: studied.StillRequired);
+        // Winner while the course is unfinished: market-demands. The rent stays unchosen.
+        Assert.NotEqual("where", held.Kind);
+        Assert.False(held.Chosen);
+
+        var taken = CourseRun.Decide(
+            autopilot: true,
+            course: studied.StillRequired,
+            cash: 25_000m,
+            hour: 10,
+            pricePerHour: 80,
+            requiredMinutes: 720,
+            day: 4,
+            street: "ba:street_twentyfirststreet",
+            number: 15,
+            studiedMinutes: studied.SessionMinutes);
+        Assert.True(taken.Take);
+        Assert.Equal("", taken.StillRequired);
+        Assert.Contains("course.taken", taken.Line);
+
+        var rent = WinRun.Next(
+            stage: 1,
+            opens: Open.StageOneCandidates(Starter.Catalog(), null, "ba:businesstype_gym"),
+            pendingOpen: "ba:businesstype_gym",
+            sites: sites,
+            cash: 25_000m,
+            reserve: Money.Reserve(dailyCost: 500m),
+            money: MoneyPick.None(),
+            run: RunPick.None(),
+            ownedHealth: new[] { store1 },
+            requiredCourse: taken.StillRequired);
+        Assert.Equal("where", rent.Kind);
+        Assert.Equal("ba:street_seventhavenue 22", rent.Detail);
         WinRun.ClearPending();
     }
 }

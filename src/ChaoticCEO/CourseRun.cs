@@ -99,72 +99,46 @@ namespace ChaoticCEO
                 return Hold(slug, "price", day, hour, where, number);
             }
 
-            var schoolDayMinutes = (CloseHour - OpenHour) * 60;
-            if (requiredMinutes > schoolDayMinutes)
+            if (hour < OpenHour || hour >= CloseHour)
             {
-                if (hour < OpenHour || hour >= CloseHour)
-                {
-                    return Hold(slug, "hours", day, hour, where, number);
-                }
+                return Hold(slug, "hours", day, hour, where, number);
+            }
 
-                var doneBefore = Math.Max(0, studiedMinutes);
-                var remaining = Math.Max(0, requiredMinutes - doneBefore);
-                var available = (CloseHour - hour) * 60;
-                var session = Math.Min(remaining, available);
-                if (session <= 0)
-                {
-                    return Hold(slug, "hours", day, hour, where, number);
-                }
+            var doneBefore = Math.Max(0, studiedMinutes);
+            var remaining = Math.Max(0, requiredMinutes - doneBefore);
+            var available = (CloseHour - hour) * 60;
+            var session = Math.Min(remaining, available);
+            if (session <= 0)
+            {
+                return Hold(slug, "hours", day, hour, where, number);
+            }
 
-                var sessionTuition = (int)Math.Round(
-                    (decimal)pricePerHour * session / 60m,
-                    0,
-                    MidpointRounding.AwayFromZero);
-                if (sessionTuition <= 0)
-                {
-                    return Hold(slug, "price", day, hour, where, number);
-                }
+            var sessionTuition = (int)Math.Round(
+                (decimal)pricePerHour * session / 60m,
+                0,
+                MidpointRounding.AwayFromZero);
+            if (sessionTuition <= 0)
+            {
+                return Hold(slug, "price", day, hour, where, number);
+            }
 
-                if (cash < sessionTuition)
-                {
-                    return Hold(slug, "cash", day, hour, where, number);
-                }
+            if (cash < sessionTuition)
+            {
+                return Hold(slug, "cash", day, hour, where, number);
+            }
 
-                var doneAfter = doneBefore + session;
-                if (doneAfter >= requiredMinutes)
-                {
-                    var completeCall = CourseTake.Call;
-                    return new CoursePick(
-                        true,
-                        slug,
-                        "",
-                        sessionTuition,
-                        completeCall,
-                        "taken",
-                        Taken(slug, day, where, number, sessionTuition, hour, completeCall),
-                        day,
-                        hour,
-                        where,
-                        number,
-                        session);
-                }
-
-                var studiedLine = "course.studied version=" + LoadLog.Version
-                    + " day=" + day.ToString(CultureInfo.InvariantCulture)
-                    + " course=" + slug
-                    + " minutes=" + session.ToString(CultureInfo.InvariantCulture)
-                    + " done=" + doneAfter.ToString(CultureInfo.InvariantCulture)
-                    + "/" + requiredMinutes.ToString(CultureInfo.InvariantCulture)
-                    + " price=" + sessionTuition.ToString(CultureInfo.InvariantCulture)
-                    + " hour=" + hour.ToString(CultureInfo.InvariantCulture);
+            var doneAfter = doneBefore + session;
+            if (doneAfter >= requiredMinutes)
+            {
+                var completeCall = CourseTake.Call;
                 return new CoursePick(
-                    false,
+                    true,
                     slug,
-                    slug,
-                    sessionTuition,
                     "",
-                    "studied",
-                    studiedLine,
+                    sessionTuition,
+                    completeCall,
+                    "taken",
+                    Taken(slug, day, where, number, sessionTuition, hour, completeCall),
                     day,
                     hour,
                     where,
@@ -172,40 +146,27 @@ namespace ChaoticCEO
                     session);
             }
 
-            var tuition = (int)Math.Round(
-                (decimal)pricePerHour * requiredMinutes / 60m,
-                0,
-                MidpointRounding.AwayFromZero);
-            if (tuition <= 0)
-            {
-                return Hold(slug, "price", day, hour, where, number);
-            }
-
-            var ends = (long)hour * 60L + requiredMinutes;
-            if (hour < OpenHour || hour >= CloseHour || ends > CloseHour * 60L)
-            {
-                return Hold(slug, "hours", day, hour, where, number);
-            }
-
-            if (cash < tuition)
-            {
-                return Hold(slug, "cash", day, hour, where, number);
-            }
-
-            var call = CourseTake.Call;
+            var studiedLine = "course.studied version=" + LoadLog.Version
+                + " day=" + day.ToString(CultureInfo.InvariantCulture)
+                + " course=" + slug
+                + " minutes=" + session.ToString(CultureInfo.InvariantCulture)
+                + " done=" + doneAfter.ToString(CultureInfo.InvariantCulture)
+                + "/" + requiredMinutes.ToString(CultureInfo.InvariantCulture)
+                + " price=" + sessionTuition.ToString(CultureInfo.InvariantCulture)
+                + " hour=" + hour.ToString(CultureInfo.InvariantCulture);
             return new CoursePick(
-                true,
+                false,
                 slug,
+                slug,
+                sessionTuition,
                 "",
-                tuition,
-                call,
-                "taken",
-                Taken(slug, day, where, number, tuition, hour, call),
+                "studied",
+                studiedLine,
                 day,
                 hour,
                 where,
                 number,
-                requiredMinutes);
+                session);
         }
 
         public static CoursePick Fail(CoursePick pick, string reason)
