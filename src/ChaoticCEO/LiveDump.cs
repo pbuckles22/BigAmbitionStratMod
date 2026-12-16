@@ -368,11 +368,12 @@ namespace ChaoticCEO
             var world = AuditWorldFrom(current);
             var guard = Guard(current);
             var wealth = Helpers.PlayerHelper.GetPersonalWealth();
-            var ownedHealth = OwnedStoreHealth(current);
             StoreHealth.ResetIfNewSave(current);
+            var ownedHealth = OwnedStoreHealth(current);
+            StoreHealth.RecordMany(localAppData, ownedHealth);
             foreach (var row in ownedHealth)
             {
-                Saga.After(localAppData, StoreHealth.Record(localAppData, row), current.Day);
+                Saga.After(localAppData, StoreHealth.Line(row), current.Day);
                 if (Autopilot.Enabled)
                 {
                     Stall.Track(localAppData, row, current.Day);
@@ -2889,16 +2890,23 @@ namespace ChaoticCEO
             var number = building.StreetNumber;
             // Stamp alone (BusinessName) is not layout for FitOut — need fixtures (layout.loaded path).
             var layout = StoreOpsBridge.HasItems(building);
-            var ops = Cleaner.OnStation(
-                StoreStaff.FromShifts(
-                    ReadStaffShifts(building),
-                    building.warnedLastHourAboutNoEmployee).CleanerStaffed,
-                StoreOpsBridge.HasCleaner(building));
+            var shifts = StoreStaff.FromShifts(
+                ReadStaffShifts(building),
+                building.warnedLastHourAboutNoEmployee);
+            var ops = StoreStaff.CleanerOnStation(
+                shifts.CleanerStaffed,
+                () => StoreOpsBridge.HasCleaner(building)).Staffed;
             var capacity = CapacityBridge.AlreadyMatched(localAppData, street, number);
             var contract = !Modes.SignsContract(building.businessTypeName)
                 || WholesalerBridge.HasContract(street, number);
             var rented = new BuildingRent(street, number, true, "");
-            var cashier = CashierBridge.HasCashier(building)
+            var headcount = building.aiEmployees == null ? 0 : building.aiEmployees.Count;
+            var cashier = StoreStaff.RegisterOnDuty(
+                    shifts.RegisterStaffed,
+                    FitOut.CashierNeeded(building.businessTypeName),
+                    StationRequired(building, building.businessTypeName),
+                    headcount,
+                    () => CashierBridge.HasCashier(building)).Staffed
                 || (!StarterBridge.Inside(rented) && CashierBridge.Scheduled(building));
             return FitOut.Progress(building.businessTypeName, layout, ops, capacity, contract, cashier);
         }
@@ -3470,7 +3478,9 @@ namespace ChaoticCEO
             var shiftStaffed = StoreStaff.FromShifts(
                 ReadStaffShifts(registration),
                 registration.warnedLastHourAboutNoEmployee).CleanerStaffed;
-            if (Cleaner.OnStation(shiftStaffed, StoreOpsBridge.HasCleaner(registration)))
+            if (StoreStaff.CleanerOnStation(
+                shiftStaffed,
+                () => StoreOpsBridge.HasCleaner(registration)).Staffed)
             {
                 watch.Fill(place);
                 return null;
@@ -4491,13 +4501,14 @@ namespace ChaoticCEO
 
         private static IReadOnlyList<StoreHealth> OwnedStoreHealth(GameInstance current)
         {
+            StoreHealth.ResetIfNewSave(current);
             var rows = new List<StoreHealth>();
             if (current.BuildingRegistrations == null)
             {
                 return rows;
             }
 
-            var statementDays = Days(current);
+            var profitIndex = StoreHealth.IndexForDay(Days(current), current.Day);
             foreach (var building in current.BuildingRegistrations)
             {
                 if (building == null
@@ -4521,6 +4532,18 @@ namespace ChaoticCEO
                 var place = building.StreetName
                     + " "
                     + building.StreetNumber.ToString(CultureInfo.InvariantCulture);
+                var headcount = building.aiEmployees == null ? 0 : building.aiEmployees.Count;
+                var reused = StoreHealth.ReuseReady(
+                    place,
+                    current.Day,
+                    headcount,
+                    building.temporarilyClosed);
+                if (reused != null)
+                {
+                    rows.Add(reused);
+                    continue;
+                }
+
                 var cargo = bare ? new Dictionary<string, int>() : FixtureCargo(building);
                 var needed = bare ? new List<string>() : Wholesaler.Catalog(type);
                 var staff = SenseStaff(building);
@@ -4533,36 +4556,36 @@ namespace ChaoticCEO
                     priorOrder.Revenue);
                 var statementProfits = bare
                     ? Array.Empty<decimal>()
-                    : StoreHealth.StatementProfits(
-                        statementDays,
+                    : StoreHealth.LookupProfits(
+                        profitIndex,
                         building.StreetName,
-                        building.StreetNumber,
-                        current.Day);
+                        building.StreetNumber);
                 var incomeProfits = bare ? Array.Empty<decimal>() : OpenDayProfits(building);
                 var rawProfits = statementProfits.Count > 0 ? statementProfits : incomeProfits;
                 var profits = StoreHealth.DropIncompleteTail(rawProfits, sales.Customers);
                 var stations = bare
                     ? Modes.Read("", Array.Empty<string>())
                     : Modes.Read(type, PlacedNames(building));
-                rows.Add(
-                    StoreHealth.Assess(
-                        new StoreFacts(
-                            place,
-                            building.temporarilyClosed,
-                            needed,
-                            cargo,
-                            bare ? false : staff.RegisterStaffed,
-                            bare ? false : staff.CleanerStaffed,
-                            bare ? 0f : staff.Satisfaction,
-                            scheduledOpen: StoreHealth.ScheduledOpenToday(bare, ScheduleOpenToday(building)),
-                            dailyCustomers: sales.Customers,
-                            dailyRevenue: sales.Revenue,
-                            recentOpenDayProfits: profits,
-                            businessType: type,
-                            stylingStations: stations.Styling,
-                            completeWorkstations: stations.Workstations,
-                            stationRequired: StationRequired(building, type),
-                            bare: bare)));
+                var health = StoreHealth.Assess(
+                    new StoreFacts(
+                        place,
+                        building.temporarilyClosed,
+                        needed,
+                        cargo,
+                        bare ? false : staff.RegisterStaffed,
+                        bare ? false : staff.CleanerStaffed,
+                        bare ? 0f : staff.Satisfaction,
+                        scheduledOpen: StoreHealth.ScheduledOpenToday(bare, ScheduleOpenToday(building)),
+                        dailyCustomers: sales.Customers,
+                        dailyRevenue: sales.Revenue,
+                        recentOpenDayProfits: profits,
+                        businessType: type,
+                        stylingStations: stations.Styling,
+                        completeWorkstations: stations.Workstations,
+                        stationRequired: StationRequired(building, type),
+                        bare: bare));
+                StoreHealth.KeepReady(place, health, current.Day, headcount, building.temporarilyClosed);
+                rows.Add(health);
             }
 
             return rows;
@@ -4580,10 +4603,18 @@ namespace ChaoticCEO
             var fromShifts = StoreStaff.FromShifts(
                 ReadStaffShifts(building),
                 building.warnedLastHourAboutNoEmployee);
-            var register = fromShifts.RegisterStaffed || CashierBridge.HasCashier(building);
-            var cleaner = fromShifts.CleanerStaffed || StoreOpsBridge.HasCleaner(building);
             var type = building.businessTypeName ?? "";
             var stationRequired = StationRequired(building, type);
+            var headcount = building.aiEmployees == null ? 0 : building.aiEmployees.Count;
+            var register = StoreStaff.RegisterOnDuty(
+                fromShifts.RegisterStaffed,
+                FitOut.CashierNeeded(type),
+                stationRequired,
+                headcount,
+                () => CashierBridge.HasCashier(building)).Staffed;
+            var cleaner = StoreStaff.CleanerOnStation(
+                fromShifts.CleanerStaffed,
+                () => StoreOpsBridge.HasCleaner(building)).Staffed;
             var satisfaction = StoreStaff.Satisfaction(
                 register,
                 cleaner,
@@ -4929,26 +4960,28 @@ namespace ChaoticCEO
                     }
                 }
 
-                var hasOffer = false;
-                try
-                {
-                    hasOffer = StarterBridge.Offers(registration).Count > 0;
-                }
-                catch (Exception ex)
-                {
-                    CrashTrace.Seen(ex, "LiveDump.SiteCandidates.1", "");
-                }
-
-                if (!RentableFor(registration, wanted)
-                    || !Where.OffersLayout(hasOffer)
-                    || !Rent.IsLotRentable(
-                        registration.AvailableForRent,
-                        registration.RentedByPlayer,
-                        dlcOwned,
-                        registration.BuildingOwnedByPlayer,
-                        rivalsEnabled,
-                        activeRival,
-                        hasStarterOffer: hasOffer))
+                var screen = Rent.ScreenLot(
+                    registration.AvailableForRent,
+                    registration.RentedByPlayer,
+                    registration.BuildingCached?.BuildingType,
+                    wanted,
+                    dlcOwned,
+                    registration.BuildingOwnedByPlayer,
+                    rivalsEnabled,
+                    activeRival,
+                    () =>
+                    {
+                        try
+                        {
+                            return StarterBridge.Offers(registration).Count > 0;
+                        }
+                        catch (Exception ex)
+                        {
+                            CrashTrace.Seen(ex, "LiveDump.SiteCandidates.1", "");
+                            return false;
+                        }
+                    });
+                if (!screen.Accepted)
                 {
                     continue;
                 }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -158,6 +159,51 @@ namespace ChaoticCEO
                 : 0f;
             return Sense(register, cleaner, satisfaction);
         }
+
+        public static LiveProbe CleanerOnStation(bool shiftStaffed, Func<bool>? liveRead)
+        {
+            if (shiftStaffed)
+            {
+                return new LiveProbe(Cleaner.OnStation(true, false), false);
+            }
+
+            var live = liveRead != null && liveRead();
+            return new LiveProbe(Cleaner.OnStation(false, live), true);
+        }
+
+        public static LiveProbe RegisterOnDuty(
+            bool shiftRegister,
+            bool cashierNeeded,
+            bool stationRequired,
+            int employeeCount,
+            Func<bool>? liveRead)
+        {
+            if (shiftRegister)
+            {
+                return new LiveProbe(true, false);
+            }
+
+            if (!cashierNeeded && !stationRequired && employeeCount <= 0)
+            {
+                return new LiveProbe(false, false);
+            }
+
+            var live = liveRead != null && liveRead();
+            return new LiveProbe(live, true);
+        }
+    }
+
+    public readonly struct LiveProbe
+    {
+        public LiveProbe(bool staffed, bool readLive)
+        {
+            Staffed = staffed;
+            ReadLive = readLive;
+        }
+
+        public bool Staffed { get; }
+
+        public bool ReadLive { get; }
     }
 
     public sealed class FitOutProgress

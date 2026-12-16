@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -182,10 +183,60 @@ namespace ChaoticCEO
             return line;
         }
 
+        public static LotScreen ScreenLot(
+            bool availableForRent,
+            bool rentedByPlayer,
+            string? lotBuildingType,
+            string? wantedBuildingType,
+            bool dlcOwned,
+            bool buildingOwnedByPlayer,
+            bool rivalsFeatureEnabled,
+            bool ownerIsActiveSpecialRival,
+            Func<bool>? starterOffer)
+        {
+            var rentable = StoreLot.IsRentable(
+                availableForRent,
+                rentedByPlayer,
+                lotBuildingType,
+                wantedBuildingType);
+            if (!rentable)
+            {
+                return new LotScreen(false, false, false);
+            }
+
+            var hasOffer = starterOffer != null && starterOffer();
+            var accepted = Where.OffersLayout(hasOffer)
+                && IsLotRentable(
+                    availableForRent,
+                    rentedByPlayer,
+                    dlcOwned,
+                    buildingOwnedByPlayer,
+                    rivalsFeatureEnabled,
+                    ownerIsActiveSpecialRival,
+                    hasStarterOffer: hasOffer);
+            return new LotScreen(true, starterOffer != null, accepted);
+        }
+
         private static BuildingRent None()
         {
             return new BuildingRent("", 0, false, "");
         }
+    }
+
+    public readonly struct LotScreen
+    {
+        public LotScreen(bool rentable, bool askedOffer, bool accepted)
+        {
+            Rentable = rentable;
+            AskedOffer = askedOffer;
+            Accepted = accepted;
+        }
+
+        public bool Rentable { get; }
+
+        public bool AskedOffer { get; }
+
+        public bool Accepted { get; }
     }
 
     public sealed class RentWatch

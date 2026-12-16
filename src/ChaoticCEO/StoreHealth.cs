@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Text;
 
 namespace ChaoticCEO
 {
@@ -104,14 +105,28 @@ namespace ChaoticCEO
 
     public sealed class StoreHealth
     {
-        private static string _seen = "";
+        private static readonly HashSet<string> _seenLines = new HashSet<string>(StringComparer.Ordinal);
 
         private static object? _seenSave;
 
+        private static int _profitDay = int.MinValue;
+
+        private static StatementIndex? _profitIndex;
+
+        private static readonly Dictionary<string, ReadyHold> _ready =
+            new Dictionary<string, ReadyHold>(StringComparer.Ordinal);
+
+        public static int IndexBuilds { get; private set; }
+
+        public static int Appends { get; private set; }
+
         public static void Reset()
         {
-            _seen = "";
+            _seenLines.Clear();
             _seenSave = null;
+            IndexBuilds = 0;
+            Appends = 0;
+            ClearScale();
         }
 
         public static void ResetIfNewSave(object? save)
@@ -121,8 +136,16 @@ namespace ChaoticCEO
                 return;
             }
 
-            _seen = "";
+            _seenLines.Clear();
             _seenSave = save;
+            ClearScale();
+        }
+
+        private static void ClearScale()
+        {
+            _profitDay = int.MinValue;
+            _profitIndex = null;
+            _ready.Clear();
         }
 
         public StoreHealth(
@@ -463,12 +486,10 @@ namespace ChaoticCEO
         {
             var line = Line(health);
             var key = (localAppData ?? "") + "\n" + line;
-            if (key == _seen)
+            if (!_seenLines.Add(key))
             {
                 return line;
             }
-
-            _seen = key;
             var path = LoadLog.CeoLogPath(localAppData ?? "");
             var directory = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(directory))
@@ -476,8 +497,102 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
+            Appends++;
             File.AppendAllText(path, line + Environment.NewLine);
             return line;
+        }
+
+        public static StatementIndex IndexForDay(IReadOnlyList<FinancialDay>? days, int currentDay)
+        {
+            if (_profitIndex != null && _profitDay == currentDay)
+            {
+                return _profitIndex;
+            }
+
+            IndexBuilds++;
+            _profitIndex = StatementIndex.Build(days, currentDay);
+            _profitDay = currentDay;
+            return _profitIndex;
+        }
+
+        public static IReadOnlyList<decimal> LookupProfits(StatementIndex? index, string? street, int number)
+        {
+            if (index == null || string.IsNullOrEmpty(street) || number <= 0)
+            {
+                return Array.Empty<decimal>();
+            }
+
+            return index.Find(street, number);
+        }
+
+        public static IReadOnlyList<string> RecordMany(string localAppData, IReadOnlyList<StoreHealth?>? rows)
+        {
+            var fresh = new List<string>();
+            if (rows == null || rows.Count == 0)
+            {
+                return fresh;
+            }
+
+            var block = new StringBuilder();
+            foreach (var health in rows)
+            {
+                var line = Line(health);
+                var key = (localAppData ?? "") + "\n" + line;
+                if (!_seenLines.Add(key))
+                {
+                    continue;
+                }
+                fresh.Add(line);
+                block.Append(line);
+                block.Append(Environment.NewLine);
+            }
+
+            if (fresh.Count == 0)
+            {
+                return fresh;
+            }
+
+            var path = LoadLog.CeoLogPath(localAppData ?? "");
+            var directory = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            Appends++;
+            File.AppendAllText(path, block.ToString());
+            return fresh;
+        }
+
+        public static StoreHealth? ReuseReady(string? place, int day, int headcount, bool closed)
+        {
+            if (string.IsNullOrEmpty(place) || !_ready.TryGetValue(place, out var held))
+            {
+                return null;
+            }
+
+            if (held.Row.Ready && held.Day == day && held.Headcount == headcount && held.Closed == closed)
+            {
+                return held.Row;
+            }
+
+            return null;
+        }
+
+        public static void KeepReady(string? place, StoreHealth? row, int day, int headcount, bool closed)
+        {
+            if (string.IsNullOrEmpty(place))
+            {
+                return;
+            }
+
+            if (row != null && row.Ready)
+            {
+                _ready[place] = new ReadyHold(row, day, headcount, closed);
+                return;
+            }
+
+            _ready.Remove(place);
         }
 
         private static bool ProfitableProof(IReadOnlyList<decimal> openDayProfits)
@@ -525,13 +640,121 @@ namespace ChaoticCEO
                 return "";
             }
 
-            var parts = new string[profits.Count];
-            for (var index = 0; index < profits.Count; index++)
+            var take = Math.Min(StoreHealthGate.ProfitProofDays, profits.Count);
+            var start = profits.Count - take;
+            var parts = new string[take];
+            for (var index = 0; index < take; index++)
             {
-                parts[index] = FormatAmount(profits[index]);
+                parts[index] = FormatAmount(profits[start + index]);
             }
 
             return string.Join("|", parts);
+        }
+
+        private sealed class ReadyHold
+        {
+            public ReadyHold(StoreHealth row, int day, int headcount, bool closed)
+            {
+                Row = row;
+                Day = day;
+                Headcount = headcount;
+                Closed = closed;
+            }
+
+            public StoreHealth Row { get; }
+
+            public int Day { get; }
+
+            public int Headcount { get; }
+
+            public bool Closed { get; }
+        }
+    }
+
+    public sealed class StatementIndex
+    {
+        private readonly Dictionary<string, decimal[]> _rows;
+
+        private StatementIndex(Dictionary<string, decimal[]> rows)
+        {
+            _rows = rows;
+        }
+
+        public static StatementIndex Empty { get; } = new StatementIndex(new Dictionary<string, decimal[]>());
+
+        public static StatementIndex Build(IReadOnlyList<FinancialDay>? days, int currentDay)
+        {
+            if (days == null || days.Count == 0)
+            {
+                return Empty;
+            }
+
+            var buckets = new Dictionary<string, List<(int Day, decimal Profit)>>(StringComparer.Ordinal);
+            foreach (var day in days)
+            {
+                if (day == null || day.Day <= 0 || day.Rows == null)
+                {
+                    continue;
+                }
+
+                if (currentDay > 0 && day.Day > currentDay)
+                {
+                    continue;
+                }
+
+                foreach (var row in day.Rows)
+                {
+                    if (row == null || row.Street.Length == 0 || row.Number <= 0)
+                    {
+                        continue;
+                    }
+
+                    var key = Key(row.Street, row.Number);
+                    if (!buckets.TryGetValue(key, out var list))
+                    {
+                        list = new List<(int Day, decimal Profit)>();
+                        buckets[key] = list;
+                    }
+
+                    list.Add((day.Day, (decimal)row.Profit));
+                }
+            }
+
+            if (buckets.Count == 0)
+            {
+                return Empty;
+            }
+
+            var rows = new Dictionary<string, decimal[]>(buckets.Count, StringComparer.Ordinal);
+            foreach (var pair in buckets)
+            {
+                var list = pair.Value;
+                list.Sort((left, right) => left.Day.CompareTo(right.Day));
+                var profits = new decimal[list.Count];
+                for (var index = 0; index < list.Count; index++)
+                {
+                    profits[index] = list[index].Profit;
+                }
+
+                rows[pair.Key] = profits;
+            }
+
+            return new StatementIndex(rows);
+        }
+
+        public IReadOnlyList<decimal> Find(string street, int number)
+        {
+            if (_rows.TryGetValue(Key(street, number), out var profits))
+            {
+                return profits;
+            }
+
+            return Array.Empty<decimal>();
+        }
+
+        private static string Key(string street, int number)
+        {
+            return street + "\n" + number.ToString(CultureInfo.InvariantCulture);
         }
     }
 
