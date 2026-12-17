@@ -19,8 +19,6 @@ This is the durable home for technical debt across sessions. Handoff notes can m
 
 (High ROI; frequent pain; not blocking.)
 
-- **Do first (SWAT Epic 18, 2026-12-09):** static bridge state is never reset. `AgencyHireBridge` keeps `Open`/`Left`/`Seen` and `RemoteShelfBridge` keeps `Unmet`/`Finished` across a second new game in the same boot, so the second game can skip hires or shelf stocking. Add `Reset()` on load and save change, and a Tier 1 chain test that runs two new games in one process.
-- **Do first (SWAT):** `AgencyHire.OpenOrders` compares cumulative `hired[key]` to each order, so a repeat order for the same street/number/skill counts earlier hires as filled. Decrement per satisfied order and lock it with a Tier 1 test.
 - **Do first (SWAT):** `src/ChaoticCEO/LiveDump.cs` is 4,127 lines with 126 static methods. `TryFitOut` (219 lines) and `RunFitOutStep` (204 lines) are the worst. Split by stage in the next epic. Also `*Bridge.cs` is 24 files and 9,589 lines, with 83 `catch` blocks repeating the same lookup/swallow pattern.
 - **SWAT should-fix:** main-thread `File.ReadAllLines(ceo.log)` on every FastTick during the Day-1 opening (`LiveDump.ReadyToSkip` → `TimeAdvance.RecordHeld`). The business-tick `DeliveryPad.Kept` re-read is now one read per log, remembered until the next session. The Day-1 read remains, before **15.7**.
 - **SWAT should-fix:** `FindObjectsOfType` single-slot `CachedFind` thrashes between locker, cleaning station, and guard locker in `StoreOpsBridge`. Use per-type slots.
@@ -32,7 +30,6 @@ This is the durable home for technical debt across sessions. Handoff notes can m
 - **Audit (low, Epic 19):** `RivalTakeoverBridge.Decline` removes from `buildingsForSale` without calling `BuildingManager.RefreshHamptonsHouseBlockerCollider` (only relevant for Hamptons houses). Revisit if real-estate decline ever targets Hamptons houses.
 - **Audit (low, Epic 19):** Business-type helper consolidation (`IsSelling`/`IsService`/`IsOffice` + `Starter.cs` offer table repetition, Sec 4 Finding 5), live `scheduledOpen` evidence log line (19.4.3 caveat, not gated by skip), and F7 `runtime-data.json` verification of prices/capacities & `Layout.cs` metadata (Sec 3 Finding 4, Sec 4 Finding 8). Revisit opportunistically or after next F7 dump.
 - **SWAT Epic 19 (WARN, 2026-12-10, non-blocking):**
-  - Staged 19.4.10 tax helpers (`TaxBillBridge.Rate`, `TaxBillBridge.CurrentPeriodTax`, `TaxPolicy.EffectiveUnbilledTax`, `TaxPolicy.RateFromPercent`) have Tier 1 coverage and zero live callers yet — wire into tax-reserve / spendable-cash or prune when revisiting tax policy.
   - `WholesalerBridge.cs:69-79`: add `BuildingHelper.GetBuilding(wholesaleBuilding.Address)` fallback if `BuildingCached` is null.
   - `LiveDump.cs`: deduplicate DLC/rival/`IsLotRentable` screening loop shared by `OpenLots` (`2405-2454`) and `SiteCandidates` (`4020-4120`).
   - `RuntimeDataBridge.cs:51-56`: null-coalesce `GetPrimaryProducts`/`GetAllProducts` before `.OrderBy(...)`.
@@ -49,6 +46,8 @@ This is the durable home for technical debt across sessions. Handoff notes can m
 
 These left the backlog because a story now has the exit.
 
+- Static bridge reset and cumulative hire counting: **10.5-store2-g3**. `AgencyHireBridge` keeps `Open`/`Left`/`Seen` and `RemoteShelfBridge` keeps `Unmet`/`Finished` across a second new game in the same boot. `AgencyHire.OpenOrders` counts earlier hires against a repeat order for the same street, number, and skill. Add `Reset()` on load and save change, decrement per satisfied order, and lock both with Tier 1 tests.
+- Tax helpers with tests and no live caller (`TaxBillBridge.Rate`, `TaxBillBridge.CurrentPeriodTax`, `TaxPolicy.EffectiveUnbilledTax`, `TaxPolicy.RateFromPercent`): **10.6c** wires them into `Money.Reserve`. Do not prune.
 - Tune scores **Stage2Cash** only: **14.1** narrows the rulebook. No tune-every-number story.
 - Audit cash and daily cost stay 0: **14.4**.
 - Skipped warehouse heals (slot, order, drain, plan): **10.5**.
@@ -64,16 +63,16 @@ These left the backlog because a story now has the exit.
 
 (Isolated + workaround + revisit trigger. No story.)
 
-- **Canon docs (2026-12-07):** Product win and progression live in [doc/requirements/START_TO_WIN.md](doc/requirements/START_TO_WIN.md) + [doc/requirements/MOD_PLAN_AUDIT.md](doc/requirements/MOD_PLAN_AUDIT.md). Older `strategy/` specs that still say gift-first / `$100M` / war MinViablePrice forever / buy bleeding rivals are **superseded** until rewritten page-by-page.
+- **Canon docs (2026-12-16):** Numbered strategy `01`–`06` and [00_northstar.md](doc/requirements/strategy/00_northstar.md) are the operating doctrine. Product win stays four Special Rivals in [START_TO_WIN.md](doc/requirements/START_TO_WIN.md). The unnumbered notes under `doc/requirements/strategy/` stay as history. They are not open rewrite work.
 - **Option C hire gate:** The paid course runner shipped on **18.9** / **1.21.13.5**. Advisor/1x still does not auto-complete. **18.10** / **1.21.14** charges the recruitment-screen fee and waits out the search. Story Mode still does not visit the agency in person.
-- **Needs / Staff / Sick holds in production:** Forbidden by No-Cheats (MOD_PLAN_AUDIT). Quarantine DevTestHarnessOnly; replace with HR/Headhunter/paid survival. Revisit with **14.10**.
+- **Needs / Staff / Sick holds in production:** Forbidden by No-Cheats (MOD_PLAN_AUDIT). Quarantine under DevTestHarnessOnly. Replace with HR, Headhunter, and paid survival on **7.9 + 14.10**, then enforce with **10.5-cash.15**.
 - **Grey text crawl:** Closed **18.2b.6** / **1.21.11**. One Skip, then `durationBetween=0` logged `intro.skipped`, then one Continue. Sales PASS 2026-12-08. InstantClose stays out.
 - CreateAI starter shells still sell with My Employees showing role stubs `Cashier`/`Cleaner`, age **0**, and wage **$0.00**. That is unpaid labor: `spend.store` often shows `wages=0` while the store profits. Prefer job-board candidates or a safe Stamp (`CalculateHourlyWageForSkill`, `ageInDays` ≥ one year). Do not invent a second cashier/cleaner. **Revisit after crawl parity (**18.5**) and further main-branch progress** — not during **18.1–18.6**. Unfinished HireBoard WIP in `stash@{0}` is reference only; rewrite against the green tip later (small **18.7** or a later owner story). Real HR wage policy stays **14.10** / **7.9**. Confirmed again on **1.21.2** soak (screenshot + `wages=0` through day 7).
 - `Telemetry.Record` reads the whole `ceo.log` on each day roll to find that day's summary and heals. Revisit when a day roll gets slow.
 - The Epic 3 header says the mod CSV is diffed against the ledger CSV for the same day. Stories 3.3–3.5 lock the mod dump. The human check compared counts. Revisit if a later epic needs that diff as a test.
 - `Close.Lock` only scores the layout street and family. `Buy.Lock` only runs after a close. Leave both locks. The close score, the payback, and the roadmap are separate decisions. The roadmap does not call them.
 - Store opening does not seed `uniformsBySkill` or wait on `UniformLockerController`. The seed helpers stay in `StoreOps` / `StoreOpsBridge.Uniforms`. Revisit when a story needs customer uniform demand or a cashier in uniform.
-- The eleven files in `doc/requirements/strategy/` are rules. Do not copy their sample C# into `src/`. `strategy.md` is the sentence that ships.
+- Numbered files `00`–`06` in `doc/requirements/strategy/` are the rules. Unnumbered notes in that folder are history. Do not copy sample C# from either into `src/`. `strategy.md` is the sentence that ships.
 
 ---
 

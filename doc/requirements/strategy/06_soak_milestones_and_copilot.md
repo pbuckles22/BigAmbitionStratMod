@@ -38,6 +38,7 @@ Day-6 sales gate stays. Add fail-fast alarms so regressions die the morning they
 5. **ALARM_CONTESTED_BREACH** — trading stores > 2 in any non-target Special home district
 6. **ALARM_CHEAT_ACTIVE** — under `--strict-nocheats`, any `needs.held` or `staff.held` (**10.5-cash.15**)
 7. **ALARM_CRASH_OR_CLOCK** — `crash.caught`, rollMs > 2000, or unexplained bizMs jump > 1000ms on a day adding no staff/buildings
+8. **ALARM_TICK** — single-tick `topMaxMs` > 1000. Epic 20 and **15.7** stay parked unless a realistic 35–45 unit run also crosses this or the 13.0 s day wall.
 
 Suggested morning audit lines (future): `staff.audit`, `marketing.audit`, `empire.kpi`.
 
@@ -45,13 +46,13 @@ Suggested morning audit lines (future): `staff.audit`, `marketing.audit`, `empir
 
 ## Day-indexed milestone ladder (calibration)
 
-Easy/Hard target days are calibration until a story locks them. Progression log (**10.5-backlog**) may print this scorecard.
+Easy/Hard target days are calibration until a story locks them. The scorecard is an offline `script/Report-Progress.py` view of `ceo.log` (**10.7d**). **10.5-backlog** does not add a second runtime log. **10.5-judge** folds into alarm list above (**10.5-cash.14**).
 
 | ID | Name | Easy day | Hard day | Exit criteria (ceo.log) |
 | --- | --- | ---: | ---: | --- |
 | M1 | Store #1 live & market-priced | ≤3 | ≤5 | sales > 0; rev/cust above floor; maxWeeklyHrs ≤ 49; crash=0 |
 | M2 | 30-cap multi-district | ≤7 | ≤11 | ≥2 stores distinct districts; ≥1 30-cap; unstaffedSpend == 0 |
-| M3 | HQ + HR #1 + Pricing | ≤13 | ≤18 | hq.rented; hr.seated; pricing.bound; unboundHr == 0 |
+| M3 | HQ + HR #1 | ≤13 | ≤18 | hq.rented; hr.seated; unboundHr == 0. No `pricing.bound` (FluidPricing owns peacetime) |
 | M4 | HR peer-train + Headhunter | ≤18 | ≤25 | hr.peer both ways; 90% HR occupancy trigger; zero unmet hours |
 | M5 | First warehouse & retail chain | ≤25 | ≤35 | I1 + Freight Truck + Smart Delivery + ≥1 flagship Clothing/Jewelry |
 | M6 | Factory #1 | ≤35 | ≤50 | Jewelry or Clothing factory 24/7; zero Monday 08:00 cancel |

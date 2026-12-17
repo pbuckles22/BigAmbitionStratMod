@@ -1,18 +1,25 @@
 # Strategy doctrine index (sacred)
 
-**Role:** Entry point for operating strategy. Stories that change Open, Where, Price, Hours, Marketing, Loans, HR, Logistics, or War cite the numbered file they implement. Code does not invent a conflicting rule.
+**Role:** Entry point for operating strategy. Stories that change Open, Where, Price, Hours, Marketing, Loans, HR, Logistics, or War cite the numbered file they implement. Code does not invent a conflicting rule. Story **order** is the north-star roadmap.
 
 ## Precedence (strict)
 
 1. [START_TO_WIN.md](../START_TO_WIN.md) — product bible (win, districts, Option C, no-cheats, Gym-first path)
 2. [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) — engineering redlines
-3. **This folder’s numbered docs (`01`–`06`)** — detailed operating doctrine
-4. [strategy.md](../strategy.md) — one-sentence testable rules (must not contradict 1–3)
-5. Older unnumbered notes in this folder — history only; **SUPERSEDED on conflict** with 1–3
+3. [00_northstar.md](00_northstar.md) — **execution bible** (Phases A–E). Wins on which story is next. Does not override 1–2.
+4. **This folder’s numbered docs (`01`–`06`)** — detailed operating doctrine
+5. [strategy.md](../strategy.md) — one-sentence testable rules (must not contradict 1–4)
+6. Older unnumbered notes in this folder — history only; **SUPERSEDED on conflict** with 1–4
 
 Community dollar tables (district cover prices, marketing knapsack costs, Easy/Hard day targets) are **calibration targets**. A story locks a number only when it ships that number with a Tier 1 test.
 
-Gemini dropzone dumps under `doc/gemini/` are **not** canon. Agents read these numbered files.
+Gemini dropzone dumps under `doc/gemini/` are **not** canon. The 2026-12-16 audit was accepted into `00_northstar.md`; the dropzone file is not re-read as canon.
+
+## Roadmap
+
+| File | Domain | Implements via |
+| --- | --- | --- |
+| [00_northstar.md](00_northstar.md) | Day 0 → four Special Rivals. Phase order, gym cap, office leap, factory order, folded stories | Phases A–E in [PM_PLAN.md](../../../PM_PLAN.md). **Next:** **10.5-store2-g3** |
 
 ## Numbered specs
 
@@ -22,8 +29,8 @@ Gemini dropzone dumps under `doc/gemini/` are **not** canon. Agents read these n
 | [02_hours_shifts_and_hr.md](02_hours_shifts_and_hr.md) | Static `SchedulePolicy` templates (4 archetypes + gym unstaffed/staffed), Monday freeze, cleaner decoupling, employee-needs monitor, HR occupancy | **10.5-cash.3–.5**, **10.5b / 10.5b.1**, **14.10** |
 | [03_expansion_squatting_rivals.md](03_expansion_squatting_rivals.md) | 7-district matrix, joint payback scorer, lease squat, cinema + 4-rival kill order | **10.5-cash.8–.9**, **10.5d**, **10.7** |
 | [04_logistics_and_factories.md](04_logistics_and_factories.md) | Stage 1–4 supply, two-tier hubs, Freight Truck, Monday 08:00 lock, factory order | **10.5e**, **10.5f**, **10.6** |
-| [05_pricing_and_monopoly.md](05_pricing_and_monopoly.md) | Fluid peacetime engine, live ceiling, MinViablePrice, cooldown, war dump; Pricing Manager hire off by default | **10.5-cash.1a–.1d**, **14.21–14.26**, **10.7** (**10.5c** hire gated off by **.1c**) |
-| [06_soak_milestones_and_copilot.md](06_soak_milestones_and_copilot.md) | 1.24.3.12 defect harvest, M1–M11 ladder, walk alarms, BigCopilot oracle | **10.5-cash.12**, **10.5-cash.14–.15**, **10.5-judge**, **10.5-backlog** |
+| [05_pricing_and_monopoly.md](05_pricing_and_monopoly.md) | Fluid peacetime engine, live ceiling, MinViablePrice, cooldown, war dump; Pricing Manager hire off | **10.5-cash.1a–.1d**, **10.7b** (**14.21–14.23** verify-and-close; **14.25** retired; **14.24** / **14.26** folded) |
+| [06_soak_milestones_and_copilot.md](06_soak_milestones_and_copilot.md) | 1.24.3.12 defect harvest, M1–M11 ladder, walk alarms, BigCopilot oracle | **10.5-cash.12**, **10.5-cash.14–.15** (**10.5-judge** folded into **.14**; **10.5-backlog** replaced by **10.7d**) |
 
 ## Contradiction summary (old → new)
 
@@ -40,6 +47,12 @@ Gemini dropzone dumps under `doc/gemini/` are **not** canon. Agents read these n
 | Rival buyouts | Buy bleeding stores | Never buy bleeders; 1¢ snacks + pre-war cinema or 40-day trap |
 | Peacetime prices | Hire district Pricing Manager (**10.5c**) to own peacetime | `FluidPricing` at `day.rolled`; live acceptable ceiling; step-back + 5-day cooldown; **UseNativePricingManager = false** |
 | Cheats | needs.held / staff.held in soaks | Off in validation/production |
+| Factory skill | Factory Worker skill does nothing; never HR-train | Skill raises output; HR-train toward 100% (**10.6a** confirms the curve) |
+| Freight driver | Freight Truck at ≥50% driver skill | Freight Truck T1 at **≥95%**; Mersaidi ≥50% / Vord Courier ≥75% until then |
+| Kill order | Thierry or Ingrid first | **Ingrid → Thierry → Jessica → Huang** |
+| Gym count | Uncapped Stage-1 gyms | **Stage1GymCap = 3** (hard max 4), then the Law Firm leap |
+| Hubs | Every warehouse is 2-bay; 60 boxes/day | 2-bay import hub; **1-bay H1–H3** per type; busy = route stops |
+| Second log | **10.5-backlog** writes a second progression log | Offline M1–M11 view in **10.7d**; one log remains `ceo.log` |
 
 ## Older notes (history)
 

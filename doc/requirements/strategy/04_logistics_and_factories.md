@@ -68,10 +68,12 @@ Avoid factories in Stage 1. Launch Factory #1 when:
 
 ### Build order
 
-1. **Factory #1 — Jewelry** (Expensive & Cheap): Uncut Gems + Metal Band (Maritime Freight, Pier 7); ~$510k machines. Highest profit/m². Alternative: Clothing first if 3+ Clothing flagships already live (~$480k/line).
-2. **Factory #2 — Electronics:** own dedicated I1/P1/Q1; 8–10 component BOM needs heavy pallet space (~$500k).
-3. **Factory #3 — Clothing:** eight style/tier variants.
-4. **Factory #4 — Cinema snacks** (Popcorn / Cotton Candy / Slushie, ~$180k/line) once multiple Cinemas are owned.
+Default order is **Expensive Jewelry → Electronics → Expensive Clothing**. Clothing moves first only when 3+ Clothing flagships are already live.
+
+1. **Factory #1 — Expensive Jewelry:** Uncut Gems + Metal Band (Maritime Freight, Pier 7); ~$510k machines. Highest profit per workstation-hour. Bind workers to HQ HR training toward 100% skill.
+2. **Factory #2 — Electronics** (Headphones / ZanaMan Phone / Smartwatch): own dedicated I1/P1/Q1; 8–10 component BOM needs heavy pallet space (~$500k).
+3. **Factory #3 — Expensive Clothing:** one raw input, ~$480k per line. Lower retail profit per workstation-hour than jewelry or phones.
+4. **Cinema snacks are imported** (Popcorn, Cotton Candy, Slushie) for 1¢ starvation attacks. Manufacture them only if multi-cinema ownership hits importer volume caps. A snack line is not an early factory.
 
 Register each factory warehouse as business type **Factory**. I1–I3 for starters; P/Q Industry City for multi-line. Pack machines densely with clear aisles; amenity corner (fridge, couch, cooler, cleaning). Staff 24/7 with 4 FT × 6h = 42h/wk.
 

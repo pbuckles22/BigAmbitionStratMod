@@ -120,18 +120,18 @@ A gate that stays false for **StuckDays** = 3 open days runs that gate’s *If f
 ## 6. Trucks and warehouses
 
 - Stage 1 avoids warehouses. Stage 2 rents one I1 hub when retail needs supply. Stage 3–4 uses **one Central Import Hub** plus **one Distribution Hub per business type** ([strategy/04_logistics_and_factories.md](strategy/04_logistics_and_factories.md)).
-- Prefer **Freight Truck T1**; every delivering warehouse has a truck and a driver in both garage slots.
+- Prefer **Freight Truck T1** once a driver is at **≥95%** skill. Until then, bridge on Mersaidi Dash (≥50%) or Vord Courier (≥75%). The central import hub is 2-bay (I1/P1/Q1) with a truck and a driver in both garage slots. Each business type's Stage 3–4 distribution hub may be a **1-bay H1–H3**. On those hubs, **TruckBusy** is stops used against the 4-to-8 stop limit, not a 60-box nightly cap.
 - An empty slot on a delivering warehouse is the first spend after the cash reserve.
 - A Stage 2 warehouse holds one family. Grow one family at a time. A second family stays on the wholesaler until a warehouse the player already owns can be its home. Stage 3+ distribution hubs are per business type, not broad family.
 - A mixed warehouse keeps its largest family. The smaller family’s new imports go to that family’s home. Its stores route to that home. The mixed warehouse sells the leftover down and gets no more orders for that family. There is no call that moves boxes between warehouses.
 - A family that already has stock and no home takes the next empty warehouse that has pallet shelves. A building with no pallet shelves is not a home. An empty warehouse with nothing to receive stays empty.
-- Open a new warehouse for a family when the empire enters that family. A family already on a home gets a second warehouse of that family only when both of its trucks carry more than **TruckBusy** = 85% of their cargo, or when that home already has an import order and is still under **RefillDays** of stock. A normal refill dip, where the home has no order yet, does not claim a second warehouse.
+- Open a new warehouse for a family when the empire enters that family. A 2-bay import hub that already has a home gets a second warehouse only when both of its trucks carry more than **TruckBusy** = 85% of their cargo, or when that home already has an import order and is still under **RefillDays** of stock. A 1-bay H1–H3 distribution hub uses stops used versus the 4-to-8 stop limit instead of that cargo fraction. A normal refill dip, where the home has no order yet, does not claim a second warehouse.
 
 ## 7. Managers
 
-- Hire HQ roles in order: HR → Headhunter → Pricing → Logistics → Purchasing (START_TO_WIN Phase 3).
-- **Pricing:** `FluidPricing` at `day.rolled` owns peacetime (`UseNativePricingManager = false`). Optional Stage 3+ native Pricing Manager (1 per district, max 7) only when the flag is on and skill ≥ 90%. Never undercuts below market when native; leaves manual overrides alone.
-- **HR Manager:** read live Build 3682 capacity (reported ~50 staff at 100% skill; +2%/day passive training). Pair at least two HRs so HQ can mutually train. Never spend HR training capacity on Factory Workers (skill does not change factory output).
+- Hire HQ roles in order: HR → peer HR → Headhunter → Logistics → Purchasing (START_TO_WIN Phase 3). A Pricing Manager is not in that order.
+- **Pricing:** `FluidPricing` at `day.rolled` owns peacetime and the post-war snapback (`UseNativePricingManager = false`). Do not hire a native Pricing Manager. War overrides ($0.01–$1) live in **10.7b**.
+- **HR Manager:** read live Build 3682 capacity (`CalculateMaxAssignableEmployees()`; reported ~50 staff at 100% skill; +2%/day passive training). Pair at least two HRs so HQ can mutually train. Next search at **90%** combined occupancy. HR-train Factory Workers toward 100% skill (output rises with skill; confirm the curve on **10.6a**).
 - **Headhunter:** typically covers **2** HR Managers (read live UI slots). Auto-replace ON for resignations and poaches. Enable demand dealbreakers.
 - Logistics: **1 Logistics Manager per warehouse or factory**. Purchasing: **1 Purchasing Agent per importer contract**.
 - Hospital Health Insurance (Bronze→Gold) once an HR supervises ≥10 workers; **Gold** before Contested store counts that unlock poaching (**RivalPoachAttackThreshold** = 8).

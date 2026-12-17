@@ -8,7 +8,7 @@
 
 ## Summary
 
-**BigAmbitionStratMod** — Product canon: [requirements/START_TO_WIN.md](requirements/START_TO_WIN.md) + [requirements/MOD_PLAN_AUDIT.md](requirements/MOD_PLAN_AUDIT.md) + sacred operating doctrine [requirements/strategy/INDEX.md](requirements/strategy/INDEX.md) (`01`–`06`). Special Rival win, Gym-first, Option C hire gate, serial wars. Cash-first ships as mini-wins **10.5-cash.1–.15** (incl. **.1a–.1d** fluid pricing) before **10.5d**. Tip **1.24.3.28** indexes statement profits once per day and skips settled scans, so the day-6 skip stays on the clock. Decisions stay the same. **1.24.3.27** studies every course until school closes and finishes it the next school day, so Store #2 rents on day 6. **1.24.3.26** refuses a later rent with no starter layout, and an unfittable lease does not hold the next rent. Supply burn, price trials, and the health-log read stay on the latest day. **1.24.3.25** finishes Market Demands before Store #2. Epic **19** closed 2026-12-10 at **1.23.23**. Epic **18** closed 2026-12-09 at **1.21.14.3**. One-sentence rules: [requirements/strategy.md](requirements/strategy.md).
+**BigAmbitionStratMod** — Product canon: [requirements/START_TO_WIN.md](requirements/START_TO_WIN.md) + [requirements/MOD_PLAN_AUDIT.md](requirements/MOD_PLAN_AUDIT.md) + execution bible [requirements/strategy/00_northstar.md](requirements/strategy/00_northstar.md) + sacred operating doctrine [requirements/strategy/INDEX.md](requirements/strategy/INDEX.md) (`01`–`06`). Special Rival win, Gym-first, Option C hire gate, serial wars. Open work is Phases A–E in that bible. Phase A finishes **10.5-store2-g3** through **10.5-cash.15** before the Law Firm leap. Tip **1.24.3.28** indexes statement profits once per day and skips settled scans, so the day-6 skip stays on the clock. Decisions stay the same. **1.24.3.27** studies every course until school closes and finishes it the next school day, so Store #2 rents on day 6. **1.24.3.26** refuses a later rent with no starter layout, and an unfittable lease does not hold the next rent. Supply burn, price trials, and the health-log read stay on the latest day. **1.24.3.25** finishes Market Demands before Store #2. Epic **19** closed 2026-12-10 at **1.23.23**. Epic **18** closed 2026-12-09 at **1.21.14.3**. One-sentence rules: [requirements/strategy.md](requirements/strategy.md).
 
 ---
 
@@ -249,7 +249,7 @@
 
 ## Next up (maintainers)
 
-- **10.5-cash.1** landed at **1.24.3.12**. **10.5-cash.1a** fluid doctrine on `main`. **10.5-cash.1b** at **1.24.3.13**. Next code: **10.5-cash.1c** stop Pricing Manager hire.
+- Roadmap: [requirements/strategy/00_northstar.md](requirements/strategy/00_northstar.md) (Phases A–E). Public tip **1.24.3.28**. Next code: **10.5-store2-g3**. **10.5-cash.1c** (stop Pricing Manager hire) already landed at **1.24.3.14**.
 - Variants: merge upstream when AgenticTemplate skills/rules change
 - **Promote life lessons → templates / user-global** (see below) after crawl parity or on a docs-only SWAT slice — do not wait for a perfect BA-specific rewrite
 

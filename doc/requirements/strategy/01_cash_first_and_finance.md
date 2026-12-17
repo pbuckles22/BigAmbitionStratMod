@@ -104,7 +104,8 @@ Then site-score the next lot ([03_expansion_squatting_rivals.md](03_expansion_sq
 1. **Store #1 lean Gym (Days 1–4):** Rent 15-cap A1/A2 (or jump to 30-cap C1/C2 if cash + loan covers fit-out) with Traffic Index ≥ 35% when available. Cheap +2-cap gear + Board, Lockers, Showers, Drinks Fridge. Basic HR path. Market cover. Drinks contract when cash clears reserve + $2,500.
 2. **Unlock on unit ROI**, not artificial maxed caps.
 3. **Full-CAPEX Vantander leverage** and lump-sum payoff only.
-4. **Multi-district ladder to HQ:** Gyms #2–#3 in different districts; Contested ≤2; HQ course once Store #2 is profitable; hire order HR → Pricing (1/district) → peer HR → Headhunter ([START_TO_WIN.md](../START_TO_WIN.md) Phase 3).
+4. **Multi-district ladder, then stop:** Gyms #2–#3 in different districts, at most one gym per district. **Stage1GymCap = 3** (hard max 4). Contested ≤2. Do not open gym #5. The next multiplier is the Week-2 Law Firm / Office leap ([00_northstar.md](00_northstar.md) Phase B).
+5. **HQ hire order:** HR → peer HR → Headhunter. FluidPricing owns peacetime (`UseNativePricingManager = false`). A Pricing Manager is not on this ladder ([START_TO_WIN.md](../START_TO_WIN.md) Phase 3, corrected 2026-12-16). HQ course once Store #2 is profitable.
 
 ---
 

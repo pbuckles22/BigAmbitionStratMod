@@ -86,4 +86,4 @@ Production and validation soaks run with **needs.held** and **staff.held** OFF (
 | Office / factory amenity | Desk, chair, fridge, couch, cooler, uniform | Buy amenity or toggle uniform; full-amenity blueprints | Never ignore factory break-room needs |
 | HR coverage overflow | TotalStaff / Sum(HrCaps) ≥ **0.90**, or unboundHr > 0 | Order next HR; peer-bind HRs; every HR on a workstation row | Never evaluate one HR cap in isolation |
 
-Prefer FT hires **without** Free Weekends / 4-Day Week / 5-Day Week / Max 40 Hours on 48h and 49h slots. Combined HR occupancy: **10.5b / 10.5b.1**. HrPolicy write path: **14.10** (blocked by **7.9**).
+Prefer FT hires **without** Free Weekends / 4-Day Week / 5-Day Week / Max 40 Hours on 48h and 49h slots. Combined HR occupancy stays **0.90**. **10.5b.1** shipped a 95% trigger; **10.5-hq-scale** brings the live search back to 90% and reads `CalculateMaxAssignableEmployees()` instead of a hardcoded HrSpan of 25. HrPolicy write path: **14.10** (blocked by **7.9**).

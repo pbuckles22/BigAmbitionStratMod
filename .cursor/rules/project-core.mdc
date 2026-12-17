@@ -13,8 +13,8 @@ alwaysApply: true
 - **Skills:** Live in `.cursor/skills/`—do not rename skill titles on upstream merges.
 
 ## Sacred Strategy Doctrine
-Numbered files in `doc/requirements/strategy/` (`INDEX.md`, `01`–`06`) are sacred operating doctrine. Stories changing Open, Where, Price, Hours, Marketing, Loans, HR, Logistics, or War must cite and implement the numbered file—never invent conflicting rules.
-- **Precedence:** (1) `START_TO_WIN.md` → (2) `MOD_PLAN_AUDIT.md` → (3) `strategy/INDEX.md` + `01`–`06` → (4) `strategy.md` → (5) older unnumbered notes (history only).
+Numbered files in `doc/requirements/strategy/` (`INDEX.md`, `00_northstar.md`, `01`–`06`) are sacred operating doctrine. `00_northstar.md` is the execution bible (which story is next). Stories changing Open, Where, Price, Hours, Marketing, Loans, HR, Logistics, or War must cite and implement the numbered file—never invent conflicting rules.
+- **Precedence:** (1) `START_TO_WIN.md` → (2) `MOD_PLAN_AUDIT.md` → (3) `strategy/00_northstar.md` (story order) → (4) `strategy/INDEX.md` + `01`–`06` → (5) `strategy.md` → (6) older unnumbered notes (history only).
 - `doc/gemini/` and `dropzone/` are transient, never canon. Community dollar tables are calibration until locked by a Tier 1 test.
 
 ## Shell Reflection Constraint (Allowlist Hygiene)
