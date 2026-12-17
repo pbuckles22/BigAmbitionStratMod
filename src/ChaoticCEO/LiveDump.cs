@@ -434,7 +434,7 @@ namespace ChaoticCEO
             var basicHrDone = CourseBridge.HasDiploma("basic-hr");
             var stage2 = HqGate.StageTwoReady(ownedHealth, basicHrDone, cash, reserve);
             var hqCourseDone = CourseBridge.HasDiploma("headquarters");
-            var hqFitted = hq != null && hq.itemInstances != null && hq.itemInstances.Count > 0;
+            var hqFitted = hq != null && HqGate.BlueprintFitted(StoreOpsBridge.HasItems(hq));
             var action = HqGate.NextAction(stage2, hq != null, hqCourseDone, hqFitted);
             if (action == HqAction.None)
             {
@@ -459,13 +459,14 @@ namespace ChaoticCEO
                 var pick = HqGate.PickOfficeLot(sites, cash, reserve);
                 if (!pick.Chosen)
                 {
-                    return null;
+                    var reason = sites.Count == 0 ? "no-lot" : "cash";
+                    return HqGate.Miss(localAppData, current.Day, reason);
                 }
 
                 var rent = new BuildingRent(pick.Street, pick.Number, true, "BuildingHelper.RentBuilding");
                 if (!RentBridge.Live(rent))
                 {
-                    return null;
+                    return HqGate.Miss(localAppData, current.Day, "rent");
                 }
 
                 var reg = FindRented(current, pick.Street, pick.Number);
@@ -484,17 +485,20 @@ namespace ChaoticCEO
                     alreadyOpen: false,
                     GameApi.Live(),
                     BusinessTypes.Headquarters);
-                if (Starter.Hold(chosen))
+                if (!Starter.Hold(chosen)
+                    && StarterBridge.Live(hq, chosen, entered: false, insideReady: false))
                 {
-                    return null;
+                    return HqGate.Record(localAppData, "hq.fitted", current.Day, hq.StreetName ?? "", hq.StreetNumber);
                 }
 
-                if (!StarterBridge.Live(hq, chosen, entered: false, insideReady: false))
+                // No BusinessLayouts/Headquarters blueprint. The game ships
+                // InteriorDesigns/Office/*/Headquarters (Modern, Classic, Competitive).
+                if (HrStaffBridge.PlaceInterior(hq))
                 {
-                    return null;
+                    return HqGate.Record(localAppData, "hq.fitted", current.Day, hq.StreetName ?? "", hq.StreetNumber);
                 }
 
-                return HqGate.Record(localAppData, "hq.fitted", current.Day, hq.StreetName ?? "", hq.StreetNumber);
+                return HqGate.Miss(localAppData, current.Day, "no-layout");
             }
 
             return null;
@@ -1228,8 +1232,7 @@ namespace ChaoticCEO
                 if (registration == null
                     || !registration.RentedByPlayer
                     || registration.businessTypeName != BusinessTypes.Headquarters
-                    || registration.itemInstances == null
-                    || registration.itemInstances.Count == 0)
+                    || !HqGate.BlueprintFitted(StoreOpsBridge.HasItems(registration)))
                 {
                     continue;
                 }
@@ -4962,6 +4965,7 @@ namespace ChaoticCEO
                     }
                 }
 
+                var requireStarterOffer = businessTypeName != BusinessTypes.Headquarters;
                 var screen = Rent.ScreenLot(
                     registration.AvailableForRent,
                     registration.RentedByPlayer,
@@ -4971,18 +4975,21 @@ namespace ChaoticCEO
                     registration.BuildingOwnedByPlayer,
                     rivalsEnabled,
                     activeRival,
-                    () =>
-                    {
-                        try
+                    requireStarterOffer
+                        ? () =>
                         {
-                            return StarterBridge.Offers(registration).Count > 0;
+                            try
+                            {
+                                return StarterBridge.Offers(registration).Count > 0;
+                            }
+                            catch (Exception ex)
+                            {
+                                CrashTrace.Seen(ex, "LiveDump.SiteCandidates.1", "");
+                                return false;
+                            }
                         }
-                        catch (Exception ex)
-                        {
-                            CrashTrace.Seen(ex, "LiveDump.SiteCandidates.1", "");
-                            return false;
-                        }
-                    });
+                        : null,
+                    requireStarterOffer);
                 if (!screen.Accepted)
                 {
                     continue;

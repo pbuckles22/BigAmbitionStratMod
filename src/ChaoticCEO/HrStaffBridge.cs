@@ -46,8 +46,7 @@ namespace ChaoticCEO
                 Workers(current, plans),
                 current.Day,
                 hq.StreetName,
-                hq.StreetNumber,
-                AgencyHireBridge.LookingToHire);
+                hq.StreetNumber);
             if (pick.Step == HrStep.None)
             {
                 SeatAll(localAppData, current, hq, desks);
@@ -63,7 +62,7 @@ namespace ChaoticCEO
                     return;
                 }
 
-                SeatAll(localAppData, current, hq, desks);
+                SeatAll(localAppData, current, hq, desks, claimed ? hired.id : null);
                 var open = OpenDesk(hq);
                 var shifted = open.Length > 0 && Seat(hq, hired, open);
                 var plan = OpenPlan(current, hq, pick.TrainingTarget);
@@ -74,21 +73,20 @@ namespace ChaoticCEO
                 }
 
                 taken.Add(hired.id);
-                Apply(localAppData, current, hq, plans, pick.Links, taken);
+                var later = new List<string>();
+                Apply(localAppData, current, hq, plans, pick.Links, taken, later);
                 SaveGameManager.MarkChange();
-                if (claimed)
+                var miss = shifted
+                    ? ""
+                    : HrStaff.SeatMiss(current.Day, hq.StreetName ?? "", hq.StreetNumber, hired.id, MissNote(hq));
+                foreach (var line in HrStaff.HireLogs(
+                    claimed,
+                    pick.HiredLine,
+                    HrStaff.Seated(current.Day, hq.StreetName ?? "", hq.StreetNumber, hired.id, pick.MaxEmployees, shifted, open),
+                    miss,
+                    later))
                 {
-                    HrStaff.Record(localAppData, pick.HiredLine);
-                }
-
-                HrStaff.Record(
-                    localAppData,
-                    HrStaff.Seated(current.Day, hq.StreetName ?? "", hq.StreetNumber, hired.id, pick.MaxEmployees, shifted, open));
-                if (!shifted)
-                {
-                    HrStaff.Record(
-                        localAppData,
-                        HrStaff.SeatMiss(current.Day, hq.StreetName ?? "", hq.StreetNumber, hired.id, MissNote(hq)));
+                    HrStaff.Record(localAppData, line);
                 }
 
                 return;
@@ -123,7 +121,8 @@ namespace ChaoticCEO
             BuildingRegistration hq,
             List<HrManagerPlan> plans,
             IReadOnlyList<HrLink> links,
-            HashSet<string> managers)
+            HashSet<string> managers,
+            List<string>? deferred = null)
         {
             if (links == null || links.Count == 0)
             {
@@ -182,7 +181,8 @@ namespace ChaoticCEO
                 plan.trainingTarget = HrStaff.TrainingTarget;
                 if (managers.Contains(link.EmployeeId))
                 {
-                    HrStaff.Record(
+                    Keep(
+                        deferred,
                         localAppData,
                         HrStaff.Peer(current.Day, hq.StreetName ?? "", hq.StreetNumber, link.ManagerId, link.EmployeeId));
                     continue;
@@ -199,7 +199,8 @@ namespace ChaoticCEO
 
             foreach (var pair in added)
             {
-                HrStaff.Record(
+                Keep(
+                    deferred,
                     localAppData,
                     HrStaff.Bound(current.Day, hq.StreetName ?? "", hq.StreetNumber, pair.Key, pair.Value));
             }
@@ -210,11 +211,23 @@ namespace ChaoticCEO
             }
         }
 
+        private static void Keep(List<string>? deferred, string localAppData, string line)
+        {
+            if (deferred != null)
+            {
+                deferred.Add(line);
+                return;
+            }
+
+            HrStaff.Record(localAppData, line);
+        }
+
         private static void SeatAll(
             string localAppData,
             GameInstance current,
             BuildingRegistration hq,
-            List<HrDesk> desks)
+            List<HrDesk> desks,
+            string? excludeId = null)
         {
             EnsureDesks(hq);
             var stations = HrStaff.Stations(Fixtures(hq));
@@ -228,7 +241,7 @@ namespace ChaoticCEO
                 }
             }
 
-            var order = HrStaff.SeatOrder(planned, HqHr(current, hq));
+            var order = HrStaff.SeatOrder(planned, HqHr(current, hq), excludeId);
             PlaceShifted(localAppData, current, hq, shifts);
             var shared = HrStaff.SharedItem(order, shifts);
             if (shared.Length > 0
@@ -598,6 +611,26 @@ namespace ChaoticCEO
             }
         }
 
+        /// <summary>
+        /// Places the office interior when the headquarters blueprint is not in yet.
+        /// Finished means layout furniture, the same check as the store path after InsertLayoutSet.
+        /// Does not consume <see cref="HrStaff.FurnishOnce"/>, so a miss can retry next day.
+        /// </summary>
+        public static bool PlaceInterior(BuildingRegistration hq)
+        {
+            if (hq == null || hq.BuildingCached == null)
+            {
+                return false;
+            }
+
+            if (StoreOpsBridge.HasItems(hq))
+            {
+                return true;
+            }
+
+            return TryInterior(hq);
+        }
+
         private static void EnsureWorkstation(BuildingRegistration hq)
         {
             if (Desk(hq).Length > 0 || hq.BuildingCached == null)
@@ -611,10 +644,20 @@ namespace ChaoticCEO
                 return;
             }
 
+            TryInterior(hq);
+        }
+
+        private static bool TryInterior(BuildingRegistration hq)
+        {
             try
             {
                 var size = new BuildingSizeInfo(hq);
                 var buildingType = hq.BuildingCached.BuildingType ?? "";
+                if (buildingType.Length == 0)
+                {
+                    return false;
+                }
+
                 var business = string.IsNullOrEmpty(hq.businessTypeName)
                     ? BusinessTypes.Headquarters
                     : hq.businessTypeName;
@@ -625,20 +668,22 @@ namespace ChaoticCEO
                 var design = Design(names);
                 if (design.Length == 0)
                 {
-                    return;
+                    return false;
                 }
 
                 var set = InteriorInstallationFirmHelper.GetInteriorDesignLayout(design, buildingType, size, business);
                 if (set == null)
                 {
-                    return;
+                    return false;
                 }
 
                 BusinessLayoutSetHelper.InsertLayoutSet(hq, set, false, false);
+                return StoreOpsBridge.HasItems(hq);
             }
             catch (Exception ex)
             {
                 CrashTrace.Seen(ex, "HrStaffBridge.Seat.1", "");
+                return false;
             }
         }
 

@@ -50,17 +50,16 @@ namespace ChaoticCEO
                 return false;
             }
 
-            var anyReady = false;
+            var ready = 0;
             foreach (var store in ownedHealth)
             {
                 if (store != null && store.Ready)
                 {
-                    anyReady = true;
-                    break;
+                    ready++;
                 }
             }
 
-            if (!anyReady)
+            if (ready < 2)
             {
                 return false;
             }
@@ -86,6 +85,15 @@ namespace ChaoticCEO
             }
 
             return hqFitted ? HqAction.None : HqAction.FitOutHq;
+        }
+
+        /// <summary>
+        /// Blueprint finish, same as the store path after InsertLayoutSet:
+        /// layout furniture is in the building. A stray item in the rented shell is not finished.
+        /// </summary>
+        public static bool BlueprintFitted(bool layoutFurniture)
+        {
+            return layoutFurniture;
         }
 
         public static SitePick PickOfficeLot(
@@ -139,9 +147,21 @@ namespace ChaoticCEO
                 + " number=" + number.ToString(CultureInfo.InvariantCulture);
         }
 
+        public static string Miss(string? localAppData, int day, string reason)
+        {
+            var line = "hq.missed version=" + LoadLog.Version
+                + " day=" + day.ToString(CultureInfo.InvariantCulture)
+                + " reason=" + (reason ?? "");
+            return Append(localAppData, line);
+        }
+
         public static string Record(string? localAppData, string eventName, int day, string street, int number)
         {
-            var line = Line(eventName, day, street, number);
+            return Append(localAppData, Line(eventName, day, street, number));
+        }
+
+        private static string Append(string? localAppData, string line)
+        {
             if (line.Length == 0 || string.IsNullOrEmpty(localAppData))
             {
                 return line;

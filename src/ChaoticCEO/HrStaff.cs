@@ -215,11 +215,14 @@ namespace ChaoticCEO
 
         public const int TrainingTarget = 100;
 
-        public const int SearchPercent = 95;
+        // strategy.md §7 and 02_hours_shifts_and_hr.md: after the training pair,
+        // the next search is TotalStaff / Sum(HrCaps) >= 0.90. The 95% gate from
+        // 10.5b.1 is retired.
+        public const int SearchPercent = 90;
 
-        public static bool SearchDue(int assigned, int cap)
+        public static bool SearchDue(int staff, int cap)
         {
-            return cap > 0 && assigned > 0 && assigned * 100 >= cap * SearchPercent;
+            return cap > 0 && staff > 0 && staff * 100 >= cap * SearchPercent;
         }
 
         public const string HireCall = "Helpers.EmployeeHelper.HireCandidate";
@@ -300,12 +303,52 @@ namespace ChaoticCEO
             return ids;
         }
 
-        public static List<string> SeatOrder(IReadOnlyList<string>? planned, IReadOnlyList<string>? spare)
+        public static List<string> SeatOrder(
+            IReadOnlyList<string>? planned,
+            IReadOnlyList<string>? spare,
+            string? excludeId = null)
         {
             var order = new List<string>();
-            AddIds(order, planned);
-            AddIds(order, spare);
+            AddIds(order, planned, excludeId);
+            AddIds(order, spare, excludeId);
             return order;
+        }
+
+        public static List<string> HireLogs(
+            bool claimed,
+            string? hiredLine,
+            string? seatedLine,
+            string? seatMissLine,
+            IReadOnlyList<string>? laterLines)
+        {
+            var lines = new List<string>();
+            if (claimed && !string.IsNullOrEmpty(hiredLine))
+            {
+                lines.Add(hiredLine);
+            }
+
+            if (!string.IsNullOrEmpty(seatedLine))
+            {
+                lines.Add(seatedLine);
+            }
+
+            if (!string.IsNullOrEmpty(seatMissLine))
+            {
+                lines.Add(seatMissLine);
+            }
+
+            if (laterLines != null)
+            {
+                foreach (var line in laterLines)
+                {
+                    if (!string.IsNullOrEmpty(line))
+                    {
+                        lines.Add(line);
+                    }
+                }
+            }
+
+            return lines;
         }
 
         public static bool GridReady(int listedCount)
@@ -498,7 +541,7 @@ namespace ChaoticCEO
             return employee != null && !employee.Candidate && employee.Hr && employee.Id.Length > 0;
         }
 
-        private static void AddIds(List<string> order, IReadOnlyList<string>? ids)
+        private static void AddIds(List<string> order, IReadOnlyList<string>? ids, string? excludeId)
         {
             if (ids == null)
             {
@@ -507,7 +550,7 @@ namespace ChaoticCEO
 
             foreach (var id in ids)
             {
-                if (string.IsNullOrEmpty(id) || order.Contains(id))
+                if (string.IsNullOrEmpty(id) || id == excludeId || order.Contains(id))
                 {
                     continue;
                 }
@@ -656,8 +699,7 @@ namespace ChaoticCEO
             IReadOnlyList<HrWorker>? staff,
             int day,
             string? street,
-            int number,
-            bool lookingToHire = false)
+            int number)
         {
             if (!stageTwo || !hqFitted || string.IsNullOrWhiteSpace(hqAddress))
             {
@@ -666,11 +708,13 @@ namespace ChaoticCEO
 
             var roster = Roster(desks);
             var unbound = Unbound(staff, roster);
-            var assigned = AssignedStore(roster, staff);
             var cap = Cap(roster);
-            var need = roster.Count == 0
+            // Pair the first two managers so they train each other. Skill sizes
+            // each cap; it does not delay the pair. A later manager waits for
+            // 90% combined occupancy, or for people who no longer fit.
+            var need = roster.Count < 2
                 || unbound.Count > Room(roster)
-                || (lookingToHire && SearchDue(assigned, cap));
+                || SearchDue(TotalStaff(roster, staff), cap);
             var hiring = need && spare != null && spare.Id.Length > 0 && !roster.Exists(desk => desk.Id == spare.Id);
             if (need && !hiring)
             {
@@ -1173,19 +1217,28 @@ namespace ChaoticCEO
             return cap;
         }
 
-        private static int AssignedStore(List<DeskWork> roster, IReadOnlyList<HrWorker>? staff)
+        private static int TotalStaff(List<DeskWork> roster, IReadOnlyList<HrWorker>? staff)
         {
-            var store = StoreIds(staff);
-            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var managers = new HashSet<string>(StringComparer.Ordinal);
             foreach (var desk in roster)
             {
-                foreach (var id in desk.Have)
+                managers.Add(desk.Id);
+            }
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            if (staff == null)
+            {
+                return 0;
+            }
+
+            foreach (var worker in staff)
+            {
+                if (worker == null || !Bindable(worker) || worker.Id.Length == 0 || managers.Contains(worker.Id))
                 {
-                    if (store.Contains(id))
-                    {
-                        seen.Add(id);
-                    }
+                    continue;
                 }
+
+                seen.Add(worker.Id);
             }
 
             return seen.Count;

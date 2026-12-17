@@ -192,7 +192,8 @@ namespace ChaoticCEO
             bool buildingOwnedByPlayer,
             bool rivalsFeatureEnabled,
             bool ownerIsActiveSpecialRival,
-            Func<bool>? starterOffer)
+            Func<bool>? starterOffer,
+            bool requireStarterOffer = true)
         {
             var rentable = StoreLot.IsRentable(
                 availableForRent,
@@ -202,6 +203,22 @@ namespace ChaoticCEO
             if (!rentable)
             {
                 return new LotScreen(false, false, false);
+            }
+
+            // Headquarters is an office lease. Starter.Catalog has no office layout,
+            // so the gym offer gate must not reject it. CityMapFilters still requires
+            // the suitable building type via StoreLot.IsRentable above.
+            if (!requireStarterOffer)
+            {
+                var office = IsLotRentable(
+                    availableForRent,
+                    rentedByPlayer,
+                    dlcOwned,
+                    buildingOwnedByPlayer,
+                    rivalsFeatureEnabled,
+                    ownerIsActiveSpecialRival,
+                    hasStarterOffer: true);
+                return new LotScreen(true, false, office);
             }
 
             var hasOffer = starterOffer != null && starterOffer();

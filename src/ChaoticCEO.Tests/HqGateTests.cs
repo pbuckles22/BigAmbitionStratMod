@@ -18,6 +18,20 @@ namespace ChaoticCEO.Tests
         }
 
         [Fact]
+        public void BlueprintFitted_follows_layout_furniture_after_insert()
+        {
+            // Chain: rent → InsertLayoutSet → HasItems → BlueprintFitted → NextAction
+            Assert.False(HqGate.BlueprintFitted(false));
+            Assert.Equal(
+                HqAction.FitOutHq,
+                HqGate.NextAction(true, true, true, HqGate.BlueprintFitted(false)));
+            Assert.True(HqGate.BlueprintFitted(true));
+            Assert.Equal(
+                HqAction.None,
+                HqGate.NextAction(true, true, true, HqGate.BlueprintFitted(true)));
+        }
+
+        [Fact]
         public void StageTwoReady_RequiresBasicHr()
         {
             var health = new List<StoreHealth> { ReadyGym() };
@@ -49,9 +63,32 @@ namespace ChaoticCEO.Tests
         }
 
         [Fact]
+        public void StageTwoReady_WaitsForTheSecondReadyStore()
+        {
+            // Harvest: 1.24.3.29 live. Starter 3rd Street 52 was ready on day 3.
+            // Headquarters was taken on day 5. Store #2 was not ready until day 7.
+            var one = new List<StoreHealth> { ReadyGym("ba:street_thirdstreet 52") };
+            var early = HqGate.StageTwoReady(one, basicHrDone: true, cash: 50000m, reserve: 5000m);
+            Assert.False(early);
+            Assert.Equal(HqAction.None, HqGate.NextAction(early, hasHeadquarters: false, hqCourseDone: false, hqFitted: false));
+
+            var two = new List<StoreHealth>
+            {
+                ReadyGym("ba:street_thirdstreet 52"),
+                ReadyGym("ba:street_tenthavenue 11")
+            };
+            var stage2 = HqGate.StageTwoReady(two, basicHrDone: true, cash: 50000m, reserve: 5000m);
+            Assert.True(stage2);
+            Assert.Equal(HqAction.TakeCourse, HqGate.NextAction(stage2, hasHeadquarters: false, hqCourseDone: false, hqFitted: false));
+        }
+
+        [Fact]
         public void StageTwoReady_RequiresCashReserveHeadroom()
         {
-            var health = new List<StoreHealth> { ReadyGym() };
+            var one = new List<StoreHealth> { ReadyGym() };
+            Assert.False(HqGate.StageTwoReady(one, basicHrDone: true, cash: 25000m, reserve: 5000m));
+
+            var health = new List<StoreHealth> { ReadyGym(), ReadyGym("ba:street_seventhavenue 26") };
             Assert.False(HqGate.StageTwoReady(health, basicHrDone: true, cash: 18000m, reserve: 5000m));
             Assert.True(HqGate.StageTwoReady(health, basicHrDone: true, cash: 25000m, reserve: 5000m));
         }
@@ -86,10 +123,81 @@ namespace ChaoticCEO.Tests
         }
 
         [Fact]
+        public void HeadquartersLot_AcceptsAnOfficeWithoutAStarterLayout()
+        {
+            // Harvest of the failed 1.24.3.30 soak: course taken day 9, both stores ready, cash about $61k,
+            // and no hq.rented by day 22. Starter.Catalog has no office layout.
+            var calls = 0;
+            var store = Rent.ScreenLot(
+                availableForRent: true,
+                rentedByPlayer: false,
+                lotBuildingType: "ba:buildingtype_office",
+                wantedBuildingType: "ba:buildingtype_office",
+                dlcOwned: true,
+                buildingOwnedByPlayer: false,
+                rivalsFeatureEnabled: false,
+                ownerIsActiveSpecialRival: false,
+                starterOffer: () =>
+                {
+                    calls++;
+                    return false;
+                });
+            Assert.Equal(1, calls);
+            Assert.False(store.Accepted);
+
+            var asked = 0;
+            var office = Rent.ScreenLot(
+                availableForRent: true,
+                rentedByPlayer: false,
+                lotBuildingType: "ba:buildingtype_office",
+                wantedBuildingType: "ba:buildingtype_office",
+                dlcOwned: true,
+                buildingOwnedByPlayer: false,
+                rivalsFeatureEnabled: false,
+                ownerIsActiveSpecialRival: false,
+                starterOffer: () =>
+                {
+                    asked++;
+                    return false;
+                },
+                requireStarterOffer: false);
+            Assert.Equal(0, asked);
+            Assert.False(office.AskedOffer);
+            Assert.True(office.Accepted);
+
+            var retail = Rent.ScreenLot(
+                availableForRent: true,
+                rentedByPlayer: false,
+                lotBuildingType: "ba:buildingtype_retail",
+                wantedBuildingType: "ba:buildingtype_office",
+                dlcOwned: true,
+                buildingOwnedByPlayer: false,
+                rivalsFeatureEnabled: false,
+                ownerIsActiveSpecialRival: false,
+                starterOffer: null,
+                requireStarterOffer: false);
+            Assert.False(retail.Rentable);
+            Assert.False(retail.Accepted);
+
+            var noDlc = Rent.ScreenLot(
+                availableForRent: true,
+                rentedByPlayer: false,
+                lotBuildingType: "ba:buildingtype_office",
+                wantedBuildingType: "ba:buildingtype_office",
+                dlcOwned: false,
+                buildingOwnedByPlayer: false,
+                rivalsFeatureEnabled: false,
+                ownerIsActiveSpecialRival: false,
+                starterOffer: null,
+                requireStarterOffer: false);
+            Assert.False(noDlc.Accepted);
+        }
+
+        [Fact]
         public void Chain_ReadyToStage2CourseHqRentAndFitOut()
         {
-            // Chain: ready -> stage2 gate -> course -> hq rent -> hq fitout
-            var health = new List<StoreHealth> { ReadyGym() };
+            // Chain: store 1 ready → store 2 ready → headquarters course → office lot without starter layout → hq rent
+            var health = new List<StoreHealth> { ReadyGym(), ReadyGym("ba:street_seventhavenue 26") };
             Assert.True(StoreHealthGate.ExpansionAllowed(health));
 
             var stage2 = HqGate.StageTwoReady(health, basicHrDone: true, cash: 30000m, reserve: 5000m);
@@ -106,6 +214,29 @@ namespace ChaoticCEO.Tests
             var step2 = HqGate.NextAction(stage2, hasHeadquarters: false, hqCourseDone: true, hqFitted: false);
             Assert.Equal(HqAction.RentHq, step2);
             Assert.True(StoreLot.IsRentable(true, false, "ba:buildingtype_office", "ba:buildingtype_office"));
+            var blocked = Rent.ScreenLot(
+                availableForRent: true,
+                rentedByPlayer: false,
+                lotBuildingType: "ba:buildingtype_office",
+                wantedBuildingType: "ba:buildingtype_office",
+                dlcOwned: true,
+                buildingOwnedByPlayer: false,
+                rivalsFeatureEnabled: false,
+                ownerIsActiveSpecialRival: false,
+                starterOffer: () => false);
+            Assert.False(blocked.Accepted);
+            var office = Rent.ScreenLot(
+                availableForRent: true,
+                rentedByPlayer: false,
+                lotBuildingType: "ba:buildingtype_office",
+                wantedBuildingType: "ba:buildingtype_office",
+                dlcOwned: true,
+                buildingOwnedByPlayer: false,
+                rivalsFeatureEnabled: false,
+                ownerIsActiveSpecialRival: false,
+                starterOffer: () => false,
+                requireStarterOffer: false);
+            Assert.True(office.Accepted);
             var lot = HqGate.PickOfficeLot(
                 new List<SiteCandidate>
                 {
@@ -126,6 +257,9 @@ namespace ChaoticCEO.Tests
             {
                 var line = HqGate.Record(dir, "hq.fitted", day: 5, street: "ba:street_thirdavenue", number: 12);
                 Assert.Contains("hq.fitted ", line);
+                var missed = HqGate.Miss(dir, day: 22, reason: "no-lot");
+                Assert.Contains("hq.missed ", missed);
+                Assert.Contains("reason=no-lot", missed);
                 Assert.Contains("day=5", line);
                 Assert.Contains("street=ba:street_thirdavenue", line);
                 Assert.Contains("number=12", line);

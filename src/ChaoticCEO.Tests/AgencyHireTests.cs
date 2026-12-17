@@ -545,9 +545,9 @@ public class AgencyHireTests
     }
 
     [Fact]
-    public void Chain_claim_then_95_percent_occupancy_then_hr_manager_search()
+        public void Chain_one_manager_orders_the_training_pair_then_the_agency()
     {
-        // Chain: store looking to hire → 95% occupancy → HR manager search
+        // Chain: first HR seated → pair order → agency orders the HR campaign
         try
         {
             AgencyHire.ResetSearch();
@@ -555,7 +555,7 @@ public class AgencyHireTests
             Assert.True(AgencyHire.LookingToHire);
 
             Assert.Equal(20, HrStaff.MaxEmployees(33f));
-            Assert.True(HrStaff.SearchDue(assigned: 19, cap: 20));
+            Assert.True(HrStaff.SearchDue(staff: 18, cap: 20));
 
             var assigned = new List<string>();
             var staff = new List<HrWorker>();
@@ -575,8 +575,7 @@ public class AgencyHireTests
                 staff,
                 23,
                 "ba:street_thirdstreet",
-                37,
-                lookingToHire: AgencyHire.LookingToHire);
+                37);
 
             Assert.Equal(HrStep.Order, pick.Step);
             Assert.Equal("", pick.HiredLine);
@@ -608,15 +607,15 @@ public class AgencyHireTests
     }
 
     [Fact]
-    public void Chain_hr_claim_does_not_start_the_next_hr_search()
+        public void Chain_hr_claim_leaves_the_looking_flag_clear_and_the_pair_still_orders()
     {
-        // Chain: HR claim → looking flag stays clear → 95% occupancy waits
+        // Chain: HR claim → looking flag stays clear → one manager still orders the pair
         try
         {
             AgencyHire.ResetSearch();
             AgencyHire.NoteClaim("ba:skill_hrmanager");
             Assert.False(AgencyHire.LookingToHire);
-            Assert.True(HrStaff.SearchDue(assigned: 19, cap: 20));
+            Assert.True(HrStaff.SearchDue(staff: 18, cap: 20));
 
             var assigned = new List<string>();
             var staff = new List<HrWorker>();
@@ -636,10 +635,9 @@ public class AgencyHireTests
                 staff,
                 23,
                 "ba:street_thirdstreet",
-                37,
-                lookingToHire: AgencyHire.LookingToHire);
+                37);
 
-            Assert.Equal(HrStep.None, pick.Step);
+            Assert.Equal(HrStep.Order, pick.Step);
 
             var held = AgencyHire.Decide(
                 autopilot: true,

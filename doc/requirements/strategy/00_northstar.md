@@ -4,9 +4,9 @@
 
 **Win:** Ingrid Schneider → Thierry Laurent Moreau → Jessica Johnson → Huang Guo, permanently surrendered. `$100M` is not the win.
 
-**Where we are:** Public tip **1.24.3.29** (`origin/main` @ `0e4aaf4`). Written doctrine and early plumbing are largely in place (Epics 18–19 closed; fluid pricing, static shifts, skip-scale, and close-until-cleaner are live). Live play still executes Stage 1 gyms and early Stage 2 setup. Offices, live warehouses, factories, the tax-shelter war chest, and serial wars are not built. Full regress has not been re-run on this tip. The prior fail was `alarm_g3_selling_mismatch` on **1.24.3.27**. Day 2+ skip wall on **1.24.3.29** was mean **11.51 s** (max 13.04, n=5).
+**Where we are:** Public tip **1.24.3.34**. Full regress is green: `soak.regress status=pass reason=regress day=10 sales=4172.4 version=1.24.3.34`, wall mean **11.20 s** (max 12.83, n=10). `hq.fitted` follows layout furniture and was written on day 9. The training pair still logs `hr.hired`, then one `hr.seated`, then `hr.bound`. Offices, live warehouses, factories, the tax-shelter war chest, and serial wars are not built.
 
-**Next story:** **10.5-regress-close**. Do not start a later phase while this one is open.
+**Next story:** **10.5-cash.6**. Do not start a later phase while this one is open.
 
 Story rows and checkboxes live in [PM_PLAN.md](../../../PM_PLAN.md). This file wins on **order** when older epic text disagrees. It does not override [START_TO_WIN.md](../START_TO_WIN.md) or [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md). Domain numbers stay in `01`–`06`.
 
@@ -21,10 +21,10 @@ These nine items are closed in canon. Code catches up on the story named here. S
 | 3 | `FluidPricing` owns peacetime and the post-war snapback. `UseNativePricingManager = false`. Do not hire a Pricing Manager to leave Stage 2. | already **10.5-cash.1c**; retire **14.25** |
 | 4 | Central import hub is 2-bay I1/P1/Q1. Each business type gets a **1-bay H1–H3** distribution hub. Truck busy on those hubs is route stops (4→8), not a 60-box nightly cap. | **10.5f** |
 | 5 | Unstaffed gym **00:00–24:00**. Staffed gym **06:00–20:00** (`[7,7]` = 49h). Never **05:00–24:00**. One 6h cleaner. | shipped **10.5-cash.3–.5** |
-| 6 | Next HR search at **90%** combined occupancy (`TotalStaff / Sum(HrCaps)`), using the live assignable-employee cap. **10.5b.1** shipped 95%; that drift is corrected here, not left as the rule. | **10.5-hq-scale** |
+| 6 | Next HR search at **90%** combined occupancy (`TotalStaff / Sum(HrCaps)`), using the live assignable-employee cap. **10.5b.1** shipped 95% and applied it to the second hire. The training pair and the 90% search are corrected on the current tip. Headhunter and extra desks stay here. | **10.5-hq-scale** |
 | 7 | One log: `ceo.log`. Milestones M1–M11 are an offline `script/Report-Progress.py` view. No second runtime log. | **10.7d** (replaces **10.5-backlog**) |
 | 8 | Kill order is **Ingrid → Thierry → Jessica → Huang**. One war at a time. | **10.7c** |
-| 9 | Headers track tip **1.24.3.29**. Product win is four rivals, not `$100M`. `graphicsdesignagency` vs game `graphicdesigner` is verified before the office leap. | docs now; id on **10.5-hq-scale** / **10.5d-office-leap** |
+| 9 | Headers track tip **1.24.3.34**. Product win is four rivals, not `$100M`. `graphicsdesignagency` vs game `graphicdesigner` is verified before the office leap. | docs now; id on **10.5-hq-scale** / **10.5d-office-leap** |
 
 ## Course locks
 
@@ -39,24 +39,26 @@ Peacetime export stays on when `ExportUnitPrice > UnitRaw + UnitWage`, with the 
 
 ## Phase A — Close Stage 1–2 and finish cash-first velocity
 
-Tip **1.24.3.29** until regress is green. One story at a time.
+Regress is green at **1.24.3.34**. One story at a time.
 
-1. **10.5-store2-g3** — landed **1.24.3.29**. An unstaffed gym stays closed until the 6h cleaner is on the shift. Store #2 reached `g3=true` without selling while unstaffed. Day-6 sales passed. Full regress is the next re-run.
-2. **10.5-regress-close** — first `soak.regress status=pass reason=regress`. After that, `reason=regress` is the store-ship gate again and **10.5-cash.6** unlocks.
-3. **10.5-cash.6** — no marketing until G1 and G3 are both true.
-4. **10.5-cash.7** — cheapest mix at the ≥97% cliff, only when peak customers are under 90% of usable capacity and daily cost is under 50% of projected gain.
-5. **10.5-cash.8** — Store N+1 unlocks when Store N has G1–G4, legal ≤49h shifts, live market price, and 2 profitable open days (3 on Hard).
-6. **10.5-cash.9** — joint site score plus **Stage1GymCap = 3**. Prefer 30-cap C1/C2, traffic ≥35%, a new district, ContestedPeaceCap = 2. Reject a third trading store in a non-target Special district, same-type duplicates, and 15-cap same-street stacks. Hitting the gym cap pivots into Phase B.
-7. **10.5-cash.10** — `PayOffLoan` only as a 100% lump sum when Available − Reserve − pending imports covers principal and nothing higher-ROI is queued.
-8. **10.5-cash.11** — live loan payments in `cost.read`.
-9. **10.5-cash.14** — Walk-Soak alarms (folds **10.5-judge**): stuck pause, overtime >49h, marketing on a zero-sales store, gym revenue per customer under the floor, repay no-op two days running, ContestedPeaceCap breach, `crash.caught`, single-tick `topMaxMs` > 1000.
-10. **10.5-cash.15** — `--strict-nocheats`. Any `needs.held` or `staff.held` fails. Holds stay behind DevTestHarnessOnly.
+1. **10.5-store2-g3** — landed **1.24.3.29**. An unstaffed gym stays closed until the 6h cleaner is on the shift.
+2. **10.5-ops-setup** — landed **1.24.3.34**. Day-1 `ops.missed reason=nocleaner` is the setup hit. `hq.fitted` is written when the blueprint leaves layout furniture.
+3. **10.5-regress-close** — landed **1.24.3.34**. `reason=regress` is the store-ship gate again and **10.5-cash.6** is unlocked.
+4. **10.5-cash.6** — no marketing until G1 and G3 are both true.
+5. **10.5-cash.7** — cheapest mix at the ≥97% cliff, only when peak customers are under 90% of usable capacity and daily cost is under 50% of projected gain.
+6. **10.5-cash.8** — Store N+1 unlocks when Store N has G1–G4, legal ≤49h shifts, live market price, and 2 profitable open days (3 on Hard).
+7. **10.5-cash.9** — joint site score plus **Stage1GymCap = 3**. Prefer 30-cap C1/C2, traffic ≥35%, a new district, ContestedPeaceCap = 2. Reject a third trading store in a non-target Special district, same-type duplicates, and 15-cap same-street stacks. Hitting the gym cap pivots into Phase B.
+8. **10.5-cash.10** — `PayOffLoan` only as a 100% lump sum when Available − Reserve − pending imports covers principal and nothing higher-ROI is queued.
+9. **10.5-cash.11** — live loan payments in `cost.read`.
+10. **10.5-cash.14** — Walk-Soak alarms (folds **10.5-judge**): stuck pause, overtime >49h, marketing on a zero-sales store, gym revenue per customer under the floor, repay no-op two days running, ContestedPeaceCap breach, `crash.caught`, single-tick `topMaxMs` > 1000.
+11. **10.5-cash.15** — `--strict-nocheats`. Any `needs.held` or `staff.held` fails. Holds stay behind DevTestHarnessOnly.
 
 ## Phase B — HQ scale, real HR, Law Firm leap
 
 1. **10.5-hq-scale** — 90% HR trigger, Headhunters, HQ desk growth, graphic-designer id check. Soak exit: `reason=headhunter` with `unboundHr=0`.
-2. **7.9 + 14.10** — staff-plan write, Hospital insurance Bronze → Silver → Gold (Gold before store #6–8 in a rival district), `EmployeeNeedsMonitor` on `day.rolled`. Replace needs holds with paid food, sleep, and owner happiness ≥50%. Soak exit: `--strict-nocheats` `reason=hr_insured`.
-3. **10.5d-office-leap** (reshapes **10.5d**) — `DiplomaName.OfficeBusinesses`, then a leveraged Law Firm / Office flagship, then gyms and offices across the three safe districts inside the peace cap. Soak exit: `reason=office_profitable`, wall mean ≤13.0 s.
+2. **10.5-desk-demand** — buy the workstation item an employee demands (computer monitor, mouse pad, and the same class) and mark that demand met. One purchase covers people who share the desk. Not `GiveBonus`. Water cooler stays **18.8**. Insurance, wages, and hours stay **14.10**.
+3. **7.9 + 14.10** — staff-plan write, Hospital insurance Bronze → Silver → Gold (Gold before store #6–8 in a rival district), `EmployeeNeedsMonitor` on `day.rolled`. Replace needs holds with paid food, sleep, and owner happiness ≥50%. Soak exit: `--strict-nocheats` `reason=hr_insured`.
+4. **10.5d-office-leap** (reshapes **10.5d**) — `DiplomaName.OfficeBusinesses`, then a leveraged Law Firm / Office flagship, then gyms and offices across the three safe districts inside the peace cap. Soak exit: `reason=office_profitable`, wall mean ≤13.0 s.
 
 ## Phase C — Two-tier logistics and blueprinted retail
 

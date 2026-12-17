@@ -470,6 +470,24 @@ def _score_check(
             if starter and key and key != starter:
                 continue
             return hit(_day(fields), line_no, f"place={key}" if key else "")
+        setup_event = spec.get("setup_event", "")
+        if setup_event:
+            setup_reason = spec.get("setup_reason", "")
+            setup_day = spec.get("setup_day")
+            for line_no, line in _iter_lines(body):
+                if not line.startswith(setup_event + " "):
+                    continue
+                fields = _fields(line)
+                if setup_reason and fields.get("reason", "") != setup_reason:
+                    continue
+                day = _day(fields)
+                if setup_day is not None and day != int(setup_day):
+                    continue
+                key = _place_key(fields, line)
+                if starter and key and key != starter:
+                    continue
+                detail = f"reason={setup_reason}" if setup_reason else ""
+                return hit(day, line_no, detail)
         if optional:
             return optional_done()
         return pending_or_miss()

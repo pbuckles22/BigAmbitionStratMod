@@ -1996,6 +1996,27 @@ Human check. New game. Installed mod is **1.24.3.29**.
 
 Ship PASS 2026-12-17, public **1.24.3.29**. New game. **Stop at: Store #2 `g3=true`.** Live: starter `3rd Street 52`; Store #2 `9th Avenue 10` rented day 6, stayed `g3=false g4=false` with 0 customers, then day 9 `g3=true ready=true` customers 57 revenue 1494.5. It did not sell while `g3=false`. `soak.judge status=pass reason=sales day=2 sales=2659.6 version=1.24.3.29`. `Check-SoakWall` `status=pass reason=wall n=5 mean=11.51 max=13.04`. Prior **1.24.3.28** sales `4611.6`, wall mean `11.00`. Sales are lower because the starter stayed shut until the cleaner arrived. Full `reason=regress` stays on **10.5-regress-close**.
 
+## Story 10.5-ops-setup - Day-1 nocleaner is the ops setup step
+
+Public **1.24.3.33**. A day-1 `ops.missed reason=nocleaner` on the starter counts as `ops_assigned`. A real `ops.assigned` still wins. A nocleaner line after day 1 does not. After setup, `ops.cleaner` and `ops.verified` stay required. The headquarters course waits until two stores are ready. One ready store does not start it. After the course, an office without a gym starter layout is rented and furnished from the office interior. The first HR manager logs `hr.hired`, then one `hr.seated`, then `hr.bound`. A second `hr.hired` follows that pair without waiting for the first manager to fill up. A third waits until staff reach 90% of the combined cap.
+
+Chain: `mod.loaded → layout.loaded → ops.missed nocleaner → ops.cleaner → ops.verified`. Winner of the day-1 step: nocleaner. A later missing cleaner fails `ops_cleaner`.
+
+Human check. New game. Installed mod is **1.24.3.33**.
+
+1. Quit Big Ambitions to the desktop so the next load writes a new `mod.loaded`. Start the watcher first: `python script/Regress-Soak.py --expect-version 1.24.3.33 --watch`.
+2. Start a **new game**. After the city loads, go outside the starter store and stay outside. Leave skip running.
+3. Day-2 sales are a checkpoint. Do not stop there.
+4. **PASS if** it prints `soak.regress status=pass reason=regress` with `version=1.24.3.33` and exits 0. **FAIL if** it prints `status=fail`, including `reason=hr2`, `reason=order_hr_seated_before_hr1`, `order_hr_bound_before_hr_seated`, `ops_assigned` on a day-1 `ops.missed reason=nocleaner`, `order_course_hq_before_store2_ready`, or `hq_rented`.
+5. Evidence: that `soak.regress` line. Day 1 should show `check=ops_assigned status=hit` with `reason=nocleaner` when no cleaner is seated yet. The headquarters course should not be taken before Store #2 is ready. After the course, `hq.rented` should land by day 22. The first HR block should be `hr.hired`, then `hr.seated`, then `hr.bound`. After it exits, run `python script/Check-SoakWall.py --expect-version 1.24.3.33`. Version marker: `mod.loaded version=1.24.3.33`.
+6. **Stop at: Regress-Soak `reason=regress` (fail ceiling day 40).** This slice is the setup rule. Marketing stays **10.5-cash.6**.
+
+Ship PASS 2026-12-17, public **1.24.3.34**. New game. **Stop at: Regress-Soak `reason=regress`.** `soak.regress status=pass reason=regress day=10 sales=4172.4 version=1.24.3.34`. `Check-SoakWall` `status=pass reason=wall n=10 mean=11.20 max=12.83`. Live: starter `3rd Street 41`; Store #2 `10th Avenue 19`; `hq.fitted` day 9 `1st Street 60` the same day as `hq.rented`. Repeat run the same day: same sales, wall mean `11.20` (prior pass mean `11.23`, HQ `3rd Street 37` on **1.24.3.33** had no `hq.fitted` line). Marketing stays **10.5-cash.6**.
+
+## Story 10.5-desk-demand - Buy the item the desk demands
+
+Not this ship. A seated employee who demands a workstation item (computer monitor, mouse pad, and the same class) gets that item bought and the demand marked met. People who share the demand can share the desk. Do not clear it with `GiveBonus`. Water cooler stays **18.8**. Insurance, wages, and hours stay **14.10**. Chain: `hr seated → desk demand → buy item → demand met`. Queued in Phase B after **10.5-hq-scale**.
+
 ## Story 10.5-regress-close - First green `reason=regress`
 
 **2026-12-16 RED (1.24.3.27 live log).** `soak.regress status=fail reason=alarm_g3_selling_mismatch day=9 sales=4611.6 version=1.24.3.27`. `open_decided` hit day 6. Store #2 `7th Avenue 22` (rented day 6): `store.health` days 7–9 `g3=false` with `g4=true g5=true` (264 customers, revenue 8205 on day 8). `store.fitout step=ops` repeated days 6–9. `stall.remedy gate=g3 action=restaff attempted=false` day 9 (`alarm_g3_stall_early`). `g3=true ready=true` on day 10. `course_hq` also misses: `course.taken` headquarters day 4, before Store #2 ready (day 10). Named follow-up: **10.5-store2-g3** (harvest this log shape into `tests/test_soak_regress.py` there, red first). Chain to lock: `store2 rented → ops step repeats → g3=false while selling → alarm_g3_selling_mismatch`. Winner: `alarm_g3_selling_mismatch` (then `alarm_g3_stall_early`).

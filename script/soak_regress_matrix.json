@@ -104,6 +104,9 @@
       "since": "1.21.3",
       "kind": "place_event",
       "event": "ops.assigned",
+      "setup_event": "ops.missed",
+      "setup_reason": "nocleaner",
+      "setup_day": 1,
       "by_day": 1,
       "requires": ["layout_loaded"],
       "required": true

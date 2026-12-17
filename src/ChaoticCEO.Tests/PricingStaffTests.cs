@@ -261,7 +261,7 @@ namespace ChaoticCEO.Tests
         public void Chain_hq_fitted_hr_hire_then_no_pricing_hired_when_native_off()
         {
             // Chain: hq fitted → hr hire → no pricing.hired
-            var health = new List<StoreHealth> { ReadyGym() };
+            var health = new List<StoreHealth> { ReadyGym(), ReadyGym("ba:street_seventhavenue 26") };
             var stage2 = HqGate.StageTwoReady(health, basicHrDone: true, cash: 30000m, reserve: 5000m);
             Assert.True(stage2);
 
@@ -309,7 +309,7 @@ namespace ChaoticCEO.Tests
         public void Chain_Hr2ThenPricingHireThenDistrictBind()
         {
             // Chain: hr2 → pricing hire → district bind
-            var health = new List<StoreHealth> { ReadyGym() };
+            var health = new List<StoreHealth> { ReadyGym(), ReadyGym("ba:street_seventhavenue 26") };
             var stage2 = HqGate.StageTwoReady(health, basicHrDone: true, cash: 30000m, reserve: 5000m);
             Assert.True(stage2);
 
@@ -399,7 +399,7 @@ namespace ChaoticCEO.Tests
         public void Chain_first_district_bind_then_second_district_hire()
         {
             // Chain: hr2 → pricing hire → district bind → next open district
-            var health = new List<StoreHealth> { ReadyGym() };
+            var health = new List<StoreHealth> { ReadyGym(), ReadyGym("ba:street_seventhavenue 26") };
             var stage2 = HqGate.StageTwoReady(health, basicHrDone: true, cash: 30000m, reserve: 5000m);
             var secondHr = HrStaff.Grow(
                 stage2,
@@ -463,7 +463,7 @@ namespace ChaoticCEO.Tests
         public void Chain_bound_district_does_not_open_a_duplicate_plan()
         {
             // Chain: hr2 → pricing hire → district bind → same district stays one plan
-            var health = new List<StoreHealth> { ReadyGym() };
+            var health = new List<StoreHealth> { ReadyGym(), ReadyGym("ba:street_seventhavenue 26") };
             var stage2 = HqGate.StageTwoReady(health, basicHrDone: true, cash: 30000m, reserve: 5000m);
             Assert.True(stage2);
 
@@ -502,7 +502,7 @@ namespace ChaoticCEO.Tests
         public void Chain_hr2_without_stage_two_does_not_hire_pricing()
         {
             // Chain: hr2 → stage2 gate closed → no pricing hire
-            var health = new List<StoreHealth> { ReadyGym() };
+            var health = new List<StoreHealth> { ReadyGym(), ReadyGym("ba:street_seventhavenue 26") };
             var stage2 = HqGate.StageTwoReady(health, basicHrDone: false, cash: 30000m, reserve: 5000m);
             Assert.False(stage2);
 
