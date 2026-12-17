@@ -373,10 +373,9 @@
     },
     {
       "id": "marketing_g1_g3",
-      "since": "99.0.0",
-      "kind": "skip",
-      "skip_reason": "not_shipped",
-      "required": false
+      "since": "1.24.3.35",
+      "kind": "marketing_g1_g3",
+      "required": true
     },
     {
       "id": "warehouse",

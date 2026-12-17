@@ -116,6 +116,9 @@ namespace ChaoticCEO
         private static readonly Dictionary<string, ReadyHold> _ready =
             new Dictionary<string, ReadyHold>(StringComparer.Ordinal);
 
+        private static readonly Dictionary<string, StoreHealth> _latest =
+            new Dictionary<string, StoreHealth>(StringComparer.Ordinal);
+
         public static int IndexBuilds { get; private set; }
 
         public static int Appends { get; private set; }
@@ -124,6 +127,7 @@ namespace ChaoticCEO
         {
             _seenLines.Clear();
             _seenSave = null;
+            _latest.Clear();
             IndexBuilds = 0;
             Appends = 0;
             ClearScale();
@@ -138,6 +142,7 @@ namespace ChaoticCEO
 
             _seenLines.Clear();
             _seenSave = save;
+            _latest.Clear();
             ClearScale();
         }
 
@@ -527,8 +532,39 @@ namespace ChaoticCEO
             return index.Find(street, number);
         }
 
+        public static void Remember(IReadOnlyList<StoreHealth?>? rows)
+        {
+            _latest.Clear();
+            if (rows == null)
+            {
+                return;
+            }
+
+            foreach (var row in rows)
+            {
+                if (row == null || string.IsNullOrEmpty(row.Place))
+                {
+                    continue;
+                }
+
+                _latest[row.Place] = row;
+            }
+        }
+
+        public static StoreHealth? Latest(string? place)
+        {
+            if (string.IsNullOrEmpty(place))
+            {
+                return null;
+            }
+
+            _latest.TryGetValue(place, out var row);
+            return row;
+        }
+
         public static IReadOnlyList<string> RecordMany(string localAppData, IReadOnlyList<StoreHealth?>? rows)
         {
+            Remember(rows);
             var fresh = new List<string>();
             if (rows == null || rows.Count == 0)
             {

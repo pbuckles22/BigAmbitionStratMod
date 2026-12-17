@@ -752,7 +752,76 @@ def _score_check(
             return optional_done()
         return pending_or_miss()
 
+    if kind == "marketing_g1_g3":
+        return _score_marketing_g1_g3(body, pending_or_miss, hit)
+
     return CheckResult(check_id, "miss", finished, "reason=unknown_kind")
+
+
+def _marketing_place(fields: dict[str, str]) -> str:
+    street = fields.get("street", "")
+    number = fields.get("number", "")
+    if street and number:
+        return f"{street} {number}".strip()
+    return ""
+
+
+def _gates_open(fields: dict[str, str]) -> bool:
+    return _truthy(fields.get("g1", "")) and _truthy(fields.get("g3", ""))
+
+
+def _health_on_or_before(
+    rows: list[tuple[int, int, dict[str, str], str]],
+    place: str,
+    day: int,
+) -> dict[str, str] | None:
+    same = [fields for _, row_day, fields, key in rows if key == place and row_day == day]
+    if same:
+        return same[-1]
+    prior = [fields for _, row_day, fields, key in rows if key == place and row_day <= day]
+    if prior:
+        return prior[-1]
+    return None
+
+
+def _score_marketing_g1_g3(body: str, pending_or_miss, hit) -> CheckResult:
+    """A campaign may start only after that store is open and staffed.
+
+    A shut door wins (reason=g1). An open store with no staff is reason=g3.
+    No marketing.held while a store is shut, and no marketing.started after it
+    opens, means the gate was never asked.
+    """
+    rows = _health_rows(body)
+    starts = _event_hits(body, "marketing.started")
+    helds = [
+        (line_no, day, fields)
+        for line_no, day, fields in _event_hits(body, "marketing.held")
+        if fields.get("reason") in ("g1", "g3")
+    ]
+    for line_no, day, fields in starts:
+        place = _marketing_place(fields)
+        health = _health_on_or_before(rows, place, day)
+        if health is not None and _gates_open(health):
+            continue
+        if health is None or not _truthy(health.get("g1", "")):
+            blocked = "g1" if health is not None else "no_health"
+        else:
+            blocked = "g3"
+        return CheckResult("marketing_g1_g3", "miss", day, f"reason={blocked}", line_no)
+
+    failing = any(key and not _gates_open(fields) for _, _, fields, key in rows)
+    opened = any(key and _gates_open(fields) for _, _, fields, key in rows)
+    if failing and not helds:
+        return pending_or_miss("gate_not_asked")
+    if opened and not starts:
+        return pending_or_miss("not_started")
+    if not rows:
+        return pending_or_miss("gate_not_asked")
+    if starts:
+        line_no, day, _fields_row = starts[0]
+        return hit(day, line_no, "reason=allowed")
+    line_no, day, fields = helds[0]
+    return hit(day, line_no, f"reason={fields.get('reason', '')}")
 
 
 def _health_detail(fields: dict[str, str], place: str) -> str:

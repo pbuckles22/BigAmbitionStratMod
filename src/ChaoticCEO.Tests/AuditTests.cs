@@ -2207,7 +2207,9 @@ public class AuditTests
                 street: rented.Street,
                 number: rented.Number,
                 type: Marketing.StarterType,
-                prefix.Api);
+                prefix.Api,
+                open: true,
+                staffed: true);
             var marketingLine = Marketing.RecordStart(dir.Path, started, TopBar.Day(shot.Rolled));
 
             Assert.Contains("day=1016", prefix.Rolled);
@@ -2288,7 +2290,9 @@ public class AuditTests
                 street: rented.Street,
                 number: rented.Number,
                 type: Marketing.StarterType,
-                prefix.Api);
+                prefix.Api,
+                open: true,
+                staffed: true);
             var startLine = Marketing.RecordStart(dir.Path, started, TopBar.Day(shot.Rolled));
             var stopped = Marketing.Stop(
                 alreadyActive: started.Started,
@@ -2477,7 +2481,9 @@ public class AuditTests
                 street: rented.Street,
                 number: rented.Number,
                 type: Marketing.StarterType,
-                prefix.Api);
+                prefix.Api,
+                open: true,
+                staffed: true);
             Marketing.RecordStart(dir.Path, started, TopBar.Day(shot.Rolled));
             var stopped = Marketing.Stop(
                 alreadyActive: started.Started,
@@ -2570,7 +2576,9 @@ public class AuditTests
                 street: rented.Street,
                 number: rented.Number,
                 type: Marketing.StarterType,
-                prefix.Api);
+                prefix.Api,
+                open: true,
+                staffed: true);
             Marketing.RecordStart(dir.Path, started, TopBar.Day(shot.Rolled));
             var stopped = Marketing.Stop(
                 alreadyActive: started.Started,
@@ -2791,7 +2799,9 @@ public class AuditTests
                 street: rented.Street,
                 number: rented.Number,
                 type: Marketing.StarterType,
-                prefix.Api);
+                prefix.Api,
+                open: true,
+                staffed: true);
             Marketing.RecordStart(dir.Path, started, TopBar.Day(shot.Rolled));
             var stopped = Marketing.Stop(
                 alreadyActive: started.Started,
@@ -6144,7 +6154,9 @@ public class AuditTests
                 street: rented.Street,
                 number: rented.Number,
                 type: Marketing.StarterType,
-                prefix.Api);
+                prefix.Api,
+                open: true,
+                staffed: true);
             Marketing.RecordStart(dir.Path, started, TopBar.Day(shot.Rolled));
             var stopped = Marketing.Stop(
                 alreadyActive: started.Started,

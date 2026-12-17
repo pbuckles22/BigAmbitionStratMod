@@ -637,16 +637,26 @@ namespace ChaoticCEO
                         return false;
                     }
 
-                    var started = Marketing.Start(
+                    var place = street + " " + number.ToString(CultureInfo.InvariantCulture);
+                    var row = StoreHealth.Latest(place);
+                    var started = Marketing.Consider(
+                        hasLoan: false,
                         Marketing.StarterCost,
                         Marketing.StarterGain,
                         MarketingBridge.HasCampaign(street, number),
                         street,
                         number,
                         Marketing.StarterType,
-                        GameApi.Live());
+                        GameApi.Live(),
+                        row != null && row.Open,
+                        row != null && row.Staffed);
                     if (!started.Started || !MarketingBridge.Start(started))
                     {
+                        if (started.Reason == "g1" || started.Reason == "g3")
+                        {
+                            Marketing.RecordHeld(localAppData, started, current.Day);
+                        }
+
                         return false;
                     }
 
@@ -2121,11 +2131,6 @@ namespace ChaoticCEO
                 return null;
             }
 
-            if (!HasLoan(localAppData))
-            {
-                return null;
-            }
-
             if (!LastRent(localAppData, out var street, out var number))
             {
                 return null;
@@ -2134,16 +2139,28 @@ namespace ChaoticCEO
             if (watch.StartDue(current))
             {
                 var already = MarketingBridge.HasCampaign(street, number);
-                var started = Marketing.Start(
+                var place = street + " " + number.ToString(CultureInfo.InvariantCulture);
+                var row = StoreHealth.Latest(place);
+                var started = Marketing.Consider(
+                    HasLoan(localAppData),
                     Marketing.StarterCost,
                     Marketing.StarterGain,
                     already,
                     street,
                     number,
                     Marketing.StarterType,
-                    GameApi.Live());
+                    GameApi.Live(),
+                    row != null && row.Open,
+                    row != null && row.Staffed);
                 if (!started.Started || !MarketingBridge.Start(started))
                 {
+                    if ((started.Reason == "g1" || started.Reason == "g3")
+                        && watch.HoldDue(current, place, started.Reason))
+                    {
+                        watch.MarkHeld(current, place, started.Reason);
+                        return Marketing.RecordHeld(localAppData, started, current.Day);
+                    }
+
                     if (already)
                     {
                         watch.MarkStarted(current);
@@ -4204,7 +4221,7 @@ namespace ChaoticCEO
                 offers: BankLoanBridge.Offers(profit),
                 loan: LiveLoan(current),
                 bestPaybackRate: payback.Rate);
-            var run = Run.Decide(LiveRunFacts(current, localAppData));
+            var run = Run.Decide(LiveRunFacts(current, localAppData, health));
             var cargos = ReadGarageCargo(current);
             var due = TaxBillBridge.Due();
             var tax = TaxPolicy.DecidePayment(cash, cost, due.current, due.back, daysUntilDue: TaxBillBridge.DaysUntilDue(current.Day));
@@ -4226,7 +4243,10 @@ namespace ChaoticCEO
                 requiredCourse);
         }
 
-        private static RunFacts LiveRunFacts(GameInstance current, string? localAppData)
+        private static RunFacts LiveRunFacts(
+            GameInstance current,
+            string? localAppData,
+            IReadOnlyList<StoreHealth>? health)
         {
             var unmetDays = 0;
             foreach (var row in StaffDemandBridge.Due())
@@ -4245,8 +4265,23 @@ namespace ChaoticCEO
                 && LastRent(localAppData, out var street, out var number)
                 && !MarketingBridge.HasCampaign(street, number))
             {
-                marketingCost = Marketing.StarterCost;
-                marketingGain = Marketing.StarterGain;
+                var place = street + " " + number.ToString(CultureInfo.InvariantCulture);
+                StoreHealth? row = null;
+                if (health != null)
+                {
+                    foreach (var candidate in health)
+                    {
+                        if (candidate != null && candidate.Place == place)
+                        {
+                            row = candidate;
+                            break;
+                        }
+                    }
+                }
+
+                var quote = Marketing.Quote(row != null && row.Open, row != null && row.Staffed, alreadyActive: false);
+                marketingCost = quote.Cost;
+                marketingGain = quote.Gain;
             }
 
             var pulse = BuildingSignalRead.Read(ReadBuildings(current));

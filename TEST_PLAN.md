@@ -2013,6 +2013,22 @@ Human check. New game. Installed mod is **1.24.3.33**.
 
 Ship PASS 2026-12-17, public **1.24.3.34**. New game. **Stop at: Regress-Soak `reason=regress`.** `soak.regress status=pass reason=regress day=10 sales=4172.4 version=1.24.3.34`. `Check-SoakWall` `status=pass reason=wall n=10 mean=11.20 max=12.83`. Live: starter `3rd Street 41`; Store #2 `10th Avenue 19`; `hq.fitted` day 9 `1st Street 60` the same day as `hq.rented`. Repeat run the same day: same sales, wall mean `11.20` (prior pass mean `11.23`, HQ `3rd Street 37` on **1.24.3.33** had no `hq.fitted` line). Marketing stays **10.5-cash.6**.
 
+## Story 10.5-cash.6 - No campaign until the store is open and staffed
+
+Public **1.24.3.35**. A campaign stays off until that store's health is `g1=true` and `g3=true`. A missing loan does not skip the gate. A closed door wins over an empty shift (`reason=g1`). An open store with no staff holds with `reason=g3`. The line is `marketing.held`. A later `marketing.started` is only after both gates. Cheapest mix, the 90% capacity check, and the 50% cost check stay **10.5-cash.7**. Chain: `store open → staffed → marketing allowed`. Winner when both gates fail: `g1`. Winner when the business never borrowed: the same gate.
+
+Human check. New game. Installed mod is **1.24.3.35**.
+
+1. You are on the desktop, Big Ambitions quit, so the next load writes a new `mod.loaded`. Start the watcher first: `python script/Regress-Soak.py --expect-version 1.24.3.35 --watch`.
+2. Start a **new game**. After the city loads, go outside the starter store and stay outside. Leave skip running.
+3. Day-2 sales are a checkpoint. Do not stop there. Keep skip on until the Python process exits.
+4. **PASS if** it prints `soak.regress status=pass reason=regress` with `version=1.24.3.35` and exits 0, and `ceo.log` has no `marketing.started` on a store whose same-day `store.health` is `g1=false` or `g3=false`. **FAIL if** the regress line is `status=fail`, or `marketing.started` appears while that store is closed or unstaffed.
+5. Evidence: that `soak.regress` line, including `check=marketing_g1_g3 status=hit`. Before the first `g3=true`, expect `marketing.held` with `reason=g1` or `reason=g3`. A log with no `loan.taken` still has to show that hold, then `marketing.started` only after `g1=true` and `g3=true`. After it exits, run `python script/Check-SoakWall.py --expect-version 1.24.3.35`.
+6. Version marker: `mod.loaded version=1.24.3.35`.
+7. **Stop at: Regress-Soak `reason=regress` (fail ceiling day 40).** This slice is the open-and-staffed gate. The billboard mix stays **10.5-cash.7**.
+
+Ship PASS 2026-12-17, public **1.24.3.35**. New game. **Stop at: Regress-Soak `reason=regress`.** `soak.regress status=pass reason=regress day=10 sales=3391.6 version=1.24.3.35`. `Check-SoakWall` `status=pass reason=wall n=10 mean=11.22 max=13.04`. The gate held day 1 `reason=g1`, then allowed the campaign on day 3. No `loan.taken`. Prior broken run sales `3123.2`, wall mean `11.34`. Prior **1.24.3.34** pass sales `4172.4`, wall mean `11.20`. The cheapest mix stays **10.5-cash.7**.
+
 ## Story 10.5-desk-demand - Buy the item the desk demands
 
 Not this ship. A seated employee who demands a workstation item (computer monitor, mouse pad, and the same class) gets that item bought and the demand marked met. People who share the demand can share the desk. Do not clear it with `GiveBonus`. Water cooler stays **18.8**. Insurance, wages, and hours stay **14.10**. Chain: `hr seated → desk demand → buy item → demand met`. Queued in Phase B after **10.5-hq-scale**.

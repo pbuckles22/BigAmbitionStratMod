@@ -2,6 +2,7 @@ using ChaoticCEO;
 
 namespace ChaoticCEO.Tests;
 
+[Collection(nameof(CeoLedgerState))]
 public class MarketingTests
 {
     [Fact]
@@ -15,7 +16,9 @@ public class MarketingTests
             street: "ba:street_seventhavenue",
             number: 26,
             type: Marketing.StarterType,
-            api);
+            api,
+            open: true,
+            staffed: true);
         var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-mkt-" + Guid.NewGuid().ToString("N")));
         try
         {
@@ -86,7 +89,9 @@ public class MarketingTests
             street: "ba:street_a",
             number: 1,
             type: Marketing.StarterType,
-            api);
+            api,
+            open: true,
+            staffed: true);
         var atCover = Marketing.Start(
             dailyCost: 150m,
             gain: 300m,
@@ -94,7 +99,9 @@ public class MarketingTests
             street: "ba:street_a",
             number: 1,
             type: Marketing.StarterType,
-            api);
+            api,
+            open: true,
+            staffed: true);
         var again = Marketing.Start(
             dailyCost: 100m,
             gain: 300m,
@@ -102,7 +109,9 @@ public class MarketingTests
             street: "ba:street_a",
             number: 1,
             type: Marketing.StarterType,
-            api);
+            api,
+            open: true,
+            staffed: true);
         var noCall = Marketing.Start(
             dailyCost: 100m,
             gain: 300m,
@@ -110,7 +119,9 @@ public class MarketingTests
             street: "ba:street_a",
             number: 1,
             type: Marketing.StarterType,
-            api: null);
+            api: null,
+            open: true,
+            staffed: true);
         var blankStop = Marketing.Stop(alreadyActive: false, street: "ba:street_a", number: 1, api);
         var noStopCall = Marketing.Stop(alreadyActive: true, street: "ba:street_a", number: 1, api: null);
 
@@ -134,7 +145,9 @@ public class MarketingTests
             street: "ba:street_b",
             number: 2,
             type: Marketing.StarterType,
-            api);
+            api,
+            open: true,
+            staffed: true);
         var zeroGain = Marketing.Start(
             dailyCost: 1m,
             gain: 0m,
@@ -142,7 +155,9 @@ public class MarketingTests
             street: "ba:street_b",
             number: 2,
             type: Marketing.StarterType,
-            api);
+            api,
+            open: true,
+            staffed: true);
         var blankStreet = Marketing.Start(
             dailyCost: 100m,
             gain: 300m,
@@ -150,11 +165,328 @@ public class MarketingTests
             street: "",
             number: 2,
             type: Marketing.StarterType,
-            api);
+            api,
+            open: true,
+            staffed: true);
 
         Assert.True(under.Started);
         Assert.Equal(149.99m, under.DailyCost);
         Assert.False(zeroGain.Started);
         Assert.False(blankStreet.Started);
+    }
+
+    [Fact]
+    public void Marketing_stays_off_until_g1_and_g3_and_g1_wins_when_both_fail()
+    {
+        var api = GameApi.Live();
+        var closed = Start(api, open: false, staffed: true);
+        var unstaffed = Start(api, open: true, staffed: false);
+        var both = Start(api, open: false, staffed: false);
+        var ready = Start(api, open: true, staffed: true);
+
+        Assert.False(closed.Started);
+        Assert.Equal("g1", closed.Reason);
+        Assert.False(unstaffed.Started);
+        Assert.Equal("g3", unstaffed.Reason);
+        Assert.False(both.Started);
+        Assert.Equal("g1", both.Reason);
+        Assert.True(ready.Started);
+        Assert.Equal("allowed", ready.Reason);
+    }
+
+    [Fact]
+    public void Chain_store_open_staffed_marketing_allowed()
+    {
+        // Chain: store open → staffed → marketing allowed
+        var health = StoreHealth.Assess(GymFacts(temporarilyClosed: false, cleanerStaffed: true));
+        Assert.True(health.Open);
+        Assert.True(health.Staffed);
+
+        var quote = Marketing.Quote(health.Open, health.Staffed, alreadyActive: false);
+        Assert.Equal("allowed", quote.Reason);
+        Assert.Equal(Marketing.StarterCost, quote.Cost);
+        Assert.Equal(Marketing.StarterGain, quote.Gain);
+
+        var run = Run.Decide(QuietRun(quote.Cost, quote.Gain));
+        Assert.Equal("marketing", run.Action);
+
+        var started = Marketing.Start(
+            quote.Cost,
+            quote.Gain,
+            alreadyActive: false,
+            street: "ba:street_thirdstreet",
+            number: 35,
+            type: Marketing.StarterType,
+            GameApi.Live(),
+            health.Open,
+            health.Staffed);
+        Assert.Equal("allowed", started.Reason);
+        Assert.True(started.Started);
+        Assert.Equal("Dialogs.MarketingAgencyDialog.OnMarketingSettingsSet", started.Call);
+    }
+
+    [Fact]
+    public void Marketing_a_missing_loan_does_not_change_the_gate()
+    {
+        var api = GameApi.Live();
+        var withLoan = Marketing.Consider(
+            hasLoan: true,
+            dailyCost: Marketing.StarterCost,
+            gain: Marketing.StarterGain,
+            alreadyActive: false,
+            street: "ba:street_thirdstreet",
+            number: 41,
+            type: Marketing.StarterType,
+            api,
+            open: false,
+            staffed: false);
+        var noLoan = Marketing.Consider(
+            hasLoan: false,
+            dailyCost: Marketing.StarterCost,
+            gain: Marketing.StarterGain,
+            alreadyActive: false,
+            street: "ba:street_thirdstreet",
+            number: 41,
+            type: Marketing.StarterType,
+            api,
+            open: false,
+            staffed: false);
+
+        Assert.Equal("g1", withLoan.Reason);
+        Assert.Equal(withLoan.Reason, noLoan.Reason);
+        Assert.False(noLoan.Started);
+    }
+
+    [Fact]
+    public void Chain_no_loan_closed_door_holds_and_open_staffed_store_starts()
+    {
+        // Chain: store open → staffed → marketing allowed
+        // Winner with no loan and both gates down: g1
+        var shut = StoreHealth.Assess(GymFacts(temporarilyClosed: true, cleanerStaffed: false));
+        Assert.False(shut.Open);
+        Assert.False(shut.Staffed);
+
+        var heldQuote = Marketing.Quote(shut.Open, shut.Staffed, alreadyActive: false);
+        Assert.Equal("g1", heldQuote.Reason);
+        Assert.Equal(0m, heldQuote.Cost);
+
+        var held = Marketing.Consider(
+            hasLoan: false,
+            heldQuote.Cost,
+            heldQuote.Gain,
+            alreadyActive: false,
+            street: "ba:street_thirdstreet",
+            number: 41,
+            type: Marketing.StarterType,
+            GameApi.Live(),
+            shut.Open,
+            shut.Staffed);
+        Assert.Equal("g1", held.Reason);
+        Assert.False(held.Started);
+        Assert.Equal("tax", Run.Decide(QuietRun(heldQuote.Cost, heldQuote.Gain, taxDue: 40m)).Action);
+
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-mkt-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var line = Marketing.RecordHeld(dir.FullName, held, 2);
+            Assert.Equal(
+                "marketing.held version=" + LoadLog.Version
+                    + " day=2 street=ba:street_thirdstreet number=41 reason=g1",
+                line);
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+
+        var open = StoreHealth.Assess(GymFacts(temporarilyClosed: false, cleanerStaffed: true));
+        Assert.True(open.Open);
+        Assert.True(open.Staffed);
+        var quote = Marketing.Quote(open.Open, open.Staffed, alreadyActive: false);
+        var started = Marketing.Consider(
+            hasLoan: false,
+            quote.Cost,
+            quote.Gain,
+            alreadyActive: false,
+            street: "ba:street_thirdstreet",
+            number: 41,
+            type: Marketing.StarterType,
+            GameApi.Live(),
+            open.Open,
+            open.Staffed);
+        Assert.Equal("allowed", started.Reason);
+        Assert.True(started.Started);
+        Assert.Equal("marketing", Run.Decide(QuietRun(quote.Cost, quote.Gain)).Action);
+    }
+
+    [Fact]
+    public void Marketing_gate_beats_cover_and_a_hold_is_logged_once()
+    {
+        var api = GameApi.Live();
+        var closedOverCover = Marketing.Start(
+            dailyCost: 200m,
+            gain: 300m,
+            alreadyActive: false,
+            street: "ba:street_thirdstreet",
+            number: 35,
+            type: Marketing.StarterType,
+            api,
+            open: false,
+            staffed: false);
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-mkt-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var written = Marketing.RecordHeld(dir.FullName, closedOverCover, 2);
+            var again = Marketing.RecordHeld(dir.FullName, closedOverCover, 2);
+
+            Assert.False(closedOverCover.Started);
+            Assert.Equal("g1", closedOverCover.Reason);
+            Assert.Equal(
+                "marketing.held version=" + LoadLog.Version
+                    + " day=2 street=ba:street_thirdstreet number=35 reason=g1",
+                written);
+            Assert.Equal(written, again);
+            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("marketing.held ")));
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void Chain_open_unstaffed_store_holds_marketing_and_tax_wins()
+    {
+        // Chain: store open → unstaffed → marketing held → tax
+        var health = StoreHealth.Assess(GymFacts(temporarilyClosed: false, cleanerStaffed: false));
+        Assert.True(health.Open);
+        Assert.False(health.Staffed);
+
+        var quote = Marketing.Quote(health.Open, health.Staffed, alreadyActive: false);
+        Assert.Equal("g3", quote.Reason);
+        Assert.Equal(0m, quote.Cost);
+        Assert.Equal(0m, quote.Gain);
+
+        var run = Run.Decide(QuietRun(quote.Cost, quote.Gain, taxDue: 40m));
+        Assert.Equal("tax", run.Action);
+
+        var started = Marketing.Start(
+            Marketing.StarterCost,
+            Marketing.StarterGain,
+            alreadyActive: false,
+            street: "ba:street_thirdstreet",
+            number: 35,
+            type: Marketing.StarterType,
+            GameApi.Live(),
+            health.Open,
+            health.Staffed);
+        Assert.Equal("g3", started.Reason);
+        Assert.False(started.Started);
+    }
+
+    [Fact]
+    public void Marketing_an_active_open_store_quotes_no_second_campaign()
+    {
+        var quote = Marketing.Quote(open: true, staffed: true, alreadyActive: true);
+        var started = Marketing.Start(
+            Marketing.StarterCost,
+            Marketing.StarterGain,
+            alreadyActive: true,
+            street: "ba:street_thirdstreet",
+            number: 35,
+            type: Marketing.StarterType,
+            GameApi.Live(),
+            open: true,
+            staffed: true);
+        var run = Run.Decide(QuietRun(quote.Cost, quote.Gain, taxDue: 40m));
+
+        Assert.Equal(0m, quote.Cost);
+        Assert.Equal(0m, quote.Gain);
+        Assert.Equal("", quote.Reason);
+        Assert.False(started.Started);
+        Assert.Equal("", started.Reason);
+        Assert.Equal("tax", run.Action);
+    }
+
+    [Fact]
+    public void Chain_remembered_health_is_what_marketing_reads()
+    {
+        // Chain: store open → staffed → store.health → marketing allowed
+        StoreHealth.Reset();
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-mkt-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var health = StoreHealth.Assess(GymFacts(temporarilyClosed: false, cleanerStaffed: true));
+            Assert.True(health.Open);
+            Assert.True(health.Staffed);
+
+            var lines = StoreHealth.RecordMany(dir.FullName, new[] { health });
+            var row = StoreHealth.Latest(health.Place);
+            Assert.NotNull(row);
+            Assert.Contains("g1=true", lines[0]);
+            Assert.Contains("g3=true", lines[0]);
+            Assert.True(row!.Open);
+            Assert.True(row.Staffed);
+
+            var quote = Marketing.Quote(row.Open, row.Staffed, alreadyActive: false);
+            Assert.Equal("allowed", quote.Reason);
+            Assert.Equal("marketing", Run.Decide(QuietRun(quote.Cost, quote.Gain)).Action);
+        }
+        finally
+        {
+            StoreHealth.Reset();
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    private static MarketingStartPick Start(ApiNote api, bool open, bool staffed)
+    {
+        return Marketing.Start(
+            dailyCost: Marketing.StarterCost,
+            gain: Marketing.StarterGain,
+            alreadyActive: false,
+            street: "ba:street_thirdstreet",
+            number: 35,
+            type: Marketing.StarterType,
+            api,
+            open,
+            staffed);
+    }
+
+    private static StoreFacts GymFacts(bool temporarilyClosed, bool cleanerStaffed)
+    {
+        return new StoreFacts(
+            "ba:street_thirdstreet 35",
+            temporarilyClosed,
+            neededItems: Array.Empty<string>(),
+            cargoOnHand: new Dictionary<string, int>(),
+            registerStaffed: false,
+            cleanerStaffed,
+            staffSatisfaction: 80f,
+            scheduledOpen: true,
+            dailyCustomers: 191,
+            dailyRevenue: 4660.4m,
+            recentOpenDayProfits: new[] { 100m, 100m, 100m },
+            businessType: BusinessTypes.Gym,
+            stationRequired: false);
+    }
+
+    private static RunFacts QuietRun(decimal marketingCost, decimal marketingGain, decimal taxDue = 0m)
+    {
+        return new RunFacts(
+            energy: 80f,
+            hunger: 80f,
+            happiness: 80f,
+            unmetDemandDays: 0,
+            employeeState: "ok",
+            hasDirt: false,
+            theft: 0m,
+            sales: 100m,
+            unmetCustomerDemand: false,
+            marketingCost,
+            marketingGain,
+            taxDue,
+            takeoverOffer: 0m,
+            takeoverDailyProfit: 0m);
     }
 }
