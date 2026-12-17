@@ -108,6 +108,69 @@ public class GameLogTests
     }
 
     [Fact]
+    public void Chain_new_game_clears_agency_and_shelf_bridges()
+    {
+        // Chain: rent → game switch → agency orders and shelf strikes cleared
+        CeoLedger.Clear();
+        var dir = Directory.CreateDirectory(
+            Path.Combine(Path.GetTempPath(), "bridge-reset-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var saved = new object();
+            var fresh = new object();
+            LiveDump.BeginGame(dir.FullName, saved);
+            var rent = new BuildingRent("ba:street_seventhavenue", 22, true, "rent");
+            Rent.Record(dir.FullName, rent, 6);
+
+            var order = AgencyHire.Decide(
+                autopilot: true,
+                basicHr: true,
+                hqRole: false,
+                hqCourse: false,
+                hqOffice: false,
+                cash: 500m,
+                day: 2,
+                hour: 8,
+                campaignOpen: false,
+                skill: "ba:skill_cleaning",
+                seat: "mop@10-16",
+                street: rent.Street,
+                number: rent.Number);
+            var key = rent.Street + "|22|ba:skill_cleaning";
+            AgencyHireBridge.Open[key] = order;
+            AgencyHireBridge.Left[key] = 1;
+            AgencyHireBridge.Seen.Add(order.Line);
+            AgencyHireBridge.Loaded = true;
+            AgencyHire.NoteClaim("ba:skill_cleaning");
+            var shelf = rent.Street + "\n22\nba:itemname_cheapgift";
+            RemoteShelfBridge.Unmet[shelf] = 3;
+            RemoteShelfBridge.Finished.Add(shelf);
+
+            var opened = LiveDump.BeginGame(dir.FullName, fresh);
+            Assert.StartsWith("game.opened ", opened);
+            Assert.Empty(AgencyHireBridge.Open);
+            Assert.Empty(AgencyHireBridge.Left);
+            Assert.Empty(AgencyHireBridge.Seen);
+            Assert.False(AgencyHireBridge.Loaded);
+            Assert.False(AgencyHire.LookingToHire);
+            Assert.Empty(RemoteShelfBridge.Unmet);
+            Assert.Empty(RemoteShelfBridge.Finished);
+        }
+        finally
+        {
+            AgencyHireBridge.Open.Clear();
+            AgencyHireBridge.Left.Clear();
+            AgencyHireBridge.Seen.Clear();
+            AgencyHireBridge.Loaded = false;
+            AgencyHire.ResetSearch();
+            RemoteShelfBridge.Unmet.Clear();
+            RemoteShelfBridge.Finished.Clear();
+            CeoLedger.Clear();
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
     public void GameLog_a_boot_keeps_the_previous_game_log()
     {
         CeoLedger.Clear();

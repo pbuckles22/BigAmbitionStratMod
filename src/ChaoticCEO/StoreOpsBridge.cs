@@ -913,6 +913,21 @@ namespace ChaoticCEO
                         out reason);
                 }
 
+                var seated = unstaffedCleanerId.Length > 0
+                    && ScheduledId(registration, unstaffedCleanerId, WorkShiftType.Cleaning).Length > 0;
+                if (!SchedulePolicy.AcceptsCustomers(gymHours, seated))
+                {
+                    registration.TemporarilyClose(true);
+                    if (reason.Length == 0)
+                    {
+                        reason = unstaffedCleanerId.Length == 0 ? "nostation" : "nocleaner";
+                    }
+
+                    return false;
+                }
+
+                registration.TemporarilyClose(false);
+                reason = "";
                 return true;
             }
 

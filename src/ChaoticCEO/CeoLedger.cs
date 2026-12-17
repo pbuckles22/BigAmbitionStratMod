@@ -88,6 +88,19 @@ namespace ChaoticCEO
                 return;
             }
 
+            // A closed gym orders the cleaner for a later day. That miss is the ops step,
+            // so day-1 skip can reach the hire. The doors stay shut until the shift is filled.
+            if (line.StartsWith("ops.missed ", StringComparison.Ordinal)
+                && line.IndexOf(" reason=nocleaner", StringComparison.Ordinal) >= 0)
+            {
+                if (!_ops.Found && TryParsePlace(line, out var street, out var number))
+                {
+                    _ops = Step.Place(street, number);
+                }
+
+                return;
+            }
+
             if (line.StartsWith("contract.signed ", StringComparison.Ordinal))
             {
                 if (TryParsePlace(line, out var street, out var number))

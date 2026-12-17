@@ -240,6 +240,25 @@ namespace ChaoticCEO
                 || businessType == BusinessTypes.TravelAgency;
         }
 
+        /// <summary>
+        /// Unstaffed gym hours stay 00:00–24:00 (strategy/02). The doors stay shut until the
+        /// 6h cleaner is on the shift, so a weekend rent does not sell before that hire.
+        /// </summary>
+        public static bool AcceptsCustomers(ScheduleTemplate? template, bool cleanerOnShift)
+        {
+            if (template == null)
+            {
+                return false;
+            }
+
+            if (template.Archetype == ScheduleArchetype.UnstaffedAlwaysOpen)
+            {
+                return cleanerOnShift;
+            }
+
+            return true;
+        }
+
         public static bool LegalShift(int startHour, int endHour)
         {
             return startHour >= 0 && startHour < endHour && endHour <= 24;

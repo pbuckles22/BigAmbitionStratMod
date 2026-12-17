@@ -9,9 +9,15 @@ namespace ChaoticCEO
     /// </summary>
     public static class RemoteShelfBridge
     {
-        private static readonly Dictionary<string, int> Unmet = new Dictionary<string, int>();
+        internal static readonly Dictionary<string, int> Unmet = new Dictionary<string, int>();
 
-        private static readonly HashSet<string> Finished = new HashSet<string>();
+        internal static readonly HashSet<string> Finished = new HashSet<string>();
+
+        public static void Reset()
+        {
+            Unmet.Clear();
+            Finished.Clear();
+        }
 
         public static void Live(string? localAppData, BuildingRegistration? building, int day, bool cashierOn)
         {

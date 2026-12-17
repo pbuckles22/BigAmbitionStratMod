@@ -1194,7 +1194,7 @@ Human PASS 2026-11-09 on 1.16.2. New game: `mod.loaded version=1.16.2 build=3682
 
 ## Story 10.3 — Store #1 Ready + stall
 
-Exit is Store #1 `ready=true` × ProfitProofDays and the stall pause — not `win.reached`. Stories **10.4–10.7** get their own human checks when started. Full `$100M` soak is **10.7** only.
+Exit is Store #1 `ready=true` × ProfitProofDays and the stall pause — not `win.reached`. Stories **10.4–10.7** get their own human checks when started. Product win is four Special Rivals surrendered (**10.7**). `$100M` is not the soak exit.
 
 Tier 1: `StoreHealthTests` / stall Decide (completed open-day g4/g5; StuckDays → remedy; exhausted → `reason=stuck`); chain through ExpansionAllowed (no open while not Ready). Soak-speed / Resume skip already PASS on 1.16.5.6. Command: the Tier 1 `dotnet test` suite above.
 
@@ -1980,21 +1980,37 @@ Public **1.24.3.28**. Behavior stays the same. Statement profits are indexed onc
 
 Ship PASS 2026-12-16, public **1.24.3.28**. New game. **Stop at: day 6.** This slice is partial: a day-6 new game does not show the day-317 slowdown. Live: starter `41 3rd Street`; day 5 `building.rented` `7th Avenue 22` with `layout.loaded`. No `crash.caught`. `soak.judge status=pass reason=sales day=2 sales=4611.6 version=1.24.3.28`. `Check-SoakWall` `status=pass reason=wall n=5 mean=11.00 max=12.71`. Prior **1.24.3.27** wall mean `12.03` max `13.07`. Full `reason=regress` stays red on **10.5-store2-g3**.
 
+## Story 10.5-store2-g3 - Staff Store #2 before it sells
+
+Public **1.24.3.29**. An unstaffed gym keeps 00:00–24:00 hours and stays closed until the 6h cleaner is on the shift. A gift shop and a trainer gym are not held. A weekday clock outside 08:00–17:00 samples an hour inside that window and does not remember the miss. An `ops.missed reason=nocleaner` line counts as the day-1 ops step so skip can reach the cleaner order. The doors stay shut until that shift is filled. A `noitems` miss does not. A weekend sample stays closed. `OpenOrders` spends each hire on the order that was already open, so a later order for the same street and skill stays open, and a half-filled order keeps the seats still owed. A new game clears `AgencyHireBridge` and `RemoteShelfBridge`. Chain: `store2 rented → ops step → g3 staffed → ready`. While the cleaner shift is empty, `store.health` shows `g4=false` and the stall gate is `g1`, including when yesterday's sales are still on the facts. Winner while waiting: closed, not selling. Tier 1: `GymG3Tests`, `AgencyHireTests`, `GameLogTests.Chain_new_game_clears_agency_and_shelf_bridges`. The 1.24.3.27 log shape still fails `alarm_g3_selling_mismatch`.
+
+Human check. New game. Installed mod is **1.24.3.29**.
+
+1. You are in a new game, outside the starter store, with skip running.
+2. You should see the starter gym sell by day 2. Store #2, once rented, should not take customers until its health line shows `g3=true`.
+3. Start `python script/Judge-Soak.py --expect-version 1.24.3.29 --day-limit 6 --watch` before the game. Start a new game, leave the starter, and leave skip on through day 6. After the judge exits, keep skip on until Store #2 logs `g3=true`. Then run `python script/Check-SoakWall.py --expect-version 1.24.3.29`.
+4. **PASS if** the judge prints `status=pass reason=sales` and the wall check exits 0, and Store #2 has no `store.health` line with `g3=false` and `g4=true`. **FAIL if** day-2 sales stay 0, the wall check fails, or Store #2 sells while `g3=false`.
+5. Evidence: `mod.loaded version=1.24.3.29`; `soak.judge status=pass reason=sales`; the Store #2 `store.health` line with `g3=true`. A waiting day may log `ops.missed reason=nocleaner` and `store.fitout step=ops`.
+6. Version marker: public **1.24.3.29**.
+7. **Stop at: Store #2 `g3=true`.** Day 6 is the sales checkpoint, not the stop. This slice is partial: `course_hq` and full `reason=regress` stay on **10.5-regress-close**.
+
+Ship PASS 2026-12-17, public **1.24.3.29**. New game. **Stop at: Store #2 `g3=true`.** Live: starter `3rd Street 52`; Store #2 `9th Avenue 10` rented day 6, stayed `g3=false g4=false` with 0 customers, then day 9 `g3=true ready=true` customers 57 revenue 1494.5. It did not sell while `g3=false`. `soak.judge status=pass reason=sales day=2 sales=2659.6 version=1.24.3.29`. `Check-SoakWall` `status=pass reason=wall n=5 mean=11.51 max=13.04`. Prior **1.24.3.28** sales `4611.6`, wall mean `11.00`. Sales are lower because the starter stayed shut until the cleaner arrived. Full `reason=regress` stays on **10.5-regress-close**.
+
 ## Story 10.5-regress-close - First green `reason=regress`
 
 **2026-12-16 RED (1.24.3.27 live log).** `soak.regress status=fail reason=alarm_g3_selling_mismatch day=9 sales=4611.6 version=1.24.3.27`. `open_decided` hit day 6. Store #2 `7th Avenue 22` (rented day 6): `store.health` days 7–9 `g3=false` with `g4=true g5=true` (264 customers, revenue 8205 on day 8). `store.fitout step=ops` repeated days 6–9. `stall.remedy gate=g3 action=restaff attempted=false` day 9 (`alarm_g3_stall_early`). `g3=true ready=true` on day 10. `course_hq` also misses: `course.taken` headquarters day 4, before Store #2 ready (day 10). Named follow-up: **10.5-store2-g3** (harvest this log shape into `tests/test_soak_regress.py` there, red first). Chain to lock: `store2 rented → ops step repeats → g3=false while selling → alarm_g3_selling_mismatch`. Winner: `alarm_g3_selling_mismatch` (then `alarm_g3_stall_early`).
 
-Re-run on public **1.24.3.27**. Every course studies until 20:00 and resumes the next school day until `course.taken`. **Stop at: Regress-Soak `reason=regress` (fail ceiling day 40).** **10.5-cash.6** waits on a green close.
+Re-run on **1.24.3.29**. **10.5-store2-g3** has landed. **Stop at: Regress-Soak `reason=regress` (fail ceiling day 40).** **10.5-cash.6** waits on a green close. The **1.24.3.27** paragraph above is the recorded RED, not the version to load.
 
 Tier 1: `tests/test_soak_regress.py`. A short post-fix log stays `pending` on `waiting_for_*` and does not revive `alarm_crash` or `alarm_stuck`. Chain: `mod.loaded → ops.verified kept=true → breaker.tripped bare-open → alarm_bare_open`. Winner: `alarm_bare_open`. With no breaker, the winner is `order_course_hq_before_store2_ready`. The older chain, where `ops_verified` misses, still names `alarm_bare_open` when the breaker is present and `ops_verified` when it is not. A `course.missed` market-demands line does not change the winner.
 
-Human check. New game. Installed mod is **1.24.3.27**. Every course studies until 20:00 and resumes the next school day until it is taken.
+Human check. New game. Installed mod is **1.24.3.29**. Every course studies until 20:00 and resumes the next school day until it is taken.
 
-1. Quit Big Ambitions to the desktop so the next load writes a new `mod.loaded`. The watcher is already running: `python script/Regress-Soak.py --expect-version 1.24.3.27 --watch`.
+1. Quit Big Ambitions to the desktop so the next load writes a new `mod.loaded`. The watcher is already running: `python script/Regress-Soak.py --expect-version 1.24.3.29 --watch`.
 2. Start a **new game**. After the city loads, go outside the starter store and stay outside. Leave skip running.
 3. Day-2 sales are a checkpoint. Do not stop there. Keep skip on until the Python process exits.
-4. **PASS if** it prints `soak.regress status=pass reason=regress` with `version=1.24.3.27` and exits 0. **FAIL if** it prints `status=fail` (any reason) or the day-40 ceiling arrives with a step still missing.
-5. Evidence: that `soak.regress` line. A late Market Demands attempt logs `course.studied` with `done=` short of the total, then a later day logs `course.taken`. After it exits, run `python script/Check-SoakWall.py --expect-version 1.24.3.27`. Version marker: `mod.loaded version=1.24.3.27`.
+4. **PASS if** it prints `soak.regress status=pass reason=regress` with `version=1.24.3.29` and exits 0. **FAIL if** it prints `status=fail` (any reason) or the day-40 ceiling arrives with a step still missing.
+5. Evidence: that `soak.regress` line. A late Market Demands attempt logs `course.studied` with `done=` short of the total, then a later day logs `course.taken`. After it exits, run `python script/Check-SoakWall.py --expect-version 1.24.3.29`. Version marker: `mod.loaded version=1.24.3.29`.
 6. **Stop at: Regress-Soak `reason=regress` (fail ceiling day 40).** This is the full close. Marketing stays **10.5-cash.6**.
 
 **2026-12-15 RED (1.24.3.26).** New game. Watcher exit 1: `soak.regress status=fail reason=open_decided day=8 sales=4923.36 version=1.24.3.26`. Starter `21st Street 15`. Store #1 ready day 3. `course.missed` market-demands `reason=hours` on days 3–7 (hours 9, 10, 11, 11, 12). `course.taken` day 8 `hour=6` `price=960`. No `open.decided` when day 8 finished. Day 10 `building.rented` `7th Avenue 22` and `open.decided` were after the watcher stopped. `Check-SoakWall` was not run; the regress process had already failed. Named follow-up: **10.5-open-decided**. Chain locked: `mod.loaded → store1 ready → sales → course.missed market-demands → open_decided`. Winner: `open_decided`. An `open.decided` line on day 8 is a hit.

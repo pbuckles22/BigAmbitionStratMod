@@ -4,9 +4,9 @@
 
 **Win:** Ingrid Schneider → Thierry Laurent Moreau → Jessica Johnson → Huang Guo, permanently surrendered. `$100M` is not the win.
 
-**Where we are:** Public tip **1.24.3.28** (`origin/main` @ `2e9fe1d`). Written doctrine and early plumbing are largely in place (Epics 18–19 closed; fluid pricing, static shifts, and skip-scale are live). Live play still executes Stage 1 gyms and early Stage 2 setup. Offices, live warehouses, factories, the tax-shelter war chest, and serial wars are not built. Full regress is red on **10.5-store2-g3** (`alarm_g3_selling_mismatch`). Day 2+ skip wall on **1.24.3.28** was mean **11.00 s** (max 12.71, n=5).
+**Where we are:** Public tip **1.24.3.29**. Written doctrine and early plumbing are largely in place (Epics 18–19 closed; fluid pricing, static shifts, skip-scale, and close-until-cleaner are live). Live play still executes Stage 1 gyms and early Stage 2 setup. Offices, live warehouses, factories, the tax-shelter war chest, and serial wars are not built. Full regress has not been re-run on this tip. The prior fail was `alarm_g3_selling_mismatch` on **1.24.3.27**. Day 2+ skip wall on **1.24.3.29** was mean **11.51 s** (max 13.04, n=5).
 
-**Next story:** **10.5-store2-g3**. Do not start a later phase while this one is open.
+**Next story:** **10.5-regress-close**. Do not start a later phase while this one is open.
 
 Story rows and checkboxes live in [PM_PLAN.md](../../../PM_PLAN.md). This file wins on **order** when older epic text disagrees. It does not override [START_TO_WIN.md](../START_TO_WIN.md) or [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md). Domain numbers stay in `01`–`06`.
 
@@ -24,7 +24,7 @@ These nine items are closed in canon. Code catches up on the story named here. S
 | 6 | Next HR search at **90%** combined occupancy (`TotalStaff / Sum(HrCaps)`), using the live assignable-employee cap. **10.5b.1** shipped 95%; that drift is corrected here, not left as the rule. | **10.5-hq-scale** |
 | 7 | One log: `ceo.log`. Milestones M1–M11 are an offline `script/Report-Progress.py` view. No second runtime log. | **10.7d** (replaces **10.5-backlog**) |
 | 8 | Kill order is **Ingrid → Thierry → Jessica → Huang**. One war at a time. | **10.7c** |
-| 9 | Headers track tip **1.24.3.28**. Product win is four rivals, not `$100M`. `graphicsdesignagency` vs game `graphicdesigner` is verified before the office leap. | docs now; id on **10.5-hq-scale** / **10.5d-office-leap** |
+| 9 | Headers track tip **1.24.3.29**. Product win is four rivals, not `$100M`. `graphicsdesignagency` vs game `graphicdesigner` is verified before the office leap. | docs now; id on **10.5-hq-scale** / **10.5d-office-leap** |
 
 ## Course locks
 
@@ -39,9 +39,9 @@ Peacetime export stays on when `ExportUnitPrice > UnitRaw + UnitWage`, with the 
 
 ## Phase A — Close Stage 1–2 and finish cash-first velocity
 
-Tip **1.24.3.28** until regress is green. One story at a time.
+Tip **1.24.3.29** until regress is green. One story at a time.
 
-1. **10.5-store2-g3** — Store #2 does not sell until the cleaner shift is on. Sample weekday agency hours (08:00–17:00 Mon–Fri) without latching a missed day. In the same touch, fix `AgencyHire.OpenOrders` cumulative counting and add `Reset()` on `AgencyHireBridge` and `RemoteShelfBridge`. Chain: `store2 rented → ops/cleaner staffed → g3=true → open for sales → ready`. Stop: Store #2 G3 plus the day-6 sales checkpoint.
+1. **10.5-store2-g3** — landed **1.24.3.29**. An unstaffed gym stays closed until the 6h cleaner is on the shift. Store #2 reached `g3=true` without selling while unstaffed. Day-6 sales passed. Full regress is the next re-run.
 2. **10.5-regress-close** — first `soak.regress status=pass reason=regress`. After that, `reason=regress` is the store-ship gate again and **10.5-cash.6** unlocks.
 3. **10.5-cash.6** — no marketing until G1 and G3 are both true.
 4. **10.5-cash.7** — cheapest mix at the ≥97% cliff, only when peak customers are under 90% of usable capacity and daily cost is under 50% of projected gain.

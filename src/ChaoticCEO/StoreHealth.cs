@@ -261,8 +261,10 @@ namespace ChaoticCEO
             var open = !facts.TemporarilyClosed;
             var stocked = ReadStocked(facts);
             var staffed = StaffedProof(facts);
-            var selling = !facts.ScheduledOpen
-                || (facts.DailyCustomers > 0 && facts.DailyRevenue > 0m);
+            // A closed door is not a selling day, even when yesterday's customers are still on the facts.
+            var selling = open
+                && (!facts.ScheduledOpen
+                    || (facts.DailyCustomers > 0 && facts.DailyRevenue > 0m));
             var profitable = ProfitableProof(facts.RecentOpenDayProfits);
             return new StoreHealth(
                 open,

@@ -197,6 +197,26 @@ namespace ChaoticCEO
             return weekday <= 4 && hour >= OpenHour && hour < CloseHour;
         }
 
+        /// <summary>
+        /// Weekday clocks outside 08:00–17:00 still name an hour inside that window.
+        /// The result is not stored, so a missed sample does not block the next call.
+        /// </summary>
+        public static int SampleHour(int day, int hour)
+        {
+            if (day < 1)
+            {
+                return hour;
+            }
+
+            var weekday = (day - 1) % 7;
+            if (weekday > 4 || (hour >= OpenHour && hour < CloseHour))
+            {
+                return hour;
+            }
+
+            return OpenHour;
+        }
+
         public static bool Due(int dueDay, int dueHour, int day, int hour)
         {
             if (day > dueDay)
@@ -344,8 +364,8 @@ namespace ChaoticCEO
 
         public static List<AgencyPick> OpenOrders(IEnumerable<string>? lines)
         {
-            var hired = new Dictionary<string, int>();
             var ordered = new List<AgencyPick>();
+            var remaining = new List<int>();
             if (lines == null)
             {
                 return ordered;
@@ -353,35 +373,52 @@ namespace ChaoticCEO
 
             foreach (var raw in lines)
             {
-                if (string.IsNullOrEmpty(raw) || !raw.StartsWith("agency.hired ", StringComparison.Ordinal))
+                if (string.IsNullOrEmpty(raw))
                 {
                     continue;
                 }
 
-                var key = SkillKey(Fields(raw));
-                hired[key] = hired.TryGetValue(key, out var count) ? count + 1 : 1;
-            }
+                if (raw.StartsWith("agency.hired ", StringComparison.Ordinal))
+                {
+                    var key = SkillKey(Fields(raw));
+                    for (var i = 0; i < ordered.Count; i++)
+                    {
+                        if (remaining[i] <= 0 || SkillKey(ordered[i]) != key)
+                        {
+                            continue;
+                        }
 
-            foreach (var raw in lines)
-            {
-                if (string.IsNullOrEmpty(raw) || !raw.StartsWith("agency.ordered ", StringComparison.Ordinal))
+                        remaining[i]--;
+                        break;
+                    }
+
+                    continue;
+                }
+
+                if (!raw.StartsWith("agency.ordered ", StringComparison.Ordinal))
                 {
                     continue;
                 }
 
-                var fields = Fields(raw);
-                var pick = FromFields(fields);
-                var key = SkillKey(fields);
-                var filled = hired.TryGetValue(key, out var count) ? count : 0;
-                if (filled >= pick.Candidates)
-                {
-                    continue;
-                }
-
+                var pick = FromFields(Fields(raw));
                 ordered.Add(pick);
+                remaining.Add(pick.Candidates);
             }
 
-            return ordered;
+            var open = new List<AgencyPick>();
+            for (var i = 0; i < ordered.Count; i++)
+            {
+                if (remaining[i] <= 0)
+                {
+                    continue;
+                }
+
+                open.Add(remaining[i] == ordered[i].Candidates
+                    ? ordered[i]
+                    : WithCandidates(ordered[i], remaining[i]));
+            }
+
+            return open;
         }
 
         public static string Record(string? localAppData, string? line)
@@ -534,6 +571,33 @@ namespace ChaoticCEO
             }
 
             return map;
+        }
+
+        private static AgencyPick WithCandidates(AgencyPick pick, int candidates)
+        {
+            return new AgencyPick(
+                pick.Order,
+                pick.Price,
+                pick.Days,
+                candidates,
+                pick.DueDay,
+                pick.DueHour,
+                pick.Agency,
+                pick.Skill,
+                pick.Seat,
+                pick.Street,
+                pick.Number,
+                pick.Call,
+                pick.Transaction,
+                pick.Reason,
+                pick.Line);
+        }
+
+        private static string SkillKey(AgencyPick pick)
+        {
+            return pick.Street + "|"
+                + pick.Number.ToString(CultureInfo.InvariantCulture) + "|"
+                + pick.Skill;
         }
 
         private static string SkillKey(Dictionary<string, string> fields)

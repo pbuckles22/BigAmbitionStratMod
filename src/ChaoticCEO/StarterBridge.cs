@@ -268,8 +268,9 @@ namespace ChaoticCEO
                 registration.BusinessName = stored;
                 registration.businessTypeName = pick.BusinessType;
                 registration.Layout = pick.Layout;
-                registration.scheduleDays = Week(SchedulePolicy.ForBusiness(pick.BusinessType, 1));
-                registration.TemporarilyClose(false);
+                var hours = SchedulePolicy.ForBusiness(pick.BusinessType, 1);
+                registration.scheduleDays = Week(hours);
+                registration.TemporarilyClose(!SchedulePolicy.AcceptsCustomers(hours, false));
                 var current = SaveGameManager.Current;
                 if (current != null)
                 {

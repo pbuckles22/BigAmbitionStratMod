@@ -22,11 +22,26 @@ namespace ChaoticCEO
             AgencyHire.ResetSearch();
         }
 
-        private static readonly Dictionary<string, AgencyPick> Open = new Dictionary<string, AgencyPick>();
+        public static void Reset()
+        {
+            _loaded = false;
+            Open.Clear();
+            Left.Clear();
+            Seen.Clear();
+            AgencyHire.ResetSearch();
+        }
 
-        private static readonly Dictionary<string, int> Left = new Dictionary<string, int>();
+        internal static readonly Dictionary<string, AgencyPick> Open = new Dictionary<string, AgencyPick>();
 
-        private static readonly HashSet<string> Seen = new HashSet<string>();
+        internal static readonly Dictionary<string, int> Left = new Dictionary<string, int>();
+
+        internal static readonly HashSet<string> Seen = new HashSet<string>();
+
+        internal static bool Loaded
+        {
+            get { return _loaded; }
+            set { _loaded = value; }
+        }
 
         public static bool Ready(
             string? localAppData,
@@ -73,7 +88,7 @@ namespace ChaoticCEO
             }
 
             var day = Day();
-            var hour = Hour();
+            var hour = AgencyHire.SampleHour(day, Hour());
             var cash = Cash();
             var autopilot = Autopilot.Enabled;
             var basic = HasDiploma("BasicHr");

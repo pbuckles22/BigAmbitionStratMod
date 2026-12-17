@@ -795,6 +795,111 @@ public class AgencyHireTests
         Assert.True(AgencyHire.AgencyBusy(new[] { trainer.Line }, "anderson"));
     }
 
+    [Fact]
+    public void SampleHour_uses_the_weekday_window_and_does_not_latch_a_miss()
+    {
+        Assert.Equal(AgencyHire.OpenHour, AgencyHire.SampleHour(8, 22));
+        Assert.Equal(AgencyHire.OpenHour, AgencyHire.SampleHour(1, 7));
+        Assert.Equal(10, AgencyHire.SampleHour(1, 10));
+        Assert.Equal(12, AgencyHire.SampleHour(6, 12));
+
+        var missed = Quote(day: 8, hour: 22, cash: 500m);
+        Assert.Equal("hours", missed.Reason);
+        Assert.Equal(AgencyHire.OpenHour, AgencyHire.SampleHour(8, 22));
+        var ordered = Quote(day: 8, hour: AgencyHire.SampleHour(8, 22), cash: 500m);
+        Assert.True(ordered.Order);
+        var weekend = Quote(day: 6, hour: AgencyHire.SampleHour(6, 12), cash: 500m);
+        Assert.Equal("hours", weekend.Reason);
+    }
+
+    [Fact]
+    public void OpenOrders_consumes_each_hire_against_that_order_only()
+    {
+        var first = CleanerOrder(day: 2);
+        var hired = AgencyHire.Hired(first, 3);
+        var second = CleanerOrder(day: 8);
+        var open = AgencyHire.OpenOrders(new[] { first.Line, hired, second.Line });
+
+        Assert.Single(open);
+        Assert.Equal(second.DueDay, open[0].DueDay);
+        Assert.Equal(1, open[0].Candidates);
+    }
+
+    [Fact]
+    public void OpenOrders_leaves_the_unfilled_seats_on_a_larger_order()
+    {
+        var order = CleanerOrder(day: 2, candidates: 2);
+        var hired = AgencyHire.Hired(order, 3);
+        var open = AgencyHire.OpenOrders(new[] { order.Line, hired });
+
+        Assert.Single(open);
+        Assert.Equal(1, open[0].Candidates);
+    }
+
+    [Fact]
+    public void Chain_store2_rent_samples_weekday_hours_and_keeps_the_new_cleaner_order()
+    {
+        // Chain: store2 rented → weekday sample → cleaner ordered → prior hire does not close it
+        var seventh = new SiteCandidate(
+            "ba:street_seventhavenue",
+            22,
+            familyOnStreet: 0,
+            traffic: 40m,
+            dailyRent: 30m,
+            cost: 2000m);
+        var rented = Where.DecideLaterStore(
+            new[] { seventh },
+            new[] { true },
+            cash: 20000m,
+            reserve: 0m);
+        Assert.True(rented.Chosen);
+        Assert.Equal(22, rented.Number);
+
+        var hour = AgencyHire.SampleHour(day: 8, hour: 22);
+        var order = AgencyHire.Decide(
+            autopilot: true,
+            basicHr: true,
+            hqRole: false,
+            hqCourse: false,
+            hqOffice: false,
+            cash: 500m,
+            day: 8,
+            hour: hour,
+            campaignOpen: false,
+            skill: "ba:skill_cleaning",
+            seat: "mop@10-16",
+            street: rented.Street,
+            number: rented.Number);
+        Assert.True(order.Order);
+        Assert.Contains("street=" + rented.Street, order.Line);
+
+        var earlier = CleanerOrder(day: 2);
+        var hired = AgencyHire.Hired(earlier, 3);
+        var open = AgencyHire.OpenOrders(new[] { earlier.Line, hired, order.Line });
+        Assert.Single(open);
+        Assert.Equal(order.DueDay, open[0].DueDay);
+        Assert.Equal(rented.Number, open[0].Number);
+    }
+
+    private static AgencyPick CleanerOrder(int day, int candidates = 1)
+    {
+        return AgencyHire.Decide(
+            autopilot: true,
+            basicHr: true,
+            hqRole: false,
+            hqCourse: false,
+            hqOffice: false,
+            cash: 5000m,
+            day: day,
+            hour: 8,
+            campaignOpen: false,
+            skill: "ba:skill_cleaning",
+            seat: "mop@10-16",
+            street: "ba:street_seventhavenue",
+            number: 22,
+            candidates: candidates);
+    }
+
     private static AgencyPick Quote(int day, int hour, decimal cash)
     {
         return AgencyHire.Decide(

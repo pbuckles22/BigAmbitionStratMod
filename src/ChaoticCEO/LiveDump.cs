@@ -44,6 +44,8 @@ namespace ChaoticCEO
             _loanLogged = false;
             StorageShelfBridge.ResetSurvey();
             Stall.Clear();
+            AgencyHireBridge.Reset();
+            RemoteShelfBridge.Reset();
             return opened;
         }
 
