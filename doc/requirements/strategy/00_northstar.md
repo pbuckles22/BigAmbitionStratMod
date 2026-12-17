@@ -4,7 +4,7 @@
 
 **Win:** Ingrid Schneider → Thierry Laurent Moreau → Jessica Johnson → Huang Guo, permanently surrendered. `$100M` is not the win.
 
-**Where we are:** Public tip **1.24.3.29**. Written doctrine and early plumbing are largely in place (Epics 18–19 closed; fluid pricing, static shifts, skip-scale, and close-until-cleaner are live). Live play still executes Stage 1 gyms and early Stage 2 setup. Offices, live warehouses, factories, the tax-shelter war chest, and serial wars are not built. Full regress has not been re-run on this tip. The prior fail was `alarm_g3_selling_mismatch` on **1.24.3.27**. Day 2+ skip wall on **1.24.3.29** was mean **11.51 s** (max 13.04, n=5).
+**Where we are:** Public tip **1.24.3.29** (`origin/main` @ `0e4aaf4`). Written doctrine and early plumbing are largely in place (Epics 18–19 closed; fluid pricing, static shifts, skip-scale, and close-until-cleaner are live). Live play still executes Stage 1 gyms and early Stage 2 setup. Offices, live warehouses, factories, the tax-shelter war chest, and serial wars are not built. Full regress has not been re-run on this tip. The prior fail was `alarm_g3_selling_mismatch` on **1.24.3.27**. Day 2+ skip wall on **1.24.3.29** was mean **11.51 s** (max 13.04, n=5).
 
 **Next story:** **10.5-regress-close**. Do not start a later phase while this one is open.
 
