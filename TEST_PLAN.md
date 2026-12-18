@@ -2109,6 +2109,22 @@ Human check. New game. Installed mod is **1.24.3.40**.
 
 **2026-12-18 PASS (1.24.3.40).** New game. Watcher exit 0: `soak.regress status=pass reason=regress day=10 sales=3440.4 version=1.24.3.40`. `Check-SoakWall` `status=pass reason=wall n=12 mean=11.51 max=12.97`. Starter `3rd Street 60`. Day 4 `roi.unlocked` then `site.scored` `10th Avenue 2`. Day 5 cash `27524.62` covered Full-CAPEX Need, so Store #2 rented with no `loan.taken`. Every `cost.read` through day 32 has `loan=0`. Store #3 `7th Avenue 15` day 9. HQ `10th Street 10` fitted day 9. Payoff stays **10.5-cash.10**.
 
+## Story 10.5-cash.10 - Lump-sum `PayOffLoan`
+
+Public **1.24.3.41**. `repay` calls `PayOffLoan` only as a 100% lump sum when Available − Reserve − pending imports covers remaining principal and no higher-ROI store, HQ, office, warehouse, or Full-CAPEX take is queued. Chain: `Money.Decide repay → PayOffLoan → principal 0`. Winner when a Full-CAPEX take is still queued: hold the lump-sum payoff.
+
+Human check. New game. Installed mod is **1.24.3.41**.
+
+1. You are on the desktop, Big Ambitions quit, so the next load writes a new `mod.loaded`. Start the watcher first: `python script/Regress-Soak.py --expect-version 1.24.3.41 --watch`.
+2. You should see the starter gym. After a loan is taken, a later `repay` must write `autopilot.action` with `call=LoanEntryUi.PayOffLoan`, then `loan.repaid` with that same call, and the next `cost.read` must show `loan=0`. A run that never takes a loan writes neither `loan.taken` nor `loan.repaid`.
+3. Start a new game. Leave the starter store. Skip time until the watcher exits. Do not load a continue save.
+4. **PASS if** it prints `soak.regress status=pass reason=regress` with `version=1.24.3.41` and exits 0, and any `repay` that fires names `call=LoanEntryUi.PayOffLoan`, writes `loan.repaid`, and a later `cost.read` whose `loan=` is 0. **FAIL if** the regress line is `status=fail`, a `repay` names `Dialogs.BankDialog.LoanRequest`, or principal stays above 0 with no `loan.repaid`.
+5. Evidence: that `soak.regress` line, plus `autopilot.action` (`detail=repay`, `call`), `loan.taken` / `loan.repaid` (`amount`, `call`), and the next `cost.read` (`loan`). After it exits, run `python script/Check-SoakWall.py --expect-version 1.24.3.41`.
+6. Version marker: `mod.loaded version=1.24.3.41`.
+7. **Stop at: Regress-Soak `reason=regress` (fail ceiling day 40).** Day-6 sales is the checkpoint inside that run. This slice is lump-sum `PayOffLoan`. If the soak self-funds and never writes `loan.taken`, say so: the headless chain still locks the payoff path, and a live `PayOffLoan` proof waits on a take.
+
+**2026-12-18 PASS (1.24.3.41).** New game. One-shot `soak.regress status=pass reason=regress day=42 sales=3684.4 version=1.24.3.41`. `Check-SoakWall` `status=pass reason=wall n=41 mean=12.55 max=33.44`. Starter `3rd Street 54`. Store #2 `9th Avenue 4` day 6. Store #3 `1st Street 26` day 13. HQ `2nd Street 31` fitted day 13. HR2 day 17. Day 5 cash covered Full-CAPEX Need, so Store #2 rented with no `loan.taken`. Every `cost.read` has `loan=0`. No `loan.repaid`. Prior **1.24.3.40** sales `3440.4`, wall mean `11.51`. **special case:** live `PayOffLoan` waits on a take. Watcher stayed `waiting_for_boot` (`ignore_bytes=72`); one-shot judged the rewritten log.
+
 ## Story 10.5-desk-demand - Buy the item the desk demands
 
 Not this ship. A seated employee who demands a workstation item (computer monitor, mouse pad, and the same class) gets that item bought and the demand marked met. People who share the demand can share the desk. Do not clear it with `GiveBonus`. Water cooler stays **18.8**. Insurance, wages, and hours stay **14.10**. Chain: `hr seated → desk demand → buy item → demand met`. Queued in Phase B after **10.5-hq-scale**.

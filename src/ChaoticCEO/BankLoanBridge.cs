@@ -4,7 +4,6 @@ using Entities;
 using Helpers;
 using Player.SaveSystem;
 using SpecialServices.Bank;
-using UnityEngine;
 
 namespace ChaoticCEO
 {
@@ -151,6 +150,8 @@ namespace ChaoticCEO
             }
         }
 
+        // Mirrors LoanEntryUi.PayOffLoan (.decompiled/BigAmbitions/LoanEntryUi.cs:119-132).
+        // That method is private on the loan HUD, so this bridge applies the same full-principal cash hit.
         public static bool Repay(LoanRepayPick? pick)
         {
             if (pick == null || !pick.Repaid || pick.Amount <= 0m)
@@ -167,7 +168,18 @@ namespace ChaoticCEO
             try
             {
                 var loan = current.Loans[0];
-                var amount = Mathf.Min((float)pick.Amount, loan.remainingAmount);
+                if (loan == null || loan.remainingAmount <= 0f)
+                {
+                    return false;
+                }
+
+                var remaining = loan.remainingAmount;
+                if ((float)pick.Amount + 0.01f < remaining)
+                {
+                    return false;
+                }
+
+                var amount = remaining;
                 var bankName = BuildingHelper.GetBuildingRegistration(loan.bankAddress)?.BusinessName ?? "Bank";
                 var info = new TransactionInfo(
                     "ba:transaction_loanpayoff",
@@ -182,10 +194,11 @@ namespace ChaoticCEO
                 if (loan.remainingAmount <= 0f)
                 {
                     current.Loans.Remove(loan);
+                    GameEvent.Invoke("ba:gameevent_loanpaid");
                 }
 
                 SaveGameManager.MarkChange();
-                return true;
+                return loan.remainingAmount <= 0f || !current.Loans.Contains(loan);
             }
             catch (System.Exception ex)
             {

@@ -67,6 +67,39 @@ namespace ChaoticCEO
             return fullCapexSpend ? above : above * DaySpend;
         }
 
+        public static decimal Available(decimal cash, decimal dailyCost, decimal pendingImports = 0m)
+        {
+            var imports = pendingImports > 0m ? pendingImports : 0m;
+            return cash - Reserve(dailyCost) - imports;
+        }
+
+        public static bool LumpSumReady(
+            decimal cash,
+            decimal dailyCost,
+            decimal remaining,
+            decimal pendingImports = 0m,
+            bool higherRoiQueued = false)
+        {
+            if (remaining <= 0m || higherRoiQueued)
+            {
+                return false;
+            }
+
+            return Available(cash, dailyCost, pendingImports) >= remaining;
+        }
+
+        public static bool FullCapexTakeQueued(
+            decimal cash,
+            decimal dailyCost,
+            decimal fullCapexNeed,
+            int ownedStores,
+            decimal pendingImports = 0m)
+        {
+            return ownedStores >= 1
+                && fullCapexNeed > 0m
+                && Available(cash, dailyCost, pendingImports) < fullCapexNeed;
+        }
+
         public static MoneyPick Decide(
             int stage,
             decimal cash,
@@ -76,13 +109,21 @@ namespace ChaoticCEO
             LoanBalance? loan,
             decimal bestPaybackRate,
             decimal fullCapexNeed = 0m,
-            int ownedStores = 0)
+            int ownedStores = 0,
+            decimal pendingImports = 0m,
+            bool higherRoiQueued = false)
         {
-            if (loan != null
-                && loan.Remaining > 0m
-                && loan.InterestRate > bestPaybackRate)
+            if (loan != null && loan.Remaining > 0m)
             {
-                return new MoneyPick("repay", loan.Remaining, 0, true);
+                var queued = higherRoiQueued
+                    || FullCapexTakeQueued(cash, dailyCost, fullCapexNeed, ownedStores, pendingImports);
+                if (loan.InterestRate > bestPaybackRate
+                    && LumpSumReady(cash, dailyCost, loan.Remaining, pendingImports, queued))
+                {
+                    return new MoneyPick("repay", loan.Remaining, 0, true);
+                }
+
+                return MoneyPick.None();
             }
 
             if (stage != 1 || offers == null || projectedDailyProfit <= 0m)

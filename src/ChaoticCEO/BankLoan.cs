@@ -281,7 +281,14 @@ namespace ChaoticCEO
             return new LoanTakePick(true, winner.Amount, winner.DailyPayment, call, winner.Bank);
         }
 
-        public static LoanRepayPick Repay(LoanBalance? loan, decimal bestPaybackRate, ApiNote? api)
+        public static LoanRepayPick Repay(
+            LoanBalance? loan,
+            decimal bestPaybackRate,
+            ApiNote? api,
+            decimal? cash = null,
+            decimal dailyCost = 0m,
+            decimal pendingImports = 0m,
+            bool higherRoiQueued = false)
         {
             var call = api == null ? "" : api.Call("loan repay");
             if (loan == null || loan.Remaining <= 0m || call.Length == 0)
@@ -294,7 +301,76 @@ namespace ChaoticCEO
                 return NoneRepay();
             }
 
+            if (cash.HasValue
+                && !Money.LumpSumReady(cash.Value, dailyCost, loan.Remaining, pendingImports, higherRoiQueued))
+            {
+                return NoneRepay();
+            }
+
             return new LoanRepayPick(true, loan.Remaining, call);
+        }
+
+        // Playbook detail "repay 5000" is the 100% lump sum Money.Decide already chose.
+        public static LoanRepayPick FulfillRepay(
+            string? detail,
+            LoanBalance? loan,
+            decimal cash,
+            decimal dailyCost,
+            ApiNote? api,
+            decimal pendingImports = 0m,
+            bool higherRoiQueued = false)
+        {
+            if (loan == null || string.IsNullOrEmpty(detail))
+            {
+                return NoneRepay();
+            }
+
+            const string prefix = "repay ";
+            if (!detail.StartsWith(prefix, System.StringComparison.Ordinal))
+            {
+                return NoneRepay();
+            }
+
+            if (!decimal.TryParse(
+                detail.Substring(prefix.Length),
+                NumberStyles.Number,
+                CultureInfo.InvariantCulture,
+                out var amount))
+            {
+                return NoneRepay();
+            }
+
+            if (amount != loan.Remaining)
+            {
+                return NoneRepay();
+            }
+
+            var call = api == null ? "" : api.Call("loan repay");
+            if (call.Length == 0
+                || !Money.LumpSumReady(cash, dailyCost, loan.Remaining, pendingImports, higherRoiQueued))
+            {
+                return NoneRepay();
+            }
+
+            return new LoanRepayPick(true, loan.Remaining, call);
+        }
+
+        public static decimal PrincipalAfter(LoanBalance? loan, LoanRepayPick? pick)
+        {
+            if (loan == null)
+            {
+                return 0m;
+            }
+
+            if (pick != null
+                && pick.Repaid
+                && pick.Amount == loan.Remaining
+                && pick.Call == "LoanEntryUi.PayOffLoan")
+            {
+                return 0m;
+            }
+
+            return loan.Remaining;
         }
 
         public static string RecordTake(string localAppData, LoanTakePick? pick, int day)
@@ -373,6 +449,24 @@ namespace ChaoticCEO
         public void Mark(object? save)
         {
             _seen = save;
+        }
+    }
+
+    public sealed class BankRepayWatch
+    {
+        private object? _seen;
+
+        private int _day = -1;
+
+        public bool Due(object? save, int day)
+        {
+            return save != null && (!ReferenceEquals(_seen, save) || _day != day);
+        }
+
+        public void Mark(object? save, int day)
+        {
+            _seen = save;
+            _day = day;
         }
     }
 }

@@ -566,7 +566,12 @@ namespace ChaoticCEO
                 return ExecuteLoan(localAppData, step.Detail);
             }
 
-            // open / repay / others: log through Autopilot; expand bridges as Stage 1 needs them.
+            if (step.Kind == "money" && step.Detail.StartsWith("repay ", StringComparison.Ordinal))
+            {
+                return ExecuteRepay(localAppData, step.Detail);
+            }
+
+            // open / others: log through Autopilot; expand bridges as Stage 1 needs them.
             return true;
         }
 
@@ -595,6 +600,65 @@ namespace ChaoticCEO
 
             BankLoan.RecordTake(localAppData, pick, current.Day);
             return true;
+        }
+
+        public static string? TryRepay(BankRepayWatch watch, string localAppData)
+        {
+            if (watch == null || string.IsNullOrEmpty(localAppData) || !InCity())
+            {
+                return null;
+            }
+
+            var current = SaveGameManager.Current;
+            if (current == null || !watch.Due(current, current.Day))
+            {
+                return null;
+            }
+
+            if (!BankLoanBridge.HasLoan())
+            {
+                return null;
+            }
+
+            var step = NextPlaybook(localAppData);
+            if (step == null
+                || !step.Chosen
+                || step.Kind != "money"
+                || !step.Detail.StartsWith("repay ", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            watch.Mark(current, current.Day);
+            return ExecuteRepay(localAppData, step.Detail) ? step.Detail : "";
+        }
+
+        private static bool ExecuteRepay(string localAppData, string detail)
+        {
+            var current = SaveGameManager.Current;
+            if (current == null)
+            {
+                return false;
+            }
+
+            var loan = LiveLoan(current);
+            var cost = Operating(current);
+            var cash = ToMoney(Helpers.PlayerHelper.GetPersonalWealth().cash);
+            var pick = BankLoan.FulfillRepay(
+                detail,
+                loan,
+                cash,
+                cost,
+                GameApi.Live(),
+                pendingImports: 0m,
+                higherRoiQueued: HigherRoiQueued(current, cash, cost));
+            if (!pick.Repaid || !BankLoanBridge.Repay(pick))
+            {
+                return false;
+            }
+
+            BankLoan.RecordRepay(localAppData, pick, current.Day);
+            return BankLoan.PrincipalAfter(loan, pick) == 0m && !BankLoanBridge.HasLoan();
         }
 
         private static bool ExecuteRun(string localAppData, string action)
@@ -4243,7 +4307,9 @@ namespace ChaoticCEO
                 loan: LiveLoan(current),
                 bestPaybackRate: payback.Rate,
                 fullCapexNeed: fullCapexNeed,
-                ownedStores: ownedCount);
+                ownedStores: ownedCount,
+                pendingImports: 0m,
+                higherRoiQueued: HigherRoiQueued(current, cash, cost, pendingForLoan, fullCapexNeed, ownedCount));
             var run = Run.Decide(LiveRunFacts(current, localAppData, health));
             var cargos = ReadGarageCargo(current);
             var due = TaxBillBridge.Due();
@@ -4565,6 +4631,51 @@ namespace ChaoticCEO
                 taxDue: tax.current + tax.back,
                 takeoverOffer: pending == null ? 0m : pending.Value.offer,
                 takeoverDailyProfit: pending == null ? 0m : pending.Value.dailyProfit);
+        }
+
+        private static bool HigherRoiQueued(
+            GameInstance current,
+            decimal cash,
+            decimal cost,
+            string? pendingOpen = null,
+            decimal fullCapexNeed = 0m,
+            int ownedStores = 0)
+        {
+            var pending = pendingOpen ?? WinRun.PendingOpen;
+            if (!string.IsNullOrEmpty(pending))
+            {
+                return true;
+            }
+
+            var ownedLots = OwnedLots(current);
+            var ownedCount = ownedStores > 0 ? ownedStores : (ownedLots == null ? 0 : ownedLots.Count);
+            if (Money.FullCapexTakeQueued(cash, cost, fullCapexNeed, ownedCount))
+            {
+                return true;
+            }
+
+            return ownedCount >= 2 && !HeadquartersFitted(current);
+        }
+
+        private static bool HeadquartersFitted(GameInstance current)
+        {
+            if (current.BuildingRegistrations == null)
+            {
+                return false;
+            }
+
+            foreach (var registration in current.BuildingRegistrations)
+            {
+                if (registration != null
+                    && registration.RentedByPlayer
+                    && registration.businessTypeName == BusinessTypes.Headquarters
+                    && HqGate.BlueprintFitted(StoreOpsBridge.HasItems(registration)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static LoanBalance? LiveLoan(GameInstance current)

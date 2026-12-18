@@ -33,6 +33,11 @@ namespace ChaoticCEO
                 case "managers":
                     return "plan assign";
                 case "money":
+                    if (step.Detail != null && step.Detail.StartsWith("repay", StringComparison.Ordinal))
+                    {
+                        return "loan repay";
+                    }
+
                     return "loan";
                 case "realestate":
                     return "buy";
