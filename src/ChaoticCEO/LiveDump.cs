@@ -4584,7 +4584,7 @@ namespace ChaoticCEO
                 var rate = loan.dailyInterest <= 0
                     ? 0m
                     : (decimal)loan.dailyInterest / (decimal)loan.remainingAmount;
-                return new LoanBalance((decimal)loan.remainingAmount, loan.dailyInterest, rate);
+                return new LoanBalance((decimal)loan.remainingAmount, loan.dailyInterest, rate, loan.dailyPayment);
             }
 
             return null;
@@ -5468,7 +5468,7 @@ namespace ChaoticCEO
             return DailyCost.Read(
                 Days(current),
                 current.Day,
-                YesterdayAmount(current, summary => summary.totalLoanExpenses),
+                DailyCost.FromLoans(BankLoanBridge.LiveLoans()),
                 truckCost: 0m,
                 YesterdayAmount(current, summary => summary.totalUnassignedStaffWages));
         }

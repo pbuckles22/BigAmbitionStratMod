@@ -50,6 +50,7 @@ Build 3682.
 | uniforms | UniformLockerController.AssignUniforms |
 | loan | Dialogs.BankDialog.LoanRequest |
 | loan repay | LoanEntryUi.PayOffLoan |
+| live loan daily payment | `Loan.remainingAmount`, `Loan.dailyPayment`, `Loan.dailyInterest` (`.decompiled/BigAmbitions/Loan.cs`). Cash hit mirrors `Helpers.LoanHelper.RunDaily` (`.decompiled/BigAmbitions/Helpers/LoanHelper.cs:19`): `dailyInterest + min(dailyPayment, remainingAmount)`. Wrapped by `BankLoanBridge.LiveLoans` → `DailyCost.FromLoans` → `LiveDump.ReadCost` → `cost.read loan=` (10.5-cash.11). |
 | employee demand | Entities.EmployeeInstance.GiveBonus |
 | facility place | ItemHelper.InitializeNewInstance+BuildingRegistration.AddItemInstanceToBuilding+GameManager.ChangeMoneySafe |
 | taxes pay | Helpers.TaxHelper.PayCurrentTaxes |

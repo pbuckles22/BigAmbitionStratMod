@@ -16,6 +16,32 @@ namespace ChaoticCEO
             return current?.Loans != null && current.Loans.Count > 0;
         }
 
+        public static IReadOnlyList<LoanBalance> LiveLoans()
+        {
+            var rows = new List<LoanBalance>();
+            var current = SaveGameManager.Current;
+            if (current?.Loans == null)
+            {
+                return rows;
+            }
+
+            foreach (var loan in current.Loans)
+            {
+                if (loan == null || loan.remainingAmount <= 0f)
+                {
+                    continue;
+                }
+
+                var remaining = (decimal)loan.remainingAmount;
+                var rate = loan.dailyInterest <= 0 || remaining <= 0m
+                    ? 0m
+                    : (decimal)loan.dailyInterest / remaining;
+                rows.Add(new LoanBalance(remaining, loan.dailyInterest, rate, loan.dailyPayment));
+            }
+
+            return rows;
+        }
+
         public static IReadOnlyList<LoanOffer> Offers(decimal projectedDailyProfit, decimal fullCapexShortfall = 0m)
         {
             var offers = new List<LoanOffer>();

@@ -2093,6 +2093,22 @@ Human check. New game. Installed mod is **1.24.3.39**.
 
 **2026-12-18 PASS (1.24.3.39).** New game. Watcher exit 0: `soak.regress status=pass reason=regress day=11 sales=3391.6 version=1.24.3.39`. `Check-SoakWall` `status=pass reason=wall n=11 mean=11.68 max=13.09`. Starter `3rd Street 41`. Day 4 `roi.unlocked` then `site.scored` `10th Avenue 18`. Day 5 cash `26434.79` covered Full-CAPEX Need, so Store #2 rented with no `loan.taken`. Store #3 `7th Avenue 26` day 10. HQ `1st Street 76` fitted day 10. `cost.read loan=` stays **10.5-cash.11**.
 
+## Story 10.5-cash.11 - Live loan payments on `cost.read`
+
+Public **1.24.3.40**. `cost.read` includes live loan daily payments. `loan=` is the cash hit from `LoanHelper.RunDaily`: interest plus principal, and it is not stuck at 0 while a remaining loan is on the save. Chain: `loan.taken → cost.read loan`. Gym chain: `gym ops → ROI unlock → site score → Full-CAPEX shortfall → Vantander → loan.taken → cost.read loan`. Winner when Vantander 70 and Jensen 90 both cover: `loan=70`. Payoff stays **10.5-cash.10**.
+
+Human check. New game. Installed mod is **1.24.3.40**.
+
+1. You are on the desktop, Big Ambitions quit, so the next load writes a new `mod.loaded`. Start the watcher first: `python script/Regress-Soak.py --expect-version 1.24.3.40 --watch`.
+2. You should see the starter gym. After a Full-CAPEX take, the next morning `cost.read` names a `loan=` above 0. A run that never takes a loan still keeps `loan=0`.
+3. Start a new game. Leave the starter store. Skip time until the watcher exits. Do not load a continue save.
+4. **PASS if** it prints `soak.regress status=pass reason=regress` with `version=1.24.3.40` and exits 0, and any `loan.taken` is followed by a later `cost.read` whose `loan=` is above 0. **FAIL if** the regress line is `status=fail`, or `loan.taken` appears and every later `cost.read` still has `loan=0`.
+5. Evidence: that `soak.regress` line, plus `loan.taken` (`amount`, `dailyPayment`) and the next `cost.read` (`loan`, `daily`, `reserve`). After it exits, run `python script/Check-SoakWall.py --expect-version 1.24.3.40`.
+6. Version marker: `mod.loaded version=1.24.3.40`.
+7. **Stop at: Regress-Soak `reason=regress` (fail ceiling day 40).** Day-6 sales is the checkpoint inside that run. This slice is live `cost.read loan=`. Payoff stays **10.5-cash.10**. If the soak self-funds and never writes `loan.taken`, say so: the headless chain still locks the take-to-cost path, and a live `loan=` proof waits on a take.
+
+**2026-12-18 PASS (1.24.3.40).** New game. Watcher exit 0: `soak.regress status=pass reason=regress day=10 sales=3440.4 version=1.24.3.40`. `Check-SoakWall` `status=pass reason=wall n=12 mean=11.51 max=12.97`. Starter `3rd Street 60`. Day 4 `roi.unlocked` then `site.scored` `10th Avenue 2`. Day 5 cash `27524.62` covered Full-CAPEX Need, so Store #2 rented with no `loan.taken`. Every `cost.read` through day 32 has `loan=0`. Store #3 `7th Avenue 15` day 9. HQ `10th Street 10` fitted day 9. Payoff stays **10.5-cash.10**.
+
 ## Story 10.5-desk-demand - Buy the item the desk demands
 
 Not this ship. A seated employee who demands a workstation item (computer monitor, mouse pad, and the same class) gets that item bought and the demand marked met. People who share the demand can share the desk. Do not clear it with `GiveBonus`. Water cooler stays **18.8**. Insurance, wages, and hours stay **14.10**. Chain: `hr seated → desk demand → buy item → demand met`. Queued in Phase B after **10.5-hq-scale**.

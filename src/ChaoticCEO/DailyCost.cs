@@ -93,6 +93,37 @@ namespace ChaoticCEO
             return Read(days, today, loanPayments, truckCost, unassignedWages).Daily;
         }
 
+        // Mirrors Helpers.LoanHelper.RunDaily: dailyInterest + min(dailyPayment, remainingAmount).
+        public static decimal FromLoans(IReadOnlyList<LoanBalance>? loans)
+        {
+            if (loans == null)
+            {
+                return 0m;
+            }
+
+            decimal total = 0m;
+            foreach (var loan in loans)
+            {
+                if (loan == null || loan.Remaining <= 0m)
+                {
+                    continue;
+                }
+
+                var principal = loan.DailyPayment > loan.Remaining
+                    ? loan.Remaining
+                    : loan.DailyPayment;
+                if (principal < 0m)
+                {
+                    principal = 0m;
+                }
+
+                var interest = loan.DailyInterest > 0 ? loan.DailyInterest : 0;
+                total += interest + principal;
+            }
+
+            return total;
+        }
+
         public static string Line(int day, decimal cash, CostParts parts)
         {
             var cost = parts ?? new CostParts(0m, 0m, 0m, 0m, 0m, 0m);

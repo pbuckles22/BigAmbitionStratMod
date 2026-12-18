@@ -22,11 +22,12 @@ namespace ChaoticCEO
 
     public sealed class LoanBalance
     {
-        public LoanBalance(decimal remaining, int dailyInterest, decimal interestRate)
+        public LoanBalance(decimal remaining, int dailyInterest, decimal interestRate, int dailyPayment = 0)
         {
             Remaining = remaining;
             DailyInterest = dailyInterest;
             InterestRate = interestRate;
+            DailyPayment = dailyPayment;
         }
 
         public decimal Remaining { get; }
@@ -34,6 +35,8 @@ namespace ChaoticCEO
         public int DailyInterest { get; }
 
         public decimal InterestRate { get; }
+
+        public int DailyPayment { get; }
     }
 
     public sealed class LoanTakePick

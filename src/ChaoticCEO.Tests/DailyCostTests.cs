@@ -205,6 +205,75 @@ public class DailyCostTests
     }
 
     [Fact]
+    public void Taken_loan_names_the_daily_payment_on_cost_read()
+    {
+        var live = new LoanBalance(remaining: 20_000m, dailyInterest: 0, interestRate: 0m, dailyPayment: 70);
+        var payments = DailyCost.FromLoans(new[] { live });
+        var parts = DailyCost.Read(Array.Empty<FinancialDay>(), today: 7, loanPayments: payments, truckCost: 0m);
+        var line = DailyCost.Line(7, cash: 12_000m, parts);
+
+        Assert.Equal(70m, payments);
+        Assert.Equal(70m, parts.Loan);
+        Assert.NotEqual(0m, parts.Loan);
+        Assert.Contains("loan=70", line);
+        Assert.Contains("daily=70", line);
+        Assert.Contains("reserve=490", line);
+    }
+
+    [Fact]
+    public void Live_loan_cash_hit_is_interest_plus_principal()
+    {
+        var live = new LoanBalance(remaining: 20_000m, dailyInterest: 20, interestRate: 0.001m, dailyPayment: 70);
+        var lastSlice = new LoanBalance(remaining: 40m, dailyInterest: 5, interestRate: 0.125m, dailyPayment: 70);
+        var paidOff = new LoanBalance(remaining: 0m, dailyInterest: 20, interestRate: 0.001m, dailyPayment: 70);
+        var two = DailyCost.FromLoans(new[] { live, lastSlice, paidOff, null! });
+
+        Assert.Equal(90m, DailyCost.FromLoans(new[] { live }));
+        Assert.Equal(45m, DailyCost.FromLoans(new[] { lastSlice }));
+        Assert.Equal(0m, DailyCost.FromLoans(new[] { paidOff }));
+        Assert.Equal(0m, DailyCost.FromLoans(null));
+        Assert.Equal(135m, two);
+        Assert.NotEqual(70m, DailyCost.FromLoans(new[] { live }));
+    }
+
+    [Fact]
+    public void Chain_loan_taken_sets_cost_read_loan()
+    {
+        // Chain: loan.taken → cost.read loan
+        // Winner when Vantander 70 and Jensen 90 both cover: Vantander 70.
+        var offers = new[]
+        {
+            new LoanOffer(20_000m, 90, BankLoan.Jensen),
+            new LoanOffer(20_000m, 70, BankLoan.Vantander),
+        };
+        var pick = BankLoan.Fulfill("loan 20000", offers, alreadyBorrowed: false, GameApi.Live());
+        using var dir = new TempLog();
+        var taken = BankLoan.RecordTake(dir.Path, pick, day: 6);
+        var live = new LoanBalance(
+            remaining: pick.Amount,
+            dailyInterest: 0,
+            interestRate: 0m,
+            dailyPayment: pick.DailyPayment);
+        var payments = DailyCost.FromLoans(new[] { live });
+        var parts = DailyCost.Read(Array.Empty<FinancialDay>(), today: 7, loanPayments: payments, truckCost: 0m);
+        var costLine = DailyCost.Record(dir.Path, DailyCost.Line(7, cash: 12_000m, parts));
+        var log = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
+
+        Assert.True(pick.Taken);
+        Assert.Equal(BankLoan.Vantander, pick.Bank);
+        Assert.Equal(20_000m, pick.Amount);
+        Assert.Equal(70, pick.DailyPayment);
+        Assert.Contains("loan.taken version=" + LoadLog.Version + " day=6 amount=20000 dailyPayment=70 ", taken);
+        Assert.Equal(70m, payments);
+        Assert.Equal(70m, parts.Loan);
+        Assert.Contains("cost.read version=" + LoadLog.Version + " day=7 cash=12000 ", costLine);
+        Assert.Contains("loan=70", costLine);
+        Assert.DoesNotContain("loan=0", costLine);
+        Assert.Contains(taken, log);
+        Assert.Contains(costLine, log);
+    }
+
+    [Fact]
     public void Chain_the_reserve_keeps_a_lot_that_spends_it()
     {
         // Chain: statements → daily cost → reserve → where

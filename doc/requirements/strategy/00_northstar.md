@@ -4,9 +4,9 @@
 
 **Win:** Ingrid Schneider → Thierry Laurent Moreau → Jessica Johnson → Huang Guo, permanently surrendered. `$100M` is not the win.
 
-**Where we are:** Public tip **1.24.3.39**. Full regress is green: `soak.regress status=pass reason=regress day=11 sales=3391.6 version=1.24.3.39`, wall mean **11.68 s** (max 13.09, n=11). After Store #1 the next 30-cap lot is scored against Full-CAPEX Need. A shortfall takes one Vantander lump unless two days of profit cover it. Offices, live warehouses, factories, the tax-shelter war chest, and serial wars are not built.
+**Where we are:** Public tip **1.24.3.40**. Full regress is green: `soak.regress status=pass reason=regress day=10 sales=3440.4 version=1.24.3.40`, wall mean **11.51 s** (max 12.97, n=12). `cost.read` now names the live loan cash hit. The **1.24.3.40** soak self-funded Store #2, so that live `loan=` proof still waits on a take. Offices, live warehouses, factories, the tax-shelter war chest, and serial wars are not built.
 
-**Next story:** **10.5-cash.11**. Do not start a later phase while this one is open.
+**Next story:** **10.5-cash.10**. Do not start a later phase while this one is open.
 
 Story rows and checkboxes live in [PM_PLAN.md](../../../PM_PLAN.md). This file wins on **order** when older epic text disagrees. It does not override [START_TO_WIN.md](../START_TO_WIN.md) or [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md). Domain numbers stay in `01`–`06`.
 
@@ -39,7 +39,7 @@ Peacetime export stays on when `ExportUnitPrice > UnitRaw + UnitWage`, with the 
 
 ## Phase A — Close Stage 1–2 and finish cash-first velocity
 
-Regress is green at **1.24.3.39**. One story at a time.
+Regress is green at **1.24.3.40**. One story at a time.
 
 1. **10.5-store2-g3** — landed **1.24.3.29**. An unstaffed gym stays closed until the 6h cleaner is on the shift.
 2. **10.5-ops-setup** — landed **1.24.3.34**. Day-1 `ops.missed reason=nocleaner` is the setup hit. `hq.fitted` is written when the blueprint leaves layout furniture.
@@ -48,8 +48,8 @@ Regress is green at **1.24.3.39**. One story at a time.
 5. **10.5-cash.7** — landed **1.24.3.36**. Cheapest mix at the ≥97% cliff, only when peak customers are under 90% of usable capacity and daily cost is under 50% of projected gain.
 6. **10.5-cash.8** — landed **1.24.3.37**. Store N+1 unlocks when Store N has G1–G4, legal ≤49h shifts, live market price, and 2 profitable open days (3 on Hard).
 7. **10.5-cash.9** — landed **1.24.3.38**. Joint site score plus **Stage1GymCap = 3**. Prefer 30-cap C1/C2, traffic ≥35%, a new district, ContestedPeaceCap = 2. Reject a third trading store in a non-target Special district, same-type duplicates, and 15-cap same-street stacks. Hitting the gym cap pivots into Phase B.
-8. **10.5-cash.19** — landed **1.24.3.39**. Loan take is Full-CAPEX Need at Vantander after Store #1. Score the 30-cap lot before the cash reject. **SelfFundDays** = 2. Jensen only when Vantander cannot cover the full shortfall. The **1.24.3.39** soak self-funded Store #2. Payoff stays **.10**. `cost.read loan=` stays **.11**. HQ and the Week-2 Law Firm stay Phase B.
-9. **10.5-cash.11** — live loan payments in `cost.read`, proved on the **.19** take, including the gym path that currently never takes.
+8. **10.5-cash.19** — landed **1.24.3.39**. Loan take is Full-CAPEX Need at Vantander after Store #1. Score the 30-cap lot before the cash reject. **SelfFundDays** = 2. Jensen only when Vantander cannot cover the full shortfall. The **1.24.3.39** soak self-funded Store #2. HQ and the Week-2 Law Firm stay Phase B.
+9. **10.5-cash.11** — landed **1.24.3.40**. `cost.read` names the live loan cash hit. The **1.24.3.40** soak self-funded Store #2, so a live `loan=` above 0 still waits on a take. Payoff stays **.10**.
 10. **10.5-cash.10** — `PayOffLoan` only as a 100% lump sum when Available − Reserve − pending imports covers principal and nothing higher-ROI is queued. After **.19**, that queue includes a Full-CAPEX take for the next store, HQ, or office.
 11. **10.5-cash.16** — every eligible owned store gets marketing after G1 and G3. Closed **13.6** / **.6** / **.7** still start once per save on the latest rent.
 12. **10.5-cash.17** — stop a campaign when that store fails the **01** ROI gates. Do not cancel a different store after 7 days.

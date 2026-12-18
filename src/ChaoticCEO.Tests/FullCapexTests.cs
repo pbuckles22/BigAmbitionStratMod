@@ -656,6 +656,117 @@ public class FullCapexTests
     }
 
     [Fact]
+    public void Chain_gym_ops_full_capex_loan_taken_cost_read_loan()
+    {
+        // Chain: gym ops → ROI unlock → site score → Full-CAPEX shortfall → Vantander → loan.taken → cost.read loan
+        // Winner when the pulse Take would grab 40000 and Money.Decide sized 20000: Vantander 20000, then cost.read loan=70.
+        Assert.True(BankLoan.SetupReady(opsSeen: true, cashierSeen: false));
+
+        var proven = ReadyGym();
+        var unlocked = UnitRoi.Decide(
+            proven.Open,
+            proven.Stocked,
+            proven.Staffed,
+            proven.Selling,
+            SchedulePolicy.FtHireMax,
+            GymCover.Seed(26.16m).Price,
+            26.16m,
+            proven.RecentOpenDayProfits,
+            hard: false);
+        Assert.True(unlocked.Unlock);
+
+        var owned = StarterOwned();
+        var thirty = ThirtyCapLot();
+        var scored = Where.ScoreLaterStore(
+            new[] { thirty },
+            owned,
+            cash: 10_000m,
+            reserve: 3_500m,
+            pendingType: BusinessTypes.Gym,
+            loanRoom: 40_000m);
+        Assert.True(scored.Chosen);
+
+        var offers = new[]
+        {
+            new LoanOffer(20_000m, 90, BankLoan.Jensen),
+            new LoanOffer(20_000m, 70, BankLoan.Vantander),
+            new LoanOffer(40_000m, 140, BankLoan.Vantander),
+        };
+        var money = Money.Decide(
+            stage: 1,
+            cash: 10_000m,
+            dailyCost: 500m,
+            projectedDailyProfit: 1_200m,
+            offers,
+            loan: null,
+            bestPaybackRate: 0.1m,
+            fullCapexNeed: 22_000m,
+            ownedStores: 1);
+        Assert.Equal(BankLoan.Vantander, money.Bank);
+        Assert.Equal(20_000m, money.Amount);
+
+        var largest = BankLoan.Take(1_200m, offers, alreadyBorrowed: false, GameApi.Live());
+        Assert.Equal(40_000m, largest.Amount);
+
+        WinRun.ClearPending();
+        WinRun.NotePending(BusinessTypes.Gym);
+        var step = WinRun.Next(
+            stage: 1,
+            opens: Array.Empty<OpenCandidate>(),
+            pendingOpen: BusinessTypes.Gym,
+            sites: new[] { thirty },
+            cash: 10_000m,
+            reserve: 3_500m,
+            money: money,
+            run: null,
+            ownedHealth: new[] { proven },
+            roiStores: new[]
+            {
+                new UnitRoiStore(proven, SchedulePolicy.FtHireMax, GymCover.Seed(26.16m).Price, 26.16m),
+            },
+            ownedLots: owned,
+            loanRoom: 40_000m);
+        Assert.Equal("money", step.Kind);
+        Assert.Equal("loan 20000", step.Detail);
+
+        var pick = BankLoan.Fulfill(step.Detail, offers, alreadyBorrowed: false, GameApi.Live());
+        Assert.True(pick.Taken);
+        Assert.Equal(20_000m, pick.Amount);
+        Assert.Equal(BankLoan.Vantander, pick.Bank);
+        Assert.Equal(70, pick.DailyPayment);
+
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-fullcapex-cost-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var taken = BankLoan.RecordTake(dir.FullName, pick, day: 6);
+            var live = new LoanBalance(
+                remaining: pick.Amount,
+                dailyInterest: 0,
+                interestRate: 0m,
+                dailyPayment: pick.DailyPayment);
+            var payments = DailyCost.FromLoans(new[] { live });
+            var parts = DailyCost.Read(Array.Empty<FinancialDay>(), today: 7, loanPayments: payments, truckCost: 0m);
+            var costLine = DailyCost.Record(dir.FullName, DailyCost.Line(7, cash: 12_000m, parts));
+            var log = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+
+            Assert.Contains("loan.taken version=" + LoadLog.Version + " day=6 amount=20000 ", taken);
+            Assert.Contains("dailyPayment=70 ", taken);
+            Assert.Equal(70m, payments);
+            Assert.Equal(70m, parts.Loan);
+            Assert.NotEqual(0m, parts.Loan);
+            Assert.Contains("loan=70", costLine);
+            Assert.DoesNotContain("loan=0", costLine);
+            Assert.Contains(taken, log);
+            Assert.Contains(costLine, log);
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+            WinRun.ClearPending();
+        }
+    }
+
+    [Fact]
     public void BankLoan_capex_amount_is_the_full_shortfall_when_the_bank_can_lend_it()
     {
         Assert.Equal(17_101, BankLoan.CapexAmount(shortfall: 17_100.4m, maxBorrowable: 50_000));
