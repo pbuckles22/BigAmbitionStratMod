@@ -4224,6 +4224,18 @@ namespace ChaoticCEO
             var requiredCourse = health != null && health.Count > 0
                 ? CourseBridge.Required(health.Count)
                 : "";
+            var hard = HardMode(current);
+            var roiStores = RoiStores(current, health);
+            var roi = health != null && health.Count > 0
+                ? UnitRoi.ForStores(roiStores, hard)
+                : UnitRoiPick.Proven();
+            if (!string.IsNullOrEmpty(localAppData)
+                && WinRun.PendingOpen.Length > 0
+                && SplitPlace(roi.Place, out var roiStreet, out var roiNumber))
+            {
+                UnitRoi.Record(localAppData, roi, current.Day, roiStreet, roiNumber);
+            }
+
             return WinRun.Next(
                 stage,
                 opens,
@@ -4236,7 +4248,112 @@ namespace ChaoticCEO
                 health,
                 tax,
                 TruckLoad.Fraction(cargos),
-                requiredCourse);
+                requiredCourse,
+                roiStores,
+                hard);
+        }
+
+        private static bool HardMode(GameInstance current)
+        {
+            return current?.gameVariables != null && current.gameVariables.difficulty == Difficulty.Hard;
+        }
+
+        private static IReadOnlyList<UnitRoiStore> RoiStores(GameInstance current, IReadOnlyList<StoreHealth>? health)
+        {
+            var rows = new List<UnitRoiStore>();
+            if (health == null)
+            {
+                return rows;
+            }
+
+            foreach (var row in health)
+            {
+                if (row == null)
+                {
+                    continue;
+                }
+
+                var building = FindRegistration(current, row.Place);
+                if (building == null)
+                {
+                    rows.Add(new UnitRoiStore(row, SchedulePolicy.FtHireMax, 0m, 0m, checkPrice: false));
+                    continue;
+                }
+
+                var item = Modes.Fee(building.businessTypeName);
+                var checkPrice = item.Length > 0;
+                var cover = checkPrice ? CoverPrice(building, item) : 0m;
+                var market = checkPrice ? MarketPriceBridge.District(item, building.Neighborhood) : 0m;
+                rows.Add(new UnitRoiStore(row, WeeklyHours(building), cover, market, checkPrice));
+            }
+
+            return rows;
+        }
+
+        private static BuildingRegistration? FindRegistration(GameInstance current, string place)
+        {
+            if (current?.BuildingRegistrations == null || !SplitPlace(place, out var street, out var number))
+            {
+                return null;
+            }
+
+            foreach (var building in current.BuildingRegistrations)
+            {
+                if (building != null
+                    && building.StreetName == street
+                    && building.StreetNumber == number)
+                {
+                    return building;
+                }
+            }
+
+            return null;
+        }
+
+        private static int WeeklyHours(BuildingRegistration building)
+        {
+            if (building?.scheduleDays == null)
+            {
+                return 0;
+            }
+
+            var spans = new List<ShiftHours>();
+            foreach (var day in building.scheduleDays)
+            {
+                if (day?.workShifts == null)
+                {
+                    continue;
+                }
+
+                foreach (var shift in day.workShifts)
+                {
+                    if (shift == null)
+                    {
+                        continue;
+                    }
+
+                    var hours = shift.endingHour - shift.startingHour;
+                    if (hours <= 0)
+                    {
+                        continue;
+                    }
+
+                    var who = shift.employeeId;
+                    if (string.IsNullOrEmpty(who))
+                    {
+                        who = "open:"
+                            + (shift.itemInstanceId ?? "")
+                            + ":"
+                            + shift.startingHour.ToString(CultureInfo.InvariantCulture)
+                            + "-"
+                            + shift.endingHour.ToString(CultureInfo.InvariantCulture);
+                    }
+
+                    spans.Add(new ShiftHours(who, hours));
+                }
+            }
+
+            return UnitRoi.BusiestWeek(spans);
         }
 
         private static RunFacts LiveRunFacts(

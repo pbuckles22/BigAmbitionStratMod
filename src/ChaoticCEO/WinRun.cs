@@ -132,9 +132,14 @@ namespace ChaoticCEO
             IReadOnlyList<StoreHealth>? ownedHealth = null,
             TaxPaymentPick? tax = null,
             decimal truckLoadFraction = 0m,
-            string? requiredCourse = null)
+            string? requiredCourse = null,
+            IReadOnlyList<UnitRoiStore>? roiStores = null,
+            bool hard = false)
         {
             var pending = pendingOpen ?? "";
+            var roi = ownedHealth != null && ownedHealth.Count > 0
+                ? (roiStores != null ? UnitRoi.ForStores(roiStores, hard) : UnitRoi.ForHealth(ownedHealth, hard))
+                : UnitRoiPick.Proven();
             OpenPick open;
             SitePick where;
             if (pending.Length > 0)
@@ -146,6 +151,10 @@ namespace ChaoticCEO
                 {
                     ClearPending();
                 }
+                else if (!roi.Unlock)
+                {
+                    where = SitePick.None();
+                }
 
                 // Suppress open on this same tick even after clear, so money/run can run.
                 open = OpenPick.None();
@@ -153,6 +162,11 @@ namespace ChaoticCEO
             else
             {
                 open = Open.Decide(stage, opens, truckLoadFraction, ownedHealth);
+                if (open.Chosen && !roi.Unlock)
+                {
+                    open = OpenPick.None();
+                }
+
                 where = SitePick.None();
             }
 

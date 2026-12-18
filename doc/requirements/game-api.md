@@ -59,6 +59,7 @@ Build 3682.
 | food | ItemHelper.TryToConsume |
 | marketing start | Dialogs.MarketingAgencyDialog.OnMarketingSettingsSet |
 | marketing mix | `BuildingRegistration.GetMarketingEfficiency` plus `BusinessHelper.UpdatePromotion` (traffic + rounded marketing percent × `NeighborhoodData.marketingStrength`, cap 100). Reach and price are `Entities.MarketingTypeSettings`. Peak hour is `CustomerEntriesCalculatorFactory.GetCustomerEntriesCalculator` → `GetCustomersByHour`. Gain uses `CustomerEntriesCalculator.GetPromotionMultiplier` (`baseCustomerPromotionMultiplier + 0.75 × promotion/100`). Wrapped by `MarketingBridge.Read` → pure `Marketing.Cheapest` / `Marketing.Choose` (10.5-cash.7). |
+| unit ROI unlock | `GameVariables.difficulty == Difficulty.Hard` raises the profitable-day proof from 2 to 3. Shift length is `WorkShift.endingHour - WorkShift.startingHour`, summed per `employeeId` from `BuildingRegistration.scheduleDays`. Cover is `BuildingRegistration.retailPrices` for `Modes.Fee`, and the live district price is `MarketPriceBridge.District`. Read in `LiveDump.RoiStores` → pure `UnitRoi.Decide` (10.5-cash.8). |
 | marketing stop | UI.Smartphone.Apps.BizMan.BizManMarketing.CancelAllCampaignsFromAgency |
 | rival takeover decline | UI.Smartphone.Apps.BizMan.RealEstateSettings.CancelForSale |
 | capacity fixtures | Helpers.BusinessHelper.UpdateCustomerCapacity |

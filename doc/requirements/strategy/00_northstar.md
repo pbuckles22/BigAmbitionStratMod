@@ -4,9 +4,9 @@
 
 **Win:** Ingrid Schneider → Thierry Laurent Moreau → Jessica Johnson → Huang Guo, permanently surrendered. `$100M` is not the win.
 
-**Where we are:** Public tip **1.24.3.36**. Full regress is green through day 16: `soak.regress status=pass reason=regress day=16 sales=3645.18 version=1.24.3.36`, wall mean **11.30 s** (max 13.18, n=10). A staffed store buys the cheapest mix at promotion 97 or higher, and only when peak customers are under 90% of usable capacity and daily cost is under half the projected gain. Offices, live warehouses, factories, the tax-shelter war chest, and serial wars are not built.
+**Where we are:** Public tip **1.24.3.37**. Full regress is green: `soak.regress status=pass reason=regress day=10 sales=3123.2 version=1.24.3.37`, wall mean **11.21 s** (max 13.01, n=10). Store N+1 waits until Store N is open, stocked, staffed, and selling, shifts are 49 hours or less, the cover is the live district price, and the latest open days are profitable in a row (2, or 3 on Hard). Offices, live warehouses, factories, the tax-shelter war chest, and serial wars are not built.
 
-**Next story:** **10.5-cash.8**. Do not start a later phase while this one is open.
+**Next story:** **10.5-cash.9**. Do not start a later phase while this one is open.
 
 Story rows and checkboxes live in [PM_PLAN.md](../../../PM_PLAN.md). This file wins on **order** when older epic text disagrees. It does not override [START_TO_WIN.md](../START_TO_WIN.md) or [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md). Domain numbers stay in `01`–`06`.
 
@@ -39,14 +39,14 @@ Peacetime export stays on when `ExportUnitPrice > UnitRaw + UnitWage`, with the 
 
 ## Phase A — Close Stage 1–2 and finish cash-first velocity
 
-Regress is green at **1.24.3.35**. One story at a time.
+Regress is green at **1.24.3.37**. One story at a time.
 
 1. **10.5-store2-g3** — landed **1.24.3.29**. An unstaffed gym stays closed until the 6h cleaner is on the shift.
 2. **10.5-ops-setup** — landed **1.24.3.34**. Day-1 `ops.missed reason=nocleaner` is the setup hit. `hq.fitted` is written when the blueprint leaves layout furniture.
 3. **10.5-regress-close** — landed **1.24.3.34**. `reason=regress` is the store-ship gate again and **10.5-cash.6** is unlocked.
 4. **10.5-cash.6** — landed **1.24.3.35**. No marketing until G1 and G3 are both true. A missing loan does not skip the gate.
 5. **10.5-cash.7** — landed **1.24.3.36**. Cheapest mix at the ≥97% cliff, only when peak customers are under 90% of usable capacity and daily cost is under 50% of projected gain.
-6. **10.5-cash.8** — Store N+1 unlocks when Store N has G1–G4, legal ≤49h shifts, live market price, and 2 profitable open days (3 on Hard).
+6. **10.5-cash.8** — landed **1.24.3.37**. Store N+1 unlocks when Store N has G1–G4, legal ≤49h shifts, live market price, and 2 profitable open days (3 on Hard).
 7. **10.5-cash.9** — joint site score plus **Stage1GymCap = 3**. Prefer 30-cap C1/C2, traffic ≥35%, a new district, ContestedPeaceCap = 2. Reject a third trading store in a non-target Special district, same-type duplicates, and 15-cap same-street stacks. Hitting the gym cap pivots into Phase B.
 8. **10.5-cash.10** — `PayOffLoan` only as a 100% lump sum when Available − Reserve − pending imports covers principal and nothing higher-ROI is queued.
 9. **10.5-cash.11** — live loan payments in `cost.read`.

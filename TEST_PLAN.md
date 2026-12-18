@@ -2045,6 +2045,22 @@ Human check. New game. Installed mod is **1.24.3.36**.
 
 Ship PASS 2026-12-17, public **1.24.3.36**. New game. **Stop at: Regress-Soak `reason=regress`.** Watcher `soak.regress status=pass reason=regress day=10 sales=3645.18 version=1.24.3.36`. The same log through day 16: `soak.regress status=pass reason=regress day=16 sales=3645.18 version=1.24.3.36`. `Check-SoakWall` `status=pass reason=wall n=10 mean=11.30 max=13.18`. Live: starter `21st Street 15`; day 1 `marketing.held reason=g1`; day 3 `marketing.started type=SmallInternet+MediumInternet dailyCost=350`. Prior **1.24.3.35** sales `3391.6`, wall mean `11.22`. Prior **1.24.3.34** sales `4172.4`, wall mean `11.20`.
 
+## Story 10.5-cash.8 - Unlock the next store on proven unit ROI
+
+Public **1.24.3.37**. Store N+1 waits until Store N is open, stocked, staffed, and selling, every shift is **49 hours or less**, the cover is the live district price (never **$8.00**), and the latest open days are profitable in a row: **2** days, or **3** on Hard. A billboard is not required. A short day in that row holds with `reason=days`. A cover still at $8.00 holds with `reason=price` even when a day is also short. A week over 49 hours holds with `reason=hours`. Hard with only two profitable days holds with `reason=days`. Chain: `ready → unit ROI → next rent`.
+
+Human check. New game. Installed mod is **1.24.3.37**.
+
+1. You are on the desktop, Big Ambitions quit, so the next load writes a new `mod.loaded`. Start the watcher first: `python script/Regress-Soak.py --expect-version 1.24.3.37 --watch`.
+2. You should see the usual starter gym. The next rent waits until that gym has proved the unit. The log names the wait as `roi.held` with `reason=days`, `reason=price`, `reason=hours`, or `g1` through `g4`. When the gym clears the gate the log writes `roi.unlocked`, then the next building can rent. A billboard is not part of that wait.
+3. Start a new game. Leave the starter store. Skip time until the watcher exits. Do not load a continue save.
+4. **PASS if** it prints `soak.regress status=pass reason=regress` with `version=1.24.3.37` and exits 0, and `roi.unlocked` is in the log before the second `building.rented`. **FAIL if** the regress line is `status=fail`, the second store rents with no `roi.unlocked`, or `roi.unlocked` is written while that store's same-day health has `g1=false`.
+5. Evidence: that `soak.regress` line. A hold line is `roi.held` with `reason=`. The pass line is `roi.unlocked`. After it exits, run `python script/Check-SoakWall.py --expect-version 1.24.3.37`.
+6. Version marker: `mod.loaded version=1.24.3.37`.
+7. **Stop at: Regress-Soak `reason=regress` (fail ceiling day 40).** Day-6 sales is the checkpoint inside that run. This slice is the unlock. The site score stays **10.5-cash.9**.
+
+Ship PASS 2026-12-17, public **1.24.3.37**. New game. **Stop at: Regress-Soak `reason=regress`.** `soak.regress status=pass reason=regress day=10 sales=3123.2 version=1.24.3.37`. `Check-SoakWall` `status=pass reason=wall n=10 mean=11.21 max=13.01`. Live: starter `3rd Street 54`; day 5 `roi.unlocked` then `building.rented` `9th Avenue 32`; cover `23.67`. No `roi.held` on that run. Prior **1.24.3.36** sales `3645.18`, wall mean `11.30`. The site score stays **10.5-cash.9**.
+
 ## Story 10.5-desk-demand - Buy the item the desk demands
 
 Not this ship. A seated employee who demands a workstation item (computer monitor, mouse pad, and the same class) gets that item bought and the demand marked met. People who share the demand can share the desk. Do not clear it with `GiveBonus`. Water cooler stays **18.8**. Insurance, wages, and hours stay **14.10**. Chain: `hr seated → desk demand → buy item → demand met`. Queued in Phase B after **10.5-hq-scale**.
