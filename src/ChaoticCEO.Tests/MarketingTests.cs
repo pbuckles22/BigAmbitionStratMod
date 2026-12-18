@@ -439,6 +439,261 @@ public class MarketingTests
         }
     }
 
+    [Fact]
+    public void Marketing_cliff_names_small_and_medium_internet_when_both_mixes_clear_97()
+    {
+        var mix = Marketing.Cheapest(75, 18, 1m, 1m);
+        var internet = Marketing.PromotionTotal(75, 18, 1m, 1m, 60);
+        var billboard = Marketing.PromotionTotal(75, 18, 1m, 1m, 100);
+
+        Assert.True(internet >= Marketing.Cliff);
+        Assert.True(billboard >= Marketing.Cliff);
+        Assert.Equal(98, internet);
+        Assert.Equal(100, billboard);
+        Assert.True(mix.Chosen);
+        Assert.Equal("SmallInternet+MediumInternet", mix.Types);
+        Assert.Equal(350m, mix.DailyCost);
+        Assert.Equal(98, mix.Promotion);
+    }
+
+    [Fact]
+    public void Marketing_m1_at_40_traffic_names_large_billboard_when_the_cheaper_mix_is_short()
+    {
+        var shortMix = Marketing.PromotionTotal(1000, 40, 1m, 1m, 470);
+        var mix = Marketing.Cheapest(1000, 40, 1m, 1m);
+
+        Assert.Equal(87, shortMix);
+        Assert.True(shortMix < Marketing.Cliff);
+        Assert.Equal("LargeBillboard", mix.Types);
+        Assert.Equal(6000m, mix.DailyCost);
+        Assert.Equal(100, mix.Promotion);
+    }
+
+    [Fact]
+    public void Marketing_d2_at_50_traffic_names_medium_internet_and_the_small_billboard()
+    {
+        var mix = Marketing.Cheapest(285, 50, 1m, 1m);
+
+        Assert.Equal("MediumInternet+SmallBillboard", mix.Types);
+        Assert.Equal(750m, mix.DailyCost);
+        Assert.Equal(99, mix.Promotion);
+    }
+
+    [Fact]
+    public void Marketing_a_cost_equal_to_half_the_gain_holds_and_a_larger_gain_starts_the_cliff()
+    {
+        var api = GameApi.Live();
+        var exact = 4445m / 6m;
+        var gain = Marketing.ProjectGain(1, exact, 18, 98, Marketing.PromotionBase);
+        var held = ChooseA1(api, customers: 1, revenue: exact, peak: 10, cap: 15);
+        var started = ChooseA1(api, customers: 1, revenue: exact + 1m, peak: 10, cap: 15);
+
+        Assert.Equal(700m, gain);
+        Assert.False(held.Started);
+        Assert.Equal("cover", held.Reason);
+        Assert.True(started.Started);
+        Assert.Equal("allowed", started.Reason);
+        Assert.Equal("SmallInternet+MediumInternet", started.Type);
+    }
+
+    [Fact]
+    public void Marketing_peak_on_the_90_percent_line_holds_capacity_and_one_under_starts()
+    {
+        var api = GameApi.Live();
+        var onLine = ChooseA1(api, customers: 191, revenue: 4660.4m, peak: 14, cap: 15);
+        var under = ChooseA1(api, customers: 191, revenue: 4660.4m, peak: 13, cap: 15);
+
+        Assert.False(onLine.Started);
+        Assert.Equal("capacity", onLine.Reason);
+        Assert.True(under.Started);
+        Assert.Equal("SmallInternet+MediumInternet", under.Type);
+        Assert.Equal(350m, under.DailyCost);
+    }
+
+    [Fact]
+    public void Chain_staffed_store_knapsack_mix_roi_gate_marketing_started()
+    {
+        // Chain: staffed store → knapsack mix → ROI gate → marketing.started
+        var health = StoreHealth.Assess(GymFacts(temporarilyClosed: false, cleanerStaffed: true));
+        Assert.True(health.Open);
+        Assert.True(health.Staffed);
+        Assert.Equal(191, health.Customers);
+        Assert.Equal(4660.4m, health.Revenue);
+
+        var mix = Marketing.Cheapest(75, 18, 1m, 1m);
+        Assert.Equal("SmallInternet+MediumInternet", mix.Types);
+        Assert.Equal(98, mix.Promotion);
+        Assert.Equal(350m, mix.DailyCost);
+
+        var quote = Marketing.QuoteSite(
+            health.Open,
+            health.Staffed,
+            alreadyActive: false,
+            squareMeters: 75,
+            traffic: 18,
+            reachMultiplier: 1m,
+            strength: 1m,
+            peak: 10,
+            usableCap: 15,
+            customers: health.Customers,
+            revenue: health.Revenue,
+            promotionBase: Marketing.PromotionBase);
+        Assert.Equal("allowed", quote.Reason);
+        Assert.Equal(mix.Types, quote.Type);
+        Assert.Equal(mix.DailyCost, quote.Cost);
+        Assert.Equal(
+            Marketing.ProjectGain(health.Customers, health.Revenue, 18, mix.Promotion, Marketing.PromotionBase),
+            quote.Gain);
+        Assert.True(quote.Cost < quote.Gain * Marketing.MarketingCover);
+        Assert.Equal("marketing", Run.Decide(QuietRun(quote.Cost, quote.Gain)).Action);
+
+        var started = Marketing.Choose(
+            hasLoan: false,
+            alreadyActive: false,
+            street: "ba:street_thirdstreet",
+            number: 35,
+            api: GameApi.Live(),
+            open: health.Open,
+            staffed: health.Staffed,
+            squareMeters: 75,
+            traffic: 18,
+            reachMultiplier: 1m,
+            strength: 1m,
+            peak: 10,
+            usableCap: 15,
+            customers: health.Customers,
+            revenue: health.Revenue,
+            promotionBase: Marketing.PromotionBase);
+        var withLoan = Marketing.Choose(
+            hasLoan: true,
+            alreadyActive: false,
+            street: "ba:street_thirdstreet",
+            number: 35,
+            api: GameApi.Live(),
+            open: health.Open,
+            staffed: health.Staffed,
+            squareMeters: 75,
+            traffic: 18,
+            reachMultiplier: 1m,
+            strength: 1m,
+            peak: 10,
+            usableCap: 15,
+            customers: health.Customers,
+            revenue: health.Revenue,
+            promotionBase: Marketing.PromotionBase);
+        Assert.True(started.Started);
+        Assert.Equal("allowed", started.Reason);
+        Assert.Equal(mix.Types, started.Type);
+        Assert.Equal(350m, started.DailyCost);
+        Assert.Equal(started.Type, withLoan.Type);
+        Assert.Equal(started.Reason, withLoan.Reason);
+        Assert.Equal("Dialogs.MarketingAgencyDialog.OnMarketingSettingsSet", started.Call);
+
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-mkt-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var written = Marketing.RecordStart(dir.FullName, started, 4);
+            Assert.Equal(
+                "marketing.started version=" + LoadLog.Version
+                    + " day=4 street=ba:street_thirdstreet number=35 type=SmallInternet+MediumInternet"
+                    + " dailyCost=350 call=" + started.Call,
+                written);
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void Chain_staffed_store_at_the_capacity_line_holds_and_tax_wins()
+    {
+        // Chain: staffed store → knapsack mix → ROI gate → marketing.held
+        // Winner at the 90% line: capacity
+        var health = StoreHealth.Assess(GymFacts(temporarilyClosed: false, cleanerStaffed: true));
+        Assert.True(health.Open);
+        Assert.True(health.Staffed);
+
+        var mix = Marketing.Cheapest(75, 18, 1m, 1m);
+        Assert.Equal("SmallInternet+MediumInternet", mix.Types);
+        Assert.True(mix.Promotion >= Marketing.Cliff);
+
+        var quote = Marketing.QuoteSite(
+            health.Open,
+            health.Staffed,
+            alreadyActive: false,
+            squareMeters: 75,
+            traffic: 18,
+            reachMultiplier: 1m,
+            strength: 1m,
+            peak: 14,
+            usableCap: 15,
+            customers: health.Customers,
+            revenue: health.Revenue,
+            promotionBase: Marketing.PromotionBase);
+        Assert.Equal("capacity", quote.Reason);
+        Assert.Equal(0m, quote.Cost);
+        Assert.Equal(0m, quote.Gain);
+        Assert.Equal("tax", Run.Decide(QuietRun(quote.Cost, quote.Gain, taxDue: 40m)).Action);
+
+        var held = Marketing.Choose(
+            hasLoan: false,
+            alreadyActive: false,
+            street: "ba:street_thirdstreet",
+            number: 35,
+            api: GameApi.Live(),
+            open: health.Open,
+            staffed: health.Staffed,
+            squareMeters: 75,
+            traffic: 18,
+            reachMultiplier: 1m,
+            strength: 1m,
+            peak: 14,
+            usableCap: 15,
+            customers: health.Customers,
+            revenue: health.Revenue,
+            promotionBase: Marketing.PromotionBase);
+        Assert.False(held.Started);
+        Assert.Equal("capacity", held.Reason);
+
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-mkt-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var written = Marketing.RecordHeld(dir.FullName, held, 4);
+            var again = Marketing.RecordHeld(dir.FullName, held, 4);
+            Assert.Equal(
+                "marketing.held version=" + LoadLog.Version
+                    + " day=4 street=ba:street_thirdstreet number=35 reason=capacity",
+                written);
+            Assert.Equal(written, again);
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    private static MarketingStartPick ChooseA1(ApiNote api, int customers, decimal revenue, int peak, int cap)
+    {
+        return Marketing.Choose(
+            hasLoan: false,
+            alreadyActive: false,
+            street: "ba:street_thirdstreet",
+            number: 35,
+            api,
+            open: true,
+            staffed: true,
+            squareMeters: 75,
+            traffic: 18,
+            reachMultiplier: 1m,
+            strength: 1m,
+            peak,
+            usableCap: cap,
+            customers,
+            revenue,
+            promotionBase: Marketing.PromotionBase);
+    }
+
     private static MarketingStartPick Start(ApiNote api, bool open, bool staffed)
     {
         return Marketing.Start(

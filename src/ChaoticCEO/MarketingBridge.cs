@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using AI.Customers.CustomerEntries;
 using Buildings;
 using Entities;
 using Helpers;
@@ -34,9 +35,26 @@ namespace ChaoticCEO
                 return false;
             }
 
+            var names = (pick.Type ?? "").Split('+');
+            if (names.Length == 0)
+            {
+                return false;
+            }
+
+            var types = new List<MarketingTypeName>(names.Length);
+            foreach (var name in names)
+            {
+                if (!TryType(name, out var type))
+                {
+                    return false;
+                }
+
+                types.Add(type);
+            }
+
             var registration = FindStore(pick.Street, pick.Number);
             var agency = FindAgency() ?? registration?.Address;
-            if (registration == null || agency == null || !TryType(pick.Type, out var type))
+            if (registration == null || agency == null)
             {
                 return false;
             }
@@ -48,30 +66,33 @@ namespace ChaoticCEO
                     registration.marketingCampaigns = new List<MarketingCampaign>();
                 }
 
-                MarketingCampaign? existing = null;
-                foreach (var campaign in registration.marketingCampaigns)
+                foreach (var type in types)
                 {
-                    if (campaign != null
-                        && campaign.agencyAddress == agency
-                        && campaign.marketingTypeName == type)
+                    MarketingCampaign? existing = null;
+                    foreach (var campaign in registration.marketingCampaigns)
                     {
-                        existing = campaign;
-                        break;
+                        if (campaign != null
+                            && campaign.agencyAddress == agency
+                            && campaign.marketingTypeName == type)
+                        {
+                            existing = campaign;
+                            break;
+                        }
                     }
-                }
 
-                if (existing != null)
-                {
-                    existing.enabled = true;
-                }
-                else
-                {
-                    registration.marketingCampaigns.Add(new MarketingCampaign
+                    if (existing != null)
                     {
-                        agencyAddress = agency,
-                        marketingTypeName = type,
-                        enabled = true,
-                    });
+                        existing.enabled = true;
+                    }
+                    else
+                    {
+                        registration.marketingCampaigns.Add(new MarketingCampaign
+                        {
+                            agencyAddress = agency,
+                            marketingTypeName = type,
+                            enabled = true,
+                        });
+                    }
                 }
 
                 GameEvent.Invoke(GameIds.EventNewMarketing);
@@ -84,6 +105,87 @@ namespace ChaoticCEO
                 CrashTrace.Seen(ex, "MarketingBridge.Start.1", "");
                 return false;
             }
+        }
+
+        public static MarketingQuote QuoteLive(
+            bool open,
+            bool staffed,
+            bool alreadyActive,
+            string street,
+            int number,
+            int customers,
+            decimal revenue)
+        {
+            var site = Read(street, number);
+            if (!site.Found)
+            {
+                return new MarketingQuote("cliff", 0m, 0m);
+            }
+
+            return Marketing.QuoteSite(
+                open,
+                staffed,
+                alreadyActive,
+                site.SquareMeters,
+                site.Traffic,
+                site.ReachMultiplier,
+                site.Strength,
+                site.Peak,
+                site.UsableCap,
+                customers,
+                revenue,
+                site.PromotionBase);
+        }
+
+        public static MarketingStartPick ChooseLive(
+            bool hasLoan,
+            bool alreadyActive,
+            string street,
+            int number,
+            bool open,
+            bool staffed,
+            int customers,
+            decimal revenue)
+        {
+            var site = Read(street, number);
+            if (!site.Found)
+            {
+                return Marketing.Choose(
+                    hasLoan,
+                    alreadyActive,
+                    street,
+                    number,
+                    GameApi.Live(),
+                    open,
+                    staffed,
+                    squareMeters: 0,
+                    traffic: 0,
+                    reachMultiplier: 1m,
+                    strength: 0.5m,
+                    peak: 0,
+                    usableCap: 0,
+                    customers,
+                    revenue,
+                    Marketing.PromotionBase);
+            }
+
+            return Marketing.Choose(
+                hasLoan,
+                alreadyActive,
+                street,
+                number,
+                GameApi.Live(),
+                open,
+                staffed,
+                site.SquareMeters,
+                site.Traffic,
+                site.ReachMultiplier,
+                site.Strength,
+                site.Peak,
+                site.UsableCap,
+                customers,
+                revenue,
+                site.PromotionBase);
         }
 
         public static bool Stop(MarketingStopPick? pick)
@@ -110,6 +212,133 @@ namespace ChaoticCEO
             {
                 CrashTrace.Seen(ex, "MarketingBridge.Stop.1", "");
                 return false;
+            }
+        }
+
+        private static MarketingSite Read(string street, int number)
+        {
+            try
+            {
+                var registration = FindStore(street, number);
+                var building = registration?.Address == null ? null : BuildingHelper.GetBuilding(registration.Address);
+                if (registration == null || building == null)
+                {
+                    return MarketingSite.Missing();
+                }
+
+                var size = BuildingSizeHelper.GetData(building);
+                var kind = BuildingTypeHelper.GetData(building);
+                var squareMeters = size == null ? 0 : size.squareMeters;
+                var reach = kind == null ? 1m : (decimal)kind.marketingReachMultiplier;
+                var strength = 0.5m;
+                var neighborhood = registration.BuildingCached == null
+                    ? ""
+                    : registration.BuildingCached.Neighbourhood;
+                if (!string.IsNullOrEmpty(neighborhood))
+                {
+                    var area = NeighborhoodHelper.GetData(neighborhood);
+                    if (area != null)
+                    {
+                        strength = (decimal)area.marketingStrength;
+                    }
+                }
+
+                var cap = registration.customerCapacity;
+                if (cap <= 0 && size != null)
+                {
+                    cap = size.GetCustomerCapacity(building.BuildingType, building.BuildingVersion);
+                }
+
+                if (cap < 0)
+                {
+                    cap = 0;
+                }
+
+                var current = SaveGameManager.Current;
+                var basis = Marketing.PromotionBase;
+                if (current?.gameVariables != null && current.gameVariables.baseCustomerPromotionMultiplier > 0f)
+                {
+                    basis = (decimal)current.gameVariables.baseCustomerPromotionMultiplier;
+                }
+
+                return new MarketingSite(
+                    true,
+                    squareMeters,
+                    building.trafficIndex,
+                    reach,
+                    strength,
+                    Peak(registration),
+                    cap,
+                    basis);
+            }
+            catch (Exception ex)
+            {
+                CrashTrace.Seen(ex, "MarketingBridge.Read.1", "");
+                return MarketingSite.Missing();
+            }
+        }
+
+        // CustomerEntriesCalculatorFactory.GetCustomerEntriesCalculator is the game's
+        // hourly spawn. Peak is the busiest hour today, then compared with usable cap.
+        private static int Peak(BuildingRegistration registration)
+        {
+            var calc = CustomerEntriesCalculatorFactory.GetCustomerEntriesCalculator(registration);
+            var initial = calc.GetInitialCustomers();
+            var day = TimeHelper.GetDayOfWeek();
+            var peak = 0;
+            for (var hour = 0; hour < 24; hour++)
+            {
+                var count = calc.GetCustomersByHour(hour, day, initial);
+                if (count > peak)
+                {
+                    peak = count;
+                }
+            }
+
+            return peak;
+        }
+
+        private sealed class MarketingSite
+        {
+            public MarketingSite(
+                bool found,
+                int squareMeters,
+                int traffic,
+                decimal reachMultiplier,
+                decimal strength,
+                int peak,
+                int usableCap,
+                decimal promotionBase)
+            {
+                Found = found;
+                SquareMeters = squareMeters;
+                Traffic = traffic;
+                ReachMultiplier = reachMultiplier;
+                Strength = strength;
+                Peak = peak;
+                UsableCap = usableCap;
+                PromotionBase = promotionBase;
+            }
+
+            public bool Found { get; }
+
+            public int SquareMeters { get; }
+
+            public int Traffic { get; }
+
+            public decimal ReachMultiplier { get; }
+
+            public decimal Strength { get; }
+
+            public int Peak { get; }
+
+            public int UsableCap { get; }
+
+            public decimal PromotionBase { get; }
+
+            public static MarketingSite Missing()
+            {
+                return new MarketingSite(false, 0, 0, 1m, 0.5m, 0, 0, Marketing.PromotionBase);
             }
         }
 

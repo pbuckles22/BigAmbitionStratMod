@@ -58,6 +58,7 @@ Build 3682.
 | sleep | BedController.PerformActivity |
 | food | ItemHelper.TryToConsume |
 | marketing start | Dialogs.MarketingAgencyDialog.OnMarketingSettingsSet |
+| marketing mix | `BuildingRegistration.GetMarketingEfficiency` plus `BusinessHelper.UpdatePromotion` (traffic + rounded marketing percent × `NeighborhoodData.marketingStrength`, cap 100). Reach and price are `Entities.MarketingTypeSettings`. Peak hour is `CustomerEntriesCalculatorFactory.GetCustomerEntriesCalculator` → `GetCustomersByHour`. Gain uses `CustomerEntriesCalculator.GetPromotionMultiplier` (`baseCustomerPromotionMultiplier + 0.75 × promotion/100`). Wrapped by `MarketingBridge.Read` → pure `Marketing.Cheapest` / `Marketing.Choose` (10.5-cash.7). |
 | marketing stop | UI.Smartphone.Apps.BizMan.BizManMarketing.CancelAllCampaignsFromAgency |
 | rival takeover decline | UI.Smartphone.Apps.BizMan.RealEstateSettings.CancelForSale |
 | capacity fixtures | Helpers.BusinessHelper.UpdateCustomerCapacity |

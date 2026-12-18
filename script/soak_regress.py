@@ -798,6 +798,11 @@ def _score_marketing_g1_g3(body: str, pending_or_miss, hit) -> CheckResult:
         for line_no, day, fields in _event_hits(body, "marketing.held")
         if fields.get("reason") in ("g1", "g3")
     ]
+    roi = [
+        (line_no, day, fields)
+        for line_no, day, fields in _event_hits(body, "marketing.held")
+        if fields.get("reason") in ("capacity", "cliff", "cover")
+    ]
     for line_no, day, fields in starts:
         place = _marketing_place(fields)
         health = _health_on_or_before(rows, place, day)
@@ -813,13 +818,16 @@ def _score_marketing_g1_g3(body: str, pending_or_miss, hit) -> CheckResult:
     opened = any(key and _gates_open(fields) for _, _, fields, key in rows)
     if failing and not helds:
         return pending_or_miss("gate_not_asked")
-    if opened and not starts:
+    if opened and not starts and not roi:
         return pending_or_miss("not_started")
     if not rows:
         return pending_or_miss("gate_not_asked")
     if starts:
         line_no, day, _fields_row = starts[0]
         return hit(day, line_no, "reason=allowed")
+    if roi:
+        line_no, day, fields = roi[0]
+        return hit(day, line_no, f"reason={fields.get('reason', '')}")
     line_no, day, fields = helds[0]
     return hit(day, line_no, f"reason={fields.get('reason', '')}")
 

@@ -639,20 +639,18 @@ namespace ChaoticCEO
 
                     var place = street + " " + number.ToString(CultureInfo.InvariantCulture);
                     var row = StoreHealth.Latest(place);
-                    var started = Marketing.Consider(
+                    var started = MarketingBridge.ChooseLive(
                         hasLoan: false,
-                        Marketing.StarterCost,
-                        Marketing.StarterGain,
                         MarketingBridge.HasCampaign(street, number),
                         street,
                         number,
-                        Marketing.StarterType,
-                        GameApi.Live(),
                         row != null && row.Open,
-                        row != null && row.Staffed);
+                        row != null && row.Staffed,
+                        row == null ? 0 : row.Customers,
+                        row == null ? 0m : row.Revenue);
                     if (!started.Started || !MarketingBridge.Start(started))
                     {
-                        if (started.Reason == "g1" || started.Reason == "g3")
+                        if (started.Reason.Length > 0)
                         {
                             Marketing.RecordHeld(localAppData, started, current.Day);
                         }
@@ -2141,20 +2139,18 @@ namespace ChaoticCEO
                 var already = MarketingBridge.HasCampaign(street, number);
                 var place = street + " " + number.ToString(CultureInfo.InvariantCulture);
                 var row = StoreHealth.Latest(place);
-                var started = Marketing.Consider(
+                var started = MarketingBridge.ChooseLive(
                     HasLoan(localAppData),
-                    Marketing.StarterCost,
-                    Marketing.StarterGain,
                     already,
                     street,
                     number,
-                    Marketing.StarterType,
-                    GameApi.Live(),
                     row != null && row.Open,
-                    row != null && row.Staffed);
+                    row != null && row.Staffed,
+                    row == null ? 0 : row.Customers,
+                    row == null ? 0m : row.Revenue);
                 if (!started.Started || !MarketingBridge.Start(started))
                 {
-                    if ((started.Reason == "g1" || started.Reason == "g3")
+                    if (started.Reason.Length > 0
                         && watch.HoldDue(current, place, started.Reason))
                     {
                         watch.MarkHeld(current, place, started.Reason);
@@ -4279,7 +4275,14 @@ namespace ChaoticCEO
                     }
                 }
 
-                var quote = Marketing.Quote(row != null && row.Open, row != null && row.Staffed, alreadyActive: false);
+                var quote = MarketingBridge.QuoteLive(
+                    row != null && row.Open,
+                    row != null && row.Staffed,
+                    alreadyActive: false,
+                    street,
+                    number,
+                    row == null ? 0 : row.Customers,
+                    row == null ? 0m : row.Revenue);
                 marketingCost = quote.Cost;
                 marketingGain = quote.Gain;
             }

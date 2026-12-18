@@ -41,11 +41,12 @@ namespace ChaoticCEO
 
     public sealed class MarketingQuote
     {
-        public MarketingQuote(string reason, decimal cost, decimal gain)
+        public MarketingQuote(string reason, decimal cost, decimal gain, string type = "")
         {
             Reason = reason ?? "";
             Cost = cost;
             Gain = gain;
+            Type = type ?? "";
         }
 
         public string Reason { get; }
@@ -53,6 +54,30 @@ namespace ChaoticCEO
         public decimal Cost { get; }
 
         public decimal Gain { get; }
+
+        public string Type { get; }
+    }
+
+    public sealed class MarketingMix
+    {
+        public MarketingMix(bool chosen, string types, decimal dailyCost, int promotion, string reason)
+        {
+            Chosen = chosen;
+            Types = types ?? "";
+            DailyCost = dailyCost;
+            Promotion = promotion;
+            Reason = reason ?? "";
+        }
+
+        public bool Chosen { get; }
+
+        public string Types { get; }
+
+        public decimal DailyCost { get; }
+
+        public int Promotion { get; }
+
+        public string Reason { get; }
     }
 
     public sealed class MarketingStopPick
@@ -85,6 +110,14 @@ namespace ChaoticCEO
         public const decimal StarterGain = 250m;
 
         public const string Allowed = "allowed";
+
+        public const int Cliff = 97;
+
+        public const decimal PeakHeadroom = 0.90m;
+
+        public const decimal PromotionBase = 0.5m;
+
+        public const decimal PromotionLift = 0.75m;
 
         public static string Gate(bool open, bool staffed)
         {
@@ -215,7 +248,7 @@ namespace ChaoticCEO
 
         public static string RecordHeld(string localAppData, MarketingStartPick? pick, int day)
         {
-            if (pick == null || pick.Started || (pick.Reason != "g1" && pick.Reason != "g3"))
+            if (pick == null || pick.Started || pick.Reason.Length == 0 || pick.Reason == Allowed)
             {
                 return "";
             }
@@ -226,6 +259,245 @@ namespace ChaoticCEO
                 + " number=" + pick.Number.ToString(CultureInfo.InvariantCulture)
                 + " reason=" + pick.Reason;
             return AppendOnce(localAppData, line);
+        }
+
+        // Reach and daily price match Entities.MarketingTypeSettings.
+        // Promotion matches BuildingRegistration.GetMarketingEfficiency plus
+        // BusinessHelper.UpdatePromotion: traffic + rounded marketing percent
+        // times neighborhood marketingStrength, capped at 100.
+        private static readonly (string Type, int Reach, decimal Cost)[] Campaigns =
+        {
+            ("SmallInternet", 20, 100m),
+            ("MediumInternet", 40, 250m),
+            ("LargeInternet", 60, 500m),
+            ("SmallBillboard", 100, 500m),
+            ("MediumBillboard", 250, 2500m),
+            ("LargeBillboard", 600, 6000m),
+        };
+
+        public static int PromotionTotal(
+            int squareMeters,
+            int traffic,
+            decimal reachMultiplier,
+            decimal strength,
+            int reach)
+        {
+            if (traffic < 0)
+            {
+                traffic = 0;
+            }
+
+            if (reach < 0)
+            {
+                reach = 0;
+            }
+
+            if (reachMultiplier < 0m)
+            {
+                reachMultiplier = 0m;
+            }
+
+            var efficiency = 0m;
+            if (squareMeters > 0)
+            {
+                var ratio = (decimal)reach * reachMultiplier / squareMeters;
+                if (ratio > 1m)
+                {
+                    ratio = 1m;
+                }
+
+                efficiency = ratio * 100m;
+            }
+
+            var marketing = Away(efficiency);
+            var total = Away(traffic + (marketing * strength));
+            if (total < 0)
+            {
+                return 0;
+            }
+
+            if (total > 100)
+            {
+                return 100;
+            }
+
+            return total;
+        }
+
+        public static MarketingMix Cheapest(
+            int squareMeters,
+            int traffic,
+            decimal reachMultiplier,
+            decimal strength)
+        {
+            MarketingMix? best = null;
+            var masks = 1 << Campaigns.Length;
+            for (var mask = 1; mask < masks; mask++)
+            {
+                var reach = 0;
+                var cost = 0m;
+                var names = new List<string>();
+                for (var i = 0; i < Campaigns.Length; i++)
+                {
+                    if ((mask & (1 << i)) == 0)
+                    {
+                        continue;
+                    }
+
+                    reach += Campaigns[i].Reach;
+                    cost += Campaigns[i].Cost;
+                    names.Add(Campaigns[i].Type);
+                }
+
+                var promotion = PromotionTotal(squareMeters, traffic, reachMultiplier, strength, reach);
+                if (promotion < Cliff)
+                {
+                    continue;
+                }
+
+                var types = string.Join("+", names);
+                if (best != null
+                    && (cost > best.DailyCost
+                        || (cost == best.DailyCost && promotion < best.Promotion)
+                        || (cost == best.DailyCost && promotion == best.Promotion && string.CompareOrdinal(types, best.Types) >= 0)))
+                {
+                    continue;
+                }
+
+                best = new MarketingMix(true, types, cost, promotion, Allowed);
+            }
+
+            return best ?? new MarketingMix(false, "", 0m, 0, "cliff");
+        }
+
+        // CustomerEntriesCalculator.GetPromotionMultiplier is
+        // baseCustomerPromotionMultiplier + 0.75 * promotion/100.
+        // Hourly customers scale with that multiplier, so the lift on
+        // observed revenue is revenue * (newM / oldM - 1). With no campaign
+        // the stored promotion total is the traffic index.
+        public static decimal ProjectGain(
+            int customers,
+            decimal revenue,
+            int currentPromotion,
+            int nextPromotion,
+            decimal promotionBase)
+        {
+            if (customers <= 0 || revenue <= 0m || nextPromotion <= currentPromotion)
+            {
+                return 0m;
+            }
+
+            var oldM = promotionBase + (PromotionLift * (currentPromotion / 100m));
+            var newM = promotionBase + (PromotionLift * (nextPromotion / 100m));
+            if (oldM <= 0m || newM <= oldM)
+            {
+                return 0m;
+            }
+
+            return System.Math.Round(revenue * ((newM / oldM) - 1m), 2, System.MidpointRounding.AwayFromZero);
+        }
+
+        public static MarketingQuote QuoteSite(
+            bool open,
+            bool staffed,
+            bool alreadyActive,
+            int squareMeters,
+            int traffic,
+            decimal reachMultiplier,
+            decimal strength,
+            int peak,
+            int usableCap,
+            int customers,
+            decimal revenue,
+            decimal promotionBase)
+        {
+            var gate = Gate(open, staffed);
+            if (gate != Allowed)
+            {
+                return new MarketingQuote(gate, 0m, 0m);
+            }
+
+            if (alreadyActive)
+            {
+                return new MarketingQuote("", 0m, 0m);
+            }
+
+            var mix = Cheapest(squareMeters, traffic, reachMultiplier, strength);
+            if (!mix.Chosen)
+            {
+                return new MarketingQuote("cliff", 0m, 0m);
+            }
+
+            if (usableCap <= 0 || peak >= usableCap * PeakHeadroom)
+            {
+                return new MarketingQuote("capacity", 0m, 0m, mix.Types);
+            }
+
+            var gain = ProjectGain(customers, revenue, traffic, mix.Promotion, promotionBase);
+            if (mix.DailyCost <= 0m || gain <= 0m || mix.DailyCost >= gain * MarketingCover)
+            {
+                return new MarketingQuote("cover", 0m, 0m, mix.Types);
+            }
+
+            return new MarketingQuote(Allowed, mix.DailyCost, gain, mix.Types);
+        }
+
+        public static MarketingStartPick Choose(
+            bool hasLoan,
+            bool alreadyActive,
+            string? street,
+            int number,
+            ApiNote? api,
+            bool open,
+            bool staffed,
+            int squareMeters,
+            int traffic,
+            decimal reachMultiplier,
+            decimal strength,
+            int peak,
+            int usableCap,
+            int customers,
+            decimal revenue,
+            decimal promotionBase)
+        {
+            // A missing loan does not skip the gate. G1 then G3 still decide.
+            _ = hasLoan;
+            var quote = QuoteSite(
+                open,
+                staffed,
+                alreadyActive,
+                squareMeters,
+                traffic,
+                reachMultiplier,
+                strength,
+                peak,
+                usableCap,
+                customers,
+                revenue,
+                promotionBase);
+            var place = street ?? "";
+            if (quote.Reason != Allowed)
+            {
+                if (quote.Reason.Length == 0)
+                {
+                    return NoneStart();
+                }
+
+                return new MarketingStartPick(false, place, number, quote.Type, 0m, "", quote.Reason);
+            }
+
+            var call = api == null ? "" : api.Call("marketing start");
+            if (place.Length == 0 || number <= 0 || call.Length == 0)
+            {
+                return NoneStart();
+            }
+
+            return new MarketingStartPick(true, place, number, quote.Type, quote.Cost, call, Allowed);
+        }
+
+        private static int Away(decimal value)
+        {
+            return (int)System.Math.Round(value, 0, System.MidpointRounding.AwayFromZero);
         }
 
         private static string AppendOnce(string localAppData, string line)
