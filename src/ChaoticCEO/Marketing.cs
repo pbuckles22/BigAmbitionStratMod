@@ -80,6 +80,77 @@ namespace ChaoticCEO
         public string Reason { get; }
     }
 
+    public sealed class MarketingStoreFacts
+    {
+        public MarketingStoreFacts(
+            string street,
+            int number,
+            bool open,
+            bool staffed,
+            bool alreadyActive,
+            int squareMeters,
+            int traffic,
+            decimal reachMultiplier,
+            decimal strength,
+            int peak,
+            int usableCap,
+            int customers,
+            decimal revenue,
+            decimal promotionBase = Marketing.PromotionBase)
+        {
+            Street = street ?? "";
+            Number = number;
+            Open = open;
+            Staffed = staffed;
+            AlreadyActive = alreadyActive;
+            SquareMeters = squareMeters;
+            Traffic = traffic;
+            ReachMultiplier = reachMultiplier;
+            Strength = strength;
+            Peak = peak;
+            UsableCap = usableCap;
+            Customers = customers;
+            Revenue = revenue;
+            PromotionBase = promotionBase;
+        }
+
+        public string Street { get; }
+
+        public int Number { get; }
+
+        public bool Open { get; }
+
+        public bool Staffed { get; }
+
+        public bool AlreadyActive { get; }
+
+        public int SquareMeters { get; }
+
+        public int Traffic { get; }
+
+        public decimal ReachMultiplier { get; }
+
+        public decimal Strength { get; }
+
+        public int Peak { get; }
+
+        public int UsableCap { get; }
+
+        public int Customers { get; }
+
+        public decimal Revenue { get; }
+
+        public decimal PromotionBase { get; }
+
+        public string Place
+        {
+            get
+            {
+                return Street + " " + Number.ToString(CultureInfo.InvariantCulture);
+            }
+        }
+    }
+
     public sealed class MarketingStopPick
     {
         public MarketingStopPick(bool stopped, string street, int number, string call)
@@ -495,6 +566,56 @@ namespace ChaoticCEO
             return new MarketingStartPick(true, place, number, quote.Type, quote.Cost, call, Allowed);
         }
 
+        public static MarketingStartPick Next(
+            IReadOnlyList<MarketingStoreFacts>? owned,
+            bool hasLoan,
+            ApiNote? api)
+        {
+            // 10.5-cash.16. Doctrine 01: every eligible owned store, not LastRent once per save.
+            MarketingStartPick? hold = null;
+            if (owned == null)
+            {
+                return NoneStart();
+            }
+
+            foreach (var store in owned)
+            {
+                if (store == null || store.AlreadyActive)
+                {
+                    continue;
+                }
+
+                var pick = Choose(
+                    hasLoan,
+                    store.AlreadyActive,
+                    store.Street,
+                    store.Number,
+                    api,
+                    store.Open,
+                    store.Staffed,
+                    store.SquareMeters,
+                    store.Traffic,
+                    store.ReachMultiplier,
+                    store.Strength,
+                    store.Peak,
+                    store.UsableCap,
+                    store.Customers,
+                    store.Revenue,
+                    store.PromotionBase);
+                if (pick.Started)
+                {
+                    return pick;
+                }
+
+                if (hold == null && pick.Reason.Length > 0)
+                {
+                    hold = pick;
+                }
+            }
+
+            return hold ?? NoneStart();
+        }
+
         private static int Away(decimal value)
         {
             return (int)System.Math.Round(value, 0, System.MidpointRounding.AwayFromZero);
@@ -538,13 +659,30 @@ namespace ChaoticCEO
     public sealed class MarketingWatch
     {
         private readonly HashSet<string> _heldKeys = new HashSet<string>();
+        private readonly HashSet<string> _startedPlaces = new HashSet<string>();
         private object? _started;
+        private object? _startedSave;
         private object? _stopped;
         private object? _heldSave;
 
         public bool StartDue(object? save)
         {
             return save != null && !ReferenceEquals(_started, save);
+        }
+
+        public bool StartDue(object? save, string place)
+        {
+            if (save == null || string.IsNullOrEmpty(place))
+            {
+                return false;
+            }
+
+            if (!ReferenceEquals(_startedSave, save))
+            {
+                return true;
+            }
+
+            return !_startedPlaces.Contains(place);
         }
 
         public bool StopDue(object? save, bool ready)
@@ -557,6 +695,23 @@ namespace ChaoticCEO
 
         public void MarkStarted(object? save)
         {
+            _started = save;
+        }
+
+        public void MarkStarted(object? save, string place)
+        {
+            if (save == null || string.IsNullOrEmpty(place))
+            {
+                return;
+            }
+
+            if (!ReferenceEquals(_startedSave, save))
+            {
+                _startedPlaces.Clear();
+                _startedSave = save;
+            }
+
+            _startedPlaces.Add(place);
             _started = save;
         }
 

@@ -137,6 +137,33 @@ namespace ChaoticCEO
                 site.PromotionBase);
         }
 
+        public static MarketingStoreFacts FactsLive(
+            string street,
+            int number,
+            bool open,
+            bool staffed,
+            bool alreadyActive,
+            int customers,
+            decimal revenue)
+        {
+            var site = Read(street, number);
+            return new MarketingStoreFacts(
+                street,
+                number,
+                open,
+                staffed,
+                alreadyActive,
+                site.SquareMeters,
+                site.Traffic,
+                site.ReachMultiplier,
+                site.Strength,
+                site.Peak,
+                site.UsableCap,
+                customers,
+                revenue,
+                site.PromotionBase);
+        }
+
         public static MarketingStartPick ChooseLive(
             bool hasLoan,
             bool alreadyActive,
