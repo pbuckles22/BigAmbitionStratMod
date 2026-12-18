@@ -2,7 +2,7 @@
 
 **Canon:** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) outrank this file on conflict. One-sentence locks live in [strategy.md](../strategy.md). Index: [INDEX.md](INDEX.md).
 
-**Stories:** **10.5-cash.1–.11**, **10.5-cash.1a–.1d**, **10.5-cash.13**. Tax-shield timing detail also **14.11**. Fluid pricing detail: [05_pricing_and_monopoly.md](05_pricing_and_monopoly.md).
+**Stories:** **10.5-cash.1–.11**, **10.5-cash.1a–.1d**, **10.5-cash.13**, **10.5-cash.16–.19**. Tax-shield timing detail also **14.11**. Fluid pricing detail: [05_pricing_and_monopoly.md](05_pricing_and_monopoly.md).
 
 **Calibration:** Community dollar tables are targets until a story locks them with a Tier 1 test.
 
@@ -20,7 +20,7 @@ Forensic anchor (live 1.24.3.12 vs 1.24.3.11): six defects turned gyms into a ca
 
 1. **Cover charge:** Seed `ba:itemname_gymcovercharge` at **0.95× live district market price**. Never stamp **$8.00**. Climb **+5%/day** (PriceStep) only while **units hold** and satisfaction ≥ **PriceSatisfied** = 75%, and only when the next price is at or under the live acceptable ceiling (`GetHighestAcceptableCents`). On a unit or satisfaction dip, step back to the best sold `(price − cost) × units` trial and lock **CeilingCooldownDays** = 5. ChaoticCEO owns peacetime (`UseNativePricingManager = false`); do not wait on a Pricing Manager. Detail: [05_pricing_and_monopoly.md](05_pricing_and_monopoly.md) / **10.5-cash.1b**.
 2. **Drinks:** Gyms sell Energy Drinks and Soda from a self-service fridge without a cashier. Attach a lightweight wholesaler for those SKUs once cash > reserve + **$2,500**.
-3. **Capacity ladder:** Prefer **30-cap C1/C2** (and later **75-cap M1**) over stacking **15-cap** A1/A2 rooms once cash covers fit-out. Workout items grant **+2** customer capacity each; boards, lockers, and showers fill fixture capacity.
+3. **Capacity ladder:** Prefer **30-cap C1/C2** (and later **75-cap M1**) over stacking **15-cap** A1/A2 rooms once cash or a Full-CAPEX loan covers fit-out. Workout items grant **+2** customer capacity each; boards, lockers, and showers fill fixture capacity.
 4. **District spread:** Open Gyms #2 and #3 in **different** districts. ContestedPeaceCap = 2 trading businesses. Safe districts (Lower Manhattan, Industry City, The Hamptons) have no trading cap.
 
 Default-difficulty community cover baselines (calibration only): Garment ~$25.68, Hell's Kitchen ~$28.48, Murray Hill ~$26.84, Midtown ~$33.64, Lower Manhattan ~$25.16, Industry City ~$24.92, Hamptons ~$32.72.
@@ -88,9 +88,13 @@ Then site-score the next lot ([03_expansion_squatting_rivals.md](03_expansion_sq
 
 1.0 charges daily interest on the **original principal** until the note hits $0. Partial extra repayments burn liquidity without cutting daily interest.
 
-- Prefer **Vantander** (lower rate, higher limits after steady income) over **Jensen** after Store #1.
-- Size loans as **Full-CAPEX Need** = Deposit + FitOut + SeedStock + 3d wages for the next 30-cap/75-cap store or HQ.
+- Prefer **Vantander Bank** (lower rate, higher limits after steady income) over **Jensen Capital** after Store #1.
+- Score the next lot and size **Full-CAPEX Need** = Deposit + FitOut + SeedStock + 3d wages **before** the liquid-cash reject. A 30-cap gym is a choice when cash or a Full-CAPEX loan covers that need, bounded by **LoanCover**.
+- Size loans as that Full-CAPEX Need for the next 30-cap gym after Store #1. HQ and the Week-2 Law Firm reuse the same helper in Phase B.
+- If **SelfFundDays** = 2 of projected daily profit cover the shortfall, wait. Otherwise take one lump.
 - Take the lump only when cumulative daily loan payments stay ≤ **LoanCover** = 50% of projected daily profit.
+- Take Jensen only when Vantander cannot cover the **full** shortfall. Do not take a partial loan.
+- A freshly borrowed Full-CAPEX target spend is exempt from **DaySpend** = 25%.
 - Keep minimum payments while expansion ROIC beats idle cash.
 - Call `PayOffLoan` only as a **100% lump sum** when Available − Reserve ≥ remaining principal and no higher-ROI store/HQ/warehouse is queued.
 - Refinance a Jensen note once Vantander opens when that is cheaper.

@@ -2,7 +2,7 @@
 
 **Canon:** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) outrank this file. Day-6 sales PASS doctrine stays in [TEST_PLAN.md](../../../TEST_PLAN.md) and [soak-outcome-gate.mdc](../../../.cursor/rules/soak-outcome-gate.mdc). Index: [INDEX.md](INDEX.md).
 
-**Stories:** **10.5-cash.12**, **10.5-cash.14–.15**, **10.5-judge**, **10.5-backlog**.
+**Stories:** **10.5-cash.12**, **10.5-cash.14–.15**. **10.5-judge** folds into **.14**. **10.5-backlog** is replaced by **10.7d**.
 
 ChaoticCEO does **not** depend on BigCopilot at runtime. BigCopilot is an optional independent audit oracle beside soaks.
 
@@ -29,7 +29,7 @@ Harvest each defect into a named Tier 1 test before the next long run. Default =
 
 ## Walk-Soak hard-invariant alarms
 
-Day-6 sales gate stays. Add fail-fast alarms so regressions die the morning they appear (**10.5-cash.14**, **10.5-judge**):
+Day-6 sales gate stays. Add fail-fast alarms so regressions die the morning they appear (**10.5-cash.14**; **10.5-judge** folds here):
 
 1. **ALARM_OVERTIME** — any maxWeeklyHrs > 49 or overtimeCount > 0
 2. **ALARM_UNSTAFFED_MKT** — any store with sales == 0 and marketing > 0
@@ -39,6 +39,9 @@ Day-6 sales gate stays. Add fail-fast alarms so regressions die the morning they
 6. **ALARM_CHEAT_ACTIVE** — under `--strict-nocheats`, any `needs.held` or `staff.held` (**10.5-cash.15**)
 7. **ALARM_CRASH_OR_CLOCK** — `crash.caught`, rollMs > 2000, or unexplained bizMs jump > 1000ms on a day adding no staff/buildings
 8. **ALARM_TICK** — single-tick `topMaxMs` > 1000. Epic 20 and **15.7** stay parked unless a realistic 35–45 unit run also crosses this or the 13.0 s day wall.
+9. **ALARM_SELLING_NO_MKT** — after **10.5-cash.16**, a staffed selling store with `marketing=0`.
+10. **ALARM_WRONG_STORE_STOP** — after **10.5-cash.17**, `marketing.stopped` on a different store than the one that had the campaign.
+11. **ALARM_G5_HOLD** — after **10.5-cash.18**, Store N+1 held only because G5 is false.
 
 Suggested morning audit lines (future): `staff.audit`, `marketing.audit`, `empire.kpi`.
 

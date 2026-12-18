@@ -4,12 +4,13 @@ namespace ChaoticCEO
 {
     public sealed class MoneyPick
     {
-        public MoneyPick(string action, decimal amount, int dailyPayment, bool chosen)
+        public MoneyPick(string action, decimal amount, int dailyPayment, bool chosen, string bank = "")
         {
             Action = action ?? "";
             Amount = amount;
             DailyPayment = dailyPayment;
             Chosen = chosen;
+            Bank = bank ?? "";
         }
 
         public string Action { get; }
@@ -19,6 +20,8 @@ namespace ChaoticCEO
         public int DailyPayment { get; }
 
         public bool Chosen { get; }
+
+        public string Bank { get; }
 
         public static MoneyPick None()
         {
@@ -36,7 +39,7 @@ namespace ChaoticCEO
 
         public const decimal Stage1StoreNeed = 15_000m;
 
-        public const int SelfFundDays = 5;
+        public const int SelfFundDays = 2;
 
         public static decimal ProjectedProfit(decimal profit)
         {
@@ -53,7 +56,7 @@ namespace ChaoticCEO
             return dailyCost * ReserveDays;
         }
 
-        public static decimal SpendRoom(decimal cash, decimal dailyCost)
+        public static decimal SpendRoom(decimal cash, decimal dailyCost, bool fullCapexSpend = false)
         {
             var above = cash - Reserve(dailyCost);
             if (above <= 0m)
@@ -61,7 +64,7 @@ namespace ChaoticCEO
                 return 0m;
             }
 
-            return above * DaySpend;
+            return fullCapexSpend ? above : above * DaySpend;
         }
 
         public static MoneyPick Decide(
@@ -71,7 +74,9 @@ namespace ChaoticCEO
             decimal projectedDailyProfit,
             IReadOnlyList<LoanOffer>? offers,
             LoanBalance? loan,
-            decimal bestPaybackRate)
+            decimal bestPaybackRate,
+            decimal fullCapexNeed = 0m,
+            int ownedStores = 0)
         {
             if (loan != null
                 && loan.Remaining > 0m
@@ -86,18 +91,20 @@ namespace ChaoticCEO
             }
 
             var available = cash - Reserve(dailyCost);
-            if (available >= Stage1StoreNeed)
+            var target = ownedStores >= 1 && fullCapexNeed > 0m ? fullCapexNeed : Stage1StoreNeed;
+            if (available >= target)
             {
                 return MoneyPick.None();
             }
 
-            var shortfall = Stage1StoreNeed - available;
+            var shortfall = target - available;
             if (projectedDailyProfit * SelfFundDays >= shortfall)
             {
                 return MoneyPick.None();
             }
 
             var cover = projectedDailyProfit * LoanCover;
+            var requireFull = ownedStores >= 1 && fullCapexNeed > 0m;
             LoanOffer? winner = null;
             foreach (var offer in offers)
             {
@@ -109,17 +116,18 @@ namespace ChaoticCEO
                     continue;
                 }
 
+                if (requireFull && offer.Amount < shortfall)
+                {
+                    continue;
+                }
+
                 if (offer.Amount < shortfall && winner != null && winner.Amount >= shortfall)
                 {
                     continue;
                 }
 
                 if (winner == null
-                    || (winner.Amount < shortfall && offer.Amount >= shortfall)
-                    || (offer.Amount >= shortfall
-                        && winner.Amount >= shortfall
-                        && offer.Amount < winner.Amount)
-                    || (offer.Amount < shortfall && offer.Amount > winner.Amount))
+                    || BetterOffer(offer, winner, shortfall, requireFull))
                 {
                     winner = offer;
                 }
@@ -130,7 +138,49 @@ namespace ChaoticCEO
                 return MoneyPick.None();
             }
 
-            return new MoneyPick("loan", winner.Amount, winner.DailyPayment, true);
+            return new MoneyPick("loan", winner.Amount, winner.DailyPayment, true, winner.Bank);
+        }
+
+        private static bool BetterOffer(LoanOffer offer, LoanOffer winner, decimal shortfall, bool requireFull)
+        {
+            if (requireFull)
+            {
+                var offerBank = BankRank(offer.Bank);
+                var winnerBank = BankRank(winner.Bank);
+                if (offerBank != winnerBank)
+                {
+                    return offerBank < winnerBank;
+                }
+            }
+
+            if (winner.Amount < shortfall && offer.Amount >= shortfall)
+            {
+                return true;
+            }
+
+            if (offer.Amount >= shortfall
+                && winner.Amount >= shortfall
+                && offer.Amount < winner.Amount)
+            {
+                return true;
+            }
+
+            return offer.Amount < shortfall && offer.Amount > winner.Amount;
+        }
+
+        private static int BankRank(string? bank)
+        {
+            if (bank == BankLoan.Vantander)
+            {
+                return 0;
+            }
+
+            if (bank == BankLoan.Jensen)
+            {
+                return 1;
+            }
+
+            return 2;
         }
     }
 }

@@ -1,0 +1,12 @@
+---
+description: Strategy doc first, then audit the code. Fix deprecated or legacy behavior before the task that found it.
+alwaysApply: true
+---
+
+# Strategy before legacy code
+
+Read the strategy doc for the domain before trusting the code, a comment, a test name, or a chat note. Audit the production path and do not fill gaps with assumptions.
+
+Precedence stays the project core order: `START_TO_WIN.md`, then `MOD_PLAN_AUDIT.md`, then `strategy/00_northstar.md`, then `strategy/INDEX.md` and `01`–`06`, then `strategy.md`.
+
+When the task hits deprecated or legacy behavior, stop and say: "I'm doing this, but I found that this code is deprecated/legacy, and have to fix that first." Fix that path before continuing the original task.

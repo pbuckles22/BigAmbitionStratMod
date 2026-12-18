@@ -16,7 +16,8 @@ namespace ChaoticCEO
             decimal cost,
             string neighborhood = "",
             int businessesInNeighborhood = 0,
-            int capacity = 0)
+            int capacity = 0,
+            decimal fullCapexNeed = 0m)
         {
             Street = street ?? "";
             Number = number;
@@ -27,6 +28,7 @@ namespace ChaoticCEO
             Neighborhood = neighborhood ?? "";
             BusinessesInNeighborhood = businessesInNeighborhood;
             Capacity = capacity > 0 ? capacity : 0;
+            FullCapexNeed = fullCapexNeed > 0m ? fullCapexNeed : cost;
         }
 
         public string Street { get; }
@@ -46,6 +48,8 @@ namespace ChaoticCEO
         public int BusinessesInNeighborhood { get; }
 
         public int Capacity { get; }
+
+        public decimal FullCapexNeed { get; }
     }
 
     public sealed class OwnedLot
@@ -389,7 +393,8 @@ namespace ChaoticCEO
             IReadOnlyList<OwnedLot>? owned,
             decimal cash,
             decimal reserve,
-            string? pendingType = null)
+            string? pendingType = null,
+            decimal loanRoom = 0m)
         {
             var type = pendingType ?? "";
             if (IsGym(type) && GymCount(owned) >= Stage1GymCap)
@@ -402,7 +407,7 @@ namespace ChaoticCEO
                 return SitePick.None();
             }
 
-            var room = cash - reserve;
+            var room = cash - reserve + (loanRoom > 0m ? loanRoom : 0m);
             SiteCandidate? winner = null;
             var winnerScore = 0;
             var winnerRatio = 0m;
@@ -413,7 +418,7 @@ namespace ChaoticCEO
                     || site.Street.Length == 0
                     || site.Number <= 0
                     || site.DailyRent <= 0m
-                    || site.Cost > room)
+                    || site.FullCapexNeed > room)
                 {
                     continue;
                 }

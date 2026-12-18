@@ -6,15 +6,18 @@ namespace ChaoticCEO
 {
     public sealed class LoanOffer
     {
-        public LoanOffer(decimal amount, int dailyPayment)
+        public LoanOffer(decimal amount, int dailyPayment, string bank = "")
         {
             Amount = amount;
             DailyPayment = dailyPayment;
+            Bank = bank ?? "";
         }
 
         public decimal Amount { get; }
 
         public int DailyPayment { get; }
+
+        public string Bank { get; }
     }
 
     public sealed class LoanBalance
@@ -35,12 +38,13 @@ namespace ChaoticCEO
 
     public sealed class LoanTakePick
     {
-        public LoanTakePick(bool taken, decimal amount, int dailyPayment, string call)
+        public LoanTakePick(bool taken, decimal amount, int dailyPayment, string call, string bank = "")
         {
             Taken = taken;
             Amount = amount;
             DailyPayment = dailyPayment;
             Call = call ?? "";
+            Bank = bank ?? "";
         }
 
         public bool Taken { get; }
@@ -50,6 +54,8 @@ namespace ChaoticCEO
         public int DailyPayment { get; }
 
         public string Call { get; }
+
+        public string Bank { get; }
     }
 
     public sealed class LoanRepayPick
@@ -73,6 +79,10 @@ namespace ChaoticCEO
         public const decimal LoanCover = 0.5m;
 
         public const decimal MinimumAmount = 500m;
+
+        public const string Vantander = "Vantander Bank";
+
+        public const string Jensen = "Jensen Capital";
 
         public const float TutorialEconomyFloor = 15500f;
 
@@ -106,6 +116,72 @@ namespace ChaoticCEO
         public static bool SoakUnlocked(bool saveHasLoan, bool logRecorded)
         {
             return saveHasLoan || logRecorded;
+        }
+
+        public static bool SetupReady(bool opsSeen, bool cashierSeen)
+        {
+            return opsSeen || cashierSeen;
+        }
+
+        public static int CapexAmount(decimal shortfall, int maxBorrowable)
+        {
+            if (maxBorrowable < (int)MinimumAmount || shortfall < MinimumAmount)
+            {
+                return 0;
+            }
+
+            var need = (int)System.Math.Ceiling(shortfall);
+            if (need < (int)MinimumAmount || need > maxBorrowable)
+            {
+                return 0;
+            }
+
+            return need;
+        }
+
+        public static IReadOnlyList<LoanOffer> WithCapexOffer(
+            IReadOnlyList<LoanOffer>? offers,
+            decimal shortfall,
+            int dailyPayment,
+            string? bank,
+            int maxBorrowable = 0)
+        {
+            var rows = new List<LoanOffer>();
+            var max = maxBorrowable > 0 ? maxBorrowable : 0;
+            var name = bank ?? "";
+            if (offers != null)
+            {
+                foreach (var offer in offers)
+                {
+                    if (offer == null)
+                    {
+                        continue;
+                    }
+
+                    rows.Add(offer);
+                    if (offer.Bank == name && offer.Amount > max)
+                    {
+                        max = (int)offer.Amount;
+                    }
+                }
+            }
+
+            var sized = CapexAmount(shortfall, max);
+            if (sized <= 0 || dailyPayment <= 0 || name.Length == 0)
+            {
+                return rows;
+            }
+
+            foreach (var offer in rows)
+            {
+                if (offer.Bank == name && offer.Amount == sized)
+                {
+                    return rows;
+                }
+            }
+
+            rows.Add(new LoanOffer(sized, dailyPayment, name));
+            return rows;
         }
 
         public static LoanTakePick Take(
@@ -143,7 +219,7 @@ namespace ChaoticCEO
                 return NoneTake();
             }
 
-            return new LoanTakePick(true, winner.Amount, winner.DailyPayment, call);
+            return new LoanTakePick(true, winner.Amount, winner.DailyPayment, call, winner.Bank);
         }
 
         // Playbook detail "loan 15500" is the offer Money.Decide already chose.
@@ -175,6 +251,7 @@ namespace ChaoticCEO
                 return NoneTake();
             }
 
+            LoanOffer? winner = null;
             foreach (var offer in offers)
             {
                 if (offer == null
@@ -185,10 +262,20 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                return new LoanTakePick(true, offer.Amount, offer.DailyPayment, call);
+                if (winner == null
+                    || (offer.Bank == Vantander && winner.Bank != Vantander)
+                    || (offer.Bank == winner.Bank && offer.DailyPayment < winner.DailyPayment))
+                {
+                    winner = offer;
+                }
             }
 
-            return NoneTake();
+            if (winner == null)
+            {
+                return NoneTake();
+            }
+
+            return new LoanTakePick(true, winner.Amount, winner.DailyPayment, call, winner.Bank);
         }
 
         public static LoanRepayPick Repay(LoanBalance? loan, decimal bestPaybackRate, ApiNote? api)

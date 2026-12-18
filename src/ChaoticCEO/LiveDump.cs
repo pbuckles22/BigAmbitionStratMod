@@ -580,9 +580,12 @@ namespace ChaoticCEO
 
             var business = TopBar.Yesterday(Days(current), current.Day);
             var profit = Money.ProjectedProfit(TopBar.ShownProfit(DayTotal(current, business), business));
+            var cost = Operating(current);
+            var cash = ToMoney(Helpers.PlayerHelper.GetPersonalWealth().cash);
+            var shortfall = FullCapexShortfall(current, cash, cost, profit);
             var pick = BankLoan.Fulfill(
                 detail,
-                BankLoanBridge.Offers(profit),
+                BankLoanBridge.Offers(profit, shortfall),
                 BankLoanBridge.HasLoan(),
                 GameApi.Live());
             if (!pick.Taken || !BankLoanBridge.Take(pick))
@@ -1917,32 +1920,30 @@ namespace ChaoticCEO
                 return null;
             }
 
-            if (!LastCashier(localAppData, out _, out _, out var skipped))
+            var opsSeen = LastOps(localAppData, out _, out _, out var opsSkipped);
+            var cashierSeen = LastCashier(localAppData, out _, out _, out var cashierSkipped);
+            if (!BankLoan.SetupReady(opsSeen, cashierSeen))
             {
                 return null;
             }
 
-            if (skipped)
+            if ((opsSeen && opsSkipped) || (cashierSeen && cashierSkipped && !opsSeen))
             {
                 watch.Mark(current);
                 return null;
             }
 
-            var profit = Starter.StageOne()[0].DailyProfit;
-            var already = BankLoanBridge.HasLoan();
-            var taken = BankLoan.Take(profit, BankLoanBridge.Offers(profit), already, GameApi.Live());
+            var step = NextPlaybook(localAppData);
+            if (step == null
+                || !step.Chosen
+                || step.Kind != "money"
+                || !step.Detail.StartsWith("loan ", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
             watch.Mark(current);
-            if (!taken.Taken)
-            {
-                return "";
-            }
-
-            if (!BankLoanBridge.Take(taken))
-            {
-                return "";
-            }
-
-            return BankLoan.RecordTake(localAppData, taken, current.Day);
+            return ExecuteLoan(localAppData, step.Detail) ? step.Detail : "";
         }
 
         public static string? TryDemand(StaffDemandWatch watch, string localAppData)
@@ -4204,20 +4205,45 @@ namespace ChaoticCEO
                 OwnedByFamily(current),
                 WinRun.PendingOpen);
             var health = OwnedStoreHealth(current);
-            var sites = SiteCandidates(current, StoreBusinessType());
             var ownedLots = OwnedLots(current);
+            var ownedCountForNeed = ownedLots == null ? 0 : ownedLots.Count;
+            var sites = SiteCandidates(
+                current,
+                StoreBusinessType(),
+                FullCapex.WagesForNextStore(ReadCost(current).Wages, ownedCountForNeed));
             var business = TopBar.Yesterday(Days(current), current.Day);
             var profit = Money.ProjectedProfit(TopBar.ShownProfit(DayTotal(current, business), business));
             var cost = Operating(current);
             var payback = PaybackRate.Best(ReadYields(current));
+            var loanRoom = MaxLoanRoom(BankLoanBridge.Offers(profit));
+            var ownedCount = ownedCountForNeed;
+            var hard = HardMode(current);
+            var roiStores = RoiStores(current, health);
+            var roi = health != null && health.Count > 0
+                ? UnitRoi.ForStores(roiStores, hard)
+                : UnitRoiPick.Proven();
+            var fullCapexNeed = 0m;
+            var pendingForLoan = WinRun.PendingOpen;
+            var reserveForLoan = Money.Reserve(cost);
+            if (roi.Unlock && pendingForLoan.Length > 0 && ownedCount > 0)
+            {
+                var scored = Where.ScoreLaterStore(sites, ownedLots, cash, reserveForLoan, pendingForLoan, loanRoom);
+                fullCapexNeed = NeedForPick(sites, scored);
+            }
+
+            var availableForLoan = cash - reserveForLoan;
+            var shortfall = fullCapexNeed > availableForLoan ? fullCapexNeed - availableForLoan : 0m;
+            var offers = BankLoanBridge.Offers(profit, shortfall);
             var money = Money.Decide(
                 stage,
                 cash,
                 cost,
                 profit,
-                offers: BankLoanBridge.Offers(profit),
+                offers: offers,
                 loan: LiveLoan(current),
-                bestPaybackRate: payback.Rate);
+                bestPaybackRate: payback.Rate,
+                fullCapexNeed: fullCapexNeed,
+                ownedStores: ownedCount);
             var run = Run.Decide(LiveRunFacts(current, localAppData, health));
             var cargos = ReadGarageCargo(current);
             var due = TaxBillBridge.Due();
@@ -4225,11 +4251,6 @@ namespace ChaoticCEO
             var requiredCourse = health != null && health.Count > 0
                 ? CourseBridge.Required(health.Count)
                 : "";
-            var hard = HardMode(current);
-            var roiStores = RoiStores(current, health);
-            var roi = health != null && health.Count > 0
-                ? UnitRoi.ForStores(roiStores, hard)
-                : UnitRoiPick.Proven();
             if (!string.IsNullOrEmpty(localAppData)
                 && WinRun.PendingOpen.Length > 0
                 && SplitPlace(roi.Place, out var roiStreet, out var roiNumber))
@@ -4247,7 +4268,7 @@ namespace ChaoticCEO
             {
                 Where.RecordLater(
                     localAppData,
-                    Where.ScoreLaterStore(sites, ownedLots, cash, reserve, pendingOpen),
+                    Where.ScoreLaterStore(sites, ownedLots, cash, reserve, pendingOpen, loanRoom),
                     current.Day);
             }
 
@@ -4266,7 +4287,115 @@ namespace ChaoticCEO
                 requiredCourse,
                 roiStores,
                 hard,
-                ownedLots);
+                ownedLots,
+                loanRoom);
+        }
+
+        private static decimal MaxLoanRoom(IReadOnlyList<LoanOffer>? offers)
+        {
+            var room = 0m;
+            if (offers == null)
+            {
+                return room;
+            }
+
+            foreach (var offer in offers)
+            {
+                if (offer != null && offer.Amount > room)
+                {
+                    room = offer.Amount;
+                }
+            }
+
+            return room;
+        }
+
+        private static decimal NeedForPick(IReadOnlyList<SiteCandidate>? sites, SitePick pick)
+        {
+            if (sites == null || pick == null || !pick.Chosen)
+            {
+                return 0m;
+            }
+
+            foreach (var site in sites)
+            {
+                if (site != null && site.Street == pick.Street && site.Number == pick.Number)
+                {
+                    return site.FullCapexNeed;
+                }
+            }
+
+            return 0m;
+        }
+
+        private static decimal FullCapexShortfall(
+            GameInstance current,
+            decimal cash,
+            decimal cost,
+            decimal profit)
+        {
+            var ownedLots = OwnedLots(current);
+            var ownedCount = ownedLots == null ? 0 : ownedLots.Count;
+            var pending = WinRun.PendingOpen;
+            if (ownedCount <= 0 || pending.Length == 0)
+            {
+                return 0m;
+            }
+
+            var health = OwnedStoreHealth(current);
+            var roiStores = RoiStores(current, health);
+            var roi = health != null && health.Count > 0
+                ? UnitRoi.ForStores(roiStores, HardMode(current))
+                : UnitRoiPick.Proven();
+            if (!roi.Unlock)
+            {
+                return 0m;
+            }
+
+            var sites = SiteCandidates(
+                current,
+                StoreBusinessType(),
+                FullCapex.WagesForNextStore(ReadCost(current).Wages, ownedCount));
+            var reserve = Money.Reserve(cost);
+            var scored = Where.ScoreLaterStore(
+                sites,
+                ownedLots,
+                cash,
+                reserve,
+                pending,
+                MaxLoanRoom(BankLoanBridge.Offers(profit)));
+            var need = NeedForPick(sites, scored);
+            var available = cash - reserve;
+            return need > available ? need - available : 0m;
+        }
+
+        public static bool LaterGymNeedsSetup(GameInstance? current)
+        {
+            if (current?.BuildingRegistrations == null)
+            {
+                return false;
+            }
+
+            foreach (var building in current.BuildingRegistrations)
+            {
+                var registration = building as BuildingRegistration;
+                if (registration == null
+                    || !registration.RentedByPlayer
+                    || (registration.businessTypeName ?? "") != BusinessTypes.Gym)
+                {
+                    continue;
+                }
+
+                var street = registration.StreetName ?? "";
+                var number = registration.StreetNumber;
+                if (!StoreOpsBridge.HasItems(registration)
+                    || !WholesalerBridge.HasContract(street, number))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static bool HardMode(GameInstance current)
@@ -5072,7 +5201,10 @@ namespace ChaoticCEO
 
         // Mirrors BizManPresentation.RentBuilding (trafficIndex, Neighbourhood, deposit + default layout + day-1 rent)
         // plus CityMapFilters.ApplyFilters suitable building type for the store being opened.
-        private static IReadOnlyList<SiteCandidate> SiteCandidates(GameInstance current, string businessTypeName)
+        private static IReadOnlyList<SiteCandidate> SiteCandidates(
+            GameInstance current,
+            string businessTypeName,
+            decimal dailyWages = 0m)
         {
             var rows = new List<SiteCandidate>();
             if (current.BuildingRegistrations == null)
@@ -5201,7 +5333,13 @@ namespace ChaoticCEO
                     cost: cost,
                     neighborhood: neighborhood,
                     businessesInNeighborhood: inNeighborhood,
-                    capacity: capacity));
+                    capacity: capacity,
+                    fullCapexNeed: FullCapex.ForSite(
+                        cost,
+                        ToMoney(deposit),
+                        ToMoney(defaultLayout),
+                        GymDrinks.CashBuffer,
+                        dailyWages)));
             }
 
             return rows;

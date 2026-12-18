@@ -88,8 +88,8 @@ A gate that stays false for **StuckDays** = 3 open days runs that gate’s *If f
 - From Store #2, prefer **30-cap C1/C2** with Traffic Index ≥ **35%** in a **new** district over another 15-cap on the same street.
 - Otherwise the building with the larger projected net daily profit (capacity × promotion × demand × margin − rent − minimum marketing − wages) wins.
 - A tie keeps the later building.
-- A building over the cash reserve is not a choice.
-- The next lot waits until Store N clears the cash-first unit-ROI unlock above. If a few days of profit cover the shortfall, wait. Otherwise one **Full-CAPEX** loan covers Deposit + FitOut + SeedStock + 3d wages when daily payment ≤ **LoanCover**.
+- Score the next lot and its **Full-CAPEX Need** before the liquid-cash reject. A building is a choice when cash above reserve or a Full-CAPEX loan covers that need, bounded by **LoanCover**.
+- The next lot waits until Store N clears the cash-first unit-ROI unlock above. If **SelfFundDays** = 2 of profit cover the shortfall, wait. Otherwise one **Full-CAPEX** loan covers Deposit + FitOut + SeedStock + 3d wages when daily payment ≤ **LoanCover**.
 - A Contested Special home district holds at most **ContestedPeaceCap** = 2 trading businesses until that rival is the active war target; the 3rd starts war. Safe districts have no trading cap. (Legacy **WholesalerDistrictMax** = 3 / **PreGoldDistrictMax** = 7 are superseded for Special pacing.)
 - Stage 2+ may hold **StrategicReserve** bare leases (zero sales, zero staff, rent in DailyCost) for cinema/theater monopoly locks and pre-war M1/C2 denial; Stage 1 does not squat.
 
@@ -142,7 +142,7 @@ A gate that stays false for **StuckDays** = 3 open days runs that gate’s *If f
 
 - Keep a cash reserve of **ReserveDays** = 7 days of total costs, plus billed tax and unbilled tax at **EstimatedTaxRate** = 25% when the save has no brackets, plus pending import invoices due within 48h once importers are live. No ordinary action spends that reserve.
 - Fixtures, trucks, pallet shelves, and buildings lower taxable profit in the period they are bought, for the whole game. Back taxes are paid first, down to **MinSurvivalDays** = 3 of operating cost. In the **TaxShieldWindowDays** = 5 before an assessment, those planned buys may spend up to **TaxShieldDaySpend** = 60% above the operating reserve. Loan principal is not a deduction.
-- The next location waits until the open stores clear cash-first unit ROI. If a few days of profit cover the shortfall, wait. Otherwise take one **Full-CAPEX** loan (Deposit + FitOut + SeedStock + 3d wages) whose daily repayment is at most **LoanCover** = 50% of projected daily profit. Prefer Vantander over Jensen after Store #1. Do not take the bank's maximum.
+- The next location waits until the open stores clear cash-first unit ROI. If **SelfFundDays** = 2 of profit cover the shortfall, wait. Otherwise take one **Full-CAPEX** loan (Deposit + FitOut + SeedStock + 3d wages) whose daily repayment is at most **LoanCover** = 50% of projected daily profit. Prefer **Vantander Bank** over **Jensen Capital** after Store #1. Take Jensen only when Vantander cannot cover the full shortfall. Do not take the bank's maximum. A freshly borrowed Full-CAPEX target spend is exempt from **DaySpend**.
 - Repay a loan only as a **100% lump sum** via `PayOffLoan` when Available − Reserve ≥ remaining principal and no higher-ROI store/HQ/warehouse is queued; partial extra payments stay off (1.0 interest is on original principal until $0).
 - `cost.read` includes live loan daily payments.
 - Each day the autopilot spends at most **DaySpend** = 25% of cash above the reserve.

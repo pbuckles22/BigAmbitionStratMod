@@ -135,7 +135,8 @@ namespace ChaoticCEO
             string? requiredCourse = null,
             IReadOnlyList<UnitRoiStore>? roiStores = null,
             bool hard = false,
-            IReadOnlyList<OwnedLot>? ownedLots = null)
+            IReadOnlyList<OwnedLot>? ownedLots = null,
+            decimal loanRoom = 0m)
         {
             var pending = pendingOpen ?? "";
             var roi = ownedHealth != null && ownedHealth.Count > 0
@@ -148,7 +149,7 @@ namespace ChaoticCEO
                 if (ownedHealth != null && ownedHealth.Count > 0)
                 {
                     var lots = ownedLots ?? Where.LotsFromHealth(ownedHealth);
-                    where = Where.ScoreLaterStore(sites, lots, cash, reserve, pending);
+                    where = Where.ScoreLaterStore(sites, lots, cash, reserve, pending, loanRoom);
                 }
                 else
                 {
@@ -161,6 +162,12 @@ namespace ChaoticCEO
                     ClearPending();
                 }
                 else if (!roi.Unlock)
+                {
+                    where = SitePick.None();
+                }
+                else if (ownedHealth != null
+                    && ownedHealth.Count > 0
+                    && HoldsLaterRent(sites, where, cash, reserve, money))
                 {
                     where = SitePick.None();
                 }
@@ -199,6 +206,34 @@ namespace ChaoticCEO
                 ClosePick.None(),
                 run ?? RunPick.None(),
                 tax);
+        }
+
+        private static bool HoldsLaterRent(
+            IReadOnlyList<SiteCandidate>? sites,
+            SitePick where,
+            decimal cash,
+            decimal reserve,
+            MoneyPick? money)
+        {
+            if (money != null && money.Chosen && money.Action == "loan")
+            {
+                return false;
+            }
+
+            var need = 0m;
+            if (sites != null)
+            {
+                foreach (var site in sites)
+                {
+                    if (site != null && site.Street == where.Street && site.Number == where.Number)
+                    {
+                        need = site.FullCapexNeed;
+                        break;
+                    }
+                }
+            }
+
+            return need > 0m && cash - reserve < need;
         }
 
         public static WinRunDay Day(

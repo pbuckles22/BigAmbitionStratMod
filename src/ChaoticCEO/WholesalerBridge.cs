@@ -1056,7 +1056,10 @@ namespace ChaoticCEO
             var number = contract.businessAddress.streetNumber;
             var pending = FurniturePending(current, street, number, StorageRack.Item);
             var floorRoom = StorageShelfBridge.Seat(building).Found;
-            var spendRoom = Money.SpendRoom(cash, LiveDump.Operating(current));
+            var spendRoom = Money.SpendRoom(
+                cash,
+                LiveDump.Operating(current),
+                FullCapex.FreshSpend(BankLoanBridge.HasLoan(), LiveDump.LaterGymNeedsSetup(current)));
             var pick = StorageRack.Order(
                 street,
                 number,

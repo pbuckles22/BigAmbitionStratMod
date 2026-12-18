@@ -2,7 +2,7 @@
 
 **Canon:** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) outrank this file on conflict. Index: [INDEX.md](INDEX.md).
 
-**Stories:** **10.5-cash.3–.5**, **10.5b / 10.5b.1**, **14.10**.
+**Stories:** **10.5-cash.3–.5**, **10.5b / 10.5b.1**, **10.5-hq-scale**, **10.5-desk-demand**, **14.10**.
 
 Folded from dropzone `operating_hours_shift_schedule_strategy.md` (2026-12-13). That dump is not canon; this file is.
 
@@ -86,4 +86,4 @@ Production and validation soaks run with **needs.held** and **staff.held** OFF (
 | Office / factory amenity | Desk, chair, fridge, couch, cooler, uniform | Buy amenity or toggle uniform; full-amenity blueprints | Never ignore factory break-room needs |
 | HR coverage overflow | TotalStaff / Sum(HrCaps) ≥ **0.90**, or unboundHr > 0 | Order next HR; peer-bind HRs; every HR on a workstation row | Never evaluate one HR cap in isolation |
 
-Prefer FT hires **without** Free Weekends / 4-Day Week / 5-Day Week / Max 40 Hours on 48h and 49h slots. Combined HR occupancy stays **0.90**. **10.5b.1** shipped a 95% trigger; **10.5-hq-scale** brings the live search back to 90% and reads `CalculateMaxAssignableEmployees()` instead of a hardcoded HrSpan of 25. HrPolicy write path: **14.10** (blocked by **7.9**).
+Prefer FT hires **without** Free Weekends / 4-Day Week / 5-Day Week / Max 40 Hours on 48h and 49h slots. Combined HR occupancy stays **0.90**. **10.5b.1** shipped a 95% trigger; the live search is already 90% on the current tip. **10.5-hq-scale** still reads `CalculateMaxAssignableEmployees()` instead of a hardcoded HrSpan of 25, and still ships Headhunter and extra desks. HrPolicy write path: **14.10** (blocked by **7.9**).

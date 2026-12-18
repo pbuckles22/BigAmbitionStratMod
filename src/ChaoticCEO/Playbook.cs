@@ -70,6 +70,17 @@ namespace ChaoticCEO
                 return new PlaybookStep("open", open.Type, true);
             }
 
+            if (where != null && where.Chosen && money != null && money.Chosen && money.Action == "loan")
+            {
+                var loanDetail = money.Action;
+                if (money.Amount > 0m)
+                {
+                    loanDetail += " " + FormatAmount(money.Amount);
+                }
+
+                return new PlaybookStep("money", loanDetail, true);
+            }
+
             if (where != null && where.Chosen)
             {
                 return new PlaybookStep(

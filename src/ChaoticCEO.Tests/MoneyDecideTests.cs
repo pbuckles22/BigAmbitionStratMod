@@ -46,7 +46,7 @@ public class MoneyDecideTests
             bestPaybackRate: 0.1m);
 
         Assert.Equal(Money.Stage1StoreNeed, 15_000m);
-        Assert.Equal(5, Money.SelfFundDays);
+        Assert.Equal(2, Money.SelfFundDays);
         Assert.True(pick.Chosen);
         Assert.Equal("loan", pick.Action);
         Assert.Equal(14_000m, pick.Amount);
@@ -73,13 +73,13 @@ public class MoneyDecideTests
     }
 
     [Fact]
-    public void Money_decide_waits_when_five_days_of_profit_cover_the_shortfall()
+    public void Money_decide_waits_when_two_days_of_profit_cover_the_shortfall()
     {
         var pick = Money.Decide(
             1,
             cash: 10_000m,
             dailyCost: 0m,
-            projectedDailyProfit: 1_200m,
+            projectedDailyProfit: 2_500m,
             offers: new[]
             {
                 new LoanOffer(5_000m, 50),

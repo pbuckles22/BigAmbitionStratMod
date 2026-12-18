@@ -2,7 +2,7 @@
 
 **Canon:** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) outrank this file on conflict. Index: [INDEX.md](INDEX.md).
 
-**Stories:** **10.5-cash.8–.9**, **10.5d**, **10.7**.
+**Stories:** **10.5-cash.8–.9**, **10.5-cash.18**, **10.5d-office-leap**, **10.7**.
 
 ---
 
@@ -37,7 +37,7 @@ Self-competition: opening two of the **same business type in one district** shri
 1. Reject Contested non-target district already at 2 trading businesses.
 2. Reject `(d, b)` if you already operate type `b` in district `d`, unless all 7 districts already hold one flagship of `b`.
 3. Reject goods types lacking funded supply (pivot to Offices/Services when truck load > **TruckBusy** = 85%).
-4. Reject buildings failing `SupportsType(L, b)` or below the stage capacity floor (15 for Store #1, 30 once cash > ~$40k, 75 M1 / 50 K1 in Stage 3+).
+4. Reject buildings failing `SupportsType(L, b)` or below the stage capacity floor (15 for Store #1, 30 when cash or a Full-CAPEX loan covers fit-out, 75 M1 / 50 K1 in Stage 3+).
 
 Apply a **0.85× logistics synergy** multiplier to PaybackDays when an active Distribution Hub already stocks type `b` with fewer than 7 connected stops.
 

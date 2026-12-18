@@ -16,38 +16,59 @@ namespace ChaoticCEO
             return current?.Loans != null && current.Loans.Count > 0;
         }
 
-        public static IReadOnlyList<LoanOffer> Offers(decimal projectedDailyProfit)
+        public static IReadOnlyList<LoanOffer> Offers(decimal projectedDailyProfit, decimal fullCapexShortfall = 0m)
         {
             var offers = new List<LoanOffer>();
             var current = SaveGameManager.Current;
-            var bank = FirstBank();
-            if (current == null || bank.address == null || bank.settings == null || projectedDailyProfit <= 0m)
-            {
-                return offers;
-            }
-
-            var max = MaxBorrowable(current, bank.address, bank.settings);
-            if (max < (int)BankLoan.MinimumAmount)
+            if (current == null || projectedDailyProfit <= 0m)
             {
                 return offers;
             }
 
             var cover = projectedDailyProfit * BankLoan.LoanCover;
-            var candidates = new[] { (int)BankLoan.MinimumAmount, max / 2, max };
-            foreach (var amount in candidates)
+            foreach (var bank in Banks())
             {
-                if (amount < (int)BankLoan.MinimumAmount)
+                if (bank.address == null || bank.settings == null)
                 {
                     continue;
                 }
 
-                var daily = LoanHelper.CalculateDailyPayment(amount, bank.settings);
-                if (daily <= 0 || daily > cover)
+                var max = MaxBorrowable(current, bank.address, bank.settings);
+                if (max < (int)BankLoan.MinimumAmount)
                 {
                     continue;
                 }
 
-                offers.Add(new LoanOffer(amount, daily));
+                var candidates = new[] { (int)BankLoan.MinimumAmount, max / 2, max };
+                foreach (var amount in candidates)
+                {
+                    if (amount < (int)BankLoan.MinimumAmount)
+                    {
+                        continue;
+                    }
+
+                    var daily = LoanHelper.CalculateDailyPayment(amount, bank.settings);
+                    if (daily <= 0 || daily > cover)
+                    {
+                        continue;
+                    }
+
+                    offers.Add(new LoanOffer(amount, daily, bank.name));
+                }
+
+                var sized = BankLoan.CapexAmount(fullCapexShortfall, max);
+                if (sized <= 0)
+                {
+                    continue;
+                }
+
+                var sizedDaily = LoanHelper.CalculateDailyPayment(sized, bank.settings);
+                if (sizedDaily <= 0 || sizedDaily > cover)
+                {
+                    continue;
+                }
+
+                offers = new List<LoanOffer>(BankLoan.WithCapexOffer(offers, fullCapexShortfall, sizedDaily, bank.name, max));
             }
 
             return offers;
@@ -61,7 +82,7 @@ namespace ChaoticCEO
             }
 
             var current = SaveGameManager.Current;
-            var bank = FirstBank();
+            var bank = BankNamed(pick.Bank);
             if (current == null || bank.address == null || bank.settings == null)
             {
                 return false;
@@ -186,10 +207,40 @@ namespace ChaoticCEO
 
         private static (Address? address, BankSettings? settings) FirstBank()
         {
+            foreach (var bank in Banks())
+            {
+                return (bank.address, bank.settings);
+            }
+
+            return (null, null);
+        }
+
+        private static (Address? address, BankSettings? settings, string name) BankNamed(string? name)
+        {
+            (Address? address, BankSettings? settings, string name) fallback = (null, null, "");
+            foreach (var bank in Banks())
+            {
+                if (fallback.address == null)
+                {
+                    fallback = bank;
+                }
+
+                if (!string.IsNullOrEmpty(name) && bank.name == name)
+                {
+                    return bank;
+                }
+            }
+
+            return string.IsNullOrEmpty(name) ? fallback : (null, null, "");
+        }
+
+        private static List<(Address address, BankSettings settings, string name)> Banks()
+        {
+            var rows = new List<(Address address, BankSettings settings, string name)>();
             var current = SaveGameManager.Current;
             if (current?.BuildingRegistrations == null)
             {
-                return (null, null);
+                return rows;
             }
 
             foreach (var registration in current.BuildingRegistrations)
@@ -200,13 +251,15 @@ namespace ChaoticCEO
                 }
 
                 var settings = LoanHelper.GetBankSettings(registration.Address);
-                if (settings != null)
+                if (settings == null)
                 {
-                    return (registration.Address, settings);
+                    continue;
                 }
+
+                rows.Add((registration.Address, settings, registration.BusinessName ?? ""));
             }
 
-            return (null, null);
+            return rows;
         }
     }
 }
