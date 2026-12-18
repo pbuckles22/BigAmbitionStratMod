@@ -2061,6 +2061,22 @@ Human check. New game. Installed mod is **1.24.3.37**.
 
 Ship PASS 2026-12-17, public **1.24.3.37**. New game. **Stop at: Regress-Soak `reason=regress`.** `soak.regress status=pass reason=regress day=10 sales=3123.2 version=1.24.3.37`. `Check-SoakWall` `status=pass reason=wall n=10 mean=11.21 max=13.01`. Live: starter `3rd Street 54`; day 5 `roi.unlocked` then `building.rented` `9th Avenue 32`; cover `23.67`. No `roi.held` on that run. Prior **1.24.3.36** sales `3645.18`, wall mean `11.30`. The site score stays **10.5-cash.9**.
 
+## Story 10.5-cash.9 - Joint site score and Stage 1 gym cap
+
+Public **1.24.3.38**. From Store #2 the next lot is scored together: prefer a **30-cap** room, traffic **35** or higher, and a **new district**. A contested Special district already at **2** trading stores is rejected with `reason=peace`. A second gym in a district that already has one is rejected with `reason=duplicate`. A **15-cap** room on a street that already has a store is rejected with `reason=stack`. Three owned gyms hold the next gym rent with `reason=gymcap`. Hard max is **4**. Chain: `ROI unlock → site score → cap check → rent`. Winner when a 15-cap same-street stack and a 30-cap new district both score: `stack`.
+
+Human check. New game. Installed mod is **1.24.3.38**.
+
+1. You are on the desktop, Big Ambitions quit, so the next load writes a new `mod.loaded`. Start the watcher first: `python script/Regress-Soak.py --expect-version 1.24.3.38 --watch`.
+2. You should see the usual starter gym. After `roi.unlocked`, the next rent should be a larger room in a different district when one is available, not another 15-cap on the starter street. The log writes `site.scored` for that pick. A third gym does not open in a contested district that already has two trading stores.
+3. Start a new game. Leave the starter store. Skip time until the watcher exits. Do not load a continue save.
+4. **PASS if** it prints `soak.regress status=pass reason=regress` with `version=1.24.3.38` and exits 0, `roi.unlocked` is before the second `building.rented`, and that second rent is not a 15-cap on the starter street when a 30-cap new-district lot was available. **FAIL if** the regress line is `status=fail`, the second store rents with no `roi.unlocked`, or the second rent is a same-street 15-cap stack.
+5. Evidence: that `soak.regress` line. A pick line is `site.scored` with `reason=score`. A hold line is `site.held` with `reason=peace`, `reason=duplicate`, `reason=stack`, or `reason=gymcap`. After it exits, run `python script/Check-SoakWall.py --expect-version 1.24.3.38`.
+6. Version marker: `mod.loaded version=1.24.3.38`.
+7. **Stop at: Regress-Soak `reason=regress` (fail ceiling day 40).** Day-6 sales is the checkpoint inside that run. This slice is the site score and the gym cap. Loan payoff stays **10.5-cash.10**.
+
+Ship PASS 2026-12-18, public **1.24.3.38**. New game. **Stop at: Regress-Soak `reason=regress`.** `soak.regress status=pass reason=regress day=16 sales=3952.89 version=1.24.3.38`. `Check-SoakWall` `status=pass reason=wall n=15 mean=11.90 max=17.17`. Live: starter `21st Street 15` Industry City; day 6 `roi.unlocked` then `site.scored` `4th Avenue 23` `rejected=duplicate`; day 13 third gym `7th Avenue 15` The Hamptons. Prior **1.24.3.37** sales `3123.2`, wall mean `11.21`. Loan payoff stays **10.5-cash.10**.
+
 ## Story 10.5-desk-demand - Buy the item the desk demands
 
 Not this ship. A seated employee who demands a workstation item (computer monitor, mouse pad, and the same class) gets that item bought and the demand marked met. People who share the demand can share the desk. Do not clear it with `GiveBonus`. Water cooler stays **18.8**. Insurance, wages, and hours stay **14.10**. Chain: `hr seated → desk demand → buy item → demand met`. Queued in Phase B after **10.5-hq-scale**.

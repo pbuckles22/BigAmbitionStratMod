@@ -134,7 +134,8 @@ namespace ChaoticCEO
             decimal truckLoadFraction = 0m,
             string? requiredCourse = null,
             IReadOnlyList<UnitRoiStore>? roiStores = null,
-            bool hard = false)
+            bool hard = false,
+            IReadOnlyList<OwnedLot>? ownedLots = null)
         {
             var pending = pendingOpen ?? "";
             var roi = ownedHealth != null && ownedHealth.Count > 0
@@ -144,9 +145,17 @@ namespace ChaoticCEO
             SitePick where;
             if (pending.Length > 0)
             {
-                where = stage <= 1
-                    ? Where.DecideStageOne(sites, cash, reserve)
-                    : Where.Decide(sites, cash, reserve);
+                if (ownedHealth != null && ownedHealth.Count > 0)
+                {
+                    var lots = ownedLots ?? Where.LotsFromHealth(ownedHealth);
+                    where = Where.ScoreLaterStore(sites, lots, cash, reserve, pending);
+                }
+                else
+                {
+                    where = stage <= 1
+                        ? Where.DecideStageOne(sites, cash, reserve)
+                        : Where.Decide(sites, cash, reserve);
+                }
                 if (!where.Chosen)
                 {
                     ClearPending();

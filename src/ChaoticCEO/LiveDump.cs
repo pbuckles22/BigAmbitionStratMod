@@ -4205,6 +4205,7 @@ namespace ChaoticCEO
                 WinRun.PendingOpen);
             var health = OwnedStoreHealth(current);
             var sites = SiteCandidates(current, StoreBusinessType());
+            var ownedLots = OwnedLots(current);
             var business = TopBar.Yesterday(Days(current), current.Day);
             var profit = Money.ProjectedProfit(TopBar.ShownProfit(DayTotal(current, business), business));
             var cost = Operating(current);
@@ -4236,13 +4237,27 @@ namespace ChaoticCEO
                 UnitRoi.Record(localAppData, roi, current.Day, roiStreet, roiNumber);
             }
 
+            var pendingOpen = WinRun.PendingOpen;
+            var reserve = Money.Reserve(cost);
+            if (!string.IsNullOrEmpty(localAppData)
+                && roi.Unlock
+                && health != null
+                && health.Count > 0
+                && pendingOpen.Length > 0)
+            {
+                Where.RecordLater(
+                    localAppData,
+                    Where.ScoreLaterStore(sites, ownedLots, cash, reserve, pendingOpen),
+                    current.Day);
+            }
+
             return WinRun.Next(
                 stage,
                 opens,
-                WinRun.PendingOpen,
+                pendingOpen,
                 sites,
                 cash,
-                Money.Reserve(cost),
+                reserve,
                 money,
                 run,
                 health,
@@ -4250,7 +4265,8 @@ namespace ChaoticCEO
                 TruckLoad.Fraction(cargos),
                 requiredCourse,
                 roiStores,
-                hard);
+                hard,
+                ownedLots);
         }
 
         private static bool HardMode(GameInstance current)
@@ -5165,6 +5181,16 @@ namespace ChaoticCEO
                 var neighborhood = def?.Neighbourhood ?? "";
                 byStreet.TryGetValue(street, out var familyOnStreet);
                 byNeighborhood.TryGetValue(neighborhood, out var inNeighborhood);
+                var capacity = registration.customerCapacity;
+                if (capacity <= 0 && def != null)
+                {
+                    capacity = def.GetCustomerCapacity;
+                }
+
+                if (capacity < 0)
+                {
+                    capacity = 0;
+                }
 
                 rows.Add(new SiteCandidate(
                     street,
@@ -5174,7 +5200,54 @@ namespace ChaoticCEO
                     dailyRent: Where.NormalizedRent(ToMoney(dailyRentInt)),
                     cost: cost,
                     neighborhood: neighborhood,
-                    businessesInNeighborhood: inNeighborhood));
+                    businessesInNeighborhood: inNeighborhood,
+                    capacity: capacity));
+            }
+
+            return rows;
+        }
+
+        private static IReadOnlyList<OwnedLot> OwnedLots(GameInstance current)
+        {
+            var rows = new List<OwnedLot>();
+            if (current.BuildingRegistrations == null)
+            {
+                return rows;
+            }
+
+            foreach (var building in current.BuildingRegistrations)
+            {
+                var reg = building as BuildingRegistration;
+                if (reg == null || (!reg.RentedByPlayer && !reg.BuildingOwnedByPlayer))
+                {
+                    continue;
+                }
+
+                var type = reg.businessTypeName ?? "";
+                if (string.IsNullOrEmpty(StoreFamily.For(type)))
+                {
+                    continue;
+                }
+
+                var def = Helpers.BuildingHelper.GetBuilding(reg.Address);
+                var capacity = reg.customerCapacity;
+                if (capacity <= 0 && def != null)
+                {
+                    capacity = def.GetCustomerCapacity;
+                }
+
+                if (capacity < 0)
+                {
+                    capacity = 0;
+                }
+
+                rows.Add(new OwnedLot(
+                    reg.StreetName ?? "",
+                    reg.StreetNumber,
+                    def?.Neighbourhood ?? "",
+                    type,
+                    trading: true,
+                    capacity: capacity));
             }
 
             return rows;
