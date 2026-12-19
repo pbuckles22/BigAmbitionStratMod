@@ -784,12 +784,25 @@ def _health_on_or_before(
     return None
 
 
+def _health_on_day(
+    rows: list[tuple[int, int, dict[str, str], str]],
+    place: str,
+    day: int,
+) -> dict[str, str] | None:
+    same = [fields for _, row_day, fields, key in rows if key == place and row_day == day]
+    if same:
+        return same[-1]
+    return None
+
+
 def _score_marketing_g1_g3(body: str, pending_or_miss, hit) -> CheckResult:
     """A campaign may start only after that store is open and staffed.
 
     A shut door wins (reason=g1). An open store with no staff is reason=g3.
     No marketing.held while a store is shut, and no marketing.started after it
     opens, means the gate was never asked.
+    Live mornings can write marketing.started before that day's store.health.
+    Yesterday's closed door is stale until the same-morning health line lands.
     """
     rows = _health_rows(body)
     starts = _event_hits(body, "marketing.started")
@@ -803,9 +816,17 @@ def _score_marketing_g1_g3(body: str, pending_or_miss, hit) -> CheckResult:
         for line_no, day, fields in _event_hits(body, "marketing.held")
         if fields.get("reason") in ("capacity", "cliff", "cover")
     ]
+    finished = finished_day(body)
     for line_no, day, fields in starts:
         place = _marketing_place(fields)
-        health = _health_on_or_before(rows, place, day)
+        health = _health_on_day(rows, place, day)
+        if health is None and finished <= day:
+            prior = _health_on_or_before(rows, place, day)
+            if prior is not None and _gates_open(prior):
+                continue
+            return pending_or_miss("waiting_for=store.health")
+        if health is None:
+            health = _health_on_or_before(rows, place, day)
         if health is not None and _gates_open(health):
             continue
         if health is None or not _truthy(health.get("g1", "")):
@@ -1116,6 +1137,8 @@ def regress_log(
         "hire_no_sales",
         # Walk flags stuck; regress reports the matrix alarm id instead.
         "stuck",
+        # Walk flags any crash.caught; regress still owns the known-crash waive.
+        "alarm_crash",
     }
     if stop_key in ("g3", "g3_staffed", "store1_ready"):
         soft_walk_fails.update({"autopilot_absent"})

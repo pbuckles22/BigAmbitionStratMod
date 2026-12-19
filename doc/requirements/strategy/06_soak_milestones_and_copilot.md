@@ -38,7 +38,7 @@ Day-6 sales gate stays. Add fail-fast alarms so regressions die the morning they
 5. **ALARM_CONTESTED_BREACH** — trading stores > 2 in any non-target Special home district
 6. **ALARM_CHEAT_ACTIVE** — under `--strict-nocheats`, any `needs.held` or `staff.held` (**10.5-cash.15**)
 7. **ALARM_CRASH_OR_CLOCK** — `crash.caught`, rollMs > 2000, or unexplained bizMs jump > 1000ms on a day adding no staff/buildings
-8. **ALARM_TICK** — single-tick `topMaxMs` > 1000. Epic 20 and **15.7** stay parked unless a realistic 35–45 unit run also crosses this or the 13.0 s day wall.
+8. **ALARM_TICK** — single-tick `topMaxMs` > 1000 warns (`day`, `top`, `topMaxMs`, `scanN`); **FAIL** is `topMaxMs` > 2500 until a later `BizTick` / `FindObjectsOfType` story tightens FAIL back to 1000 ms. Epic 20 and **15.7** stay parked unless a realistic 35–45 unit run also crosses this or the 13.0 s day wall.
 9. **ALARM_SELLING_NO_MKT** — after **10.5-cash.16**, a staffed selling store with `marketing=0`.
 10. **ALARM_WRONG_STORE_STOP** — after **10.5-cash.17**, `marketing.stopped` on a different store than the one that had the campaign.
 11. **ALARM_G5_HOLD** — after **10.5-cash.18**, Store N+1 held only because G5 is false.

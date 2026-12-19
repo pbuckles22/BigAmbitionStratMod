@@ -219,6 +219,15 @@ public class StarterTests
             Assert.StartsWith("layout.loaded version=" + LoadLog.Version, loaded);
             Assert.Contains("call=BusinessLayoutSets.BusinessLayoutSetHelper.LoadBusinessLayoutSet", loaded);
             Assert.Contains(loaded, File.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
+
+            var districted = Starter.Record(
+                dir.FullName,
+                pick,
+                rent,
+                2,
+                hasItems: true,
+                neighborhood: "ba:neighborhood_garmentdistrict");
+            Assert.Contains("neighborhood=ba:neighborhood_garmentdistrict", districted);
         }
         finally
         {

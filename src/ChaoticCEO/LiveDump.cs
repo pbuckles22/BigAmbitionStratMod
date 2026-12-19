@@ -1183,7 +1183,8 @@ namespace ChaoticCEO
                             rented,
                             current.Day,
                             true,
-                            RemoteLayout.InsertCall);
+                            RemoteLayout.InsertCall,
+                            registration.Neighborhood);
                     }
 
                     return stamped;
@@ -1268,7 +1269,13 @@ namespace ChaoticCEO
                 ops.Clear();
             }
 
-            return Starter.Record(localAppData, chosen, rented, current.Day, hasItems: true);
+            return Starter.Record(
+                localAppData,
+                chosen,
+                rented,
+                current.Day,
+                hasItems: true,
+                neighborhood: registration.Neighborhood);
         }
 
         public static void TryHr(string localAppData)
@@ -3126,7 +3133,8 @@ namespace ChaoticCEO
                                     rented,
                                     current.Day,
                                     true,
-                                    RemoteLayout.InsertCall);
+                                    RemoteLayout.InsertCall,
+                                    registration.Neighborhood);
                             }
 
                             return stamped;

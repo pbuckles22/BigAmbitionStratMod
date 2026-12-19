@@ -182,7 +182,8 @@ namespace ChaoticCEO
             BuildingRent? rent,
             int day,
             bool hasItems = true,
-            string? call = null)
+            string? call = null,
+            string? neighborhood = null)
         {
             if (!hasItems || pick == null || !pick.Loaded || rent == null || !rent.Rented)
             {
@@ -197,8 +198,13 @@ namespace ChaoticCEO
                 + " type=" + pick.BusinessType
                 + " layout=" + pick.Layout
                 + " open=" + pick.OpenFrom.ToString(CultureInfo.InvariantCulture)
-                + "-" + pick.OpenTo.ToString(CultureInfo.InvariantCulture)
-                + " call=" + named;
+                + "-" + pick.OpenTo.ToString(CultureInfo.InvariantCulture);
+            if (!string.IsNullOrWhiteSpace(neighborhood))
+            {
+                line += " neighborhood=" + neighborhood.Trim();
+            }
+
+            line += " call=" + named;
             return AppendOnce(localAppData, line);
         }
 

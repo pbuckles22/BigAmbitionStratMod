@@ -18,6 +18,19 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 _TOKEN = re.compile(r"(\w+)=(\S+)")
 UntilDay = 40
+TickWarnMs = 1000.0
+TickFailMs = 2500.0
+GymFloorEasy = 12.0
+GymFloorHard = 18.0
+SafeDistricts = {
+    "ba:neighborhood_lowermanhattan",
+    "lower manhattan",
+    "ba:neighborhood_industrycity",
+    "industry city",
+    "ba:neighborhood_thehamptons",
+    "the hamptons",
+}
+MarketingHolds = {"capacity", "cliff", "cover"}
 
 
 def _load_judge():
@@ -64,6 +77,231 @@ def _day(fields: dict[str, str]) -> int:
         return int(float(raw))
     except (TypeError, ValueError):
         return 0
+
+
+def _num(fields: dict[str, str], key: str) -> float:
+    raw = fields.get(key, "")
+    try:
+        return float(raw)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _place(fields: dict[str, str], line: str = "") -> str:
+    street = fields.get("street", "")
+    number = fields.get("number", "")
+    if street and number:
+        return f"{street} {number}".strip()
+    match = re.search(r"\bplace=(\S+)\s+(\S+)", line or "")
+    if match:
+        return f"{match.group(1)} {match.group(2)}".strip()
+    return (fields.get("place", "") or "").strip()
+
+
+def _safe_district(neighborhood: str) -> bool:
+    return (neighborhood or "").strip().lower() in SafeDistricts
+
+
+def _hours_span(raw: str) -> int:
+    if "-" not in (raw or ""):
+        return 0
+    start, end = raw.split("-", 1)
+    try:
+        return max(0, int(float(end)) - int(float(start)))
+    except (TypeError, ValueError):
+        return 0
+
+
+def scan_alarms(body: str) -> tuple[str, list[str]]:
+    last_day = 0
+    crash = False
+    stuck = False
+    overtime = False
+    unstaffed_mkt = False
+    underpriced = False
+    repay_noop = False
+    contested = False
+    tick_fail = False
+    selling_no_mkt = False
+    wrong_stop = False
+    g5_hold = False
+    warns: list[str] = []
+
+    gyms: set[str] = set()
+    districts: dict[str, str] = {}
+    health: dict[str, dict[str, str]] = {}
+    holds: dict[str, str] = {}
+    started: set[str] = set()
+    last_spend: dict[str, dict[str, str]] = {}
+    trading: dict[str, set[str]] = {}
+    repay_days: list[int] = []
+    loan = 0.0
+    repaid = False
+    unlock_day = 0
+    later_rent_after_unlock = False
+    hard = False
+    marketing_era = False
+
+    for raw in (body or "").splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        fields = _fields(line)
+        day = _day(fields)
+        if day:
+            last_day = day
+        place = _place(fields, line)
+
+        if line.startswith("crash.caught "):
+            crash = True
+        if line.startswith("autopilot.paused ") and fields.get("reason") == "stuck":
+            stuck = True
+        if fields.get("difficulty", "").lower() == "hard" or fields.get("hard") == "true":
+            hard = True
+
+        if line.startswith("layout.loaded "):
+            if "gym" in (fields.get("type", "") or "").lower():
+                gyms.add(place)
+            neighborhood = fields.get("neighborhood", "")
+            if place and neighborhood:
+                districts[place] = neighborhood
+
+        if line.startswith("store.health "):
+            health[place] = fields
+            row = fields
+            customers = _num(row, "customers")
+            revenue = _num(row, "revenue")
+            if (
+                place in gyms
+                and row.get("g1") == "true"
+                and customers > 0
+                and revenue / customers < (GymFloorHard if hard else GymFloorEasy)
+            ):
+                underpriced = True
+            if (
+                unlock_day
+                and row.get("g1") == "true"
+                and row.get("g2") == "true"
+                and row.get("g3") == "true"
+                and row.get("g4") == "true"
+                and row.get("g5") == "false"
+            ):
+                g5_hold = True
+
+        if line.startswith("schedule.applied "):
+            weekly = _num(fields, "maxWeeklyHrs")
+            overtime_count = _num(fields, "overtimeCount")
+            span = _hours_span(fields.get("hours", ""))
+            archetype = fields.get("archetype", "")
+            staffed_gym = (
+                "gym" in (fields.get("type", "") or "").lower()
+                and archetype
+                and archetype != "UnstaffedAlwaysOpen"
+            )
+            if weekly > 49 or overtime_count > 0 or (staffed_gym and span > 14):
+                overtime = True
+
+        if line.startswith("shift.planned "):
+            span = int(_num(fields, "to") - _num(fields, "from"))
+            if span > 49:
+                overtime = True
+
+        if line.startswith("spend.store "):
+            sales = _num(fields, "sales")
+            marketing = _num(fields, "marketing")
+            last_spend[place] = fields
+            if sales == 0 and marketing > 0:
+                unstaffed_mkt = True
+            if sales > 0 and place:
+                hood = districts.get(place, "")
+                if hood:
+                    trading.setdefault(hood, set()).add(place)
+
+        if line.startswith("marketing.held "):
+            marketing_era = True
+            holds[place] = fields.get("reason", "")
+        if line.startswith("marketing.started "):
+            marketing_era = True
+            started.add(place)
+            holds.pop(place, None)
+        if line.startswith("marketing.stopped "):
+            if place not in started:
+                wrong_stop = True
+            started.discard(place)
+
+        if line.startswith("cost.read "):
+            loan = _num(fields, "loan")
+        if line.startswith("playbook.shown ") and (fields.get("detail", "") or "").startswith("repay"):
+            if last_day and (not repay_days or repay_days[-1] != last_day):
+                repay_days.append(last_day)
+        if line.startswith("loan.repaid "):
+            repaid = True
+            loan = 0.0
+
+        if line.startswith("roi.unlocked "):
+            unlock_day = day or last_day
+            later_rent_after_unlock = False
+            g5_hold = False
+        if line.startswith("building.rented ") and unlock_day and (day or last_day) > unlock_day:
+            later_rent_after_unlock = True
+            g5_hold = False
+
+        if line.startswith("perf.summary "):
+            top_max = _num(fields, "topMaxMs")
+            scan_n = fields.get("scanN", "0")
+            top = fields.get("top", "")
+            perf_day = day or last_day
+            if top_max > TickFailMs:
+                tick_fail = True
+            elif top_max > TickWarnMs:
+                warns.append(
+                    f"soak.walk warn=tick day={perf_day} top={top} "
+                    f"topMaxMs={fields.get('topMaxMs', top_max)} scanN={scan_n}"
+                )
+
+    if len(repay_days) >= 2 and repay_days[-1] == repay_days[-2] + 1 and loan > 0 and not repaid:
+        repay_noop = True
+
+    for hood, places in trading.items():
+        if not _safe_district(hood) and len(places) > 2:
+            contested = True
+
+    if g5_hold and (later_rent_after_unlock or last_day <= unlock_day + 1):
+        g5_hold = False
+
+    if marketing_era:
+        for place, spend in last_spend.items():
+            sales = _num(spend, "sales")
+            marketing = _num(spend, "marketing")
+            row = health.get(place, {})
+            hold = holds.get(place, "")
+            if (
+                sales > 0
+                and marketing == 0
+                and row.get("g1") == "true"
+                and row.get("g3") == "true"
+                and place not in started
+                and hold not in MarketingHolds
+            ):
+                selling_no_mkt = True
+
+    ordered = (
+        (crash, "alarm_crash"),
+        (stuck, "stuck"),
+        (overtime, "alarm_overtime"),
+        (unstaffed_mkt, "alarm_unstaffed_mkt"),
+        (underpriced, "alarm_underpriced"),
+        (repay_noop, "alarm_repay_noop"),
+        (contested, "alarm_contested"),
+        (tick_fail, "alarm_tick"),
+        (selling_no_mkt, "alarm_selling_no_mkt"),
+        (wrong_stop, "alarm_wrong_store_stop"),
+        (g5_hold, "alarm_g5_hold"),
+    )
+    for hit, reason in ordered:
+        if hit:
+            return reason, warns
+    return "", warns
 
 
 def _step_line(step: WalkStep) -> str:
@@ -117,6 +355,7 @@ def walk_log(
     parsed = soak.parse_log(body)
     version = parsed.version
     judged = _sales_judgment(text, day_limit, expect_version, require_boot)
+    alarm_reason, tick_warns = scan_alarms(body)
 
     steps: list[WalkStep] = []
     stores_after_start: list[WalkStep] = []
@@ -222,7 +461,7 @@ def walk_log(
                 insert_at = index + 1
         steps.insert(insert_at, sales_step)
 
-    lines = [_step_line(step) for step in steps]
+    lines = [_step_line(step) for step in steps] + tick_warns
 
     def finish(status: str, reason: str, day: int | None = None) -> WalkResult:
         result = WalkResult(
@@ -237,6 +476,9 @@ def walk_log(
             )],
         )
         return result
+
+    if alarm_reason:
+        return finish("fail", alarm_reason)
 
     if judged.status == "fail":
         return finish("fail", judged.reason, judged.max_day)

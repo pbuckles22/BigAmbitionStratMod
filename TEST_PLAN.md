@@ -2125,6 +2125,22 @@ Human check. New game. Installed mod is **1.24.3.42**.
 
 **2026-12-18 PASS (1.24.3.42).** New game. One-shot `soak.regress status=pass reason=regress day=29 sales=3391.6 version=1.24.3.42`. `Check-SoakWall` `status=pass reason=wall n=28 mean=11.26 max=13.13`. Starter `3rd Street 41`. Day 1 `marketing.held reason=g1`. Day 3 `marketing.started type=SmallBillboard dailyCost=500`. Store #2 `10th Avenue 18` rented day 5, ready day 7, `marketing.held` `g1` then `cover` then `capacity`, `marketing=0`. Store #3 `3rd Avenue 11` rented day 9, same hold sequence, `marketing=0`. HQ `3rd Street 43` fitted day 9. HR2 day 11. Prior **1.24.3.41** sales `3684.4`, wall mean `12.55`. Campaign stop stays **10.5-cash.17**.
 
+## Story 10.5-cash.14 - Walk-Soak alarms
+
+Public **1.24.3.45**. Walk-Soak fails stuck pause, overtime, marketing on a zero-sales store, gym revenue/customer under the Easy **$12** / Hard **$18** floor, repay no-op two days running, ContestedPeaceCap breach, `crash.caught`, tick `topMaxMs` > **2500**, a staffed selling store with `marketing=0` and no capacity/cliff/cover hold, `marketing.stopped` on the wrong store, and Store N+1 held only because G5 is false. `topMaxMs` > **1000** prints `soak.walk warn=tick` with `day`, `top`, `topMaxMs`, and `scanN`, and does not fail. Tighten FAIL back to **1000 ms** after a separate `BizTick` / `FindObjectsOfType` story. `layout.loaded` now names `neighborhood=`. Chain: `ceo.log → walk alarm → FAIL`. Day-6 sales stays a checkpoint. Harvest **2026-12-18**: live watch failed `marketing_g1_g3` when `marketing.started` landed before that morning’s `store.health`; yesterday’s `g1=false` is stale until the same-morning health line. The watcher stays pending on that gap.
+
+Human check. New game. Installed mod is **1.24.3.45**.
+
+1. You are on the desktop, Big Ambitions quit, so the next load writes a new `mod.loaded`. Start the watcher first: `python script/Regress-Soak.py --expect-version 1.24.3.45 --watch`. Optional parallel: `python script/Walk-Soak.py --expect-version 1.24.3.45 --watch`.
+2. You should see the starter gym open, staff, and sell. Walk-Soak may print `soak.walk warn=tick` when a pulse is over 1000 ms. It should not print `reason=alarm_tick` unless a pulse exceeds 2500 ms. `layout.loaded` should include `neighborhood=`.
+3. Start a new game. Leave the starter store. Skip time until the watcher exits. Do not load a continue save.
+4. **PASS if** it prints `soak.regress status=pass reason=regress` with `version=1.24.3.45` and exits 0, and Walk-Soak (if used) does not fail a tick at or under 2500 ms. **FAIL if** the regress line is `status=fail`, a walk alarm fires on this healthy run, or `topMaxMs` over 2500 is ignored.
+5. Evidence: that `soak.regress` line, any `soak.walk warn=tick` lines, `layout.loaded` `neighborhood=`, and `perf.summary` `topMaxMs`. After it exits, run `python script/Check-SoakWall.py --expect-version 1.24.3.45`.
+6. Version marker: `mod.loaded version=1.24.3.45`.
+7. **Stop at: Regress-Soak `reason=regress` (fail ceiling day 40).** Day-6 sales is the checkpoint inside that run. This slice is Walk-Soak alarms. `--strict-nocheats` stays **10.5-cash.15**.
+
+**2026-12-18 PASS (1.24.3.45).** New game. Watcher `soak.regress status=pass reason=regress day=15 sales=3952.89 version=1.24.3.45`. `Check-SoakWall` `status=pass reason=wall n=15 mean=11.76 max=13.27`. Walk `soak.walk status=pass reason=hr2 day=16 sales=3952.89 version=1.24.3.45`. Starter `21st Street 15`. Day 3 `marketing.started` landed before that morning’s `store.health`; watcher `check=marketing_g1_g3 status=hit day=3 reason=allowed`. Store #2 `5th Avenue 4` day 6. Store #3 `3rd Avenue 11` day 12. HQ `11th Street 18` fitted day 12. HR2 day 16. Tick warn peak `1766.81` ms. Prior failed watch on this version: `status=fail reason=marketing_g1_g3 day=3 sales=2366.8`. Prior **1.24.3.44** pass sales `2415.6`, wall mean `11.94`.
+
 ## Story 10.5-cash.18 - Store N+1 open uses unit ROI, not G5 Ready
 
 Public **1.24.3.44**. Store N+1 `open` uses unit ROI: G1–G4, legal ≤49h shifts, cover near market, and **2** consecutive profitable open days (**3** on Hard). Do not wait on G5 rolling 3-day profit. Chain: `G1–G4 + 2 profitable days → open` even when G5 is still short. Winner when G5 is false and ROI is true: `open`.

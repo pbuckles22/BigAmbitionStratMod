@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.24.3.44"
+VERSION = "1.24.3.45"
 
 
 def _intro() -> str:
@@ -43,7 +43,7 @@ def _intro() -> str:
 def _sales(day: int = 2, sales: float = 1272.0) -> str:
     return (
         f"spend.store version={VERSION} day={day} street=ba:street_seventhavenue "
-        f"number=20 kind=service sales={sales} goods=0 wages=0 rent=0 marketing=0 "
+        f"number=20 kind=service sales={sales} goods=0 wages=0 rent=0 marketing=500 "
         f"theft=0 license=0 ongoing=0 profit=900 check=900 gap=0"
     )
 
@@ -63,7 +63,7 @@ def _store(day: int, street: str, number: int) -> str:
             (
                 f"store.health version={VERSION} place={street} {number} "
                 f"g1=true g2=true g3=true g4=true g5=true ready=true "
-                f"customers=200 revenue=1600 profits=100"
+                f"customers=200 revenue=3200 profits=100"
             ),
         ]
     )
@@ -411,3 +411,469 @@ def test_chain_cli_reads_the_log_and_locks_hr2_not_pricing(tmp_path: Path):
     log_path.write_text(_live_through_pricing() + "\n", encoding="utf-8")
     code = cli.main(["--log", str(log_path), "--expect-version", VERSION])
     assert code == 0
+
+
+def _alarm_base() -> str:
+    return "\n".join(
+        [
+            _intro(),
+            _store(1, "ba:street_seventhavenue", 20),
+            _sales(),
+        ]
+    )
+
+
+def _perf(day: int, top: str, top_max: float, scan_n: int = 0) -> str:
+    return (
+        f"perf.summary day={day} skipActive=12.0 skipHeld=0 toggles=0 hitches=10 "
+        f"top={top} topMaxMs={top_max} fastMs=8 fastN=18 bizMs=700 bizN=3 "
+        f"rollMs=170 rollN=1 panelMs=0 panelN=0 introMs=0 introN=0 scanMs=0 scanN={scan_n}"
+    )
+
+
+def test_walk_fails_stuck_pause():
+    log = "\n".join(
+        [
+            _alarm_base(),
+            f"autopilot.paused version={VERSION} reason=stuck gate=g3 place=ba:street_seventhavenue 20",
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "fail"
+    assert result.reason == "stuck"
+
+
+def test_walk_fails_staffed_gym_hours_over_49():
+    log = "\n".join(
+        [
+            _alarm_base(),
+            (
+                f"schedule.applied version={VERSION} day=3 street=ba:street_seventhavenue "
+                f"number=20 type=ba:businesstype_gym archetype=TwoShiftExtended "
+                f"hours=0-24 days=127 shifts=3"
+            ),
+            (
+                f"store.health version={VERSION} place=ba:street_seventhavenue 20 "
+                f"g1=true g2=true g3=true g4=true g5=true ready=true "
+                f"customers=200 revenue=3200 profits=100"
+            ),
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "fail"
+    assert result.reason == "alarm_overtime"
+
+
+def test_walk_allows_unstaffed_gym_24h():
+    log = "\n".join(
+        [
+            _alarm_base(),
+            (
+                f"schedule.applied version={VERSION} day=1 street=ba:street_seventhavenue "
+                f"number=20 type=ba:businesstype_gym archetype=UnstaffedAlwaysOpen "
+                f"hours=0-24 days=127 shifts=0"
+            ),
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.reason != "alarm_overtime"
+
+
+def test_walk_fails_marketing_on_zero_sales_store():
+    log = "\n".join(
+        [
+            _intro(),
+            _store(1, "ba:street_seventhavenue", 20),
+            (
+                f"spend.store version={VERSION} day=2 street=ba:street_seventhavenue "
+                f"number=20 kind=service sales=0 goods=0 wages=0 rent=87 marketing=500 "
+                f"theft=0 license=0 ongoing=87 profit=-587 check=-587 gap=0"
+            ),
+            _sales(),
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "fail"
+    assert result.reason == "alarm_unstaffed_mkt"
+
+
+def test_walk_fails_gym_revenue_per_customer_under_easy_floor():
+    log = "\n".join(
+        [
+            _intro(),
+            _store(1, "ba:street_seventhavenue", 20),
+            _sales(),
+            (
+                f"store.health version={VERSION} place=ba:street_seventhavenue 20 "
+                f"g1=true g2=true g3=true g4=true g5=true ready=true "
+                f"customers=200 revenue=1600 profits=100"
+            ),
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "fail"
+    assert result.reason == "alarm_underpriced"
+
+
+def test_walk_fails_repay_noop_two_days_running():
+    log = "\n".join(
+        [
+            _alarm_base(),
+            f"cost.read version={VERSION} day=8 cash=20000 wages=0 rent=23 marketing=0 loan=5000 truck=0 unassigned=0 daily=23 reserve=161",
+            f"playbook.shown version={VERSION} kind=money detail=repay 5000",
+            f"day.rolled version={VERSION} day=9",
+            f"cost.read version={VERSION} day=9 cash=21000 wages=0 rent=23 marketing=0 loan=5000 truck=0 unassigned=0 daily=23 reserve=161",
+            f"playbook.shown version={VERSION} kind=money detail=repay 5000",
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "fail"
+    assert result.reason == "alarm_repay_noop"
+
+
+def test_walk_allows_one_repay_day_while_principal_remains():
+    log = "\n".join(
+        [
+            _alarm_base(),
+            f"cost.read version={VERSION} day=8 cash=20000 wages=0 rent=23 marketing=0 loan=5000 truck=0 unassigned=0 daily=23 reserve=161",
+            f"playbook.shown version={VERSION} kind=money detail=repay 5000",
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.reason != "alarm_repay_noop"
+
+
+def test_walk_fails_contested_peace_cap_breach():
+    log = "\n".join(
+        [
+            _intro(),
+            (
+                f"layout.loaded version={VERSION} day=1 street=ba:street_seventhavenue "
+                f"number=20 type=ba:businesstype_gym layout=GymWholesalers "
+                f"neighborhood=ba:neighborhood_garmentdistrict open=6-22 "
+                f"call=BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet"
+            ),
+            (
+                f"store.health version={VERSION} place=ba:street_seventhavenue 20 "
+                f"g1=true g2=true g3=true g4=true g5=true ready=true "
+                f"customers=200 revenue=3200 profits=100"
+            ),
+            _sales(),
+            (
+                f"layout.loaded version={VERSION} day=6 street=ba:street_eighthavenue "
+                f"number=2 type=ba:businesstype_gym layout=GymWholesalers "
+                f"neighborhood=ba:neighborhood_garmentdistrict open=6-22 "
+                f"call=BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet"
+            ),
+            (
+                f"spend.store version={VERSION} day=7 street=ba:street_eighthavenue "
+                f"number=2 kind=service sales=1800 goods=0 wages=0 rent=87 marketing=0 "
+                f"theft=0 license=0 ongoing=87 profit=1700 check=1700 gap=0"
+            ),
+            (
+                f"layout.loaded version={VERSION} day=10 street=ba:street_ninthavenue "
+                f"number=8 type=ba:businesstype_gym layout=GymWholesalers "
+                f"neighborhood=ba:neighborhood_garmentdistrict open=6-22 "
+                f"call=BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet"
+            ),
+            (
+                f"spend.store version={VERSION} day=11 street=ba:street_ninthavenue "
+                f"number=8 kind=service sales=1900 goods=0 wages=0 rent=87 marketing=0 "
+                f"theft=0 license=0 ongoing=87 profit=1800 check=1800 gap=0"
+            ),
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "fail"
+    assert result.reason == "alarm_contested"
+
+
+def test_walk_allows_three_trading_stores_in_a_safe_district():
+    log = "\n".join(
+        [
+            _intro(),
+            (
+                f"layout.loaded version={VERSION} day=1 street=ba:street_seventhavenue "
+                f"number=20 type=ba:businesstype_gym layout=GymWholesalers "
+                f"neighborhood=ba:neighborhood_lowermanhattan open=6-22 "
+                f"call=BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet"
+            ),
+            _sales(),
+            (
+                f"layout.loaded version={VERSION} day=6 street=ba:street_eighthavenue "
+                f"number=2 type=ba:businesstype_gym layout=GymWholesalers "
+                f"neighborhood=ba:neighborhood_lowermanhattan open=6-22 "
+                f"call=BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet"
+            ),
+            (
+                f"spend.store version={VERSION} day=7 street=ba:street_eighthavenue "
+                f"number=2 kind=service sales=1800 goods=0 wages=0 rent=87 marketing=0 "
+                f"theft=0 license=0 ongoing=87 profit=1700 check=1700 gap=0"
+            ),
+            (
+                f"layout.loaded version={VERSION} day=10 street=ba:street_ninthavenue "
+                f"number=8 type=ba:businesstype_gym layout=GymWholesalers "
+                f"neighborhood=ba:neighborhood_lowermanhattan open=6-22 "
+                f"call=BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet"
+            ),
+            (
+                f"spend.store version={VERSION} day=11 street=ba:street_ninthavenue "
+                f"number=8 kind=service sales=1900 goods=0 wages=0 rent=87 marketing=0 "
+                f"theft=0 license=0 ongoing=87 profit=1800 check=1800 gap=0"
+            ),
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.reason != "alarm_contested"
+
+
+def test_walk_fails_any_crash_caught():
+    log = "\n".join(
+        [
+            _intro(),
+            (
+                f"crash.caught version={VERSION} where=TimeAdvanceBridge.Paused.1 "
+                f"type=NullReferenceException slug=UNHANDLED day=1 payload= trail= message= stack="
+            ),
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "fail"
+    assert result.reason == "alarm_crash"
+
+
+def test_walk_warns_tick_over_1000_and_still_passes_hr2():
+    log = "\n".join([_live_through_hr2(), _perf(6, "BizTick", 1738.85, 4)])
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "pass"
+    assert result.reason == "hr2"
+    text = "\n".join(result.lines)
+    assert "soak.walk warn=tick" in text
+    assert "day=6" in text
+    assert "top=BizTick" in text
+    assert "topMaxMs=1738.85" in text
+    assert "scanN=4" in text
+
+
+def test_walk_fails_tick_over_2500():
+    log = "\n".join([_alarm_base(), _perf(6, "BizTick", 2500.01, 4)])
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "fail"
+    assert result.reason == "alarm_tick"
+
+
+def test_walk_allows_tick_at_2500():
+    log = "\n".join([_live_through_hr2(), _perf(6, "BizTick", 2500, 4)])
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "pass"
+    assert result.reason == "hr2"
+    assert "soak.walk warn=tick" in "\n".join(result.lines)
+
+
+def test_walk_fails_hard_gym_floor_when_difficulty_is_hard():
+    log = "\n".join(
+        [
+            _intro(),
+            "mod.difficulty version=" + VERSION + " difficulty=hard",
+            _store(1, "ba:street_seventhavenue", 20),
+            _sales(),
+            (
+                f"store.health version={VERSION} place=ba:street_seventhavenue 20 "
+                f"g1=true g2=true g3=true g4=true g5=true ready=true "
+                f"customers=200 revenue=3200 profits=100"
+            ),
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "fail"
+    assert result.reason == "alarm_underpriced"
+
+
+def test_walk_allows_marketing_stopped_on_the_same_store():
+    log = "\n".join(
+        [
+            _alarm_base(),
+            (
+                f"marketing.started version={VERSION} day=3 street=ba:street_seventhavenue "
+                f"number=20 type=SmallBillboard dailyCost=500 call=Dialogs.MarketingAgencyDialog.OnMarketingSettingsSet"
+            ),
+            (
+                f"marketing.stopped version={VERSION} day=8 street=ba:street_seventhavenue "
+                f"number=20 call=Dialogs.MarketingAgencyDialog.OnMarketingSettingsSet"
+            ),
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.reason != "alarm_wrong_store_stop"
+
+
+def test_walk_fails_staffed_selling_store_with_marketing_zero():
+    log = "\n".join(
+        [
+            _alarm_base(),
+            (
+                f"marketing.held version={VERSION} day=1 street=ba:street_seventhavenue "
+                f"number=20 reason=g1"
+            ),
+            (
+                f"store.health version={VERSION} place=ba:street_seventhavenue 20 "
+                f"g1=true g2=true g3=true g4=true g5=true ready=true "
+                f"customers=200 revenue=3200 profits=100"
+            ),
+            (
+                f"spend.store version={VERSION} day=4 street=ba:street_seventhavenue "
+                f"number=20 kind=service sales=3200 goods=0 wages=0 rent=23 marketing=0 "
+                f"theft=0 license=0 ongoing=23 profit=3000 check=3000 gap=0"
+            ),
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "fail"
+    assert result.reason == "alarm_selling_no_mkt"
+
+
+def test_walk_allows_selling_store_held_for_capacity():
+    log = "\n".join(
+        [
+            _alarm_base(),
+            (
+                f"store.health version={VERSION} place=ba:street_seventhavenue 20 "
+                f"g1=true g2=true g3=true g4=true g5=true ready=true "
+                f"customers=200 revenue=3200 profits=100"
+            ),
+            (
+                f"marketing.held version={VERSION} day=4 street=ba:street_seventhavenue "
+                f"number=20 reason=capacity"
+            ),
+            (
+                f"spend.store version={VERSION} day=4 street=ba:street_seventhavenue "
+                f"number=20 kind=service sales=3200 goods=0 wages=0 rent=23 marketing=0 "
+                f"theft=0 license=0 ongoing=23 profit=3000 check=3000 gap=0"
+            ),
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.reason != "alarm_selling_no_mkt"
+
+
+def test_walk_fails_marketing_stopped_on_the_wrong_store():
+    log = "\n".join(
+        [
+            _alarm_base(),
+            (
+                f"marketing.started version={VERSION} day=3 street=ba:street_seventhavenue "
+                f"number=20 type=SmallBillboard dailyCost=500 call=Dialogs.MarketingAgencyDialog.OnMarketingSettingsSet"
+            ),
+            (
+                f"marketing.stopped version={VERSION} day=8 street=ba:street_fifthavenue "
+                f"number=80 call=Dialogs.MarketingAgencyDialog.OnMarketingSettingsSet"
+            ),
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "fail"
+    assert result.reason == "alarm_wrong_store_stop"
+
+
+def test_walk_fails_store_n1_held_only_because_g5_is_false():
+    log = "\n".join(
+        [
+            _alarm_base(),
+            f"roi.unlocked version={VERSION} day=5 street=ba:street_seventhavenue number=20",
+            (
+                f"store.health version={VERSION} place=ba:street_seventhavenue 20 "
+                f"g1=true g2=true g3=true g4=true g5=false ready=false "
+                f"customers=200 revenue=3200 profits=100"
+            ),
+            f"day.rolled version={VERSION} day=6",
+            f"day.rolled version={VERSION} day=7",
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "fail"
+    assert result.reason == "alarm_g5_hold"
+
+
+def test_walk_allows_g5_false_when_store_two_rents_the_next_day():
+    log = "\n".join(
+        [
+            _alarm_base(),
+            f"roi.unlocked version={VERSION} day=5 street=ba:street_seventhavenue number=20",
+            (
+                f"store.health version={VERSION} place=ba:street_seventhavenue 20 "
+                f"g1=true g2=true g3=true g4=true g5=false ready=false "
+                f"customers=200 revenue=3200 profits=100"
+            ),
+            f"building.rented version={VERSION} day=6 street=ba:street_fifthavenue number=80 call=Helpers.BuildingHelper.RentBuilding",
+            _store(6, "ba:street_fifthavenue", 80),
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.reason != "alarm_g5_hold"
+
+
+def test_chain_ceo_log_crash_walk_alarm_fail(tmp_path: Path):
+    """Chain: ceo.log → walk alarm → FAIL.
+
+    Winner when crash.caught and a later stuck pause both appear: alarm_crash.
+    """
+    log = "\n".join(
+        [
+            _intro(),
+            (
+                f"crash.caught version={VERSION} where=TimeAdvanceBridge.Paused.1 "
+                f"type=NullReferenceException slug=UNHANDLED day=1 payload= trail= message= stack="
+            ),
+            _store(1, "ba:street_seventhavenue", 20),
+            _sales(),
+            f"autopilot.paused version={VERSION} reason=stuck gate=g3 place=ba:street_seventhavenue 20",
+        ]
+    )
+    log_path = tmp_path / "ceo.log"
+    log_path.write_text(log + "\n", encoding="utf-8")
+    code = cli.main(["--log", str(log_path), "--expect-version", VERSION])
+    walked = walk.walk_log(log, expect_version=VERSION)
+    assert walked.status == "fail"
+    assert walked.reason == "alarm_crash"
+    assert "soak.walk status=fail reason=alarm_crash" in "\n".join(walked.lines)
+    assert code == 1
+
+
+def test_chain_ceo_log_g5_hold_walk_alarm_fail():
+    """Chain: ceo.log → roi.unlocked → g5=false → no Store N+1 → walk alarm → FAIL."""
+    log = "\n".join(
+        [
+            _intro(),
+            _store(1, "ba:street_seventhavenue", 20),
+            _sales(),
+            f"roi.unlocked version={VERSION} day=5 street=ba:street_seventhavenue number=20",
+            (
+                f"store.health version={VERSION} place=ba:street_seventhavenue 20 "
+                f"g1=true g2=true g3=true g4=true g5=false ready=false "
+                f"customers=200 revenue=3200 profits=100"
+            ),
+            f"day.rolled version={VERSION} day=6",
+            f"day.rolled version={VERSION} day=7",
+        ]
+    )
+    judged = judge.judge_log(log, day_limit=6, expect_version=VERSION)
+    assert judged.status == "pass"
+    walked = walk.walk_log(log, expect_version=VERSION)
+    assert walked.status == "fail"
+    assert walked.reason == "alarm_g5_hold"
+
+
+def test_chain_ceo_log_tick_warn_then_hr2_pass():
+    """Chain: ceo.log → sales → tick warn over 1000 → hr2 pass.
+
+    Winner when topMaxMs is 1738.85: warn, not alarm_tick.
+    """
+    log = "\n".join([_live_through_hr2(), _perf(6, "BizTick", 1738.85, 4)])
+    judged = judge.judge_log(log, day_limit=6, expect_version=VERSION)
+    assert judged.status == "pass"
+    walked = walk.walk_log(log, expect_version=VERSION)
+    assert walked.status == "pass"
+    assert walked.reason == "hr2"
+    text = "\n".join(walked.lines)
+    assert "soak.walk warn=tick day=6 top=BizTick topMaxMs=1738.85 scanN=4" in text
+    assert "reason=alarm_tick" not in text
