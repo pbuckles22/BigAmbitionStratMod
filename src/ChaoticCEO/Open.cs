@@ -72,14 +72,17 @@ namespace ChaoticCEO
             IReadOnlyList<OpenCandidate>? candidates,
             decimal truckLoadFraction,
             IReadOnlyList<StoreHealth>? ownedHealth = null,
-            bool factoryPipeline = false)
+            bool factoryPipeline = false,
+            IReadOnlyList<UnitRoiStore>? roiStores = null,
+            bool hard = false)
         {
             if (candidates == null || candidates.Count == 0)
             {
                 return OpenPick.None();
             }
 
-            if (!StoreHealthGate.ExpansionAllowed(ownedHealth))
+            // 10.5-cash.18. Store N+1 opens on unit ROI G1–G4, not G5 Ready.
+            if (!UnitRoiAllows(ownedHealth, roiStores, hard))
             {
                 return OpenPick.None();
             }
@@ -145,6 +148,23 @@ namespace ChaoticCEO
             }
 
             return rows;
+        }
+
+        private static bool UnitRoiAllows(
+            IReadOnlyList<StoreHealth>? ownedHealth,
+            IReadOnlyList<UnitRoiStore>? roiStores,
+            bool hard)
+        {
+            if ((ownedHealth == null || ownedHealth.Count == 0)
+                && (roiStores == null || roiStores.Count == 0))
+            {
+                return true;
+            }
+
+            var pick = roiStores != null && roiStores.Count > 0
+                ? UnitRoi.ForStores(roiStores, hard)
+                : UnitRoi.ForHealth(ownedHealth, hard);
+            return pick.Unlock;
         }
 
         private static bool Eligible(int stage, OpenCandidate? candidate, bool busy, bool factoryPipeline)

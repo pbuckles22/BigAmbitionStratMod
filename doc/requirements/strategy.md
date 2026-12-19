@@ -44,7 +44,7 @@ The stage is a pure decision. The autopilot never runs a stage's actions before 
 - Offices (law, web, graphics, travel, event) need no warehouse or truck. A hairdresser stocks `ba:itemname_haircareproduct` only. A gym has no delivery contract.
 - When filled garage slots carry more than **TruckBusy** = 85% of their daily cargo, prefer service or office openings over more truck-fed goods.
 - A new goods family needs a warehouse for that family before Stage 3 opens a second store of it.
-- **Store readiness before expansion:** do not emit `open` or `where` while `PendingOpen` is set, or while any currently owned business fails the Store Readiness Gate (G1–G5). Store 1 has no prior store to check. Store N+1 waits until stores 1…N are Ready. Stage promotions use the same gate on every owned goods store.
+- **Store readiness before expansion:** do not emit `open` or `where` while `PendingOpen` is set. Store 1 has no prior store to check. Store N+1 opens on proven unit ROI (G1–G4, legal hours, market cover, and 2 profitable open days, or 3 on Hard), not G5 Ready. Stage promotions still use G1–G5 on every owned goods store.
 
 ### Cash-first expansion unlock
 
@@ -55,7 +55,7 @@ The stage is a pure decision. The autopilot never runs a stage's actions before 
 
 ### Store Readiness Gate (G1–G5)
 
-Every owned business must pass all five before expansion or stage promotion:
+Every owned business is scored on all five gates. Expansion uses unit ROI (G1–G4 plus hours, cover, and profitable days). Stage promotion still waits on G1–G5:
 
 | Gate | Name | Condition | If failed |
 | --- | --- | --- | --- |
@@ -63,7 +63,7 @@ Every owned business must pass all five before expansion or stage promotion:
 | G2 | Stocked | Goods: every layout sellable item plus `ba:itemname_paperbag` has supply and morning stock > 0. Hairdresser: hair-care product on hand and a styling station. Office or gym: enough complete workstations, never cargo | Widen the order, or finish the workstation |
 | G3 | Staffed | Required stations have an employee on shift | Hire or reassign cashier / cleaner |
 | G4 | Selling | On scheduled open days: customers > 0 and revenue > 0 | Fix stock/staff first; then prices or marketing |
-| G5 | Profitable | Most recent open day profit > 0, and rolling open-day profit over **ProfitProofDays** = 3 days > 0 | Hold expansion; tune contract size and prices |
+| G5 | Profitable | Most recent open day profit > 0, and rolling open-day profit over **ProfitProofDays** = 3 days > 0 | Hold stage promotion; tune contract size and prices |
 
 Stage 1 → 2 also needs **HealthyGoodsStores** ≥ **Stage2Stores**, liquid cash ≥ **Stage2Cash**, and positive empire daily profit large enough to carry HQ + warehouse overhead. Stage 2+ warehouse handover keeps wholesaler contracts live until warehouse stock covers **RefillDays**.
 

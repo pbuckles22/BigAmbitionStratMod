@@ -177,7 +177,13 @@ namespace ChaoticCEO
             }
             else
             {
-                open = Open.Decide(stage, opens, truckLoadFraction, ownedHealth);
+                open = Open.Decide(
+                    stage,
+                    opens,
+                    truckLoadFraction,
+                    ownedHealth,
+                    roiStores: roiStores,
+                    hard: hard);
                 if (open.Chosen && !roi.Unlock)
                 {
                     open = OpenPick.None();

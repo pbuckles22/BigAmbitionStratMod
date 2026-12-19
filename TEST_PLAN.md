@@ -2125,6 +2125,22 @@ Human check. New game. Installed mod is **1.24.3.42**.
 
 **2026-12-18 PASS (1.24.3.42).** New game. One-shot `soak.regress status=pass reason=regress day=29 sales=3391.6 version=1.24.3.42`. `Check-SoakWall` `status=pass reason=wall n=28 mean=11.26 max=13.13`. Starter `3rd Street 41`. Day 1 `marketing.held reason=g1`. Day 3 `marketing.started type=SmallBillboard dailyCost=500`. Store #2 `10th Avenue 18` rented day 5, ready day 7, `marketing.held` `g1` then `cover` then `capacity`, `marketing=0`. Store #3 `3rd Avenue 11` rented day 9, same hold sequence, `marketing=0`. HQ `3rd Street 43` fitted day 9. HR2 day 11. Prior **1.24.3.41** sales `3684.4`, wall mean `12.55`. Campaign stop stays **10.5-cash.17**.
 
+## Story 10.5-cash.18 - Store N+1 open uses unit ROI, not G5 Ready
+
+Public **1.24.3.44**. Store N+1 `open` uses unit ROI: G1–G4, legal ≤49h shifts, cover near market, and **2** consecutive profitable open days (**3** on Hard). Do not wait on G5 rolling 3-day profit. Chain: `G1–G4 + 2 profitable days → open` even when G5 is still short. Winner when G5 is false and ROI is true: `open`.
+
+Human check. New game. Installed mod is **1.24.3.44**.
+
+1. You are on the desktop, Big Ambitions quit, so the next load writes a new `mod.loaded`. Start the watcher first: `python script/Regress-Soak.py --expect-version 1.24.3.44 --watch`.
+2. You should see the starter gym open, staff, and sell. The next rent should wait on `roi.held` (`g1`–`g4`, `hours`, `price`, or `days`) and then `roi.unlocked`. Store #2 may rent while the starter’s same-day health still has `g5=false` or `ready=false`, as long as G1–G4 are true and the latest open days are profitable in a row. The next store should not stay held only because G5 is still short.
+3. Start a new game. Leave the starter store. Skip time until the watcher exits. Do not load a continue save.
+4. **PASS if** it prints `soak.regress status=pass reason=regress` with `version=1.24.3.44` and exits 0, `roi.unlocked` is in the log before the second `building.rented`, and Store #2 is not held only because starter `g5=false`. **FAIL if** the regress line is `status=fail`, the second store rents with no `roi.unlocked`, or the log holds the next rent only because G5 / `ready=false` while G1–G4 and the profitable-day row are already true.
+5. Evidence: that `soak.regress` line, starter `store.health` (`g1`–`g5`, `ready`, `profits`), `roi.held` / `roi.unlocked`, and the second `building.rented`. After it exits, run `python script/Check-SoakWall.py --expect-version 1.24.3.44`.
+6. Version marker: `mod.loaded version=1.24.3.44`.
+7. **Stop at: Regress-Soak `reason=regress` (fail ceiling day 40).** Day-6 sales is the checkpoint inside that run. This slice is Store N+1 `open` on unit ROI. Walk-Soak G5-hold alarms stay **10.5-cash.14**.
+
+**2026-12-18 PASS (1.24.3.44).** New game. Watcher `soak.regress status=pass reason=regress day=16 sales=2415.6 version=1.24.3.44`. `Check-SoakWall` `status=pass reason=wall n=15 mean=11.94 max=12.99`. Starter `3rd Street 35`. Day 5 `roi.unlocked`. Day 6 `open.decided` and Store #2 `5th Avenue 80`. No `roi.held`. Store #3 `2nd Avenue 18` day 13. HQ `3rd Street 37` fitted day 13. HR2 day 17. Prior **1.24.3.43** sales `4023.9`, wall mean `11.64`. **special case:** this soak never showed starter `g5=false` after two profitable days, because those two days also made G5 true. Headless tests lock `open` when G5 is still short. Walk-Soak G5-hold alarms stay **10.5-cash.14**.
+
 ## Story 10.5-cash.17 - Campaign stop follows that store’s ROI gates
 
 Public **1.24.3.43**. Keep a campaign only while that store still clears the **01** ROI gates. Stop the store whose campaign failed a gate. A new unstaffed `LastRent` does not cancel a different selling store. Chain: `campaign live → gate fails → marketing.stopped` on the same street and number. Winner when `LastRent` is a new unstaffed lot: leave the selling store’s campaign on.
