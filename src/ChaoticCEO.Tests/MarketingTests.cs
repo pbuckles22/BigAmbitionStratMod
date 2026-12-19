@@ -854,6 +854,382 @@ public class MarketingTests
     }
 
     [Fact]
+    public void Marketing_stops_the_store_whose_live_campaign_fails_g3()
+    {
+        var api = GameApi.Live();
+        var owned = new[]
+        {
+            new MarketingStoreFacts(
+                "ba:street_thirdstreet",
+                35,
+                open: true,
+                staffed: false,
+                alreadyActive: true,
+                squareMeters: 75,
+                traffic: 18,
+                reachMultiplier: 1m,
+                strength: 1m,
+                peak: 10,
+                usableCap: 15,
+                customers: 191,
+                revenue: 4660.4m),
+        };
+
+        var stopped = Marketing.NextStop(owned, api);
+
+        Assert.True(stopped.Stopped);
+        Assert.Equal("ba:street_thirdstreet", stopped.Street);
+        Assert.Equal(35, stopped.Number);
+        Assert.Equal("UI.Smartphone.Apps.BizMan.BizManMarketing.CancelAllCampaignsFromAgency", stopped.Call);
+        Assert.Equal(stopped.Call, api.Call("marketing stop"));
+    }
+
+    [Fact]
+    public void Marketing_keeps_a_campaign_while_that_store_still_clears_the_gates()
+    {
+        var stopped = Marketing.NextStop(
+            new[] { OwnedA1("ba:street_thirdstreet", 35, alreadyActive: true) },
+            GameApi.Live());
+
+        Assert.False(stopped.Stopped);
+        Assert.Equal("", stopped.Street);
+        Assert.Equal(0, stopped.Number);
+        Assert.Equal("", stopped.Call);
+    }
+
+    [Fact]
+    public void Marketing_keeps_a_live_campaign_when_peak_reaches_the_capacity_line()
+    {
+        // Harvest 1.24.3.43 day 3: starter started SmallBillboard, then stopped the same day while still selling.
+        var stopped = Marketing.NextStop(
+            new[]
+            {
+                new MarketingStoreFacts(
+                    "ba:street_thirdstreet",
+                    35,
+                    open: true,
+                    staffed: true,
+                    alreadyActive: true,
+                    squareMeters: 75,
+                    traffic: 18,
+                    reachMultiplier: 1m,
+                    strength: 1m,
+                    peak: 14,
+                    usableCap: 15,
+                    customers: 109,
+                    revenue: 2659.6m),
+            },
+            GameApi.Live());
+
+        Assert.False(stopped.Stopped);
+        Assert.Equal("", stopped.Street);
+        Assert.Equal(0, stopped.Number);
+    }
+
+    [Fact]
+    public void Marketing_stops_a_live_campaign_when_cover_fails()
+    {
+        var stopped = Marketing.NextStop(
+            new[]
+            {
+                new MarketingStoreFacts(
+                    "ba:street_thirdstreet",
+                    35,
+                    open: true,
+                    staffed: true,
+                    alreadyActive: true,
+                    squareMeters: 75,
+                    traffic: 18,
+                    reachMultiplier: 1m,
+                    strength: 1m,
+                    peak: 10,
+                    usableCap: 15,
+                    customers: 1,
+                    revenue: 1m),
+            },
+            GameApi.Live());
+
+        Assert.True(stopped.Stopped);
+        Assert.Equal("ba:street_thirdstreet", stopped.Street);
+        Assert.Equal(35, stopped.Number);
+        Assert.Equal("UI.Smartphone.Apps.BizMan.BizManMarketing.CancelAllCampaignsFromAgency", stopped.Call);
+    }
+
+    [Fact]
+    public void Marketing_leaves_the_selling_store_on_when_last_rent_is_unstaffed()
+    {
+        var owned = new[]
+        {
+            OwnedA1("ba:street_thirdstreet", 35, alreadyActive: true),
+            new MarketingStoreFacts(
+                "ba:street_fourthavenue",
+                23,
+                open: true,
+                staffed: false,
+                alreadyActive: false,
+                squareMeters: 75,
+                traffic: 18,
+                reachMultiplier: 1m,
+                strength: 1m,
+                peak: 0,
+                usableCap: 15,
+                customers: 0,
+                revenue: 0m),
+        };
+
+        var stopped = Marketing.NextStop(owned, GameApi.Live());
+
+        Assert.False(stopped.Stopped);
+        Assert.NotEqual("ba:street_thirdstreet", stopped.Street);
+        Assert.NotEqual(35, stopped.Number);
+        Assert.NotEqual("ba:street_fourthavenue", stopped.Street);
+        Assert.NotEqual(23, stopped.Number);
+    }
+
+    [Fact]
+    public void Chain_campaign_live_gate_fails_marketing_stopped()
+    {
+        // Chain: campaign live → gate fails → marketing.stopped
+        StoreHealth.Reset();
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-mkt-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var ready = StoreHealth.Assess(GymFactsAt("ba:street_thirdstreet 35", temporarilyClosed: false, cleanerStaffed: true));
+            Assert.True(ready.Open);
+            Assert.True(ready.Staffed);
+            Assert.Equal("allowed", Marketing.Gate(ready.Open, ready.Staffed));
+
+            var mix = Marketing.Cheapest(75, 18, 1m, 1m);
+            Assert.Equal("SmallInternet+MediumInternet", mix.Types);
+            Assert.Equal(350m, mix.DailyCost);
+
+            StoreHealth.RecordMany(dir.FullName, new[] { ready });
+            var latestReady = StoreHealth.Latest(ready.Place);
+            Assert.NotNull(latestReady);
+            Assert.True(latestReady!.Open);
+            Assert.True(latestReady.Staffed);
+
+            var started = Marketing.Next(
+                new[] { OwnedFrom(latestReady, "ba:street_thirdstreet", 35, alreadyActive: false) },
+                hasLoan: false,
+                GameApi.Live());
+            Assert.True(started.Started);
+            Assert.Equal("ba:street_thirdstreet", started.Street);
+            Assert.Equal(35, started.Number);
+            Assert.Equal(mix.Types, started.Type);
+            Assert.Equal(mix.DailyCost, started.DailyCost);
+
+            var startLine = Marketing.RecordStart(dir.FullName, started, 4);
+            Assert.Equal(
+                "marketing.started version=" + LoadLog.Version
+                    + " day=4 street=ba:street_thirdstreet number=35 type=" + mix.Types
+                    + " dailyCost=350 call=" + started.Call,
+                startLine);
+
+            var failed = StoreHealth.Assess(GymFactsAt("ba:street_thirdstreet 35", temporarilyClosed: false, cleanerStaffed: false));
+            Assert.True(failed.Open);
+            Assert.False(failed.Staffed);
+            Assert.Equal("g3", Marketing.Gate(failed.Open, failed.Staffed));
+
+            StoreHealth.RecordMany(dir.FullName, new[] { failed });
+            var latestFailed = StoreHealth.Latest(failed.Place);
+            Assert.NotNull(latestFailed);
+            Assert.True(latestFailed!.Open);
+            Assert.False(latestFailed.Staffed);
+
+            var stopped = Marketing.NextStop(
+                new[] { OwnedFrom(latestFailed, "ba:street_thirdstreet", 35, alreadyActive: true) },
+                GameApi.Live());
+            Assert.True(stopped.Stopped);
+            Assert.Equal(started.Street, stopped.Street);
+            Assert.Equal(started.Number, stopped.Number);
+            Assert.Equal("UI.Smartphone.Apps.BizMan.BizManMarketing.CancelAllCampaignsFromAgency", stopped.Call);
+
+            var stopLine = Marketing.RecordStop(dir.FullName, stopped, 5);
+            Assert.Equal(
+                "marketing.stopped version=" + LoadLog.Version
+                    + " day=5 street=ba:street_thirdstreet number=35 call=" + stopped.Call,
+                stopLine);
+            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("marketing.stopped ")));
+        }
+        finally
+        {
+            StoreHealth.Reset();
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void Chain_last_rent_unstaffed_leaves_the_selling_campaign_on()
+    {
+        // Chain: campaign live → gate fails → marketing.stopped
+        // Winner when LastRent is a new unstaffed lot: leave the selling store's campaign on
+        StoreHealth.Reset();
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-mkt-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var selling = StoreHealth.Assess(GymFactsAt("ba:street_thirdstreet 35", temporarilyClosed: false, cleanerStaffed: true));
+            var lastRent = StoreHealth.Assess(GymFactsAt("ba:street_fourthavenue 23", temporarilyClosed: false, cleanerStaffed: false));
+            Assert.True(selling.Ready);
+            Assert.True(lastRent.Open);
+            Assert.False(lastRent.Staffed);
+            Assert.Equal("g3", Marketing.Gate(lastRent.Open, lastRent.Staffed));
+
+            var mix = Marketing.Cheapest(75, 18, 1m, 1m);
+            StoreHealth.RecordMany(dir.FullName, new[] { selling, lastRent });
+            var latestSelling = StoreHealth.Latest(selling.Place);
+            var latestLastRent = StoreHealth.Latest(lastRent.Place);
+            Assert.NotNull(latestSelling);
+            Assert.NotNull(latestLastRent);
+
+            var started = Marketing.Next(
+                new[] { OwnedFrom(latestSelling!, "ba:street_thirdstreet", 35, alreadyActive: false) },
+                hasLoan: false,
+                GameApi.Live());
+            Assert.True(started.Started);
+            Assert.Equal("ba:street_thirdstreet", started.Street);
+            Assert.Equal(35, started.Number);
+            Assert.Equal(mix.Types, started.Type);
+
+            var startLine = Marketing.RecordStart(dir.FullName, started, 4);
+            Assert.Contains("marketing.started ", startLine);
+            Assert.Contains("street=ba:street_thirdstreet", startLine);
+            Assert.Contains("number=35", startLine);
+
+            var stopped = Marketing.NextStop(
+                new[]
+                {
+                    OwnedFrom(latestSelling!, "ba:street_thirdstreet", 35, alreadyActive: true),
+                    OwnedFrom(latestLastRent!, "ba:street_fourthavenue", 23, alreadyActive: false),
+                },
+                GameApi.Live());
+            Assert.False(stopped.Stopped);
+            Assert.NotEqual("ba:street_thirdstreet", stopped.Street);
+            Assert.NotEqual(35, stopped.Number);
+            Assert.NotEqual("ba:street_fourthavenue", stopped.Street);
+            Assert.NotEqual(23, stopped.Number);
+            Assert.Equal("", Marketing.RecordStop(dir.FullName, stopped, 8));
+            Assert.Equal(0, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("marketing.stopped ")));
+        }
+        finally
+        {
+            StoreHealth.Reset();
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void Marketing_stops_the_failing_store_and_leaves_the_other_campaign_on()
+    {
+        var owned = new[]
+        {
+            OwnedA1("ba:street_thirdstreet", 35, alreadyActive: true),
+            new MarketingStoreFacts(
+                "ba:street_ninthavenue",
+                4,
+                open: true,
+                staffed: false,
+                alreadyActive: true,
+                squareMeters: 75,
+                traffic: 18,
+                reachMultiplier: 1m,
+                strength: 1m,
+                peak: 10,
+                usableCap: 15,
+                customers: 191,
+                revenue: 4660.4m),
+        };
+
+        var stopped = Marketing.NextStop(owned, GameApi.Live());
+
+        Assert.True(stopped.Stopped);
+        Assert.Equal("ba:street_ninthavenue", stopped.Street);
+        Assert.Equal(4, stopped.Number);
+        Assert.NotEqual("ba:street_thirdstreet", stopped.Street);
+        Assert.NotEqual(35, stopped.Number);
+        Assert.Equal("UI.Smartphone.Apps.BizMan.BizManMarketing.CancelAllCampaignsFromAgency", stopped.Call);
+    }
+
+    [Fact]
+    public void Chain_campaign_live_peak_at_capacity_leaves_selling_store_on()
+    {
+        // Chain: campaign live → gate fails → marketing.stopped
+        // Harvest 1.24.3.43 day 3: campaign raised peak to the 90% line; store still open, staffed, selling.
+        // Winner while G1, G3, and cover still hold: keep the campaign on.
+        StoreHealth.Reset();
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-mkt-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var ready = StoreHealth.Assess(GymFactsAt("ba:street_thirdstreet 35", temporarilyClosed: false, cleanerStaffed: true));
+            Assert.True(ready.Open);
+            Assert.True(ready.Staffed);
+
+            var mix = Marketing.Cheapest(75, 18, 1m, 1m);
+            Assert.Equal("SmallInternet+MediumInternet", mix.Types);
+
+            StoreHealth.RecordMany(dir.FullName, new[] { ready });
+            var latestReady = StoreHealth.Latest(ready.Place);
+            Assert.NotNull(latestReady);
+
+            var started = Marketing.Next(
+                new[] { OwnedFrom(latestReady!, "ba:street_thirdstreet", 35, alreadyActive: false) },
+                hasLoan: false,
+                GameApi.Live());
+            Assert.True(started.Started);
+            Assert.Equal("ba:street_thirdstreet", started.Street);
+            Assert.Equal(35, started.Number);
+
+            var startLine = Marketing.RecordStart(dir.FullName, started, 3);
+            Assert.Contains("marketing.started ", startLine);
+
+            var startQuote = Marketing.QuoteSite(
+                latestReady!.Open,
+                latestReady.Staffed,
+                alreadyActive: false,
+                squareMeters: 75,
+                traffic: 18,
+                reachMultiplier: 1m,
+                strength: 1m,
+                peak: 14,
+                usableCap: 15,
+                customers: latestReady.Customers,
+                revenue: latestReady.Revenue,
+                promotionBase: Marketing.PromotionBase);
+            Assert.Equal("capacity", startQuote.Reason);
+
+            var stopped = Marketing.NextStop(
+                new[]
+                {
+                    new MarketingStoreFacts(
+                        "ba:street_thirdstreet",
+                        35,
+                        latestReady.Open,
+                        latestReady.Staffed,
+                        alreadyActive: true,
+                        squareMeters: 75,
+                        traffic: 18,
+                        reachMultiplier: 1m,
+                        strength: 1m,
+                        peak: 14,
+                        usableCap: 15,
+                        customers: 109,
+                        revenue: 2659.6m),
+                },
+                GameApi.Live());
+            Assert.False(stopped.Stopped);
+            Assert.NotEqual(started.Street, stopped.Street);
+            Assert.NotEqual(started.Number, stopped.Number);
+            Assert.Equal("", Marketing.RecordStop(dir.FullName, stopped, 3));
+            Assert.Equal(0, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("marketing.stopped ")));
+        }
+        finally
+        {
+            StoreHealth.Reset();
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
     public void Marketing_a_later_unstaffed_store_holds_g3_while_store_one_already_campaigns()
     {
         var api = GameApi.Live();

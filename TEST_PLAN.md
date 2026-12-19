@@ -2125,6 +2125,22 @@ Human check. New game. Installed mod is **1.24.3.42**.
 
 **2026-12-18 PASS (1.24.3.42).** New game. One-shot `soak.regress status=pass reason=regress day=29 sales=3391.6 version=1.24.3.42`. `Check-SoakWall` `status=pass reason=wall n=28 mean=11.26 max=13.13`. Starter `3rd Street 41`. Day 1 `marketing.held reason=g1`. Day 3 `marketing.started type=SmallBillboard dailyCost=500`. Store #2 `10th Avenue 18` rented day 5, ready day 7, `marketing.held` `g1` then `cover` then `capacity`, `marketing=0`. Store #3 `3rd Avenue 11` rented day 9, same hold sequence, `marketing=0`. HQ `3rd Street 43` fitted day 9. HR2 day 11. Prior **1.24.3.41** sales `3684.4`, wall mean `12.55`. Campaign stop stays **10.5-cash.17**.
 
+## Story 10.5-cash.17 - Campaign stop follows that store’s ROI gates
+
+Public **1.24.3.43**. Keep a campaign only while that store still clears the **01** ROI gates. Stop the store whose campaign failed a gate. A new unstaffed `LastRent` does not cancel a different selling store. Chain: `campaign live → gate fails → marketing.stopped` on the same street and number. Winner when `LastRent` is a new unstaffed lot: leave the selling store’s campaign on.
+
+Human check. New game. Installed mod is **1.24.3.43**.
+
+1. You are on the desktop, Big Ambitions quit, so the next load writes a new `mod.loaded`. Start the watcher first: `python script/Regress-Soak.py --expect-version 1.24.3.43 --watch`.
+2. You should see the starter gym keep its campaign while it is still open, staffed, and selling, even if peak customers later sit on the 90% capacity line. After Store #2 is rented, a `marketing.stopped` line must not name the starter unless that starter itself failed G1, G3, or cover. If a campaign does stop, the `street` and `number` on `marketing.stopped` match the store that had the campaign.
+3. Start a new game. Leave the starter store. Skip time until the watcher exits. Do not load a continue save.
+4. **PASS if** it prints `soak.regress status=pass reason=regress` with `version=1.24.3.43` and exits 0, the starter campaign stays on while that store is still open, staffed, and selling, and any `marketing.stopped` names the same street and number as that store’s `marketing.started`. **FAIL if** the regress line is `status=fail`, a `marketing.stopped` names a different store than the one that had the campaign, the starter campaign stops on the same day it started while that store is still selling, or the starter campaign is cancelled only because a later unstaffed lot became `LastRent`.
+5. Evidence: that `soak.regress` line, starter `marketing.started` (`street`, `number`), and any `marketing.stopped` (`day`, `street`, `number`, `call`). After it exits, run `python script/Check-SoakWall.py --expect-version 1.24.3.43`.
+6. Version marker: `mod.loaded version=1.24.3.43`.
+7. **Stop at: Regress-Soak `reason=regress` (fail ceiling day 40).** Day-6 sales is the checkpoint inside that run. This slice is per-store campaign stop. Store N+1 `open` on unit ROI stays **10.5-cash.18**.
+
+**2026-12-18 PASS (1.24.3.43).** New game. One-shot `soak.regress status=pass reason=regress day=15 sales=4023.9 version=1.24.3.43`. `Check-SoakWall` `status=pass reason=wall n=18 mean=11.64 max=13.03`. Starter `21st Street 9`. Day 1 `marketing.held reason=g1`. Day 3 `marketing.started type=SmallInternet+MediumInternet dailyCost=350`. No `marketing.stopped`. `cost.read` stayed `marketing=350` after Store #2 `5th Avenue 17` rented day 6 and held `g1`. Store #2 later held `cover` then `capacity`. Store #3 `5th Avenue 58` rented day 12. HQ `3rd Street 37` fitted day 12. HR2 day 16. Prior **1.24.3.42** sales `3391.6`, wall mean `11.26`. Store N+1 `open` on unit ROI stays **10.5-cash.18**.
+
 ## Story 10.5-cash.10 - Lump-sum `PayOffLoan`
 
 Public **1.24.3.41**. `repay` calls `PayOffLoan` only as a 100% lump sum when Available − Reserve − pending imports covers remaining principal and no higher-ROI store, HQ, office, warehouse, or Full-CAPEX take is queued. Chain: `Money.Decide repay → PayOffLoan → principal 0`. Winner when a Full-CAPEX take is still queued: hold the lump-sum payoff.

@@ -513,6 +513,39 @@ namespace ChaoticCEO
             return new MarketingQuote(Allowed, mix.DailyCost, gain, mix.Types);
         }
 
+        public static MarketingQuote QuoteKeep(
+            bool open,
+            bool staffed,
+            int squareMeters,
+            int traffic,
+            decimal reachMultiplier,
+            decimal strength,
+            int customers,
+            decimal revenue,
+            decimal promotionBase)
+        {
+            // Capacity is a start gate. A live campaign raises peak, so the 90% line is not a stop.
+            var gate = Gate(open, staffed);
+            if (gate != Allowed)
+            {
+                return new MarketingQuote(gate, 0m, 0m);
+            }
+
+            var mix = Cheapest(squareMeters, traffic, reachMultiplier, strength);
+            if (!mix.Chosen)
+            {
+                return new MarketingQuote("cliff", 0m, 0m);
+            }
+
+            var gain = ProjectGain(customers, revenue, traffic, mix.Promotion, promotionBase);
+            if (mix.DailyCost <= 0m || gain <= 0m || mix.DailyCost >= gain * MarketingCover)
+            {
+                return new MarketingQuote("cover", 0m, 0m, mix.Types);
+            }
+
+            return new MarketingQuote(Allowed, mix.DailyCost, gain, mix.Types);
+        }
+
         public static MarketingStartPick Choose(
             bool hasLoan,
             bool alreadyActive,
@@ -616,6 +649,44 @@ namespace ChaoticCEO
             return hold ?? NoneStart();
         }
 
+        public static MarketingStopPick NextStop(
+            IReadOnlyList<MarketingStoreFacts>? owned,
+            ApiNote? api)
+        {
+            // 10.5-cash.17. Doctrine 01: keep a campaign only while that store still clears the gates.
+            if (owned == null)
+            {
+                return NoneStop();
+            }
+
+            foreach (var store in owned)
+            {
+                if (store == null || !store.AlreadyActive)
+                {
+                    continue;
+                }
+
+                var quote = QuoteKeep(
+                    store.Open,
+                    store.Staffed,
+                    store.SquareMeters,
+                    store.Traffic,
+                    store.ReachMultiplier,
+                    store.Strength,
+                    store.Customers,
+                    store.Revenue,
+                    store.PromotionBase);
+                if (quote.Reason == Allowed)
+                {
+                    continue;
+                }
+
+                return Stop(true, store.Street, store.Number, api);
+            }
+
+            return NoneStop();
+        }
+
         private static int Away(decimal value)
         {
             return (int)System.Math.Round(value, 0, System.MidpointRounding.AwayFromZero);
@@ -660,6 +731,7 @@ namespace ChaoticCEO
     {
         private readonly HashSet<string> _heldKeys = new HashSet<string>();
         private readonly HashSet<string> _startedPlaces = new HashSet<string>();
+        private readonly HashSet<string> _stoppedPlaces = new HashSet<string>();
         private object? _started;
         private object? _startedSave;
         private object? _stopped;
@@ -708,15 +780,33 @@ namespace ChaoticCEO
             if (!ReferenceEquals(_startedSave, save))
             {
                 _startedPlaces.Clear();
+                _stoppedPlaces.Clear();
                 _startedSave = save;
             }
 
             _startedPlaces.Add(place);
+            _stoppedPlaces.Remove(place);
             _started = save;
         }
 
         public void MarkStopped(object? save)
         {
+            _stopped = save;
+        }
+
+        public void MarkStopped(object? save, string place)
+        {
+            if (save == null || string.IsNullOrEmpty(place))
+            {
+                return;
+            }
+
+            if (!ReferenceEquals(_startedSave, save))
+            {
+                _stoppedPlaces.Clear();
+            }
+
+            _stoppedPlaces.Add(place);
             _stopped = save;
         }
 
@@ -753,9 +843,20 @@ namespace ChaoticCEO
 
         public bool Active(object? save)
         {
-            return save != null
-                && ReferenceEquals(_started, save)
-                && !ReferenceEquals(_stopped, save);
+            if (save == null || !ReferenceEquals(_started, save))
+            {
+                return false;
+            }
+
+            foreach (var place in _startedPlaces)
+            {
+                if (!_stoppedPlaces.Contains(place))
+                {
+                    return true;
+                }
+            }
+
+            return _startedPlaces.Count == 0 && !ReferenceEquals(_stopped, save);
         }
     }
 }

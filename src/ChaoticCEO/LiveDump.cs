@@ -2203,6 +2203,19 @@ namespace ChaoticCEO
                 }
             }
 
+            var dueStop = Marketing.NextStop(owned, GameApi.Live());
+            if (dueStop.Stopped)
+            {
+                var stopPlace = dueStop.Street + " " + dueStop.Number.ToString(CultureInfo.InvariantCulture);
+                if (!MarketingBridge.Stop(dueStop))
+                {
+                    return "";
+                }
+
+                watch.MarkStopped(current, stopPlace);
+                return Marketing.RecordStop(localAppData, dueStop, current.Day);
+            }
+
             if (pending.Count > 0)
             {
                 var started = Marketing.Next(pending, HasLoan(localAppData), GameApi.Live());
@@ -2223,34 +2236,8 @@ namespace ChaoticCEO
                 return Marketing.RecordStart(localAppData, started, current.Day);
             }
 
-            if (!LastRent(localAppData, out var street, out var number))
-            {
-                return null;
-            }
-
-            var weekDone = time != null && (time.Finished(current) || time.Completed >= TimeAdvance.WeekDays);
-            if (!watch.StopDue(current, weekDone))
-            {
-                return null;
-            }
-
-            var stopped = Marketing.Stop(
-                alreadyActive: MarketingBridge.HasCampaign(street, number) || watch.Active(current),
-                street,
-                number,
-                GameApi.Live());
-            watch.MarkStopped(current);
-            if (!stopped.Stopped)
-            {
-                return "";
-            }
-
-            if (!MarketingBridge.Stop(stopped))
-            {
-                return "";
-            }
-
-            return Marketing.RecordStop(localAppData, stopped, current.Day);
+            _ = time;
+            return null;
         }
 
         public static string? TryTakeover(MarketingWatch marketing, RivalTakeoverWatch watch, string localAppData)
