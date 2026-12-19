@@ -497,7 +497,7 @@ namespace ChaoticCEO
                     skillRequirement = new RecruitmentCampaign.SkillRequirement
                     {
                         skillName = pick.Skill,
-                        percentage = 20f,
+                        percentage = AgencyHire.SkillFloor(pick.Skill),
                     },
                     fullTime = AgencyHire.FullTimeOnly(pick.Skill),
                     partTime = false,

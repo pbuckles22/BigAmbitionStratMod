@@ -74,6 +74,59 @@ namespace ChaoticCEO.Tests
         }
 
         [Fact]
+        public void Grow_uses_the_live_plan_cap_instead_of_the_skill_mirror()
+        {
+            // Skill 10 mirrors to 10. The live HrManagerPlan.MaxEmployees is 20.
+            // 18 assigned staff is 90% of 40 live seats, not of 20 mirrored seats.
+            var first = Ids("a", 10);
+            var second = Ids("b", 8);
+            var staff = BoundStaff(first);
+            staff.AddRange(BoundStaff(second));
+            var mirrored = HrStaff.Grow(
+                true,
+                true,
+                "hq",
+                new[]
+                {
+                    new HrDesk("hr-a", 10f, first),
+                    new HrDesk("hr-b", 10f, second),
+                },
+                spare: null,
+                staff,
+                22,
+                "ba:street_secondstreet",
+                40);
+            Assert.Equal(HrStep.Order, mirrored.Step);
+
+            var live = HrStaff.Grow(
+                true,
+                true,
+                "hq",
+                new[]
+                {
+                    new HrDesk("hr-a", 10f, first, liveMax: 20),
+                    new HrDesk("hr-b", 10f, second, liveMax: 20),
+                },
+                spare: null,
+                staff,
+                22,
+                "ba:street_secondstreet",
+                40);
+            Assert.Equal(HrStep.Bind, live.Step);
+            Assert.NotEqual(HrStep.Order, live.Step);
+        }
+
+        [Fact]
+        public void NeedDesk_when_free_desks_fall_under_two()
+        {
+            Assert.False(HrStaff.NeedDesk(2));
+            Assert.True(HrStaff.NeedDesk(1));
+            Assert.True(HrStaff.NeedDesk(0));
+            Assert.Equal(2, HrStaff.FreeCount(new[] { "a", "b", "c", "d" }, new[] { "a", "b" }));
+            Assert.Equal(1, HrStaff.FreeCount(new[] { "a", "b", "c" }, new[] { "a", "b" }));
+        }
+
+        [Fact]
         public void Train_adds_two_primary_points_until_the_target()
         {
             Assert.Equal(2, HrStaff.Train(10f));
@@ -438,6 +491,36 @@ namespace ChaoticCEO.Tests
                 37);
 
             Assert.Equal(HrStep.Order, pick.Step);
+        }
+
+        [Fact]
+        public void Chain_live_plan_cap_then_ninety_percent_search()
+        {
+            // Chain: hr pair → live CalculateMaxAssignableEmployees cap → 90% search
+            var first = Ids("a", 10);
+            var second = Ids("b", 8);
+            var staff = BoundStaff(first);
+            staff.AddRange(BoundStaff(second));
+            Assert.Equal(10, HrStaff.MaxEmployees(10f));
+            Assert.True(HrStaff.SearchDue(staff: 18, cap: 20));
+            Assert.False(HrStaff.SearchDue(staff: 18, cap: 40));
+
+            var live = HrStaff.Grow(
+                true,
+                true,
+                "hq",
+                new[]
+                {
+                    new HrDesk("hr-a", 10f, first, liveMax: 20),
+                    new HrDesk("hr-b", 10f, second, liveMax: 20),
+                },
+                spare: null,
+                staff,
+                22,
+                "ba:street_secondstreet",
+                40);
+            Assert.Equal(HrStep.Bind, live.Step);
+            Assert.NotEqual(HrStep.Order, live.Step);
         }
 
         [Fact]

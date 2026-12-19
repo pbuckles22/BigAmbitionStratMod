@@ -1134,6 +1134,7 @@ def regress_log(
         "missing_hq",
         "missing_hr1",
         "missing_hr2",
+        "missing_headhunter",
         "no_sales",
         "hire_no_sales",
         # Walk flags stuck; regress reports the matrix alarm id instead.
@@ -1144,10 +1145,10 @@ def regress_log(
     if stop_key in ("g3", "g3_staffed", "store1_ready"):
         soft_walk_fails.update({"autopilot_absent"})
     if walked.status == "fail" and walked.reason not in soft_walk_fails:
-        if stop_key == "regress" or walked.reason not in ("missing_store", "missing_hq", "missing_hr1", "missing_hr2"):
+        if stop_key == "regress" or walked.reason not in ("missing_store", "missing_hq", "missing_hr1", "missing_hr2", "missing_headhunter"):
             if not (
                 stop_key in ("g3", "g3_staffed", "store1_ready")
-                and walked.reason in ("no_sales", "hire_no_sales", "missing_store", "missing_hq", "missing_hr1", "missing_hr2")
+                and walked.reason in ("no_sales", "hire_no_sales", "missing_store", "missing_hq", "missing_hr1", "missing_hr2", "missing_headhunter")
             ):
                 return finish("fail", walked.reason, finished)
 

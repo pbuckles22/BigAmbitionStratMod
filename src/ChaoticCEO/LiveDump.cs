@@ -1312,6 +1312,8 @@ namespace ChaoticCEO
                     StarterBridge.NameIfBlank(localAppData, current.Day, registration);
                     HrStaffBridge.Advance(localAppData, current, registration);
                     PricingStaffBridge.Advance(localAppData, current, registration);
+                    HeadhunterStaffBridge.Advance(localAppData, current, registration);
+                    HrStaffBridge.GrowDesks(localAppData, current, registration);
                 }
                 catch (System.Exception ex)
                 {

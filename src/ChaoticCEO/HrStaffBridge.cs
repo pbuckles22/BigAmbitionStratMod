@@ -7,6 +7,7 @@ using Buildings.Office.Headquarters;
 using BusinessLayoutSets;
 using Entities;
 using Helpers;
+using UnityEngine;
 
 namespace ChaoticCEO
 {
@@ -31,7 +32,7 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                desks.Add(new HrDesk(seated, SkillOf(current, seated), plan.assignedEmployees));
+                desks.Add(new HrDesk(seated, SkillOf(current, seated), plan.assignedEmployees, plan.MaxEmployees));
             }
 
             Rebind(localAppData, current, hq, plans, desks, taken);
@@ -338,7 +339,7 @@ namespace ChaoticCEO
             }
         }
 
-        private static string OpenDesk(BuildingRegistration hq)
+        internal static string OpenDesk(BuildingRegistration hq)
         {
             EnsureDesks(hq);
             var stations = HrStaff.Stations(Fixtures(hq));
@@ -524,7 +525,7 @@ namespace ChaoticCEO
             return removed;
         }
 
-        private static bool Seat(BuildingRegistration hq, EmployeeInstance employee, string itemId)
+        internal static bool Seat(BuildingRegistration hq, EmployeeInstance employee, string itemId)
         {
             // Day 11 logged hr.seated shift=0: the plan had a manager and no workstation shift.
             // HrManagersPlanList only lists a manager who IsAssignedToAnyWorkShift, and clears
@@ -797,7 +798,7 @@ namespace ChaoticCEO
             return skills;
         }
 
-        private static List<HrFixture> Fixtures(BuildingRegistration hq)
+        internal static List<HrFixture> Fixtures(BuildingRegistration hq)
         {
             var fixtures = new List<HrFixture>();
             if (hq.itemInstances == null)
@@ -984,7 +985,7 @@ namespace ChaoticCEO
         // EmployeeHelper.GetEmployeeById reads a static EmployeeInstancesDictionary that
         // stays stale across a second new game in one boot. HeadcountBridge.Find scans
         // the live list for the same reason (doc/audit/core-first-audit.md).
-        private static EmployeeInstance? Find(GameInstance? current, string id)
+        internal static EmployeeInstance? Find(GameInstance? current, string id)
         {
             if (current?.EmployeeInstances == null || string.IsNullOrEmpty(id))
             {
@@ -1202,7 +1203,7 @@ namespace ChaoticCEO
             return false;
         }
 
-        private static bool Same(Address? address, BuildingRegistration hq)
+        internal static bool Same(Address? address, BuildingRegistration hq)
         {
             if (address == null)
             {
@@ -1210,6 +1211,131 @@ namespace ChaoticCEO
             }
 
             return address.streetName == hq.StreetName && address.streetNumber == hq.StreetNumber;
+        }
+
+        public static void GrowDesks(string? localAppData, GameInstance current, BuildingRegistration hq)
+        {
+            if (current == null || hq == null || string.IsNullOrEmpty(localAppData))
+            {
+                return;
+            }
+
+            var stations = HrStaff.Stations(Fixtures(hq));
+            var taken = TakenStations(hq, stations);
+            var free = HrStaff.FreeCount(stations, taken);
+            if (!HrStaff.NeedDesk(free))
+            {
+                return;
+            }
+
+            const string item = "ba:itemname_officedesk1";
+            if (!PlaceDesk(hq, item))
+            {
+                return;
+            }
+
+            SaveGameManager.MarkChange();
+            var after = HrStaff.FreeCount(HrStaff.Stations(Fixtures(hq)), TakenStations(hq, HrStaff.Stations(Fixtures(hq))));
+            HrStaff.Record(
+                localAppData,
+                HrStaff.DeskGrown(current.Day, hq.StreetName ?? "", hq.StreetNumber, item, after));
+        }
+
+        private static HashSet<string> TakenStations(BuildingRegistration hq, List<string> stations)
+        {
+            var taken = new HashSet<string>(StringComparer.Ordinal);
+            var shifts = new List<HrShiftMark>();
+            if (hq.scheduleDays != null)
+            {
+                foreach (var day in hq.scheduleDays)
+                {
+                    if (day?.workShifts == null)
+                    {
+                        continue;
+                    }
+
+                    foreach (var shift in day.workShifts)
+                    {
+                        if (shift == null)
+                        {
+                            continue;
+                        }
+
+                        shifts.Add(new HrShiftMark(shift.employeeId ?? "", shift.itemInstanceId ?? "", day.isOpen));
+                    }
+                }
+            }
+
+            foreach (var item in stations)
+            {
+                if (HrStaff.DeskTaken(item, shifts))
+                {
+                    taken.Add(item);
+                }
+            }
+
+            return taken;
+        }
+
+        private static bool PlaceDesk(BuildingRegistration hq, string item)
+        {
+            try
+            {
+                var price = ItemHelper.GetPrice(item, hq);
+                var info = new TransactionInfo(
+                    "ba:transaction_itempurchase",
+                    new Dictionary<string, string> { { "itemSoldInfo", item } },
+                    isTaxDeductible: false);
+                if (!GameManager.ChangeMoneySafe(-price, info, null, null, force: false, showNotification: true))
+                {
+                    return false;
+                }
+
+                var placed = ItemHelper.InitializeNewInstance(item);
+                if (placed == null)
+                {
+                    GameManager.ChangeMoneySafe(price, info);
+                    return false;
+                }
+
+                placed.position = NextDeskSpot(hq);
+                placed.yRotation = 0f;
+                hq.AddItemInstanceToBuilding(placed);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                CrashTrace.Seen(ex, "HrStaffBridge.PlaceDesk", item);
+                return false;
+            }
+        }
+
+        private static SerializableVector3 NextDeskSpot(BuildingRegistration hq)
+        {
+            var x = 1f;
+            var y = 0f;
+            var z = 1f;
+            if (hq.itemInstances == null)
+            {
+                return new SerializableVector3(x, y, z);
+            }
+
+            foreach (var item in hq.itemInstances.Values)
+            {
+                if (item == null || string.IsNullOrEmpty(item.itemName))
+                {
+                    continue;
+                }
+
+                if (item.itemName.IndexOf("officedesk", StringComparison.OrdinalIgnoreCase) < 0)
+                {
+                    continue;
+                }
+
+                return new SerializableVector3(item.position.x + 1.5f, item.position.y, item.position.z);
+            }
+
+            return new SerializableVector3(x, y, z);
         }
     }
 }

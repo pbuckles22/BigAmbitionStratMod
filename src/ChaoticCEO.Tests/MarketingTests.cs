@@ -900,7 +900,7 @@ public class MarketingTests
     [Fact]
     public void Marketing_keeps_a_live_campaign_when_peak_reaches_the_capacity_line()
     {
-        // Harvest 1.24.3.46 day 3: starter started SmallBillboard, then stopped the same day while still selling.
+        // Harvest 1.24.3.47.1 day 3: starter started SmallBillboard, then stopped the same day while still selling.
         var stopped = Marketing.NextStop(
             new[]
             {
@@ -1154,7 +1154,7 @@ public class MarketingTests
     public void Chain_campaign_live_peak_at_capacity_leaves_selling_store_on()
     {
         // Chain: campaign live → gate fails → marketing.stopped
-        // Harvest 1.24.3.46 day 3: campaign raised peak to the 90% line; store still open, staffed, selling.
+        // Harvest 1.24.3.47.1 day 3: campaign raised peak to the 90% line; store still open, staffed, selling.
         // Winner while G1, G3, and cover still hold: keep the campaign on.
         StoreHealth.Reset();
         var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-mkt-" + Guid.NewGuid().ToString("N")));

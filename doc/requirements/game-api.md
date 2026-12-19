@@ -35,6 +35,10 @@ Build 3682.
 | hire | Helpers.EmployeeHelper.HireCandidate |
 | cashier | Controllers.CashRegisterController.AssignEmployee |
 | plan assign | Buildings.Office.Headquarters.HrManagerPlan.AssignEmployee |
+| headhunter plan create | `new HeadhunterPlan` + `SaveGameManager.Current.headhunterPlans.Add` (mirrors `HeadhuntersPlanList.AddPlan`, `.decompiled/.../HeadhuntersPlanList.cs:230`). Wrapped by `HeadhunterStaffBridge` (10.5-hq-scale). |
+| headhunter assign | `HeadhunterPlan.assignedEmployeeId` (there is no `AssignEmployee`; UI `HeadhuntersPlanList.ChangeHeadhunter`). Auto-replace: `automaticallyReplaceOnResign` / `automaticallyReplaceOnRetire`. Dealbreakers stay empty. HR plans bind on `assignedHrPlans`. Cap: `HeadhunterHelper.CalculateMaxHrPlans`. Campaign roll is `Random.Range(percentage, 50)` (`.decompiled/.../RecruitmentCampaign.cs:64`); headhunter orders use floor 50, hire that candidate, train on an HR plan (`HrManagerPlan.TrainEmployees`, +2/day) to 75, then bind. |
+| live HR assignable cap | `HrManagerPlan.MaxEmployees` → `HrManagerHelper.CalculateMaxAssignableEmployees(skill)` (`.decompiled/.../HrManagerHelper.cs:40`). Bridge passes `plan.MaxEmployees` into `HrDesk.LiveMax` (10.5-hq-scale). |
+| HQ desk growth | `ItemHelper.InitializeNewInstance` + `BuildingRegistration.AddItemInstanceToBuilding` + `GameManager.ChangeMoneySafe` for `ba:itemname_officedesk1` when free HQ desks fall under 2 (10.5-hq-scale). |
 | purchasing plan | UI.Smartphone.Apps.BizMan.PurchasingAgent.PurchasingAgentProductCellView.ChangeAssignedWarehouse |
 | pricing plan create | UI.Smartphone.Apps.BizMan.PricingManagers.PricingManagersPlanList.AddPlan |
 | pricing plan assign | Buildings.Office.Headquarters.PricingManagerPlan.AssignEmployee |

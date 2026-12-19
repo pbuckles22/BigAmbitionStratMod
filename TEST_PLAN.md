@@ -2157,6 +2157,22 @@ Human check. New game. Installed mod is **1.24.3.46**.
 
 **2026-12-18 PASS (1.24.3.46).** New game. Watcher `soak.regress status=pass reason=regress day=11 sales=2366.8 version=1.24.3.46`. `soak.judge status=pass reason=sales day=2 sales=2366.8 version=1.24.3.46`. `Check-SoakWall` `status=pass reason=wall n=11 mean=12.20 max=13.19`. Starter `3rd Street 41`. Store #2 `24th Street 12` day 5. HQ `3rd Street 37` fitted day 10. HR2 day 12. No `needs.held`. No `staff.held`. Prior **1.24.3.45** pass sales `3952.89`, wall mean `11.76`.
 
+## Story 10.5-hq-scale - Headhunter, desks, live HR cap
+
+Public **1.24.3.47.1**. After the HR training pair, hire one Headhunter per two HR managers. Workforce campaigns roll skill 20–50, so the hunter is hired at that skill, seated, and trained on an HR plan until skill 75, then bound. Auto-replace on. Dealbreakers stay off. Grow an HQ desk when free desks fall under 2. HR occupancy reads live `HrManagerPlan.MaxEmployees`. Graphic designer id is `ba:businesstype_graphicdesigner`. Chain: `hr pair → campaign hire → train to 75 → bind → unboundHr=0`. Walk exit: `reason=headhunter` after `headhunter.bound`. Desk-demand items stay **10.5-desk-demand**.
+
+Human check. New game. Installed mod is **1.24.3.47.1**.
+
+1. You are on the desktop, Big Ambitions quit, so the next load writes a new `mod.loaded`. Start the watchers first: `python script/Walk-Soak.py --expect-version 1.24.3.47.1 --strict-nocheats --watch` and `python script/Regress-Soak.py --expect-version 1.24.3.47.1 --strict-nocheats --watch`.
+2. You should see the starter gym sell, HQ open, two HR managers hired, then a Headhunter hired (skill about 50), seated, trained, and bound after skill reaches 75. BizMan HQ Headhunters should show auto-replace on and no dealbreakers. After that bind, a morning `audit.summary` should show `unboundHr=0`.
+3. Start a new game. Leave the starter store. Skip time until the watchers exit. Do not load a continue save.
+4. **PASS if** Walk-Soak prints `soak.walk status=pass reason=headhunter` and Regress-Soak prints `soak.regress status=pass reason=regress`, both with `version=1.24.3.47.1`, and the log has `headhunter.hired`, later `headhunter.bound`, then `unboundHr=0`. **FAIL if** either watcher fails, HR2 lands with no later `headhunter.hired`, the hunter never binds after training, or `unboundHr` stays above 0 after the Headhunter bind.
+5. Evidence: `agency.ordered` / `agency.hired` for `ba:skill_headhunter`, `headhunter.hired` (skill near 50), `headhunter.seated`, later `headhunter.bound` (`replace=true`, `dealbreakers=0`), `audit.summary unboundHr=0`, optional `hq.desk` if free desks fell under 2. After exit, run `python script/Check-SoakWall.py --expect-version 1.24.3.47.1`.
+6. Version marker: `mod.loaded version=1.24.3.47.1`.
+7. **Stop at: Walk-Soak `reason=headhunter` (fail ceiling day 40).** Day-6 sales is the checkpoint inside that run. This slice is HQ scale. Desk workstation demands stay **10.5-desk-demand**.
+
+**2026-12-19 PASS (1.24.3.47.1).** New game. `soak.walk status=pass reason=headhunter day=17 sales=3684.4 version=1.24.3.47.1`. `soak.regress status=pass reason=regress day=33 sales=3684.4 version=1.24.3.47.1`. `soak.judge status=pass reason=sales day=2 sales=3684.4 version=1.24.3.47.1`. `Check-SoakWall` `status=pass reason=wall n=32 mean=11.84 max=13.15`. Starter `3rd Street 54`. Store #2 `9th Avenue 11` day 6. HQ `2nd Street 40` day 12. HR1 day 13 skill 49. HR2 day 16 skill 24. `headhunter.hired` day 17 skill 50. `headhunter.bound` day 30 `replace=true dealbreakers=0`. Day 30 `unboundHr=0`. Second hunter hired day 31 skill 50. `hq.desk` days 31–34. No `needs.held`. No `staff.held`. Prior **1.24.3.47** fail: `missing_headhunter` day 43 sales `3991.3`. Prior **1.24.3.46** pass sales `2366.8`, wall mean `12.20`.
+
 ## Story 10.5-cash.18 - Store N+1 open uses unit ROI, not G5 Ready
 
 Public **1.24.3.44**. Store N+1 `open` uses unit ROI: G1–G4, legal ≤49h shifts, cover near market, and **2** consecutive profitable open days (**3** on Hard). Do not wait on G5 rolling 3-day profit. Chain: `G1–G4 + 2 profitable days → open` even when G5 is still short. Winner when G5 is false and ROI is true: `open`.

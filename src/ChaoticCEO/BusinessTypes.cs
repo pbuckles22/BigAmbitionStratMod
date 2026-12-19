@@ -18,8 +18,7 @@ namespace ChaoticCEO
         public const string Hairdresser = "ba:businesstype_hairdresser";
         public const string LawFirm = "ba:businesstype_lawfirm";
         public const string WebDevelopmentAgency = "ba:businesstype_webdevelopmentagency";
-        // Note: vanilla Addressables uses "ba:businesstype_graphicdesigner"; kept behavior-neutral in 19.4.6.
-        public const string GraphicsDesignAgency = "ba:businesstype_graphicsdesignagency";
+        public const string GraphicsDesignAgency = "ba:businesstype_graphicdesigner";
         public const string TravelAgency = "ba:businesstype_travelagency";
         public const string RecruitmentAgency = "ba:businesstype_recruitmentagency";
         public const string Nightclub = "ba:businesstype_nightclub";

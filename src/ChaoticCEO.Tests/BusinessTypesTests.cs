@@ -17,7 +17,7 @@ namespace ChaoticCEO.Tests
             Assert.Equal("ba:businesstype_hairdresser", BusinessTypes.Hairdresser);
             Assert.Equal("ba:businesstype_lawfirm", BusinessTypes.LawFirm);
             Assert.Equal("ba:businesstype_webdevelopmentagency", BusinessTypes.WebDevelopmentAgency);
-            Assert.Equal("ba:businesstype_graphicsdesignagency", BusinessTypes.GraphicsDesignAgency);
+            Assert.Equal("ba:businesstype_graphicdesigner", BusinessTypes.GraphicsDesignAgency);
             Assert.Equal("ba:businesstype_travelagency", BusinessTypes.TravelAgency);
             Assert.Equal("ba:businesstype_recruitmentagency", BusinessTypes.RecruitmentAgency);
             Assert.Equal("ba:businesstype_nightclub", BusinessTypes.Nightclub);
@@ -52,6 +52,20 @@ namespace ChaoticCEO.Tests
             Assert.False(BusinessTypes.IsStarter(BusinessTypes.LawFirm));
             Assert.False(BusinessTypes.IsStarter(BusinessTypes.Empty));
             Assert.False(BusinessTypes.IsStarter(null));
+        }
+
+        [Fact]
+        public void Graphic_designer_id_matches_vanilla_and_feeds_office_modes()
+        {
+            // Chain: vanilla graphicdesigner → BusinessTypes → Modes.Of → StoreFamily.For
+            Assert.Equal("ba:businesstype_graphicdesigner", BusinessTypes.GraphicsDesignAgency);
+            Assert.NotEqual("ba:businesstype_graphicsdesignagency", BusinessTypes.GraphicsDesignAgency);
+            var mode = Modes.Of(BusinessTypes.GraphicsDesignAgency);
+            Assert.Equal(BusinessMode.Workstation, mode);
+            Assert.Equal("office", StoreFamily.For(BusinessTypes.GraphicsDesignAgency));
+            Assert.Equal("GraphicDesigner", Modes.FitOut(BusinessTypes.GraphicsDesignAgency));
+            var quote = Modes.Standard(BusinessTypes.GraphicsDesignAgency);
+            Assert.Equal("ba:itemname_hourlygraphicdesignerfee", quote.Item);
         }
 
         [Fact]

@@ -94,11 +94,12 @@ namespace ChaoticCEO
 
     public sealed class HrDesk
     {
-        public HrDesk(string id, float skill, IReadOnlyList<string>? assigned)
+        public HrDesk(string id, float skill, IReadOnlyList<string>? assigned, int liveMax = 0)
         {
             Id = id ?? "";
             Skill = skill;
             Assigned = assigned ?? Array.Empty<string>();
+            LiveMax = liveMax;
         }
 
         public string Id { get; }
@@ -106,6 +107,8 @@ namespace ChaoticCEO
         public float Skill { get; }
 
         public IReadOnlyList<string> Assigned { get; }
+
+        public int LiveMax { get; }
     }
 
     public sealed class HrLink
@@ -509,6 +512,43 @@ namespace ChaoticCEO
             }
 
             return false;
+        }
+
+        public static int FreeCount(IReadOnlyList<string>? desks, IReadOnlyCollection<string>? taken)
+        {
+            if (desks == null)
+            {
+                return 0;
+            }
+
+            var free = 0;
+            foreach (var item in desks)
+            {
+                if (item.Length == 0 || HoldsItem(taken, item))
+                {
+                    continue;
+                }
+
+                free++;
+            }
+
+            return free;
+        }
+
+        public static bool NeedDesk(int freeDesks)
+        {
+            return freeDesks < 2;
+        }
+
+        public static string DeskGrown(int day, string street, int number, string item, int free)
+        {
+            return "hq.desk version=" + LoadLog.Version
+                + " day=" + day.ToString(CultureInfo.InvariantCulture)
+                + " street=" + (street ?? "")
+                + " number=" + number.ToString(CultureInfo.InvariantCulture)
+                + " item=" + (item ?? "")
+                + " free=" + free.ToString(CultureInfo.InvariantCulture)
+                + " call=BuildingRegistration.AddItemInstanceToBuilding";
         }
 
         public static string OpenDesk(IReadOnlyList<string>? desks, IReadOnlyCollection<string>? taken)
@@ -1148,7 +1188,8 @@ namespace ChaoticCEO
                 }
 
                 have.Sort(StringComparer.Ordinal);
-                roster.Add(new DeskWork(desk.Id, desk.Skill, MaxEmployees(desk.Skill), have));
+                var cap = desk.LiveMax > 0 ? desk.LiveMax : MaxEmployees(desk.Skill);
+                roster.Add(new DeskWork(desk.Id, desk.Skill, cap, have));
             }
 
             roster.Sort((left, right) => string.CompareOrdinal(left.Id, right.Id));

@@ -133,6 +133,18 @@ namespace ChaoticCEO
             return BasePrice * (MaxDays - days + 1) * candidates;
         }
 
+        public static float SkillFloor(string? skill)
+        {
+            // RecruitmentCampaign.CheckForCandidates rolls Random.Range(percentage, 50).
+            // Headhunters need 75 to supervise, so start at the roll cap and train the rest.
+            if (skill == "ba:skill_headhunter")
+            {
+                return 50f;
+            }
+
+            return 20f;
+        }
+
         public static bool HqRole(string? skill)
         {
             switch (skill)

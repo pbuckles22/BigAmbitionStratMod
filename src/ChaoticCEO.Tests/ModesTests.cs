@@ -8,7 +8,7 @@ public class ModesTests
     private const string Hair = "ba:businesstype_hairdresser";
     private const string Law = "ba:businesstype_lawfirm";
     private const string Web = "ba:businesstype_webdevelopmentagency";
-    private const string Graphics = "ba:businesstype_graphicsdesignagency";
+    private const string Graphics = "ba:businesstype_graphicdesigner";
     private const string Gym = "ba:businesstype_gym";
     private const string Nightclub = "ba:businesstype_nightclub";
     private const string HairCare = "ba:itemname_haircareproduct";

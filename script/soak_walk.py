@@ -1,7 +1,7 @@
 """Walk ceo.log with the live game through the latest shipped ladder step.
 
 The day-6 sales gate stays. After sales, the walker prints each store open,
-HQ rent, first HR hire, and second HR hire, then stops on PASS or FAIL.
+HQ rent, first HR hire, second HR hire, and Headhunter with unboundHr=0, then stops on PASS or FAIL.
 Pricing Manager lines are recorded when present but are not a ladder wait
 (10.5-cash.1c: UseNativePricingManager = false). A continue boot with sales
 and no intro still walks.
@@ -369,6 +369,11 @@ def walk_log(
     stores_after_start: list[WalkStep] = []
     hq_day = 0
     hr_ids: list[str] = []
+    hunt_ids: list[str] = []
+    hunt_day = 0
+    hunt_bound = False
+    unbound_hr: int | None = None
+    unbound_day = 0
     pricing_ids: list[str] = []
     pricing_districts: dict[str, str] = {}
     pricing_before_hr = False
@@ -424,6 +429,37 @@ def walk_log(
                     f"number={fields.get('number', '')}",
                 )
             )
+            continue
+
+        if line.startswith("headhunter.bound "):
+            hunt_bound = True
+            continue
+
+        if line.startswith("headhunter.hired "):
+            employee = fields.get("employee", "")
+            if employee and employee in hunt_ids:
+                continue
+            if employee:
+                hunt_ids.append(employee)
+            hunt_day = day
+            steps.append(
+                WalkStep(
+                    "headhunter",
+                    "pass",
+                    day,
+                    f"skill={fields.get('skill', '')} street={fields.get('street', '')} "
+                    f"number={fields.get('number', '')}",
+                )
+            )
+            continue
+
+        if line.startswith("audit.summary "):
+            raw_unbound = fields.get("unboundHr", "")
+            try:
+                unbound_hr = int(float(raw_unbound))
+                unbound_day = day
+            except (TypeError, ValueError):
+                pass
             continue
 
         if line.startswith("pricing.hired ") or line.startswith("pricing.bound "):
@@ -515,9 +551,14 @@ def walk_log(
     if hq_day and not stores_after_start:
         return finish("fail", "missing_store", hq_day)
 
-    if any(step.name == "hr2" for step in steps):
-        hr2 = next(step for step in steps if step.name == "hr2")
-        return finish("pass", "hr2", hr2.day)
+    if (
+        any(step.name == "headhunter" for step in steps)
+        and hunt_bound
+        and unbound_hr == 0
+        and unbound_day >= hunt_day
+    ):
+        hunt = next(step for step in steps if step.name == "headhunter")
+        return finish("pass", "headhunter", hunt.day)
 
     if parsed.max_day >= until_day:
         if not stores_after_start:
@@ -526,7 +567,9 @@ def walk_log(
             return finish("fail", "missing_hq")
         if not any(step.name == "hr1" for step in steps):
             return finish("fail", "missing_hr1")
-        return finish("fail", "missing_hr2")
+        if not any(step.name == "hr2" for step in steps):
+            return finish("fail", "missing_hr2")
+        return finish("fail", "missing_headhunter")
 
     if not stores_after_start:
         return finish("pending", "waiting_for_store")
@@ -534,4 +577,6 @@ def walk_log(
         return finish("pending", "waiting_for_hq")
     if not any(step.name == "hr1" for step in steps):
         return finish("pending", "waiting_for_hr1")
-    return finish("pending", "waiting_for_hr2")
+    if not any(step.name == "hr2" for step in steps):
+        return finish("pending", "waiting_for_hr2")
+    return finish("pending", "waiting_for_headhunter")

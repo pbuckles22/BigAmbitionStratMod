@@ -209,6 +209,16 @@ public class AgencyHireTests
     }
 
     [Fact]
+    public void AgencyHire_headhunter_campaign_floors_skill_at_the_roll_cap()
+    {
+        // RecruitmentCampaign rolls Random.Range(percentage, 50). Floor 50 so
+        // HR training only has to climb 50 → 75 before the hunter can supervise.
+        Assert.Equal(50f, AgencyHire.SkillFloor("ba:skill_headhunter"));
+        Assert.Equal(20f, AgencyHire.SkillFloor("ba:skill_hrmanager"));
+        Assert.Equal(20f, AgencyHire.SkillFloor("ba:skill_cleaning"));
+    }
+
+    [Fact]
     public void AgencyHire_hq_role_needs_the_headquarters_course_and_an_office()
     {
         var course = AgencyHire.Decide(

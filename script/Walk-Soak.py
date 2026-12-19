@@ -3,10 +3,10 @@
 Preferred order:
   1. Start this script with --watch FIRST.
   2. Then start a NEW game in Big Ambitions.
-  3. AFK until soak.walk status=pass reason=hr2, or a fail.
+  3. AFK until soak.walk status=pass reason=headhunter, or a fail.
 
 The day-6 sales gate stays. After sales the walker keeps printing store
-opens, HQ, first HR, and second HR. It does not wait on a Pricing Manager
+opens, HQ, first HR, and second HR, and Headhunter. It does not wait on a Pricing Manager
 (10.5-cash.1c). You do not have to guess when to stop skip to see the
 second HR hire.
 
