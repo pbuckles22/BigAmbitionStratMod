@@ -233,6 +233,31 @@ namespace ChaoticCEO.Tests
         }
 
         [Fact]
+        public void Headcount_keeps_two_cashiers_and_two_cleaners_when_asked()
+        {
+            var roster = new[]
+            {
+                Seat("cashier-a", Cashier.Skill, 12m, scheduled: true, "ba:street_thirdstreet 47"),
+                Seat("cashier-b", Cashier.Skill, 11m, scheduled: true, "ba:street_thirdstreet 47"),
+                Seat("cashier-c", Cashier.Skill, 10m, scheduled: false, "ba:street_thirdstreet 47"),
+                Seat("cleaner-a", Cleaner.Skill, 8m, scheduled: true, "ba:street_thirdstreet 47"),
+                Seat("cleaner-b", Cleaner.Skill, 7m, scheduled: true, "ba:street_thirdstreet 47"),
+                Seat("cleaner-c", Cleaner.Skill, 6m, scheduled: false, "ba:street_thirdstreet 47"),
+            };
+            var cashier = Headcount.Cashier(18, roster, 2);
+            var cleaner = Headcount.Cleaner(cashier, roster, 2);
+
+            Assert.Equal(3, cashier.Count);
+            Assert.False(cashier.Hire);
+            Assert.Single(cashier.Drop);
+            Assert.Contains("cashier-c", cashier.Drop);
+            Assert.Equal(3, cleaner.Count);
+            Assert.False(cleaner.Hire);
+            Assert.Single(cleaner.Drop);
+            Assert.Contains("cleaner-c", cleaner.Drop);
+        }
+
+        [Fact]
         public void Headcount_two_gym_shift_cleaners_both_stay()
         {
             var roster = new[]

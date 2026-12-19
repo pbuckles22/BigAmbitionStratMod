@@ -226,6 +226,7 @@ public class GameApiTests
         Assert.Equal("Timemachine.TimeMachine.SkipTime", api.Call("time advance"));
         Assert.Equal("BedController.PerformActivity", api.Call("sleep"));
         Assert.Equal("ItemHelper.TryToConsume", api.Call("food"));
+        Assert.Equal("Helpers.EnergyHelper.AddEnergySpender", api.Call("living spend"));
         Assert.Equal("Dialogs.MarketingAgencyDialog.OnMarketingSettingsSet", api.Call("marketing start"));
         Assert.Equal(
             "UI.Smartphone.Apps.BizMan.BizManMarketing.CancelAllCampaignsFromAgency",
@@ -245,6 +246,7 @@ public class GameApiTests
         Assert.Equal(api.Call("time advance"), live.Call("time advance"));
         Assert.Equal(api.Call("sleep"), live.Call("sleep"));
         Assert.Equal(api.Call("food"), live.Call("food"));
+        Assert.Equal(api.Call("living spend"), live.Call("living spend"));
         Assert.Equal(api.Call("marketing start"), live.Call("marketing start"));
         Assert.Equal(api.Call("marketing stop"), live.Call("marketing stop"));
         Assert.Equal(api.Call("rival takeover decline"), live.Call("rival takeover decline"));

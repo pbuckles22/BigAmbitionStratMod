@@ -250,6 +250,7 @@ namespace ChaoticCEO
                         CrashTrace.Guard("Restock", pulse, () => LiveDump.RestockWarehouses(_restock, _localAppData));
                         // Fit-out once per day roll — never per frame (scene scans stall the clock).
                         CrashTrace.Guard("TryFitOut", pulse, () => LiveDump.TryFitOut(_localAppData));
+                        CrashTrace.Guard("TryInsurance", pulse, () => LiveDump.TryInsurance(_localAppData));
                         // Runs during SkipTime too: the playbook (open / where / money) lives here.
                         // The time-skip call inside it stays off while skipping (TimeAdvanceBridge.Defer).
                         if (Autopilot.Enabled)

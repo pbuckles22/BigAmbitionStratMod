@@ -1,4 +1,7 @@
+using System.Collections.Generic;
 using System.Reflection;
+using BigAmbitions.Items;
+using Helpers;
 using Timemachine;
 using UnityEngine;
 
@@ -124,6 +127,24 @@ namespace ChaoticCEO
             return Gate.DesiredOn;
         }
 
+        public static void EnsureLivingSpender()
+        {
+            try
+            {
+                if (SaveGameManager.Current?.gameVariables == null
+                    || SaveGameManager.Current.gameVariables.disableEnergy)
+                {
+                    return;
+                }
+
+                EnergyHelper.AddEnergySpender("living", EnergyConsumption.Minimal);
+            }
+            catch (System.Exception ex)
+            {
+                CrashTrace.Seen(ex, "TimeAdvanceBridge.EnsureLivingSpender.1", "");
+            }
+        }
+
         public static PlayerNeeds Read()
         {
             var current = SaveGameManager.Current;
@@ -142,6 +163,11 @@ namespace ChaoticCEO
 
         public static bool Care(TimeCarePick? pick)
         {
+            return CarePaid(pick);
+        }
+
+        public static bool CarePaid(TimeCarePick? pick)
+        {
             if (pick == null || !pick.Due)
             {
                 return false;
@@ -158,17 +184,22 @@ namespace ChaoticCEO
                 if (pick.Slept)
                 {
                     SleepBed();
-                    current.Energy = Needs.Full;
+                    var missing = Needs.Full - current.Energy;
+                    if (missing > 0f)
+                    {
+                        EnergyHelper.GenerateEnergy(missing);
+                    }
                 }
 
                 if (pick.Ate)
                 {
-                    current.Hunger = Needs.Full;
+                    EatPaid();
                 }
 
-                if (pick.Slept && pick.Ate)
+                if (current.Happiness < PaidSurvival.HappinessFloor)
                 {
-                    current.Happiness = Needs.Full;
+                    HappinessHelper.AddModifier(PaidSurvival.HappinessModifier, -1, true);
+                    HappinessHelper.UpdateHappiness();
                 }
 
                 SaveGameManager.MarkChange();
@@ -178,6 +209,55 @@ namespace ChaoticCEO
             {
                 CrashTrace.Seen(ex, "TimeAdvanceBridge.Care.1", "");
                 return false;
+            }
+        }
+
+        private static void EatPaid()
+        {
+            var current = SaveGameManager.Current;
+            if (current == null)
+            {
+                return;
+            }
+
+            var item = ItemsGetter.GetByName(PaidSurvival.FoodItem, true);
+            if (item == null)
+            {
+                return;
+            }
+
+            var price = item.DefaultMarketPrice;
+            if (price <= 0f)
+            {
+                price = 2f;
+            }
+
+            var info = new TransactionInfo(
+                "ba:transaction_itempurchase",
+                new Dictionary<string, string> { { "itemSoldInfo", PaidSurvival.FoodItem } },
+                isTaxDeductible: false);
+            if (!GameManager.ChangeMoneySafe(-price, info, null, null, force: false, showNotification: true))
+            {
+                return;
+            }
+
+            var ate = false;
+            try
+            {
+                ate = item.TryToConsume();
+            }
+            catch (System.Exception ex)
+            {
+                CrashTrace.Seen(ex, "TimeAdvanceBridge.EatPaid.1", "");
+            }
+
+            if (!ate && item.saturation > 0)
+            {
+                var game = InstanceBehavior<GameManager>.Instance;
+                if (game != null)
+                {
+                    game.ChangeHunger(item.saturation);
+                }
             }
         }
 

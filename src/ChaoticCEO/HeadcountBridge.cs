@@ -36,8 +36,9 @@ namespace ChaoticCEO
 
             var roster = Read(current);
             var day = Headcount.Open(current.Day, watch.Day);
-            var cashier = Headcount.Cashier(day, roster);
-            var cleaner = Headcount.Cleaner(cashier, roster);
+            var keep = InsuranceBridge.Seated(current) ? 2 : 1;
+            var cashier = Headcount.Cashier(day, roster, keep);
+            var cleaner = Headcount.Cleaner(cashier, roster, keep);
             if (day > 0)
             {
                 var planned = Headcount.Extra(cashier, cleaner).Count;
@@ -89,10 +90,11 @@ namespace ChaoticCEO
                 }
 
                 var roster = Read(current);
-                var cashier = Headcount.Cashier(1, roster);
+                var keep = InsuranceBridge.Seated(current) ? 2 : 1;
+                var cashier = Headcount.Cashier(1, roster, keep);
                 if (skill == Cleaner.Skill)
                 {
-                    return Headcount.Cleaner(cashier, roster);
+                    return Headcount.Cleaner(cashier, roster, keep);
                 }
 
                 if (skill == Cashier.Skill)

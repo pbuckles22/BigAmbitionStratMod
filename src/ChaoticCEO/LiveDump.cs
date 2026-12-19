@@ -1278,6 +1278,29 @@ namespace ChaoticCEO
                 neighborhood: registration.Neighborhood);
         }
 
+        public static void TryInsurance(string localAppData)
+        {
+            if (string.IsNullOrEmpty(localAppData) || !InCity())
+            {
+                return;
+            }
+
+            var current = SaveGameManager.Current;
+            if (current == null)
+            {
+                return;
+            }
+
+            try
+            {
+                InsuranceBridge.Advance(localAppData, current);
+            }
+            catch (System.Exception ex)
+            {
+                CrashTrace.Seen(ex, "LiveDump.TryInsurance", "");
+            }
+        }
+
         public static void TryHr(string localAppData)
         {
             // A fitted headquarters is the hire gate. The rent budget was already spent to open it.
@@ -1314,6 +1337,8 @@ namespace ChaoticCEO
                     PricingStaffBridge.Advance(localAppData, current, registration);
                     HeadhunterStaffBridge.Advance(localAppData, current, registration);
                     HrStaffBridge.GrowDesks(localAppData, current, registration);
+                    HrPlanWriteBridge.Apply(localAppData, current, registration);
+                    InsuranceBridge.Advance(localAppData, current);
                 }
                 catch (System.Exception ex)
                 {
@@ -2348,16 +2373,22 @@ namespace ChaoticCEO
 
             watch.Arrive(current.Day);
 
+            TimeAdvanceBridge.EnsureLivingSpender();
             var needs = TimeAdvanceBridge.Read();
+            PaidSurvival.RecordNeeds(localAppData, needs, current.Day);
             if (TimeAdvance.BelowFloor(needs))
             {
                 var care = TimeAdvance.Care(needs, GameApi.Live());
-                if (!care.Due || !TimeAdvanceBridge.Care(care))
+                if (!care.Due || !PaidSurvivalBridge.Care(localAppData, care, current.Day))
                 {
                     return null;
                 }
 
-                return TimeAdvance.RecordCare(localAppData, care, current.Day);
+                TimeAdvance.RecordCare(localAppData, care, current.Day);
+                return PaidSurvival.Record(
+                    localAppData,
+                    PaidSurvival.Decide(needs, Cash(current), GameApi.Live()),
+                    current.Day);
             }
 
             var allowed = TimeAdvance.SkipWanted(

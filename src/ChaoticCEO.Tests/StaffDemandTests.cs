@@ -10,7 +10,7 @@ public class StaffDemandTests
         var api = GameApi.Live();
         var cleared = StaffDemand.Clear(
             unmetDays: StaffDemand.DemandDays,
-            demandName: "ba:jobdemand_healthinsurance",
+            demandName: "ba:jobdemand_cleanworkplace",
             employeeId: "emp-1",
             api);
         var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-demand-" + Guid.NewGuid().ToString("N")));
@@ -21,13 +21,13 @@ public class StaffDemandTests
 
             Assert.True(cleared.Cleared);
             Assert.Equal(StaffDemand.DemandDays, 3);
-            Assert.Equal("ba:jobdemand_healthinsurance", cleared.Demand);
+            Assert.Equal("ba:jobdemand_cleanworkplace", cleared.Demand);
             Assert.Equal("emp-1", cleared.EmployeeId);
             Assert.Equal("Entities.EmployeeInstance.GiveBonus", cleared.Call);
             Assert.Equal(cleared.Call, api.Call("employee demand"));
             Assert.Equal(
                 "demand.cleared version=" + LoadLog.Version
-                    + " day=1 employee=emp-1 demand=ba:jobdemand_healthinsurance call=" + cleared.Call,
+                    + " day=1 employee=emp-1 demand=ba:jobdemand_cleanworkplace call=" + cleared.Call,
                 written);
             Assert.Equal(written, again);
             Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("demand.cleared ")));
@@ -42,10 +42,10 @@ public class StaffDemandTests
     public void StaffDemand_waits_before_day_three_and_skips_a_blank_row()
     {
         var api = GameApi.Live();
-        var early = StaffDemand.Clear(unmetDays: 2, demandName: "ba:jobdemand_healthinsurance", employeeId: "emp-1", api);
+        var early = StaffDemand.Clear(unmetDays: 2, demandName: "ba:jobdemand_cleanworkplace", employeeId: "emp-1", api);
         var blankDemand = StaffDemand.Clear(unmetDays: 3, demandName: "", employeeId: "emp-1", api);
-        var blankEmployee = StaffDemand.Clear(unmetDays: 3, demandName: "ba:jobdemand_healthinsurance", employeeId: "", api);
-        var noCall = StaffDemand.Clear(unmetDays: 3, demandName: "ba:jobdemand_healthinsurance", employeeId: "emp-1", api: null);
+        var blankEmployee = StaffDemand.Clear(unmetDays: 3, demandName: "ba:jobdemand_cleanworkplace", employeeId: "", api);
+        var noCall = StaffDemand.Clear(unmetDays: 3, demandName: "ba:jobdemand_cleanworkplace", employeeId: "emp-1", api: null);
 
         Assert.False(early.Cleared);
         Assert.Equal("", early.Call);

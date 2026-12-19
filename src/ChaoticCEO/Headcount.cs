@@ -89,13 +89,23 @@ namespace ChaoticCEO
 
         public static HeadcountRole Cashier(int day, IReadOnlyList<HeadcountSeat>? roster)
         {
-            return Tally(day, roster, ChaoticCEO.Cashier.Skill);
+            return Cashier(day, roster, 1);
+        }
+
+        public static HeadcountRole Cashier(int day, IReadOnlyList<HeadcountSeat>? roster, int keepCount)
+        {
+            return Tally(day, roster, ChaoticCEO.Cashier.Skill, keepCount);
         }
 
         public static HeadcountRole Cleaner(HeadcountRole? cashier, IReadOnlyList<HeadcountSeat>? roster)
         {
+            return Cleaner(cashier, roster, 1);
+        }
+
+        public static HeadcountRole Cleaner(HeadcountRole? cashier, IReadOnlyList<HeadcountSeat>? roster, int keepCount)
+        {
             var day = cashier == null ? 0 : cashier.Day;
-            return Tally(day, roster, ChaoticCEO.Cleaner.Skill);
+            return Tally(day, roster, ChaoticCEO.Cleaner.Skill, keepCount);
         }
 
         public static IReadOnlyList<string> Extra(HeadcountRole? cashier, HeadcountRole? cleaner)
@@ -134,6 +144,16 @@ namespace ChaoticCEO
 
         private static HeadcountRole Tally(int day, IReadOnlyList<HeadcountSeat>? roster, string skill)
         {
+            return Tally(day, roster, skill, 1);
+        }
+
+        private static HeadcountRole Tally(int day, IReadOnlyList<HeadcountSeat>? roster, string skill, int keepCount)
+        {
+            if (keepCount < 1)
+            {
+                keepCount = 1;
+            }
+
             var seats = new List<HeadcountSeat>();
             if (roster != null)
             {
@@ -177,9 +197,31 @@ namespace ChaoticCEO
                     continue;
                 }
 
+                var kept = new HashSet<string>(System.StringComparer.Ordinal);
+                if (local != null && local.Id.Length > 0)
+                {
+                    kept.Add(local.Id);
+                }
+
+                if (keepCount > 1)
+                {
+                    foreach (var seat in group)
+                    {
+                        if (kept.Count >= keepCount)
+                        {
+                            break;
+                        }
+
+                        if (seat != null && seat.Id.Length > 0)
+                        {
+                            kept.Add(seat.Id);
+                        }
+                    }
+                }
+
                 foreach (var seat in group)
                 {
-                    if (seat.Id.Length > 0 && seat.Id != local.Id)
+                    if (seat.Id.Length > 0 && !kept.Contains(seat.Id))
                     {
                         drop.Add(seat.Id);
                     }

@@ -1135,6 +1135,7 @@ def regress_log(
         "missing_hr1",
         "missing_hr2",
         "missing_headhunter",
+        "missing_hr_insured",
         "no_sales",
         "hire_no_sales",
         # Walk flags stuck; regress reports the matrix alarm id instead.

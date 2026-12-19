@@ -1,7 +1,7 @@
 """Walk ceo.log with the live game through the latest shipped ladder step.
 
 The day-6 sales gate stays. After sales, the walker prints each store open,
-HQ rent, first HR hire, second HR hire, Headhunter with unboundHr=0, and a workstation demand buy, then stops on PASS or FAIL.
+HQ rent, first HR hire, second HR hire, Headhunter with unboundHr=0, a workstation demand buy, hospital insurance, and paid survival, then stops on PASS or FAIL.
 Pricing Manager lines are recorded when present but are not a ladder wait
 (10.5-cash.1c: UseNativePricingManager = false). A continue boot with sales
 and no intro still walks.
@@ -378,6 +378,9 @@ def walk_log(
     desk_unmet = False
     desk_placed_keys: set[tuple[str, str]] = set()
     desk_day = 0
+    insured = False
+    survived = False
+    insured_day = 0
     unbound_hr: int | None = None
     unbound_day = 0
     pricing_ids: list[str] = []
@@ -451,6 +454,23 @@ def walk_log(
         if line.startswith("desk.placed "):
             desk_placed = True
             desk_placed_keys.add((fields.get("employee", ""), fields.get("demand", "")))
+            continue
+
+        if line.startswith("insurance.on "):
+            insured = True
+            insured_day = day
+            steps.append(
+                WalkStep(
+                    "insurance",
+                    "pass",
+                    day,
+                    f"tier={fields.get('tier', '')} cap={fields.get('cap', '')}",
+                )
+            )
+            continue
+
+        if line.startswith("survival.paid "):
+            survived = True
             continue
 
         if line.startswith("desk.met "):
@@ -592,8 +612,9 @@ def walk_log(
     if hunt_ready and desk_unmet:
         return finish("fail", "desk_unmet", desk_day or parsed.max_day)
 
-    if hunt_ready and desk_met:
-        return finish("pass", "desk_demand", desk_day)
+    desk_ready = hunt_ready and (desk_met or (not desk_asked and parsed.max_day >= until_day))
+    if hunt_ready and desk_met and insured and survived:
+        return finish("pass", "hr_insured", insured_day or desk_day)
 
     if parsed.max_day >= until_day:
         if not stores_after_start:
@@ -606,11 +627,13 @@ def walk_log(
             return finish("fail", "missing_hr2")
         if not hunt_ready:
             return finish("fail", "missing_headhunter")
-        if desk_asked and desk_placed:
+        if not desk_met and desk_asked and desk_placed:
             return finish("fail", "desk_unmet")
-        if desk_asked:
+        if not desk_met and desk_asked:
             return finish("fail", "missing_desk_demand")
-        return finish("pass", "desk_demand", parsed.max_day)
+        if not insured or not survived:
+            return finish("fail", "missing_hr_insured")
+        return finish("pass", "hr_insured", parsed.max_day)
 
     if not stores_after_start:
         return finish("pending", "waiting_for_store")
@@ -622,4 +645,8 @@ def walk_log(
         return finish("pending", "waiting_for_hr2")
     if not hunt_ready:
         return finish("pending", "waiting_for_headhunter")
-    return finish("pending", "waiting_for_desk")
+    if not desk_met and desk_asked:
+        return finish("pending", "waiting_for_desk")
+    if not desk_met:
+        return finish("pending", "waiting_for_desk")
+    return finish("pending", "waiting_for_hr_insured")

@@ -1908,7 +1908,7 @@ public class AuditTests
             var loanLine = BankLoan.RecordTake(dir.Path, taken, TopBar.Day(shot.Rolled));
             var cleared = StaffDemand.Clear(
                 unmetDays: StaffDemand.DemandDays,
-                demandName: "ba:jobdemand_healthinsurance",
+                demandName: "ba:jobdemand_cleanworkplace",
                 employeeId: "emp-1",
                 prefix.Api);
             var demandLine = StaffDemand.Record(dir.Path, cleared, TopBar.Day(shot.Rolled));
@@ -1978,13 +1978,13 @@ public class AuditTests
             var loanLine = BankLoan.RecordTake(dir.Path, taken, TopBar.Day(shot.Rolled));
             var cleared = StaffDemand.Clear(
                 unmetDays: StaffDemand.DemandDays,
-                demandName: "ba:jobdemand_healthinsurance",
+                demandName: "ba:jobdemand_cleanworkplace",
                 employeeId: "emp-1",
                 prefix.Api);
             var demandLine = StaffDemand.Record(dir.Path, cleared, TopBar.Day(shot.Rolled));
             var paid = TaxBill.Pay(currentDue: 55m, backDue: 12m, prefix.Api);
             var taxLine = TaxBill.Record(dir.Path, paid, TopBar.Day(shot.Rolled));
-            var low = new PlayerNeeds(18f, 40f, 40f, true, true);
+            var low = new PlayerNeeds(18f, 40f, 50f, true, true);
             var care = TimeAdvance.Care(low, prefix.Api);
             var careLine = TimeAdvance.RecordCare(dir.Path, care, TopBar.Day(shot.Rolled));
             var safe = Needs.Hold();
@@ -2055,7 +2055,7 @@ public class AuditTests
             BankLoan.RecordTake(dir.Path, taken, TopBar.Day(shot.Rolled));
             var cleared = StaffDemand.Clear(
                 unmetDays: StaffDemand.DemandDays,
-                demandName: "ba:jobdemand_healthinsurance",
+                demandName: "ba:jobdemand_cleanworkplace",
                 employeeId: "emp-1",
                 prefix.Api);
             StaffDemand.Record(dir.Path, cleared, TopBar.Day(shot.Rolled));
@@ -2122,7 +2122,7 @@ public class AuditTests
             BankLoan.RecordTake(dir.Path, taken, TopBar.Day(shot.Rolled));
             var cleared = StaffDemand.Clear(
                 unmetDays: StaffDemand.DemandDays,
-                demandName: "ba:jobdemand_healthinsurance",
+                demandName: "ba:jobdemand_cleanworkplace",
                 employeeId: "emp-1",
                 prefix.Api);
             StaffDemand.Record(dir.Path, cleared, TopBar.Day(shot.Rolled));
@@ -2192,7 +2192,7 @@ public class AuditTests
             var loanLine = BankLoan.RecordTake(dir.Path, taken, TopBar.Day(shot.Rolled));
             var cleared = StaffDemand.Clear(
                 unmetDays: StaffDemand.DemandDays,
-                demandName: "ba:jobdemand_healthinsurance",
+                demandName: "ba:jobdemand_cleanworkplace",
                 employeeId: "emp-1",
                 prefix.Api);
             var demandLine = StaffDemand.Record(dir.Path, cleared, TopBar.Day(shot.Rolled));
@@ -2275,7 +2275,7 @@ public class AuditTests
             BankLoan.RecordTake(dir.Path, taken, TopBar.Day(shot.Rolled));
             var cleared = StaffDemand.Clear(
                 unmetDays: StaffDemand.DemandDays,
-                demandName: "ba:jobdemand_healthinsurance",
+                demandName: "ba:jobdemand_cleanworkplace",
                 employeeId: "emp-1",
                 prefix.Api);
             StaffDemand.Record(dir.Path, cleared, TopBar.Day(shot.Rolled));
@@ -2466,7 +2466,7 @@ public class AuditTests
             BankLoan.RecordTake(dir.Path, taken, TopBar.Day(shot.Rolled));
             var cleared = StaffDemand.Clear(
                 unmetDays: StaffDemand.DemandDays,
-                demandName: "ba:jobdemand_healthinsurance",
+                demandName: "ba:jobdemand_cleanworkplace",
                 employeeId: "emp-1",
                 prefix.Api);
             StaffDemand.Record(dir.Path, cleared, TopBar.Day(shot.Rolled));
@@ -2561,7 +2561,7 @@ public class AuditTests
             BankLoan.RecordTake(dir.Path, taken, TopBar.Day(shot.Rolled));
             var cleared = StaffDemand.Clear(
                 unmetDays: StaffDemand.DemandDays,
-                demandName: "ba:jobdemand_healthinsurance",
+                demandName: "ba:jobdemand_cleanworkplace",
                 employeeId: "emp-1",
                 prefix.Api);
             StaffDemand.Record(dir.Path, cleared, TopBar.Day(shot.Rolled));
@@ -2784,7 +2784,7 @@ public class AuditTests
             BankLoan.RecordTake(dir.Path, taken, TopBar.Day(shot.Rolled));
             var cleared = StaffDemand.Clear(
                 unmetDays: StaffDemand.DemandDays,
-                demandName: "ba:jobdemand_healthinsurance",
+                demandName: "ba:jobdemand_cleanworkplace",
                 employeeId: "emp-1",
                 prefix.Api);
             StaffDemand.Record(dir.Path, cleared, TopBar.Day(shot.Rolled));
@@ -6139,7 +6139,7 @@ public class AuditTests
             BankLoan.RecordTake(dir.Path, taken, TopBar.Day(shot.Rolled));
             var cleared = StaffDemand.Clear(
                 unmetDays: StaffDemand.DemandDays,
-                demandName: "ba:jobdemand_healthinsurance",
+                demandName: "ba:jobdemand_cleanworkplace",
                 employeeId: "emp-1",
                 prefix.Api);
             StaffDemand.Record(dir.Path, cleared, TopBar.Day(shot.Rolled));

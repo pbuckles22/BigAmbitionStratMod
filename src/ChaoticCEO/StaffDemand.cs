@@ -33,6 +33,8 @@ namespace ChaoticCEO
             var employee = employeeId ?? "";
             if (FacilityDemand.IsFacility(demand)
                 || DeskDemand.IsDesk(demand)
+                || HrPolicy.IsInsurance(demand)
+                || HrPolicy.IsHours(demand)
                 || unmetDays < DemandDays
                 || demand.Length == 0
                 || employee.Length == 0

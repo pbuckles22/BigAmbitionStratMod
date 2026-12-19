@@ -19,7 +19,8 @@ public class TimeAdvanceTests
         Assert.True(TimeAdvance.BelowFloor(new PlayerNeeds(20f, 100f, 100f, true, true)));
         Assert.True(TimeAdvance.BelowFloor(new PlayerNeeds(100f, 19.9f, 100f, true, true)));
         Assert.True(TimeAdvance.BelowFloor(new PlayerNeeds(100f, 100f, 20f, true, true)));
-        Assert.False(TimeAdvance.BelowFloor(new PlayerNeeds(20.01f, 20.01f, 20.01f, true, true)));
+        Assert.True(TimeAdvance.BelowFloor(new PlayerNeeds(20.01f, 20.01f, 20.01f, true, true)));
+        Assert.False(TimeAdvance.BelowFloor(new PlayerNeeds(20.01f, 20.01f, 50f, true, true)));
         Assert.False(TimeAdvance.BelowFloor(Needs.Hold()));
     }
 

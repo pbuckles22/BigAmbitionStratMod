@@ -179,8 +179,8 @@ public class DeskDemandTests
         Assert.Equal("noseat", noSeat.Reason);
         Assert.False(cooler.Place);
         Assert.Equal("blank", cooler.Reason);
-        Assert.True(insurance.Cleared);
-        Assert.Equal(api.Call("employee demand"), insurance.Call);
+        Assert.False(insurance.Cleared);
+        Assert.Equal("", insurance.Call);
         Assert.False(padBonus.Cleared);
         Assert.Equal("", padBonus.Call);
     }

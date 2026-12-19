@@ -129,8 +129,8 @@ public class FacilityDemandTests
         Assert.Equal("address", blankStreet.Reason);
         Assert.False(blankItem.Place);
         Assert.Equal("blank", blankItem.Reason);
-        Assert.True(insurance.Cleared);
-        Assert.Equal(api.Call("employee demand"), insurance.Call);
+        Assert.False(insurance.Cleared);
+        Assert.Equal("", insurance.Call);
     }
 
     [Fact]

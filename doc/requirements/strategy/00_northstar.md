@@ -4,9 +4,9 @@
 
 **Win:** Ingrid Schneider → Thierry Laurent Moreau → Jessica Johnson → Huang Guo, permanently surrendered. `$100M` is not the win.
 
-**Where we are:** Public tip **1.24.3.48.1**. Full regress is green: `soak.regress status=pass reason=regress day=28 sales=3806.4 version=1.24.3.48.1`, wall mean **11.70 s** (max 13.09, n=28). Workstation demands buy the parent-desk item and log `desk.met`. Headhunters bind after HR training. `--strict-nocheats` is live. Production needs and staff holds stay behind DevTestHarnessOnly. Walk-Soak alarms are live. Tick `topMaxMs` warns above 1000 ms and fails above 2500 ms until `BizTick` / `FindObjectsOfType` is optimized. Lump-sum `PayOffLoan` is gated. The **1.24.3.41** soak self-funded Store #2, so that live payoff proof still waits on a take. Offices, live warehouses, factories, the tax-shelter war chest, and serial wars are not built.
+**Where we are:** Public tip **1.25.1.1**. Full regress is green: `soak.regress status=pass reason=regress day=29 sales=3684.4 version=1.25.1.1`, wall mean **11.68 s** (max 12.94, n=30). Staff plans write training target 100. Hospital insurance starts Bronze and upgrades to Silver. Paid pizza, sleep, and owner happiness replace needs holds. Workstation demands buy the parent-desk item and log `desk.met`. Headhunters bind after HR training. `--strict-nocheats` is live. Production needs and staff holds stay behind DevTestHarnessOnly. Walk-Soak alarms are live. Tick `topMaxMs` warns above 1000 ms and fails above 2500 ms until `BizTick` / `FindObjectsOfType` is optimized. Lump-sum `PayOffLoan` is gated. The **1.24.3.41** soak self-funded Store #2, so that live payoff proof still waits on a take. Offices, live warehouses, factories, the tax-shelter war chest, and serial wars are not built.
 
-**Next story:** **7.9 + 14.10**. Phase A is closed. **10.5-desk-demand** landed **1.24.3.48.1**.
+**Next story:** **10.5d-office-leap**. Phase A is closed. **7.9 + 14.10** landed **1.25.1.1**.
 
 Story rows and checkboxes live in [PM_PLAN.md](../../../PM_PLAN.md). This file wins on **order** when older epic text disagrees. It does not override [START_TO_WIN.md](../START_TO_WIN.md) or [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md). Domain numbers stay in `01`–`06`.
 
@@ -61,7 +61,7 @@ Regress is green at **1.24.3.46**. Phase A is closed.
 
 1. **10.5-hq-scale** — landed **1.24.3.47.1**. Headhunters, HQ desk growth, live assignable-employee cap, graphic-designer id `ba:businesstype_graphicdesigner`. Soak exit: `reason=headhunter` with `unboundHr=0`.
 2. **10.5-desk-demand** — landed **1.24.3.48.1**. Buy the workstation item an employee demands and mark that demand met. Office shifts sit on the computer; the item attaches to the parent desk. Soak exit: `reason=desk_demand` after `desk.met`.
-3. **7.9 + 14.10** — staff-plan write, Hospital insurance Bronze → Silver → Gold (Gold before store #6–8 in a rival district), `EmployeeNeedsMonitor` on `day.rolled`. Replace needs holds with paid food, sleep, and owner happiness ≥50%. Soak exit: `--strict-nocheats` `reason=hr_insured`.
+3. **7.9 + 14.10** — landed **1.25.1.1**. Staff-plan write, Hospital insurance Bronze → Silver → Gold (Gold before store #6–8 in a rival district), `EmployeeNeedsMonitor` on `day.rolled`. Replace needs holds with paid food, sleep, and owner happiness ≥50%. Soak exit: `--strict-nocheats` `reason=hr_insured`. The **1.25.1.1** soak passed `reason=hr_insured` at sales `3684.4`.
 4. **10.5d-office-leap** (reshapes **10.5d**) — waits on the rest of Phase A, including **.16–.19** and **.18**. `DiplomaName.OfficeBusinesses`, then a leveraged Law Firm / Office flagship, then gyms and offices across the three safe districts inside the peace cap. Soak exit: `reason=office_profitable`, wall mean ≤13.0 s.
 
 ## Phase C — Two-tier logistics and blueprinted retail

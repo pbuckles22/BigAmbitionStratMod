@@ -45,6 +45,8 @@ namespace ChaoticCEO
     {
         public const float NeedFloor = 20f;
 
+        public const float HappinessFloor = 50f;
+
         public const string DaySpan = "1d";
 
         // One long constant-speed skip. A fresh SkipTime every midnight stops the overlay,
@@ -197,7 +199,7 @@ namespace ChaoticCEO
 
             return now.Energy <= NeedFloor
                 || now.Hunger <= NeedFloor
-                || now.Happiness <= NeedFloor;
+                || now.Happiness < HappinessFloor;
         }
 
         public static TimeCarePick Care(PlayerNeeds now, ApiNote? api)
@@ -209,7 +211,7 @@ namespace ChaoticCEO
 
             var sleepCall = api.Call("sleep");
             var foodCall = api.Call("food");
-            var happinessLow = now.Happiness <= NeedFloor;
+            var happinessLow = now.Happiness < HappinessFloor;
             var sleep = now.Energy <= NeedFloor || happinessLow;
             var food = now.Hunger <= NeedFloor || happinessLow;
             if (sleep && sleepCall.Length == 0)
