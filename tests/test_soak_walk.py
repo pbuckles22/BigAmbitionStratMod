@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.24.3.47.1"
+VERSION = "1.24.3.48.1"
 
 
 def _intro() -> str:
@@ -120,9 +120,9 @@ def _live_through_hr2() -> str:
 
 
 def test_walk_live_line_through_second_hr_passes():
-    result = walk.walk_log(_live_through_headhunter(), expect_version=VERSION)
+    result = walk.walk_log(_live_through_desk(), expect_version=VERSION)
     assert result.status == "pass"
-    assert result.reason == "headhunter"
+    assert result.reason == "desk_demand"
     assert result.day == 27
     names = [step.name for step in result.steps if step.status == "pass"]
     assert "sales" in names
@@ -137,7 +137,7 @@ def test_walk_live_line_through_second_hr_passes():
     assert "soak.walk step=hq status=pass" in text
     assert "soak.walk step=hr1 status=pass" in text
     assert "soak.walk step=hr2 status=pass" in text
-    assert "soak.walk status=pass reason=headhunter" in text
+    assert "soak.walk status=pass reason=desk_demand" in text
     assert "waiting_for_pricing" not in text
 
 
@@ -203,13 +203,13 @@ def test_walk_prints_each_store_open_as_it_lands():
 
 def test_chain_mod_loaded_sales_store_hq_first_hr_second_hr():
     """Chain: mod.loaded → sales → store rent → HQ rent → first HR → second HR."""
-    log = _live_through_headhunter()
+    log = _live_through_desk()
     judged = judge.judge_log(log, day_limit=6, expect_version=VERSION)
     assert judged.status == "pass"
     assert judged.reason == "sales"
     walked = walk.walk_log(log, expect_version=VERSION)
     assert walked.status == "pass"
-    assert walked.reason == "headhunter"
+    assert walked.reason == "desk_demand"
     sales_at = next(i for i, step in enumerate(walked.steps) if step.name == "sales")
     later_store_at = next(
         i
@@ -226,9 +226,9 @@ def test_chain_mod_loaded_sales_store_hq_first_hr_second_hr():
 
 
 def test_chain_cli_reads_the_log_and_locks_hr2(tmp_path: Path):
-    """Chain: Walk-Soak reads ceo.log → walk_log → status=pass reason=headhunter."""
+    """Chain: Walk-Soak reads ceo.log → walk_log → status=pass reason=desk_demand."""
     log_path = tmp_path / "ceo.log"
-    log_path.write_text(_live_through_headhunter() + "\n", encoding="utf-8")
+    log_path.write_text(_live_through_desk() + "\n", encoding="utf-8")
     code = cli.main(["--log", str(log_path), "--expect-version", VERSION])
     assert code == 0
 
@@ -246,6 +246,8 @@ def test_continue_boot_without_intro_still_walks_second_hr():
             _hr(26, "hr-two", 42),
             _headhunter(),
             _audit(27, 0),
+            _desk_placed(),
+            _desk_met(),
             f"day.rolled version={VERSION} day=27",
         ]
     )
@@ -254,7 +256,7 @@ def test_continue_boot_without_intro_still_walks_second_hr():
     assert judged.reason == "intro_start"
     result = walk.walk_log(log, expect_version=VERSION)
     assert result.status == "pass"
-    assert result.reason == "headhunter"
+    assert result.reason == "desk_demand"
 
 
 def test_walk_fails_when_hq_rents_before_the_next_store():
@@ -333,9 +335,9 @@ def _live_through_pricing() -> str:
 
 
 def test_walk_does_not_wait_on_pricing_after_second_hr():
-    result = walk.walk_log(_live_through_headhunter(), expect_version=VERSION)
+    result = walk.walk_log(_live_through_desk(), expect_version=VERSION)
     assert result.status == "pass"
-    assert result.reason == "headhunter"
+    assert result.reason == "desk_demand"
     text = "\n".join(result.lines)
     assert "soak.walk step=hr2 status=pass" in text
     assert "soak.walk step=pricing status=pass" not in text
@@ -343,17 +345,17 @@ def test_walk_does_not_wait_on_pricing_after_second_hr():
 
 
 def test_walk_live_line_through_pricing_bind_still_passes_at_hr2():
-    log = "\n".join([_live_through_pricing(), _headhunter(28), _audit(28, 0)])
+    log = "\n".join([_live_through_pricing(), _headhunter(28), _audit(28, 0), _desk_placed(28), _desk_met(28)])
     result = walk.walk_log(log, expect_version=VERSION)
     assert result.status == "pass"
-    assert result.reason == "headhunter"
+    assert result.reason == "desk_demand"
     names = [step.name for step in result.steps if step.status == "pass"]
     assert "hr2" in names
     assert "pricing" in names
     text = "\n".join(result.lines)
     assert "soak.walk step=pricing status=pass" in text
     assert "neighborhood=ba:neighborhood_garmentdistrict" in text
-    assert "soak.walk status=pass reason=headhunter" in text
+    assert "soak.walk status=pass reason=desk_demand" in text
 
 
 def test_walk_fails_when_pricing_hired_before_hr():
@@ -386,23 +388,23 @@ def test_walk_fails_on_a_duplicate_district_plan():
 
 
 def test_chain_hq_hr2_pass_without_waiting_for_pricing():
-    """Chain: hq fitted → hr1 → hr2 → headhunter → walk pass reason=headhunter (no pricing wait)."""
-    log = _live_through_headhunter()
+    """Chain: hq fitted → hr1 → hr2 → headhunter → walk pass reason=desk_demand (no pricing wait)."""
+    log = _live_through_desk()
     walked = walk.walk_log(log, expect_version=VERSION)
     assert walked.status == "pass"
-    assert walked.reason == "headhunter"
+    assert walked.reason == "desk_demand"
     assert "pricing.hired" not in log
     assert not any(step.name == "pricing" for step in walked.steps)
 
 
 def test_chain_hr2_then_pricing_hire_then_district_bind():
     """Chain: mod.loaded → sales → store rent → HQ rent → first HR → second HR → pricing hire → district bind."""
-    log = "\n".join([_live_through_pricing(), _headhunter(28), _audit(28, 0)])
+    log = "\n".join([_live_through_pricing(), _headhunter(28), _audit(28, 0), _desk_placed(28), _desk_met(28)])
     judged = judge.judge_log(log, day_limit=6, expect_version=VERSION)
     assert judged.status == "pass"
     walked = walk.walk_log(log, expect_version=VERSION)
     assert walked.status == "pass"
-    assert walked.reason == "headhunter"
+    assert walked.reason == "desk_demand"
     hr2_at = next(i for i, step in enumerate(walked.steps) if step.name == "hr2")
     pricing_at = next(i for i, step in enumerate(walked.steps) if step.name == "pricing")
     assert hr2_at < pricing_at
@@ -410,10 +412,10 @@ def test_chain_hr2_then_pricing_hire_then_district_bind():
 
 
 def test_chain_cli_reads_the_log_and_locks_hr2_not_pricing(tmp_path: Path):
-    """Chain: Walk-Soak reads ceo.log → walk_log → status=pass reason=headhunter."""
+    """Chain: Walk-Soak reads ceo.log → walk_log → status=pass reason=desk_demand."""
     log_path = tmp_path / "ceo.log"
     log_path.write_text(
-        "\n".join([_live_through_pricing(), _headhunter(28), _audit(28, 0)]) + "\n",
+        "\n".join([_live_through_pricing(), _headhunter(28), _audit(28, 0), _desk_placed(28), _desk_met(28)]) + "\n",
         encoding="utf-8",
     )
     code = cli.main(["--log", str(log_path), "--expect-version", VERSION])
@@ -650,10 +652,10 @@ def test_walk_fails_any_crash_caught():
 
 
 def test_walk_warns_tick_over_1000_and_still_passes_hr2():
-    log = "\n".join([_live_through_headhunter(), _perf(6, "BizTick", 1738.85, 4)])
+    log = "\n".join([_live_through_desk(), _perf(6, "BizTick", 1738.85, 4)])
     result = walk.walk_log(log, expect_version=VERSION)
     assert result.status == "pass"
-    assert result.reason == "headhunter"
+    assert result.reason == "desk_demand"
     text = "\n".join(result.lines)
     assert "soak.walk warn=tick" in text
     assert "day=6" in text
@@ -670,10 +672,10 @@ def test_walk_fails_tick_over_2500():
 
 
 def test_walk_allows_tick_at_2500():
-    log = "\n".join([_live_through_headhunter(), _perf(6, "BizTick", 2500, 4)])
+    log = "\n".join([_live_through_desk(), _perf(6, "BizTick", 2500, 4)])
     result = walk.walk_log(log, expect_version=VERSION)
     assert result.status == "pass"
-    assert result.reason == "headhunter"
+    assert result.reason == "desk_demand"
     assert "soak.walk warn=tick" in "\n".join(result.lines)
 
 
@@ -875,12 +877,12 @@ def test_chain_ceo_log_tick_warn_then_hr2_pass():
 
     Winner when topMaxMs is 1738.85: warn, not alarm_tick.
     """
-    log = "\n".join([_live_through_headhunter(), _perf(6, "BizTick", 1738.85, 4)])
+    log = "\n".join([_live_through_desk(), _perf(6, "BizTick", 1738.85, 4)])
     judged = judge.judge_log(log, day_limit=6, expect_version=VERSION)
     assert judged.status == "pass"
     walked = walk.walk_log(log, expect_version=VERSION)
     assert walked.status == "pass"
-    assert walked.reason == "headhunter"
+    assert walked.reason == "desk_demand"
     text = "\n".join(walked.lines)
     assert "soak.walk warn=tick day=6 top=BizTick topMaxMs=1738.85 scanN=4" in text
     assert "reason=alarm_tick" not in text
@@ -907,10 +909,10 @@ def test_walk_needs_held_does_not_fail_by_default():
 
 
 def test_walk_staff_held_does_not_fail_by_default():
-    log = "\n".join([_live_through_headhunter(), _staff_held(5, 1)])
+    log = "\n".join([_live_through_desk(), _staff_held(5, 1)])
     result = walk.walk_log(log, expect_version=VERSION)
     assert result.status == "pass"
-    assert result.reason == "headhunter"
+    assert result.reason == "desk_demand"
 
 
 def test_walk_needs_held_fails_with_strict_nocheats():
@@ -935,9 +937,9 @@ def test_walk_staff_held_employees_zero_fails_with_strict_nocheats():
 
 
 def test_walk_strict_nocheats_clean_boot_still_passes_hr2():
-    result = walk.walk_log(_live_through_headhunter(), expect_version=VERSION, strict_nocheats=True)
+    result = walk.walk_log(_live_through_desk(), expect_version=VERSION, strict_nocheats=True)
     assert result.status == "pass"
-    assert result.reason == "headhunter"
+    assert result.reason == "desk_demand"
 
 
 def test_walk_strict_nocheats_names_needs_held_when_both_holds_appear():
@@ -1002,15 +1004,15 @@ def test_walk_cli_default_does_not_fail_needs_held(tmp_path: Path):
 def test_chain_soak_boot_clean_strict_nocheats_still_walks_hr2(tmp_path: Path):
     """Chain: soak boot → no cheat holds → hr2."""
     log_path = tmp_path / "ceo.log"
-    log_path.write_text(_live_through_headhunter() + "\n", encoding="utf-8")
+    log_path.write_text(_live_through_desk() + "\n", encoding="utf-8")
     code = cli.main(
         ["--log", str(log_path), "--expect-version", VERSION, "--strict-nocheats"]
     )
     walked = walk.walk_log(
-        _live_through_headhunter(), expect_version=VERSION, strict_nocheats=True
+        _live_through_desk(), expect_version=VERSION, strict_nocheats=True
     )
     assert walked.status == "pass"
-    assert walked.reason == "headhunter"
+    assert walked.reason == "desk_demand"
     assert code == 0
 
 
@@ -1042,12 +1044,41 @@ def _audit(day: int, unbound: int) -> str:
     )
 
 
+def _desk_placed(day: int = 27, employee: str = "hr-one") -> str:
+    return (
+        f"desk.placed version={VERSION} day={day} employee={employee} "
+        f"demand=ba:jobdemand_hascomputermonitor item=ba:itemname_computermonitor "
+        f"desk=desk street=ba:street_firststreet number=60 price=180 "
+        f"call=ItemHelper.InitializeNewInstance+BuildingRegistration.AddItemInstanceToBuilding+"
+        f"GameManager.ChangeMoneySafe+ItemInstance.parentId+ItemInstance.stackedItems+"
+        f"BuildingRegistration.UpdateEmployeesAssignedWorkStationItems"
+    )
+
+
+def _desk_met(day: int = 27, employee: str = "hr-one") -> str:
+    return (
+        f"desk.met version={VERSION} day={day} employee={employee} "
+        f"demand=ba:jobdemand_hascomputermonitor item=ba:itemname_computermonitor "
+        f"desk=desk"
+    )
+
+
 def _live_through_headhunter() -> str:
     return "\n".join(
         [
             _live_through_hr2(),
             _headhunter(),
             _audit(27, 0),
+        ]
+    )
+
+
+def _live_through_desk() -> str:
+    return "\n".join(
+        [
+            _live_through_headhunter(),
+            _desk_placed(),
+            _desk_met(),
         ]
     )
 
@@ -1107,36 +1138,110 @@ def test_walk_headhunter_hired_without_bound_stays_pending():
     assert result.reason == "waiting_for_headhunter"
 
 
-def test_walk_live_line_through_headhunter_passes():
+def test_walk_stays_pending_after_headhunter_until_desk_placed():
     result = walk.walk_log(_live_through_headhunter(), expect_version=VERSION)
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_desk"
+    text = "\n".join(result.lines)
+    assert "soak.walk step=headhunter status=pass" in text
+    assert "soak.walk status=pending reason=waiting_for_desk" in text
+
+
+def test_walk_stays_pending_after_desk_placed_until_desk_met():
+    log = "\n".join([_live_through_headhunter(), _desk_placed()])
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_desk"
+
+
+def test_walk_fails_when_office_phone_demand_repeats_after_desk_placed():
+    """Harvest: 1.24.3.48 day 16 bought ba:itemname_officephone, then desk.demand repeated through day 48."""
+    log = "\n".join(
+        [
+            _live_through_headhunter(),
+            (
+                f"desk.demand version={VERSION} day=16 employee=K7SYJO4S4EWyfcdOl1vQDQ== "
+                f"demand=ba:jobdemand_hasofficephone desk=00tpn3Jm0Ui3eKRgUFzalQ=="
+            ),
+            (
+                f"desk.placed version={VERSION} day=16 employee=K7SYJO4S4EWyfcdOl1vQDQ== "
+                f"demand=ba:jobdemand_hasofficephone item=ba:itemname_officephone "
+                f"desk=00tpn3Jm0Ui3eKRgUFzalQ== street=ba:street_secondstreet number=40 price=130 "
+                f"call=ItemHelper.InitializeNewInstance+BuildingRegistration.AddItemInstanceToBuilding+"
+                f"GameManager.ChangeMoneySafe+ItemInstance.parentId+ItemInstance.stackedItems+"
+                f"BuildingRegistration.UpdateEmployeesAssignedWorkStationItems"
+            ),
+            (
+                f"desk.demand version={VERSION} day=17 employee=K7SYJO4S4EWyfcdOl1vQDQ== "
+                f"demand=ba:jobdemand_hasofficephone desk=00tpn3Jm0Ui3eKRgUFzalQ=="
+            ),
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "fail"
+    assert result.reason == "desk_unmet"
+    text = "\n".join(result.lines)
+    assert "soak.walk status=fail reason=desk_unmet" in text
+
+
+def test_walk_fails_missing_desk_demand_after_headhunter():
+    log = "\n".join(
+        [
+            _live_through_headhunter(),
+            (
+                f"desk.demand version={VERSION} day=28 employee=hr-one "
+                f"demand=ba:jobdemand_hascomputermonitor desk=desk"
+            ),
+            "day.rolled version=" + VERSION + " day=40",
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "fail"
+    assert result.reason == "missing_desk_demand"
+
+
+def test_walk_passes_desk_demand_when_no_workstation_demand_rolled():
+    log = "\n".join([_live_through_headhunter(), "day.rolled version=" + VERSION + " day=40"])
+    result = walk.walk_log(log, expect_version=VERSION)
     assert result.status == "pass"
-    assert result.reason == "headhunter"
+    assert result.reason == "desk_demand"
+
+
+def test_walk_live_line_through_desk_placed_passes():
+    result = walk.walk_log(_live_through_desk(), expect_version=VERSION)
+    assert result.status == "pass"
+    assert result.reason == "desk_demand"
     assert result.day == 27
     names = [step.name for step in result.steps if step.status == "pass"]
     assert "hr2" in names
     assert "headhunter" in names
+    assert "desk" in names
     text = "\n".join(result.lines)
     assert "soak.walk step=headhunter status=pass" in text
-    assert "soak.walk status=pass reason=headhunter" in text
+    assert "soak.walk step=desk status=pass" in text
+    assert "item=ba:itemname_computermonitor" in text
+    assert "soak.walk status=pass reason=desk_demand" in text
 
 
 def test_chain_hr2_then_headhunter_then_unbound_hr_zero():
-    """Chain: hr pair → headhunter → unboundHr=0."""
-    walked = walk.walk_log(_live_through_headhunter(), expect_version=VERSION)
+    """Chain: hr pair → headhunter → unboundHr=0 → desk.placed."""
+    walked = walk.walk_log(_live_through_desk(), expect_version=VERSION)
     assert walked.status == "pass"
-    assert walked.reason == "headhunter"
+    assert walked.reason == "desk_demand"
     hr2_at = next(i for i, step in enumerate(walked.steps) if step.name == "hr2")
     hunt_at = next(i for i, step in enumerate(walked.steps) if step.name == "headhunter")
-    assert hr2_at < hunt_at
+    desk_at = next(i for i, step in enumerate(walked.steps) if step.name == "desk")
+    assert hr2_at < hunt_at < desk_at
     assert walked.steps[hunt_at].day == 27
+    assert walked.steps[desk_at].detail.startswith("item=ba:itemname_computermonitor")
 
 
 def test_chain_cli_reads_the_log_and_locks_headhunter(tmp_path: Path):
-    """Chain: Walk-Soak reads ceo.log → walk_log → status=pass reason=headhunter."""
+    """Chain: Walk-Soak reads ceo.log → walk_log → status=pass reason=desk_demand."""
     log_path = tmp_path / "ceo.log"
-    log_path.write_text(_live_through_headhunter() + "\n", encoding="utf-8")
+    log_path.write_text(_live_through_desk() + "\n", encoding="utf-8")
     code = cli.main(["--log", str(log_path), "--expect-version", VERSION])
-    walked = walk.walk_log(_live_through_headhunter(), expect_version=VERSION)
+    walked = walk.walk_log(_live_through_desk(), expect_version=VERSION)
     assert walked.status == "pass"
-    assert walked.reason == "headhunter"
+    assert walked.reason == "desk_demand"
     assert code == 0

@@ -1,7 +1,7 @@
 """Walk ceo.log with the live game through the latest shipped ladder step.
 
 The day-6 sales gate stays. After sales, the walker prints each store open,
-HQ rent, first HR hire, second HR hire, and Headhunter with unboundHr=0, then stops on PASS or FAIL.
+HQ rent, first HR hire, second HR hire, Headhunter with unboundHr=0, and a workstation demand buy, then stops on PASS or FAIL.
 Pricing Manager lines are recorded when present but are not a ladder wait
 (10.5-cash.1c: UseNativePricingManager = false). A continue boot with sales
 and no intro still walks.
@@ -372,6 +372,12 @@ def walk_log(
     hunt_ids: list[str] = []
     hunt_day = 0
     hunt_bound = False
+    desk_placed = False
+    desk_asked = False
+    desk_met = False
+    desk_unmet = False
+    desk_placed_keys: set[tuple[str, str]] = set()
+    desk_day = 0
     unbound_hr: int | None = None
     unbound_day = 0
     pricing_ids: list[str] = []
@@ -433,6 +439,32 @@ def walk_log(
 
         if line.startswith("headhunter.bound "):
             hunt_bound = True
+            continue
+
+        if line.startswith("desk.demand "):
+            desk_asked = True
+            key = (fields.get("employee", ""), fields.get("demand", ""))
+            if key in desk_placed_keys and not desk_met:
+                desk_unmet = True
+            continue
+
+        if line.startswith("desk.placed "):
+            desk_placed = True
+            desk_placed_keys.add((fields.get("employee", ""), fields.get("demand", "")))
+            continue
+
+        if line.startswith("desk.met "):
+            desk_met = True
+            desk_day = day
+            steps.append(
+                WalkStep(
+                    "desk",
+                    "pass",
+                    day,
+                    f"item={fields.get('item', '')} desk={fields.get('desk', '')} "
+                    f"employee={fields.get('employee', '')}",
+                )
+            )
             continue
 
         if line.startswith("headhunter.hired "):
@@ -551,14 +583,17 @@ def walk_log(
     if hq_day and not stores_after_start:
         return finish("fail", "missing_store", hq_day)
 
-    if (
+    hunt_ready = (
         any(step.name == "headhunter" for step in steps)
         and hunt_bound
         and unbound_hr == 0
         and unbound_day >= hunt_day
-    ):
-        hunt = next(step for step in steps if step.name == "headhunter")
-        return finish("pass", "headhunter", hunt.day)
+    )
+    if hunt_ready and desk_unmet:
+        return finish("fail", "desk_unmet", desk_day or parsed.max_day)
+
+    if hunt_ready and desk_met:
+        return finish("pass", "desk_demand", desk_day)
 
     if parsed.max_day >= until_day:
         if not stores_after_start:
@@ -569,7 +604,13 @@ def walk_log(
             return finish("fail", "missing_hr1")
         if not any(step.name == "hr2" for step in steps):
             return finish("fail", "missing_hr2")
-        return finish("fail", "missing_headhunter")
+        if not hunt_ready:
+            return finish("fail", "missing_headhunter")
+        if desk_asked and desk_placed:
+            return finish("fail", "desk_unmet")
+        if desk_asked:
+            return finish("fail", "missing_desk_demand")
+        return finish("pass", "desk_demand", parsed.max_day)
 
     if not stores_after_start:
         return finish("pending", "waiting_for_store")
@@ -579,4 +620,6 @@ def walk_log(
         return finish("pending", "waiting_for_hr1")
     if not any(step.name == "hr2" for step in steps):
         return finish("pending", "waiting_for_hr2")
-    return finish("pending", "waiting_for_headhunter")
+    if not hunt_ready:
+        return finish("pending", "waiting_for_headhunter")
+    return finish("pending", "waiting_for_desk")

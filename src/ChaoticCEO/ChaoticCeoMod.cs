@@ -35,6 +35,7 @@ namespace ChaoticCEO
         private readonly BankRepayWatch _repays = new BankRepayWatch();
         private readonly StaffDemandWatch _demands = new StaffDemandWatch();
         private readonly FacilityWatch _facilities = new FacilityWatch();
+        private readonly DeskWatch _desks = new DeskWatch();
         private readonly TaxBillWatch _taxes = new TaxBillWatch();
         private readonly TimeAdvanceWatch _time = new TimeAdvanceWatch();
         private readonly MarketingWatch _marketing = new MarketingWatch();
@@ -220,6 +221,7 @@ namespace ChaoticCEO
                 CrashTrace.Guard("TryCover", pulse, () => LiveDump.TryCover(_mornings, _localAppData));
                 CrashTrace.Guard("TryLoan", pulse, () => LiveDump.TryLoan(_loans, _localAppData));
                 CrashTrace.Guard("TryRepay", pulse, () => LiveDump.TryRepay(_repays, _localAppData));
+                CrashTrace.Guard("TryDesk", pulse, () => LiveDump.TryDesk(_desks, _localAppData));
                 CrashTrace.Guard("TryDemand", pulse, () => LiveDump.TryDemand(_demands, _localAppData));
                 CrashTrace.Guard("TryFacility", pulse, () => LiveDump.TryFacility(_facilities, _localAppData));
                 CrashTrace.Guard("TryDeliveryPad", pulse, () => LiveDump.TryDeliveryPad(_localAppData));

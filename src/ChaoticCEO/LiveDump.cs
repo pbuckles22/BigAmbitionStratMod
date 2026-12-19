@@ -2047,6 +2047,28 @@ namespace ChaoticCEO
             return StaffDemand.Record(localAppData, cleared, current.Day);
         }
 
+        public static string? TryDesk(DeskWatch watch, string localAppData)
+        {
+            if (watch == null || string.IsNullOrEmpty(localAppData) || !InCity())
+            {
+                return null;
+            }
+
+            var current = SaveGameManager.Current;
+            if (current == null || !watch.Due(current.Day))
+            {
+                return null;
+            }
+
+            var line = DeskDemandBridge.Live(localAppData, current, out var waiting, out var seen);
+            if (seen && !waiting)
+            {
+                watch.Mark(current.Day);
+            }
+
+            return line;
+        }
+
         public static string? TryFacility(FacilityWatch watch, string localAppData)
         {
             if (watch == null || string.IsNullOrEmpty(localAppData) || !InCity())
