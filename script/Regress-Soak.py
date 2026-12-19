@@ -82,7 +82,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--strict-nocheats",
         action="store_true",
-        help="Fail on needs.held / staff.held (10.5-cash.15). Off by default — those lines are first-frame snapshots today.",
+        help="Fail on needs.held / staff.held (10.5-cash.15).",
     )
     parser.add_argument(
         "--stop-at",

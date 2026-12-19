@@ -2141,6 +2141,22 @@ Human check. New game. Installed mod is **1.24.3.45**.
 
 **2026-12-18 PASS (1.24.3.45).** New game. Watcher `soak.regress status=pass reason=regress day=15 sales=3952.89 version=1.24.3.45`. `Check-SoakWall` `status=pass reason=wall n=15 mean=11.76 max=13.27`. Walk `soak.walk status=pass reason=hr2 day=16 sales=3952.89 version=1.24.3.45`. Starter `21st Street 15`. Day 3 `marketing.started` landed before that morning’s `store.health`; watcher `check=marketing_g1_g3 status=hit day=3 reason=allowed`. Store #2 `5th Avenue 4` day 6. Store #3 `3rd Avenue 11` day 12. HQ `11th Street 18` fitted day 12. HR2 day 16. Tick warn peak `1766.81` ms. Prior failed watch on this version: `status=fail reason=marketing_g1_g3 day=3 sales=2366.8`. Prior **1.24.3.44** pass sales `2415.6`, wall mean `11.94`.
 
+## Story 10.5-cash.15 - Strict no-cheats walk
+
+Public **1.24.3.46**. `--strict-nocheats` fails Walk-Soak and Regress-Soak on any `needs.held` or `staff.held`. Production needs and staff holds stay off unless `DevTestHarness.Enabled`. Chain: `soak boot → no cheat holds`. Winner when both hold lines appear: `needs.held`. Winner when `crash.caught` and a hold both appear: `alarm_crash`. Day-6 sales stays a checkpoint.
+
+Human check. New game. Installed mod is **1.24.3.46**.
+
+1. You are on the desktop, Big Ambitions quit, so the next load writes a new `mod.loaded`. Start the watcher first: `python script/Regress-Soak.py --expect-version 1.24.3.46 --strict-nocheats --watch`. Optional parallel: `python script/Walk-Soak.py --expect-version 1.24.3.46 --strict-nocheats --watch`.
+2. You should see the starter gym open, staff, and sell. The log should have no `needs.held` line and no `staff.held` line. The player may sleep or eat if a need hits the floor.
+3. Start a new game. Leave the starter store. Skip time until the watcher exits. Do not load a continue save.
+4. **PASS if** it prints `soak.regress status=pass reason=regress` with `version=1.24.3.46` and exits 0, and `ceo.log` has no `needs.held` or `staff.held`. **FAIL if** the regress line is `status=fail`, either hold line appears, or `reason=alarm_cheat_holds`.
+5. Evidence: that `soak.regress` line, absence of `needs.held` and `staff.held`, and any `time.care` or staff leave lines if a need or worker actually moved. After it exits, run `python script/Check-SoakWall.py --expect-version 1.24.3.46`.
+6. Version marker: `mod.loaded version=1.24.3.46`.
+7. **Stop at: Regress-Soak `reason=regress` (fail ceiling day 40).** Day-6 sales is the checkpoint inside that run. This slice is `--strict-nocheats`. Paid survival and HR insurance stay **7.9 + 14.10**.
+
+**2026-12-18 PASS (1.24.3.46).** New game. Watcher `soak.regress status=pass reason=regress day=11 sales=2366.8 version=1.24.3.46`. `soak.judge status=pass reason=sales day=2 sales=2366.8 version=1.24.3.46`. `Check-SoakWall` `status=pass reason=wall n=11 mean=12.20 max=13.19`. Starter `3rd Street 41`. Store #2 `24th Street 12` day 5. HQ `3rd Street 37` fitted day 10. HR2 day 12. No `needs.held`. No `staff.held`. Prior **1.24.3.45** pass sales `3952.89`, wall mean `11.76`.
+
 ## Story 10.5-cash.18 - Store N+1 open uses unit ROI, not G5 Ready
 
 Public **1.24.3.44**. Store N+1 `open` uses unit ROI: G1–G4, legal ≤49h shifts, cover near market, and **2** consecutive profitable open days (**3** on Hard). Do not wait on G5 rolling 3-day profit. Chain: `G1–G4 + 2 profitable days → open` even when G5 is still short. Winner when G5 is false and ROI is true: `open`.

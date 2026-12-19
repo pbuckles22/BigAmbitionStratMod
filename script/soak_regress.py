@@ -1069,6 +1069,7 @@ def regress_log(
         expect_version=expect_version,
         require_boot=require_boot,
         until_day=until_day,
+        strict_nocheats=strict_nocheats,
     )
     version = walked.version or soak.parse_log(body).version
     starter = _starter_place(body)

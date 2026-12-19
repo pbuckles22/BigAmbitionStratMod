@@ -70,6 +70,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--watch", action="store_true", help="Re-read until pass/fail (start before the game)")
     parser.add_argument("--interval", type=float, default=1.0, help="Watch poll seconds")
     parser.add_argument("--timeout", type=float, default=0.0, help="Watch timeout seconds (0=none)")
+    parser.add_argument(
+        "--strict-nocheats",
+        action="store_true",
+        help="Fail on needs.held / staff.held (10.5-cash.15).",
+    )
     args = parser.parse_args(argv)
 
     sibling = HERE / "soak_walk.py"
@@ -105,6 +110,7 @@ def main(argv: list[str] | None = None) -> int:
                 expect_version=args.expect_version,
                 require_boot=True,
                 until_day=args.until_day,
+                strict_nocheats=args.strict_nocheats,
             )
         elif not path.is_file():
             result = walk.WalkResult("pending", "missing_log")
@@ -117,6 +123,7 @@ def main(argv: list[str] | None = None) -> int:
                 expect_version=args.expect_version,
                 require_boot=False,
                 until_day=args.until_day,
+                strict_nocheats=args.strict_nocheats,
             )
 
         for line in result.lines:

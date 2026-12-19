@@ -112,10 +112,11 @@ def _hours_span(raw: str) -> int:
         return 0
 
 
-def scan_alarms(body: str) -> tuple[str, list[str]]:
+def scan_alarms(body: str, strict_nocheats: bool = False) -> tuple[str, list[str]]:
     last_day = 0
     crash = False
     stuck = False
+    cheat_event = ""
     overtime = False
     unstaffed_mkt = False
     underpriced = False
@@ -154,6 +155,11 @@ def scan_alarms(body: str) -> tuple[str, list[str]]:
 
         if line.startswith("crash.caught "):
             crash = True
+        if strict_nocheats and not cheat_event:
+            if line.startswith("needs.held "):
+                cheat_event = "needs.held"
+            elif line.startswith("staff.held "):
+                cheat_event = "staff.held"
         if line.startswith("autopilot.paused ") and fields.get("reason") == "stuck":
             stuck = True
         if fields.get("difficulty", "").lower() == "hard" or fields.get("hard") == "true":
@@ -287,6 +293,7 @@ def scan_alarms(body: str) -> tuple[str, list[str]]:
 
     ordered = (
         (crash, "alarm_crash"),
+        (bool(cheat_event), "alarm_cheat_holds"),
         (stuck, "stuck"),
         (overtime, "alarm_overtime"),
         (unstaffed_mkt, "alarm_unstaffed_mkt"),
@@ -345,6 +352,7 @@ def walk_log(
     expect_version: str | None = None,
     require_boot: bool = False,
     until_day: int = UntilDay,
+    strict_nocheats: bool = False,
 ) -> WalkResult:
     if require_boot and "mod.loaded " not in (text or ""):
         result = WalkResult("pending", "waiting_for_boot")
@@ -355,7 +363,7 @@ def walk_log(
     parsed = soak.parse_log(body)
     version = parsed.version
     judged = _sales_judgment(text, day_limit, expect_version, require_boot)
-    alarm_reason, tick_warns = scan_alarms(body)
+    alarm_reason, tick_warns = scan_alarms(body, strict_nocheats=strict_nocheats)
 
     steps: list[WalkStep] = []
     stores_after_start: list[WalkStep] = []

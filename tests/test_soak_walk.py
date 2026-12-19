@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.24.3.45"
+VERSION = "1.24.3.46"
 
 
 def _intro() -> str:
@@ -877,3 +877,131 @@ def test_chain_ceo_log_tick_warn_then_hr2_pass():
     text = "\n".join(walked.lines)
     assert "soak.walk warn=tick day=6 top=BizTick topMaxMs=1738.85 scanN=4" in text
     assert "reason=alarm_tick" not in text
+
+
+def _needs_held(day: int = 1) -> str:
+    return (
+        f"needs.held version={VERSION} day={day} energy=50 hunger=100 happiness=100 "
+        f"energyOff=false happinessOff=false"
+    )
+
+
+def _staff_held(day: int = 1, employees: int = 0) -> str:
+    return (
+        f"staff.held version={VERSION} day={day} employees={employees} "
+        f"raised=0 aged=0 complaints=0 poach=0 sick=0"
+    )
+
+
+def test_walk_needs_held_does_not_fail_by_default():
+    log = "\n".join([_intro(), _needs_held(), _store(1, "ba:street_seventhavenue", 20), _sales()])
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.reason != "alarm_cheat_holds"
+
+
+def test_walk_staff_held_does_not_fail_by_default():
+    log = "\n".join([_live_through_hr2(), _staff_held(5, 1)])
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "pass"
+    assert result.reason == "hr2"
+
+
+def test_walk_needs_held_fails_with_strict_nocheats():
+    log = "\n".join([_intro(), _needs_held()])
+    result = walk.walk_log(log, expect_version=VERSION, strict_nocheats=True)
+    assert result.status == "fail"
+    assert result.reason == "alarm_cheat_holds"
+
+
+def test_walk_staff_held_fails_with_strict_nocheats():
+    log = "\n".join([_live_through_hr2(), _staff_held(5, 1)])
+    result = walk.walk_log(log, expect_version=VERSION, strict_nocheats=True)
+    assert result.status == "fail"
+    assert result.reason == "alarm_cheat_holds"
+
+
+def test_walk_staff_held_employees_zero_fails_with_strict_nocheats():
+    log = "\n".join([_intro(), _staff_held(1, 0)])
+    result = walk.walk_log(log, expect_version=VERSION, strict_nocheats=True)
+    assert result.status == "fail"
+    assert result.reason == "alarm_cheat_holds"
+
+
+def test_walk_strict_nocheats_clean_boot_still_passes_hr2():
+    result = walk.walk_log(_live_through_hr2(), expect_version=VERSION, strict_nocheats=True)
+    assert result.status == "pass"
+    assert result.reason == "hr2"
+
+
+def test_walk_strict_nocheats_names_needs_held_when_both_holds_appear():
+    log = "\n".join([_intro(), _needs_held(), _staff_held(1, 0)])
+    result = walk.walk_log(log, expect_version=VERSION, strict_nocheats=True)
+    assert result.status == "fail"
+    assert result.reason == "alarm_cheat_holds"
+    crash_and_hold = "\n".join(
+        [
+            _intro(),
+            _needs_held(),
+            (
+                f"crash.caught version={VERSION} where=TimeAdvanceBridge.Paused.1 "
+                f"type=NullReferenceException slug=UNHANDLED day=1 payload= trail= message= stack="
+            ),
+        ]
+    )
+    winner = walk.walk_log(crash_and_hold, expect_version=VERSION, strict_nocheats=True)
+    assert winner.reason == "alarm_crash"
+
+
+def test_chain_soak_boot_no_cheat_holds(tmp_path: Path):
+    """Chain: soak boot → no cheat holds.
+
+    Winner when needs.held and staff.held both appear: needs.held.
+    """
+    log = "\n".join(
+        [
+            _intro(),
+            _needs_held(),
+            _staff_held(1, 0),
+            _store(1, "ba:street_seventhavenue", 20),
+            _sales(),
+        ]
+    )
+    log_path = tmp_path / "ceo.log"
+    log_path.write_text(log + "\n", encoding="utf-8")
+    plain = cli.main(["--log", str(log_path), "--expect-version", VERSION])
+    walked_plain = walk.walk_log(log, expect_version=VERSION)
+    strict = cli.main(
+        ["--log", str(log_path), "--expect-version", VERSION, "--strict-nocheats"]
+    )
+    walked = walk.walk_log(log, expect_version=VERSION, strict_nocheats=True)
+    assert walked_plain.reason != "alarm_cheat_holds"
+    assert plain != 1 or walked_plain.reason != "alarm_cheat_holds"
+    assert walked.status == "fail"
+    assert walked.reason == "alarm_cheat_holds"
+    assert "soak.walk status=fail reason=alarm_cheat_holds" in "\n".join(walked.lines)
+    assert strict == 1
+
+
+def test_walk_cli_default_does_not_fail_needs_held(tmp_path: Path):
+    log = "\n".join([_intro(), _needs_held(), _store(1, "ba:street_seventhavenue", 20), _sales()])
+    log_path = tmp_path / "ceo.log"
+    log_path.write_text(log + "\n", encoding="utf-8")
+    code = cli.main(["--log", str(log_path), "--expect-version", VERSION])
+    walked = walk.walk_log(log, expect_version=VERSION)
+    assert walked.reason != "alarm_cheat_holds"
+    assert code != 1
+
+
+def test_chain_soak_boot_clean_strict_nocheats_still_walks_hr2(tmp_path: Path):
+    """Chain: soak boot → no cheat holds → hr2."""
+    log_path = tmp_path / "ceo.log"
+    log_path.write_text(_live_through_hr2() + "\n", encoding="utf-8")
+    code = cli.main(
+        ["--log", str(log_path), "--expect-version", VERSION, "--strict-nocheats"]
+    )
+    walked = walk.walk_log(
+        _live_through_hr2(), expect_version=VERSION, strict_nocheats=True
+    )
+    assert walked.status == "pass"
+    assert walked.reason == "hr2"
+    assert code == 0

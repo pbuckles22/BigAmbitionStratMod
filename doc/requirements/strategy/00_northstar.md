@@ -4,9 +4,9 @@
 
 **Win:** Ingrid Schneider → Thierry Laurent Moreau → Jessica Johnson → Huang Guo, permanently surrendered. `$100M` is not the win.
 
-**Where we are:** Public tip **1.24.3.45**. Full regress is green: `soak.regress status=pass reason=regress day=15 sales=3952.89 version=1.24.3.45`, wall mean **11.76 s** (max 13.27, n=15). Walk-Soak alarms are live. Tick `topMaxMs` warns above 1000 ms and fails above 2500 ms until `BizTick` / `FindObjectsOfType` is optimized. Lump-sum `PayOffLoan` is gated. The **1.24.3.41** soak self-funded Store #2, so that live payoff proof still waits on a take. Offices, live warehouses, factories, the tax-shelter war chest, and serial wars are not built.
+**Where we are:** Public tip **1.24.3.46**. Full regress is green: `soak.regress status=pass reason=regress day=11 sales=2366.8 version=1.24.3.46`, wall mean **12.20 s** (max 13.19, n=11). `--strict-nocheats` is live. Production needs and staff holds stay behind DevTestHarnessOnly. Walk-Soak alarms are live. Tick `topMaxMs` warns above 1000 ms and fails above 2500 ms until `BizTick` / `FindObjectsOfType` is optimized. Lump-sum `PayOffLoan` is gated. The **1.24.3.41** soak self-funded Store #2, so that live payoff proof still waits on a take. Offices, live warehouses, factories, the tax-shelter war chest, and serial wars are not built.
 
-**Next story:** **10.5-cash.15**. Do not start a later phase while this one is open.
+**Next story:** **10.5-hq-scale**. Phase A is closed.
 
 Story rows and checkboxes live in [PM_PLAN.md](../../../PM_PLAN.md). This file wins on **order** when older epic text disagrees. It does not override [START_TO_WIN.md](../START_TO_WIN.md) or [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md). Domain numbers stay in `01`–`06`.
 
@@ -39,7 +39,7 @@ Peacetime export stays on when `ExportUnitPrice > UnitRaw + UnitWage`, with the 
 
 ## Phase A — Close Stage 1–2 and finish cash-first velocity
 
-Regress is green at **1.24.3.44**. One story at a time.
+Regress is green at **1.24.3.46**. Phase A is closed.
 
 1. **10.5-store2-g3** — landed **1.24.3.29**. An unstaffed gym stays closed until the 6h cleaner is on the shift.
 2. **10.5-ops-setup** — landed **1.24.3.34**. Day-1 `ops.missed reason=nocleaner` is the setup hit. `hq.fitted` is written when the blueprint leaves layout furniture.
@@ -55,7 +55,7 @@ Regress is green at **1.24.3.44**. One story at a time.
 12. **10.5-cash.17** — landed **1.24.3.43**. Stop a campaign when that store fails G1, G3, cliff, or cover. Do not cancel a different store after 7 days. Capacity stays a start gate. The **1.24.3.43** soak kept the starter campaign on after day 3 and wrote no `marketing.stopped`.
 13. **10.5-cash.18** — landed **1.24.3.44**. Store N+1 `open` uses unit ROI G1–G4. Do not wait on G5 `Ready`. The **1.24.3.44** soak unlocked the starter on day 5 and rented Store #2 on day 6.
 14. **10.5-cash.14** — landed **1.24.3.45**. Walk-Soak alarms (folds **10.5-judge**): stuck pause, overtime >49h, marketing on a zero-sales store, gym revenue per customer under the floor, repay no-op two days running, ContestedPeaceCap breach, `crash.caught`. Tick `topMaxMs` warns above 1000 ms and fails above 2500 ms until a later `BizTick` / `FindObjectsOfType` story tightens FAIL back to 1000 ms. Also fail a staffed selling store with `marketing=0` after **.16**, a `marketing.stopped` on the wrong store after **.17**, and a Store N+1 hold that is only G5 after **.18**. The **1.24.3.45** soak passed `reason=regress` at sales `3952.89`.
-15. **10.5-cash.15** — `--strict-nocheats`. Any `needs.held` or `staff.held` fails. Holds stay behind DevTestHarnessOnly.
+15. **10.5-cash.15** — landed **1.24.3.46**. `--strict-nocheats`. Any `needs.held` or `staff.held` fails. Holds stay behind DevTestHarnessOnly. The **1.24.3.46** soak passed `reason=regress` at sales `2366.8` with no hold lines.
 
 ## Phase B — HQ scale, real HR, Law Firm leap
 

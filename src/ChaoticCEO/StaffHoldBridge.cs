@@ -11,7 +11,7 @@ namespace ChaoticCEO
         public static void Hold(StaffHoldWatch watch, string localAppData)
         {
             var current = SaveGameManager.Current;
-            if (!StaffHold.Enabled || watch == null || current?.EmployeeInstances == null || current.gameVariables == null)
+            if (!DevTestHarness.HoldsAllowed || !StaffHold.Enabled || watch == null || current?.EmployeeInstances == null || current.gameVariables == null)
             {
                 return;
             }
@@ -94,7 +94,7 @@ namespace ChaoticCEO
                 }
             }
 
-            watch.Tick(localAppData, current.Day, current.Hour, employees, raised, aged, complaints, poach, sick);
+            ProductionHolds.TickStaff(watch, localAppData, current.Day, current.Hour, employees, raised, aged, complaints, poach, sick);
         }
     }
 }

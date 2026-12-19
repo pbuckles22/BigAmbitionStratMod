@@ -147,7 +147,7 @@ namespace ChaoticCEO
                 current.Happiness,
                 current.gameVariables.disableEnergy,
                 current.gameVariables.disableHappiness);
-            var held = watch.Tick(localAppData, current, current.Day, now);
+            var held = ProductionHolds.TickNeeds(watch, localAppData, current, current.Day, now);
             if (held == null)
             {
                 return;
