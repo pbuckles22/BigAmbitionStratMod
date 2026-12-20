@@ -116,6 +116,8 @@ namespace ChaoticCEO
                 ["sell shelf cargo"] = "ICargoHolder.RemoveFromCargo+GameManager.ChangeMoneySafe",
                 ["sell shelf placed"] = "BuildingRegistration.RemoveItemInstanceFromBuilding+GameManager.ChangeMoneySafe",
                 ["pack shelf"] = "ItemInstance.ConvertToCargoInstance",
+                ["checkpoint join"] = "SaveGameManager.JoinSaveGameThreads",
+                ["checkpoint save"] = "SaveGameManager.Save",
             };
             return new ApiNote(
                 LoadLog.PinnedBuild,

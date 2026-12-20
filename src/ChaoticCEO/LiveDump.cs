@@ -46,6 +46,7 @@ namespace ChaoticCEO
             Stall.Clear();
             AgencyHireBridge.Reset();
             RemoteShelfBridge.Reset();
+            CheckpointBridge.Reset();
             return opened;
         }
 

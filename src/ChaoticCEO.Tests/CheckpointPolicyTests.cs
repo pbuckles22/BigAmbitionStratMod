@@ -36,7 +36,8 @@ public class CheckpointPolicyTests
         Assert.Contains("JoinSaveGameThreads()", note);
         Assert.Contains("assigns** `SaveGameManager.Current.SaveGameName`", note);
         Assert.Contains("TimeMachine.isRunning", note);
-        Assert.Contains("The mod still does not save.", note);
+        Assert.Contains("CheckpointBridge", note);
+        Assert.DoesNotContain("The mod still does not save.", note);
         Assert.DoesNotContain("| checkpoint save | **10.5-cp.1** |", note);
     }
 

@@ -645,7 +645,7 @@ public class OfficeLeapTests
     [Fact]
     public void OfficeLeap_harvest_live_1_25_2_1_weekend_hire_does_not_stall_g3_on_tuesday()
     {
-        // Live 1.25.2.2: Broadway Street 21 rented Saturday day 20.
+        // Live 1.25.3: Broadway Street 21 rented Saturday day 20.
         // Agency closed days 20–21. Lawyer ordered day 22 due 23.
         // Tuesday morning g3=false is the campaign landing, not a stall.
         Assert.Equal(5, StoreHealth.GameWeekdayZeroMon(20));

@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.25.2.2"
+VERSION = "1.25.3"
 
 
 def _intro() -> str:
@@ -1632,7 +1632,7 @@ def test_harvest_live_1_25_2_later_gym_sells_without_marketing_hold():
 
 
 def test_harvest_live_1_25_2_1_law_firm_proving_g5_is_not_a_g5_hold():
-    """Live 1.25.2.2 day 25: Broadway Street 21 had g1–g4 and g5=false.
+    """Live 1.25.3 day 25: Broadway Street 21 had g1–g4 and g5=false.
 
     Profits were -297|-305.4333|499.0811 after one profitable weekday.
     Starter 21st Street 15 stayed g5=true. Winner: waiting, not alarm_g5_hold.

@@ -182,7 +182,7 @@ A gate that stays false for **StuckDays** = 3 open days runs that gate’s *If f
 - Taxes and back taxes are paid on time (story 13.4).
 - A rival takeover offer is logged and declined unless it beats payback (story 13.6).
 
-**Saves.** The game’s autosave keeps the run. The mod does not save until Phase 0 (**10.5-cp**) ships. After that, named `cp_*` checkpoint saves follow [checkpoint_autosave_spec.md](checkpoint_autosave_spec.md).
+**Saves.** The game’s autosave keeps the run. **10.5-cp.2** writes a named `cp_*` checkpoint through `CheckpointBridge` when checkpoints are on. Day-end minting of `cp_01`–`cp_06` follows [checkpoint_autosave_spec.md](checkpoint_autosave_spec.md) on **10.5-cp.3**.
 
 ## Monitoring and self-healing
 

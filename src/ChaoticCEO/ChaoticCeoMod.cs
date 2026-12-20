@@ -124,6 +124,7 @@ namespace ChaoticCEO
             CrashTrace.Begin();
             CrashTrace.Guard("Dump", pulse, DumpOnHotkey);
             CrashTrace.Guard("RuntimeDump", pulse, DumpRuntimeDataOnHotkey);
+            CrashTrace.Guard("Checkpoint", pulse, CheckpointOnHotkey);
             if (!_panelFailed && !_panelReady)
             {
                 try
@@ -317,6 +318,18 @@ namespace ChaoticCEO
             }
 
             RuntimeDataBridge.Dump(_localAppData);
+        }
+
+        private void CheckpointOnHotkey()
+        {
+            var keyboard = Keyboard.current;
+            var pressed = keyboard != null && keyboard.f11Key.wasPressedThisFrame;
+            if (!pressed && !Input.GetKeyDown(KeyCode.F11))
+            {
+                return;
+            }
+
+            CheckpointBridge.TryHotkey(_localAppData);
         }
 
         private void ResumeOnHotkey()

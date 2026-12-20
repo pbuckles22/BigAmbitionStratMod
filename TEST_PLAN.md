@@ -2277,6 +2277,38 @@ Human check. Headless. No soak. Do not start the game.
 
 **Human PASS 2026-12-20** on **1.25.2.2**. Headless. **Stop at: 0 days.** `game-api.md` records `SaveGameManager.Save`, `JoinSaveGameThreads()`, `Save(Default)` assigning `Current.SaveGameName`, and skip flag `TimeMachine.isRunning`. Six ids `cp_01_gym1_ready`–`cp_06_pre_huang`. Live writer stays **10.5-cp.2**. The mod still does not save. Gate: `dotnet test` 2123/2123; pytest 297 passed / 12 skipped; Release `1.25.2.2+1390`, 0 warnings.
 
+## Story 10.5-cp.2 - Live CheckpointBridge writer
+
+Public **1.25.3**. Live `CheckpointBridge` joins save threads, calls `SaveGameManager.Save(Default, cp_*)`, joins again, and restores `SaveGameName`. Pause fallback logs `checkpoint.ready` and `autopilot.paused reason=checkpoint`. Opt-in: `checkpoints=on` in `%LocalAppData%\ChaoticCEO\ceo.cfg`. F11 writes `cp_01_gym1_ready` for this human check. Day-end wiring of `cp_01`–`cp_06` stays **10.5-cp.3**. Chain: `save plan → thread join → Save → checkpoint.saved`. This slice is partial.
+
+Tier 1: `CheckpointWrite_names_join_then_save_and_restores_the_manual_slot`, `CheckpointWrite_a_hold_plan_does_not_join_or_save`, `CheckpointWrite_save_false_falls_back_to_manual_save_and_pause`, `CheckpointWrite_records_saved_ready_skipped_and_paused_lines`, `CheckpointCfg_stays_off_until_checkpoints_on_or_pause`, `CheckpointWrite_already_saved_does_not_join_or_save`, `CheckpointWrite_pause_mode_asks_for_a_manual_save_and_does_not_save`, `Chain_save_plan_thread_join_save_checkpoint_saved`, `Chain_save_plan_save_false_ready_then_autopilot_paused`, `Chain_save_plan_pause_ready_then_autopilot_paused`.
+
+Human check. Load a save in the city. This slice is partial: stop after the checkpoint file loads.
+
+1. You are in the city on a loaded save, with a manual save already on disk.
+2. You should see `cp_01_gym1_ready.hsg` appear in that character's SaveGames folder, and the earlier manual save still present.
+3. Steps: write `checkpoints=on` into `%LocalAppData%\ChaoticCEO\ceo.cfg`; boot Big Ambitions on **1.25.3**; load the save and stand in the city; note the current manual save name; press **F11**; open the character SaveGames folder; confirm `cp_01_gym1_ready.hsg`; load that checkpoint from the game's load list; confirm the earlier manual save is still listed.
+4. **PASS if** `cp_01_gym1_ready.hsg` appears, loads, and the manual save was not overwritten. **FAIL if** the file is missing, the load fails, the manual save is gone, or `SaveGameName` stays `cp_01_gym1_ready` after the write.
+5. Evidence: `ceo.log` lines `mod.loaded version=1.25.3` and `checkpoint.saved name=cp_01_gym1_ready`. Secondary.
+6. Version marker: public **1.25.3**.
+7. **Stop at: checkpoint load.** Do not keep playing. Day-end `cp_01`–`cp_06` wiring is **10.5-cp.3**.
+
+**Human PASS 2026-12-20** on **1.25.3**. Load screen lists `cp_01_gym1_ready` and `Save 1 - 10.5-cp2`. `checkpoint.saved name=cp_01_gym1_ready day=123`. **Stop at: checkpoint load.** Happiness care stays **10.5-happiness**. Gate: `dotnet test` 2133/2133; pytest 297 passed / 12 skipped; Release `1.25.3+1394`, 0 warnings.
+
+## Story 10.5-happiness - Raise owner happiness on a day-123 load
+
+Public version bumps on ship. Day-123 load logs `needs.read happiness=0` with energy and hunger full. Care treats low happiness as sleep and food. Park `+15` cannot beat `no_home` `-50`. `survival.paid` still names `AddModifier` while happiness stays 0. Chain: `load save → happiness 0 → paid happiness care → happiness ≥ 50`.
+
+Human check. Load the day-123 Benjamin Westbrook save. Stop after happiness is visible.
+
+1. You are on the load screen for Benjamin Westbrook, day 123.
+2. You should see the owner happiness bar at or above 50 after care, and the mod should not eat only because happiness was low.
+3. Steps: load `cp_01_gym1_ready` or `Save 1 - 10.5-cp2`; stand in the city; watch care; read `ceo.log`.
+4. **PASS if** a later `needs.read` or care line shows happiness ≥ 50, and `survival.paid` does not leave `happiness=0`. **FAIL if** happiness stays 0, care eats with full hunger only because happiness is low, or `crash.caught where=TimeAdvanceBridge.Care.1` repeats.
+5. Evidence: `ceo.log` `needs.read` happiness and `survival.paid`.
+6. Version marker: the ship version for this story.
+7. **Stop at: happiness ≥ 50.** Do not keep playing.
+
 ## Story 10.5d-office-leap - Office diploma and one profitable Law Firm
 
 Public **1.25.2.2**. After three gyms and a fitted HQ, the autopilot finishes Office Businesses, then rents a full-CAPEX Law Firm (prefer 50-cap, Mon–Fri 08:00–17:00), staffs one lawyer from City Workforce on each office computer, and waits until that office is profitable on weekday open days. Gyms stay at the Stage 1 cap of 3. Contested districts stay at 2. District-wide gym and office scale is later. Chain: `gym cap → office diploma → law firm open → lawyer cover → profitable`. Walk exit: `--strict-nocheats` `reason=office_profitable` after `course.taken course=office-businesses` and a Law Firm `store.health g5=true`.

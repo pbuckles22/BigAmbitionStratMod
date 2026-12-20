@@ -4,9 +4,9 @@
 
 **Win:** Ingrid Schneider → Thierry Laurent Moreau → Jessica Johnson → Huang Guo, permanently surrendered. `$100M` is not the win.
 
-**Where we are:** Public tip **1.25.2.2**. Full regress is green: `soak.regress status=pass reason=regress day=29 sales=3680.6 version=1.25.2.2`, wall mean **12.16 s** (max 15.38, n=37). One Law Firm flagship is profitable after the office diploma. Staff plans write training target 100. Hospital insurance starts Bronze and upgrades to Silver. Paid pizza, sleep, and owner happiness replace needs holds. Workstation demands buy the parent-desk item and log `desk.met`. Headhunters bind after HR training. `--strict-nocheats` is live. Production needs and staff holds stay behind DevTestHarnessOnly. Walk-Soak alarms are live. Tick `topMaxMs` warns above 1000 ms and fails above 2500 ms until `BizTick` / `FindObjectsOfType` is optimized. Lump-sum `PayOffLoan` is gated. The **1.24.3.41** soak self-funded Store #2, so that live payoff proof still waits on a take. District-wide office scale, live warehouses, factories, the tax-shelter war chest, and serial wars are not built.
+**Where we are:** Public tip **1.25.3**. Full regress is green: `soak.regress status=pass reason=regress day=29 sales=3680.6 version=1.25.2.2`, wall mean **12.16 s** (max 15.38, n=37). One Law Firm flagship is profitable after the office diploma. Staff plans write training target 100. Hospital insurance starts Bronze and upgrades to Silver. Paid pizza, sleep, and owner happiness replace needs holds. Workstation demands buy the parent-desk item and log `desk.met`. Headhunters bind after HR training. `--strict-nocheats` is live. Production needs and staff holds stay behind DevTestHarnessOnly. Walk-Soak alarms are live. Tick `topMaxMs` warns above 1000 ms and fails above 2500 ms until `BizTick` / `FindObjectsOfType` is optimized. Lump-sum `PayOffLoan` is gated. The **1.24.3.41** soak self-funded Store #2, so that live payoff proof still waits on a take. District-wide office scale, live warehouses, factories, the tax-shelter war chest, and serial wars are not built.
 
-**Next story:** **10.5-cp.2**. Phase A and Phase B are closed. **10.5-cp.1** recorded the save API. **10.5d-office-leap** landed **1.25.2.2**. Phase 0 checkpoint auto-save ships before **10.5e**.
+**Next story:** **10.5-happiness**. Phase A and Phase B are closed. **10.5-cp.2** landed **1.25.3**. Day-end checkpoint wiring is **10.5-cp.3** after the happiness fix. Phase 0 checkpoint auto-save ships before **10.5e**.
 
 Story rows and checkboxes live in [PM_PLAN.md](../../../PM_PLAN.md). This file wins on **order** when older epic text disagrees. It does not override [START_TO_WIN.md](../START_TO_WIN.md) or [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md). Domain numbers stay in `01`–`06`.
 
@@ -69,11 +69,12 @@ Regress is green at **1.24.3.46**. Phase A is closed.
 
 ## Phase 0 — Checkpoint auto-save
 
-Spec: [checkpoint_autosave_spec.md](../checkpoint_autosave_spec.md). Save write API recorded on **10.5-cp.1**; live writer is **10.5-cp.2**. Phase 0 soaks are new-game Day-1.
+Spec: [checkpoint_autosave_spec.md](../checkpoint_autosave_spec.md). Save write API recorded on **10.5-cp.1**; live writer landed on **10.5-cp.2**. Phase 0 soaks are new-game Day-1.
 
 1. **10.5-cp.1** — landed headless on tip **1.25.2.2**. Recorded `SaveGameManager.Save` and shipped pure `CheckpointPolicy`. The mod still does not save.
-2. **10.5-cp.2** — live `CheckpointBridge` writer plus pause fallback. Human check: `cp_01` `.hsg` appears and loads without overwriting a manual save.
-3. **10.5-cp.3** — wire `cp_01`–`cp_06` into the day-end loop. First mint of `cp_03_hq_office` is a new-game run through the shipped office-leap exit.
+2. **10.5-cp.2** — landed **1.25.3**. Live `CheckpointBridge` writer. Human PASS: `cp_01_gym1_ready` appears and loads; manual save stays.
+3. **10.5-happiness** — day-123 load leaves happiness at 0. Raise it to ≥50 with real modifiers. Do not eat or sleep only because happiness is low.
+4. **10.5-cp.3** — wire `cp_01`–`cp_06` into the day-end loop. First mint of `cp_03_hq_office` is a new-game run through the shipped office-leap exit.
 
 ## Phase C — Two-tier logistics and blueprinted retail
 
