@@ -438,7 +438,7 @@ namespace ChaoticCEO
             var action = HqGate.NextAction(stage2, hq != null, hqCourseDone, hqFitted);
             if (action == HqAction.None)
             {
-                return null;
+                return TryOfficeBusinesses(localAppData);
             }
 
             if (action == HqAction.TakeCourse)
@@ -543,12 +543,19 @@ namespace ChaoticCEO
                     () => Rent.Record(localAppData, rent, day));
                 if (recorded != null && recorded.StartsWith("building.rented ", StringComparison.Ordinal))
                 {
+                    var opened = StoreBusinessType();
+                    var rentedLot = current == null ? null : FindRented(current, rent.Street, rent.Number);
+                    if (rentedLot != null && OfficeLeap.IsLawFirm(opened))
+                    {
+                        rentedLot.businessTypeName = BusinessTypes.LawFirm;
+                    }
+
                     Open.RecordDecided(
                         localAppData,
                         day,
-                        StoreBusinessType(),
+                        opened,
                         rent.Street + "_" + rent.Number.ToString(CultureInfo.InvariantCulture),
-                        "stage1_gym");
+                        OfficeLeap.IsLawFirm(opened) ? OfficeLeap.Why : "stage1_gym");
                     TryFitOut(localAppData);
                     return true;
                 }
@@ -1773,6 +1780,54 @@ namespace ChaoticCEO
             return null;
         }
 
+        public static string? TryOfficeBusinesses(string localAppData)
+        {
+            if (string.IsNullOrEmpty(localAppData) || !InCity())
+            {
+                return null;
+            }
+
+            var current = SaveGameManager.Current;
+            if (current == null || !CourseRun.IsSchoolOpen(current.Hour))
+            {
+                return null;
+            }
+
+            var ownedLots = OwnedLots(current);
+            var gymCount = Where.GymCount(ownedLots);
+            var hqFitted = HeadquartersFitted(current);
+            var diplomaDone = CourseBridge.HasDiploma(OfficeLeap.DiplomaSlug);
+            if (!OfficeLeap.NeedsDiploma(gymCount, hqFitted, diplomaDone))
+            {
+                return null;
+            }
+
+            var owned = OwnedStoreHealth(current);
+            foreach (var row in owned)
+            {
+                if (row == null || !SplitPlace(row.Place, out var street, out var number))
+                {
+                    continue;
+                }
+
+                return ReleaseCourse(
+                    localAppData,
+                    current,
+                    street,
+                    number,
+                    OfficeLeap.DiplomaSlug,
+                    HqGate.MayAdvance(Autopilot.Enabled, Autopilot.StallPaused, Autopilot.DryRun));
+            }
+
+            return ReleaseCourse(
+                localAppData,
+                current,
+                "",
+                0,
+                OfficeLeap.DiplomaSlug,
+                HqGate.MayAdvance(Autopilot.Enabled, Autopilot.StallPaused, Autopilot.DryRun));
+        }
+
         public static string? TryFitOut(string localAppData)
         {
             if (string.IsNullOrEmpty(localAppData) || !InCity())
@@ -2274,7 +2329,11 @@ namespace ChaoticCEO
 
             if (pending.Count > 0)
             {
-                var started = Marketing.Next(pending, HasLoan(localAppData), GameApi.Live());
+                var started = Marketing.NextUnheld(
+                    pending,
+                    HasLoan(localAppData),
+                    GameApi.Live(),
+                    (placeKey, reason) => watch.HoldDue(current, placeKey, reason));
                 var place = started.Street + " " + started.Number.ToString(CultureInfo.InvariantCulture);
                 if (!started.Started || !MarketingBridge.Start(started))
                 {
@@ -3060,13 +3119,14 @@ namespace ChaoticCEO
                 || WholesalerBridge.HasContract(street, number);
             var rented = new BuildingRent(street, number, true, "");
             var headcount = building.aiEmployees == null ? 0 : building.aiEmployees.Count;
+            var readsRegister = StoreStaff.ReadsCashRegister(building.businessTypeName);
             var cashier = StoreStaff.RegisterOnDuty(
                     shifts.RegisterStaffed,
                     FitOut.CashierNeeded(building.businessTypeName),
                     StationRequired(building, building.businessTypeName),
                     headcount,
-                    () => CashierBridge.HasCashier(building)).Staffed
-                || (!StarterBridge.Inside(rented) && CashierBridge.Scheduled(building));
+                    readsRegister ? () => CashierBridge.HasCashier(building) : null).Staffed
+                || (readsRegister && !StarterBridge.Inside(rented) && CashierBridge.Scheduled(building));
             return FitOut.Progress(building.businessTypeName, layout, ops, capacity, contract, cashier);
         }
 
@@ -3356,10 +3416,29 @@ namespace ChaoticCEO
             return false;
         }
 
-        // The store this autopilot opens. Stage 1 is a Gym.
+        // The store this autopilot opens. Stage 1 is a Gym until the office leap.
         private static string StoreBusinessType()
         {
-            return WinRun.PendingOpen.Length > 0 ? WinRun.PendingOpen : "ba:businesstype_gym";
+            if (WinRun.PendingOpen.Length > 0)
+            {
+                return WinRun.PendingOpen;
+            }
+
+            var current = SaveGameManager.Current;
+            if (current != null)
+            {
+                var ownedLots = OwnedLots(current);
+                if (OfficeLeap.ShouldOpen(
+                    Where.GymCount(ownedLots),
+                    HeadquartersFitted(current),
+                    CourseBridge.HasDiploma(OfficeLeap.DiplomaSlug),
+                    OfficeLeap.LawFirmCount(ownedLots) > 0))
+                {
+                    return BusinessTypes.LawFirm;
+                }
+            }
+
+            return "ba:businesstype_gym";
         }
 
         // The game's own "for rent" rule (CityMapFilters.ApplyFilters, Voodoo Maps):
@@ -3412,7 +3491,8 @@ namespace ChaoticCEO
                     registration.BuildingOwnedByPlayer,
                     rivalsEnabled,
                     activeRival,
-                    hasStarterOffer: StarterBridge.Offers(registration).Count > 0))
+                    hasStarterOffer: OfficeLeap.IsLawFirm(businessTypeName)
+                        || StarterBridge.Offers(registration).Count > 0))
                 {
                     continue;
                 }
@@ -4341,16 +4421,26 @@ namespace ChaoticCEO
             var holds = Holds(current);
             var slots = Garage(current);
             var stage = Stage.Read(current.Day, cash, needs, plans, holds, slots);
-            var opens = Open.StageOneCandidates(
-                Starter.Catalog(),
-                OwnedByFamily(current),
-                WinRun.PendingOpen);
             var health = OwnedStoreHealth(current);
             var ownedLots = OwnedLots(current);
+            var gymCount = Where.GymCount(ownedLots);
+            var hqFitted = HeadquartersFitted(current);
+            var diplomaDone = CourseBridge.HasDiploma(OfficeLeap.DiplomaSlug);
+            var lawOwned = OfficeLeap.LawFirmCount(ownedLots) > 0;
+            var officeLeap = OfficeLeap.ShouldOpen(gymCount, hqFitted, diplomaDone, lawOwned);
+            var opens = officeLeap
+                ? OfficeLeap.Candidates()
+                : Open.StageOneCandidates(
+                    Starter.Catalog(),
+                    OwnedByFamily(current),
+                    WinRun.PendingOpen);
             var ownedCountForNeed = ownedLots == null ? 0 : ownedLots.Count;
+            var nextType = WinRun.PendingOpen.Length > 0
+                ? WinRun.PendingOpen
+                : officeLeap ? BusinessTypes.LawFirm : BusinessTypes.Gym;
             var sites = SiteCandidates(
                 current,
-                StoreBusinessType(),
+                nextType,
                 FullCapex.WagesForNextStore(ReadCost(current).Wages, ownedCountForNeed));
             var business = TopBar.Yesterday(Days(current), current.Day);
             var profit = Money.ProjectedProfit(TopBar.ShownProfit(DayTotal(current, business), business));
@@ -4394,6 +4484,10 @@ namespace ChaoticCEO
             var requiredCourse = health != null && health.Count > 0
                 ? CourseBridge.Required(health.Count)
                 : "";
+            if (OfficeLeap.NeedsDiploma(gymCount, hqFitted, diplomaDone))
+            {
+                requiredCourse = OfficeLeap.DiplomaCourse;
+            }
             if (!string.IsNullOrEmpty(localAppData)
                 && WinRun.PendingOpen.Length > 0
                 && SplitPlace(roi.Place, out var roiStreet, out var roiNumber))
@@ -4431,7 +4525,8 @@ namespace ChaoticCEO
                 roiStores,
                 hard,
                 ownedLots,
-                loanRoom);
+                loanRoom,
+                officeLeap);
         }
 
         private static decimal MaxLoanRoom(IReadOnlyList<LoanOffer>? offers)
@@ -4533,6 +4628,22 @@ namespace ChaoticCEO
                 var number = registration.StreetNumber;
                 if (!StoreOpsBridge.HasItems(registration)
                     || !WholesalerBridge.HasContract(street, number))
+                {
+                    return true;
+                }
+            }
+
+            foreach (var building in current.BuildingRegistrations)
+            {
+                var registration = building as BuildingRegistration;
+                if (registration == null
+                    || !registration.RentedByPlayer
+                    || !OfficeLeap.IsLawFirm(registration.businessTypeName))
+                {
+                    continue;
+                }
+
+                if (!StoreOpsBridge.HasItems(registration))
                 {
                     return true;
                 }
@@ -5060,6 +5171,17 @@ namespace ChaoticCEO
                         building.StreetNumber);
                 var incomeProfits = bare ? Array.Empty<decimal>() : OpenDayProfits(building);
                 var rawProfits = statementProfits.Count > 0 ? statementProfits : incomeProfits;
+                if (OfficeLeap.IsLawFirm(type) && statementProfits.Count > 0)
+                {
+                    rawProfits = StoreHealth.OpenScheduleProfits(
+                        StoreHealth.LookupDays(
+                            profitIndex,
+                            building.StreetName,
+                            building.StreetNumber),
+                        statementProfits,
+                        SchedulePolicy.MonToFriMask);
+                }
+
                 var profits = StoreHealth.DropIncompleteTail(rawProfits, sales.Customers);
                 var stations = bare
                     ? Modes.Read("", Array.Empty<string>())
@@ -5109,7 +5231,7 @@ namespace ChaoticCEO
                 FitOut.CashierNeeded(type),
                 stationRequired,
                 headcount,
-                () => CashierBridge.HasCashier(building)).Staffed;
+                StoreStaff.ReadsCashRegister(type) ? () => CashierBridge.HasCashier(building) : null).Staffed;
             var cleaner = StoreStaff.CleanerOnStation(
                 fromShifts.CleanerStaffed,
                 () => StoreOpsBridge.HasCleaner(building)).Staffed;
@@ -5461,7 +5583,8 @@ namespace ChaoticCEO
                     }
                 }
 
-                var requireStarterOffer = businessTypeName != BusinessTypes.Headquarters;
+                var requireStarterOffer = businessTypeName != BusinessTypes.Headquarters
+                && !OfficeLeap.IsLawFirm(businessTypeName);
                 var screen = Rent.ScreenLot(
                     registration.AvailableForRent,
                     registration.RentedByPlayer,
@@ -5531,7 +5654,7 @@ namespace ChaoticCEO
                         cost,
                         ToMoney(deposit),
                         ToMoney(defaultLayout),
-                        GymDrinks.CashBuffer,
+                        OfficeLeap.SeedStock(businessTypeName),
                         dailyWages)));
             }
 

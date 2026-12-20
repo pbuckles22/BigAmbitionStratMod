@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -647,6 +648,48 @@ namespace ChaoticCEO
             }
 
             return hold ?? NoneStart();
+        }
+
+        public static MarketingStartPick NextUnheld(
+            IReadOnlyList<MarketingStoreFacts>? owned,
+            bool hasLoan,
+            ApiNote? api,
+            Func<string, string, bool>? holdDue)
+        {
+            // Live 1.25.2: an already-recorded hold on store N must not hide store N+1.
+            if (owned == null)
+            {
+                return NoneStart();
+            }
+
+            var remaining = new List<MarketingStoreFacts>();
+            foreach (var store in owned)
+            {
+                if (store != null)
+                {
+                    remaining.Add(store);
+                }
+            }
+
+            while (remaining.Count > 0)
+            {
+                var pick = Next(remaining, hasLoan, api);
+                if (pick.Started || pick.Reason.Length == 0)
+                {
+                    return pick;
+                }
+
+                var place = pick.Street + " " + pick.Number.ToString(CultureInfo.InvariantCulture);
+                if (holdDue == null || holdDue(place, pick.Reason))
+                {
+                    return pick;
+                }
+
+                remaining.RemoveAll(store =>
+                    store.Street == pick.Street && store.Number == pick.Number);
+            }
+
+            return NoneStart();
         }
 
         public static MarketingStopPick NextStop(

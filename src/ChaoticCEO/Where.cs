@@ -430,7 +430,7 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                var score = LaterScore(site, owned);
+                var score = LaterScore(site, owned, type);
                 var ratio = site.Traffic / site.DailyRent;
                 if (winner == null
                     || score > winnerScore
@@ -493,10 +493,21 @@ namespace ChaoticCEO
             return rows;
         }
 
-        private static int LaterScore(SiteCandidate site, IReadOnlyList<OwnedLot>? owned)
+        private static int LaterScore(SiteCandidate site, IReadOnlyList<OwnedLot>? owned, string pendingType)
         {
             var score = 0;
-            if (site.Capacity >= LaterCapacityFloor)
+            if (OfficeLeap.IsLawFirm(pendingType))
+            {
+                if (site.Capacity >= OfficeLeap.CapacityFloor)
+                {
+                    score += 4;
+                }
+                else if (site.Capacity >= LaterCapacityFloor)
+                {
+                    score += 2;
+                }
+            }
+            else if (site.Capacity >= LaterCapacityFloor)
             {
                 score += 4;
             }
@@ -506,7 +517,8 @@ namespace ChaoticCEO
                 score += 2;
             }
 
-            if (!SameTypeInDistrict(site, owned, BusinessTypes.Gym)
+            var spreadType = pendingType.Length > 0 ? pendingType : BusinessTypes.Gym;
+            if (!SameTypeInDistrict(site, owned, spreadType)
                 && site.Neighborhood.Length > 0)
             {
                 score += 1;

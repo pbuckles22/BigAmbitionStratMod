@@ -235,6 +235,7 @@ namespace ChaoticCEO
                 {
                     _daytimeFitOutDay = day;
                     CrashTrace.Guard("TryMarketDemands", pulse, () => LiveDump.TryMarketDemands(_localAppData));
+                    CrashTrace.Guard("TryOfficeBusinesses", pulse, () => LiveDump.TryOfficeBusinesses(_localAppData));
                     CrashTrace.Guard("TryFitOutDaytime", pulse, () => LiveDump.TryFitOut(_localAppData));
                 }
 

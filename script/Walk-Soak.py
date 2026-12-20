@@ -3,10 +3,10 @@
 Preferred order:
   1. Start this script with --watch FIRST.
   2. Then start a NEW game in Big Ambitions.
-  3. AFK until soak.walk status=pass reason=hr_insured after insurance.on and survival.paid, or a fail.
+  3. AFK until soak.walk status=pass reason=office_profitable after the Law Firm is profitable, or a fail.
 
 The day-6 sales gate stays. After sales the walker keeps printing store
-opens, HQ, first HR, second HR, Headhunter, a workstation demand that is marked met, hospital insurance, and paid survival. It does not wait on a Pricing Manager
+opens, HQ, first HR, second HR, Headhunter, a workstation demand that is marked met, hospital insurance, paid survival, the office diploma, and a profitable Law Firm. It does not wait on a Pricing Manager
 (10.5-cash.1c). You do not have to guess when to stop skip to see the
 second HR hire.
 

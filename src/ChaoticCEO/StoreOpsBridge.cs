@@ -10,9 +10,10 @@ namespace ChaoticCEO
 {
     public static class StoreOpsBridge
     {
-        private static object? _findCache;
-        private static System.Type? _findType;
-        private static float _findAt;
+        private static readonly System.Collections.Generic.Dictionary<System.Type, object> FindCaches =
+            new System.Collections.Generic.Dictionary<System.Type, object>();
+        private static readonly System.Collections.Generic.Dictionary<System.Type, float> FindAt =
+            new System.Collections.Generic.Dictionary<System.Type, float>();
 
         private static string _log = "";
 
@@ -634,9 +635,11 @@ namespace ChaoticCEO
         private static T[] CachedFind<T>() where T : Object
         {
             var now = Time.unscaledTime;
-            if (_findCache is T[] hit
-                && _findType == typeof(T)
-                && SceneCache.Fresh(now, _findAt, SceneCache.DefaultTtlSec))
+            var type = typeof(T);
+            if (FindCaches.TryGetValue(type, out var cached)
+                && cached is T[] hit
+                && FindAt.TryGetValue(type, out var cachedAt)
+                && SceneCache.ReuseFind(type.Name, type.Name, now, cachedAt, SceneCache.DefaultTtlSec))
             {
                 return hit;
             }
@@ -647,9 +650,8 @@ namespace ChaoticCEO
                 found = Object.FindObjectsOfType<T>();
             }
 
-            _findCache = found;
-            _findType = typeof(T);
-            _findAt = now;
+            FindCaches[type] = found;
+            FindAt[type] = now;
             return found;
         }
 
@@ -690,6 +692,11 @@ namespace ChaoticCEO
                 && ScheduledId(registration, guardId, WorkShiftType.Default).Length == 0)
             {
                 HireOnto(registration, "SecurityGuard", false, guardId, WorkShiftType.Default, "", out _, out _, out _);
+            }
+
+            if (StoreOps.RetryStationCover(registration.businessTypeName))
+            {
+                StaffShifts(registration, _log, rent, day, out _);
             }
         }
 
@@ -934,6 +941,11 @@ namespace ChaoticCEO
             var windows = gymHours.StationShifts.Count > 0
                 ? GymShifts.From(gymHours.StationShifts)
                 : OpenWindows(registration);
+            if (OfficeLeap.IsLawFirm(registration.businessTypeName))
+            {
+                return CoverLawyer(registration, localAppData, rent, day, out reason);
+            }
+
             if (registration.businessTypeName != BusinessTypes.Gym || windows.Count < 2)
             {
                 return CoverTrainer(registration, localAppData, rent, day, out reason);
@@ -990,7 +1002,8 @@ namespace ChaoticCEO
             string? localAppData,
             BuildingRent? rent,
             int day,
-            out string reason)
+            out string reason,
+            bool clearWhenCovered = true)
         {
             reason = "";
             var missing = new List<GymWindow>();
@@ -1005,7 +1018,11 @@ namespace ChaoticCEO
             var skillId = SkillId(skill);
             if (missing.Count == 0)
             {
-                AgencyHireBridge.ClearSkill(_log, registration, skillId);
+                if (clearWhenCovered)
+                {
+                    AgencyHireBridge.ClearSkill(_log, registration, skillId);
+                }
+
                 return;
             }
 
@@ -1038,7 +1055,7 @@ namespace ChaoticCEO
                 return;
             }
 
-            if (need <= 0)
+            if (need <= 0 && clearWhenCovered)
             {
                 AgencyHireBridge.ClearSkill(_log, registration, skillId);
             }
@@ -1114,6 +1131,60 @@ namespace ChaoticCEO
             }
 
             return false;
+        }
+
+        private static bool CoverLawyer(
+            BuildingRegistration registration,
+            string? localAppData,
+            BuildingRent? rent,
+            int day,
+            out string reason)
+        {
+            reason = "";
+            var computers = ItemIds(registration, Modes.Computer);
+            if (OfficeLeap.LawyerSeats(computers.Count) == 0)
+            {
+                reason = "nostation";
+                return false;
+            }
+
+            var hours = SchedulePolicy.ForBusiness(BusinessTypes.LawFirm, 1);
+            var windows = hours.StationShifts.Count > 0
+                ? GymShifts.From(hours.StationShifts)
+                : OpenWindows(registration);
+            var covered = CoveredComputers(registration, computers, windows);
+            var deskId = OfficeLeap.NextLawyerSeat(computers, covered);
+            if (deskId.Length == 0)
+            {
+                AgencyHireBridge.ClearSkill(_log, registration, SkillId(OfficeLeap.LawyerSkill));
+                return true;
+            }
+
+            FillWindows(
+                registration,
+                OfficeLeap.LawyerSkill,
+                deskId,
+                WorkShiftType.Default,
+                "Lawyer",
+                windows,
+                localAppData,
+                rent,
+                day,
+                out reason,
+                clearWhenCovered: false);
+            if (reason == "agency")
+            {
+                reason = "";
+            }
+
+            covered = CoveredComputers(registration, computers, windows);
+            if (OfficeLeap.NextLawyerSeat(computers, covered).Length == 0)
+            {
+                AgencyHireBridge.ClearSkill(_log, registration, SkillId(OfficeLeap.LawyerSkill));
+                return true;
+            }
+
+            return covered.Count > 0 || reason.Length == 0;
         }
 
         private static bool CoverTrainer(
@@ -1271,6 +1342,65 @@ namespace ChaoticCEO
             }
 
             return "";
+        }
+
+        private static List<string> ItemIds(BuildingRegistration registration, string itemName)
+        {
+            var ids = new List<string>();
+            var seen = new HashSet<string>();
+            if (registration.itemInstances != null)
+            {
+                foreach (var item in registration.itemInstances.Values)
+                {
+                    if (item != null
+                        && item.itemName == itemName
+                        && !string.IsNullOrEmpty(item.id)
+                        && seen.Add(item.id))
+                    {
+                        ids.Add(item.id);
+                    }
+                }
+            }
+
+            foreach (var item in Items(registration))
+            {
+                if (item != null
+                    && item.itemName == itemName
+                    && !string.IsNullOrEmpty(item.id)
+                    && seen.Add(item.id))
+                {
+                    ids.Add(item.id);
+                }
+            }
+
+            return ids;
+        }
+
+        private static List<string> CoveredComputers(
+            BuildingRegistration registration,
+            IReadOnlyList<string> computers,
+            IReadOnlyList<GymWindow> windows)
+        {
+            var covered = new List<string>();
+            foreach (var computer in computers)
+            {
+                var seated = windows.Count > 0;
+                foreach (var window in windows)
+                {
+                    if (window == null || !Covered(registration, computer, window))
+                    {
+                        seated = false;
+                        break;
+                    }
+                }
+
+                if (seated)
+                {
+                    covered.Add(computer);
+                }
+            }
+
+            return covered;
         }
 
         private static string ItemId(BuildingRegistration registration, string itemName)

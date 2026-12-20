@@ -20,6 +20,8 @@ namespace ChaoticCEO
 
         public const string SkillCleaning = "ba:skill_cleaning";
 
+        public const string SkillLawyer = OfficeLeap.LawyerSkill;
+
         public const string HamptonStreet = "ba:street_seventhavenue";
 
         public const int HamptonNumber = 13;

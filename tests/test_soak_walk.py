@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.25.1.1"
+VERSION = "1.25.2.2"
 
 
 def _intro() -> str:
@@ -120,10 +120,10 @@ def _live_through_hr2() -> str:
 
 
 def test_walk_live_line_through_second_hr_passes():
-    result = walk.walk_log(_live_through_desk(), expect_version=VERSION)
+    result = walk.walk_log(_live_through_office(), expect_version=VERSION)
     assert result.status == "pass"
-    assert result.reason == "hr_insured"
-    assert result.day == 27
+    assert result.reason == "office_profitable"
+    assert result.day == 32
     names = [step.name for step in result.steps if step.status == "pass"]
     assert "sales" in names
     assert "store" in names
@@ -137,7 +137,7 @@ def test_walk_live_line_through_second_hr_passes():
     assert "soak.walk step=hq status=pass" in text
     assert "soak.walk step=hr1 status=pass" in text
     assert "soak.walk step=hr2 status=pass" in text
-    assert "soak.walk status=pass reason=hr_insured" in text
+    assert "soak.walk status=pass reason=office_profitable" in text
     assert "waiting_for_pricing" not in text
 
 
@@ -203,13 +203,13 @@ def test_walk_prints_each_store_open_as_it_lands():
 
 def test_chain_mod_loaded_sales_store_hq_first_hr_second_hr():
     """Chain: mod.loaded → sales → store rent → HQ rent → first HR → second HR."""
-    log = _live_through_desk()
+    log = _live_through_office()
     judged = judge.judge_log(log, day_limit=6, expect_version=VERSION)
     assert judged.status == "pass"
     assert judged.reason == "sales"
     walked = walk.walk_log(log, expect_version=VERSION)
     assert walked.status == "pass"
-    assert walked.reason == "hr_insured"
+    assert walked.reason == "office_profitable"
     sales_at = next(i for i, step in enumerate(walked.steps) if step.name == "sales")
     later_store_at = next(
         i
@@ -226,9 +226,9 @@ def test_chain_mod_loaded_sales_store_hq_first_hr_second_hr():
 
 
 def test_chain_cli_reads_the_log_and_locks_hr2(tmp_path: Path):
-    """Chain: Walk-Soak reads ceo.log → walk_log → status=pass reason=hr_insured."""
+    """Chain: Walk-Soak reads ceo.log → walk_log → status=pass reason=office_profitable."""
     log_path = tmp_path / "ceo.log"
-    log_path.write_text(_live_through_desk() + "\n", encoding="utf-8")
+    log_path.write_text(_live_through_office() + "\n", encoding="utf-8")
     code = cli.main(["--log", str(log_path), "--expect-version", VERSION])
     assert code == 0
 
@@ -250,7 +250,9 @@ def test_continue_boot_without_intro_still_walks_second_hr():
             _desk_met(),
             _insurance_on(27),
             _survival_paid(27),
-            f"day.rolled version={VERSION} day=27",
+            _office_course(),
+            _office_open(),
+            f"day.rolled version={VERSION} day=34",
         ]
     )
     judged = judge.judge_log(log, day_limit=6, expect_version=VERSION)
@@ -258,7 +260,7 @@ def test_continue_boot_without_intro_still_walks_second_hr():
     assert judged.reason == "intro_start"
     result = walk.walk_log(log, expect_version=VERSION)
     assert result.status == "pass"
-    assert result.reason == "hr_insured"
+    assert result.reason == "office_profitable"
 
 
 def test_walk_fails_when_hq_rents_before_the_next_store():
@@ -337,9 +339,9 @@ def _live_through_pricing() -> str:
 
 
 def test_walk_does_not_wait_on_pricing_after_second_hr():
-    result = walk.walk_log(_live_through_desk(), expect_version=VERSION)
+    result = walk.walk_log(_live_through_office(), expect_version=VERSION)
     assert result.status == "pass"
-    assert result.reason == "hr_insured"
+    assert result.reason == "office_profitable"
     text = "\n".join(result.lines)
     assert "soak.walk step=hr2 status=pass" in text
     assert "soak.walk step=pricing status=pass" not in text
@@ -347,17 +349,17 @@ def test_walk_does_not_wait_on_pricing_after_second_hr():
 
 
 def test_walk_live_line_through_pricing_bind_still_passes_at_hr2():
-    log = "\n".join([_live_through_pricing(), _headhunter(28), _audit(28, 0), _desk_placed(28), _desk_met(28), _insurance_on(28), _survival_paid(28)])
+    log = "\n".join([_live_through_pricing(), _headhunter(28), _audit(28, 0), _desk_placed(28), _desk_met(28), _insurance_on(28), _survival_paid(28), _office_course(), _office_open()])
     result = walk.walk_log(log, expect_version=VERSION)
     assert result.status == "pass"
-    assert result.reason == "hr_insured"
+    assert result.reason == "office_profitable"
     names = [step.name for step in result.steps if step.status == "pass"]
     assert "hr2" in names
     assert "pricing" in names
     text = "\n".join(result.lines)
     assert "soak.walk step=pricing status=pass" in text
     assert "neighborhood=ba:neighborhood_garmentdistrict" in text
-    assert "soak.walk status=pass reason=hr_insured" in text
+    assert "soak.walk status=pass reason=office_profitable" in text
 
 
 def test_walk_fails_when_pricing_hired_before_hr():
@@ -390,23 +392,23 @@ def test_walk_fails_on_a_duplicate_district_plan():
 
 
 def test_chain_hq_hr2_pass_without_waiting_for_pricing():
-    """Chain: hq fitted → hr1 → hr2 → headhunter → walk pass reason=hr_insured (no pricing wait)."""
-    log = _live_through_desk()
+    """Chain: hq fitted → hr1 → hr2 → headhunter → walk pass reason=office_profitable (no pricing wait)."""
+    log = _live_through_office()
     walked = walk.walk_log(log, expect_version=VERSION)
     assert walked.status == "pass"
-    assert walked.reason == "hr_insured"
+    assert walked.reason == "office_profitable"
     assert "pricing.hired" not in log
     assert not any(step.name == "pricing" for step in walked.steps)
 
 
 def test_chain_hr2_then_pricing_hire_then_district_bind():
     """Chain: mod.loaded → sales → store rent → HQ rent → first HR → second HR → pricing hire → district bind."""
-    log = "\n".join([_live_through_pricing(), _headhunter(28), _audit(28, 0), _desk_placed(28), _desk_met(28), _insurance_on(28), _survival_paid(28)])
+    log = "\n".join([_live_through_pricing(), _headhunter(28), _audit(28, 0), _desk_placed(28), _desk_met(28), _insurance_on(28), _survival_paid(28), _office_course(), _office_open()])
     judged = judge.judge_log(log, day_limit=6, expect_version=VERSION)
     assert judged.status == "pass"
     walked = walk.walk_log(log, expect_version=VERSION)
     assert walked.status == "pass"
-    assert walked.reason == "hr_insured"
+    assert walked.reason == "office_profitable"
     hr2_at = next(i for i, step in enumerate(walked.steps) if step.name == "hr2")
     pricing_at = next(i for i, step in enumerate(walked.steps) if step.name == "pricing")
     assert hr2_at < pricing_at
@@ -414,10 +416,10 @@ def test_chain_hr2_then_pricing_hire_then_district_bind():
 
 
 def test_chain_cli_reads_the_log_and_locks_hr2_not_pricing(tmp_path: Path):
-    """Chain: Walk-Soak reads ceo.log → walk_log → status=pass reason=hr_insured."""
+    """Chain: Walk-Soak reads ceo.log → walk_log → status=pass reason=office_profitable."""
     log_path = tmp_path / "ceo.log"
     log_path.write_text(
-        "\n".join([_live_through_pricing(), _headhunter(28), _audit(28, 0), _desk_placed(28), _desk_met(28), _insurance_on(28), _survival_paid(28)]) + "\n",
+        "\n".join([_live_through_pricing(), _headhunter(28), _audit(28, 0), _desk_placed(28), _desk_met(28), _insurance_on(28), _survival_paid(28), _office_course(), _office_open()]) + "\n",
         encoding="utf-8",
     )
     code = cli.main(["--log", str(log_path), "--expect-version", VERSION])
@@ -654,10 +656,10 @@ def test_walk_fails_any_crash_caught():
 
 
 def test_walk_warns_tick_over_1000_and_still_passes_hr2():
-    log = "\n".join([_live_through_desk(), _perf(6, "BizTick", 1738.85, 4)])
+    log = "\n".join([_live_through_office(), _perf(6, "BizTick", 1738.85, 4)])
     result = walk.walk_log(log, expect_version=VERSION)
     assert result.status == "pass"
-    assert result.reason == "hr_insured"
+    assert result.reason == "office_profitable"
     text = "\n".join(result.lines)
     assert "soak.walk warn=tick" in text
     assert "day=6" in text
@@ -674,10 +676,10 @@ def test_walk_fails_tick_over_2500():
 
 
 def test_walk_allows_tick_at_2500():
-    log = "\n".join([_live_through_desk(), _perf(6, "BizTick", 2500, 4)])
+    log = "\n".join([_live_through_office(), _perf(6, "BizTick", 2500, 4)])
     result = walk.walk_log(log, expect_version=VERSION)
     assert result.status == "pass"
-    assert result.reason == "hr_insured"
+    assert result.reason == "office_profitable"
     assert "soak.walk warn=tick" in "\n".join(result.lines)
 
 
@@ -760,6 +762,40 @@ def test_walk_allows_selling_store_held_for_capacity():
                 f"spend.store version={VERSION} day=4 street=ba:street_seventhavenue "
                 f"number=20 kind=service sales=3200 goods=0 wages=0 rent=23 marketing=0 "
                 f"theft=0 license=0 ongoing=23 profit=3000 check=3000 gap=0"
+            ),
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.reason != "alarm_selling_no_mkt"
+
+
+def test_walk_allows_later_gym_after_its_own_capacity_hold():
+    log = "\n".join(
+        [
+            _alarm_base(),
+            (
+                f"marketing.started version={VERSION} day=3 street=ba:street_twentyfirststreet "
+                f"number=9 type=SmallInternet+MediumInternet dailyCost=350 "
+                f"call=Dialogs.MarketingAgencyDialog.OnMarketingSettingsSet"
+            ),
+            (
+                f"marketing.held version={VERSION} day=9 street=ba:street_fifthavenue "
+                f"number=28 reason=capacity"
+            ),
+            (
+                f"marketing.held version={VERSION} day=15 street=ba:street_seventhavenue "
+                f"number=20 reason=capacity"
+            ),
+            (
+                f"store.health version={VERSION} place=ba:street_seventhavenue 20 "
+                f"g1=true g2=true g3=true g4=true g5=true ready=true "
+                f"customers=260 revenue=9359.84 profits=9099.294"
+            ),
+            (
+                f"spend.store version={VERSION} day=14 street=ba:street_seventhavenue "
+                f"number=20 kind=service sales=9359.84 goods=168.8524 wages=56.6938 "
+                f"rent=35 marketing=0 theft=0 license=0 ongoing=91.6938 profit=9099.294 "
+                f"check=9099.2938 gap=0.0002"
             ),
         ]
     )
@@ -879,12 +915,12 @@ def test_chain_ceo_log_tick_warn_then_hr2_pass():
 
     Winner when topMaxMs is 1738.85: warn, not alarm_tick.
     """
-    log = "\n".join([_live_through_desk(), _perf(6, "BizTick", 1738.85, 4)])
+    log = "\n".join([_live_through_office(), _perf(6, "BizTick", 1738.85, 4)])
     judged = judge.judge_log(log, day_limit=6, expect_version=VERSION)
     assert judged.status == "pass"
     walked = walk.walk_log(log, expect_version=VERSION)
     assert walked.status == "pass"
-    assert walked.reason == "hr_insured"
+    assert walked.reason == "office_profitable"
     text = "\n".join(walked.lines)
     assert "soak.walk warn=tick day=6 top=BizTick topMaxMs=1738.85 scanN=4" in text
     assert "reason=alarm_tick" not in text
@@ -911,10 +947,10 @@ def test_walk_needs_held_does_not_fail_by_default():
 
 
 def test_walk_staff_held_does_not_fail_by_default():
-    log = "\n".join([_live_through_desk(), _staff_held(5, 1)])
+    log = "\n".join([_live_through_office(), _staff_held(5, 1)])
     result = walk.walk_log(log, expect_version=VERSION)
     assert result.status == "pass"
-    assert result.reason == "hr_insured"
+    assert result.reason == "office_profitable"
 
 
 def test_walk_needs_held_fails_with_strict_nocheats():
@@ -939,9 +975,9 @@ def test_walk_staff_held_employees_zero_fails_with_strict_nocheats():
 
 
 def test_walk_strict_nocheats_clean_boot_still_passes_hr2():
-    result = walk.walk_log(_live_through_desk(), expect_version=VERSION, strict_nocheats=True)
+    result = walk.walk_log(_live_through_office(), expect_version=VERSION, strict_nocheats=True)
     assert result.status == "pass"
-    assert result.reason == "hr_insured"
+    assert result.reason == "office_profitable"
 
 
 def test_walk_strict_nocheats_names_needs_held_when_both_holds_appear():
@@ -1006,15 +1042,15 @@ def test_walk_cli_default_does_not_fail_needs_held(tmp_path: Path):
 def test_chain_soak_boot_clean_strict_nocheats_still_walks_hr2(tmp_path: Path):
     """Chain: soak boot → no cheat holds → hr2."""
     log_path = tmp_path / "ceo.log"
-    log_path.write_text(_live_through_desk() + "\n", encoding="utf-8")
+    log_path.write_text(_live_through_office() + "\n", encoding="utf-8")
     code = cli.main(
         ["--log", str(log_path), "--expect-version", VERSION, "--strict-nocheats"]
     )
     walked = walk.walk_log(
-        _live_through_desk(), expect_version=VERSION, strict_nocheats=True
+        _live_through_office(), expect_version=VERSION, strict_nocheats=True
     )
     assert walked.status == "pass"
-    assert walked.reason == "hr_insured"
+    assert walked.reason == "office_profitable"
     assert code == 0
 
 
@@ -1213,18 +1249,18 @@ def test_walk_fails_missing_desk_demand_after_headhunter():
     assert result.reason == "missing_desk_demand"
 
 
-def test_walk_passes_hr_insured_when_no_workstation_demand_rolled():
-    log = "\n".join([_live_through_headhunter(), _insurance_on(40), _survival_paid(40), "day.rolled version=" + VERSION + " day=40"])
+def test_walk_passes_office_profitable_when_no_workstation_demand_rolled():
+    log = "\n".join([_live_through_headhunter(), _insurance_on(40), _survival_paid(40), _office_course(40), _office_open(40), "day.rolled version=" + VERSION + " day=40"])
     result = walk.walk_log(log, expect_version=VERSION)
     assert result.status == "pass"
-    assert result.reason == "hr_insured"
+    assert result.reason == "office_profitable"
 
 
 def test_walk_live_line_through_desk_placed_passes():
-    result = walk.walk_log(_live_through_desk(), expect_version=VERSION)
+    result = walk.walk_log(_live_through_office(), expect_version=VERSION)
     assert result.status == "pass"
-    assert result.reason == "hr_insured"
-    assert result.day == 27
+    assert result.reason == "office_profitable"
+    assert result.day == 32
     names = [step.name for step in result.steps if step.status == "pass"]
     assert "hr2" in names
     assert "headhunter" in names
@@ -1233,14 +1269,14 @@ def test_walk_live_line_through_desk_placed_passes():
     assert "soak.walk step=headhunter status=pass" in text
     assert "soak.walk step=desk status=pass" in text
     assert "item=ba:itemname_computermonitor" in text
-    assert "soak.walk status=pass reason=hr_insured" in text
+    assert "soak.walk status=pass reason=office_profitable" in text
 
 
 def test_chain_hr2_then_headhunter_then_unbound_hr_zero():
     """Chain: hr pair → headhunter → unboundHr=0 → desk.placed."""
-    walked = walk.walk_log(_live_through_desk(), expect_version=VERSION)
+    walked = walk.walk_log(_live_through_office(), expect_version=VERSION)
     assert walked.status == "pass"
-    assert walked.reason == "hr_insured"
+    assert walked.reason == "office_profitable"
     hr2_at = next(i for i, step in enumerate(walked.steps) if step.name == "hr2")
     hunt_at = next(i for i, step in enumerate(walked.steps) if step.name == "headhunter")
     desk_at = next(i for i, step in enumerate(walked.steps) if step.name == "desk")
@@ -1250,13 +1286,13 @@ def test_chain_hr2_then_headhunter_then_unbound_hr_zero():
 
 
 def test_chain_cli_reads_the_log_and_locks_headhunter(tmp_path: Path):
-    """Chain: Walk-Soak reads ceo.log → walk_log → status=pass reason=hr_insured."""
+    """Chain: Walk-Soak reads ceo.log → walk_log → status=pass reason=office_profitable."""
     log_path = tmp_path / "ceo.log"
-    log_path.write_text(_live_through_desk() + "\n", encoding="utf-8")
+    log_path.write_text(_live_through_office() + "\n", encoding="utf-8")
     code = cli.main(["--log", str(log_path), "--expect-version", VERSION])
-    walked = walk.walk_log(_live_through_desk(), expect_version=VERSION)
+    walked = walk.walk_log(_live_through_office(), expect_version=VERSION)
     assert walked.status == "pass"
-    assert walked.reason == "hr_insured"
+    assert walked.reason == "office_profitable"
     assert code == 0
 
 
@@ -1300,12 +1336,12 @@ def test_walk_stays_pending_after_desk_until_hr_insured():
     assert result.reason == "waiting_for_hr_insured"
 
 
-def test_walk_passes_hr_insured_after_insurance_and_paid_survival():
+def test_walk_stays_pending_after_insurance_until_office_profitable():
     result = walk.walk_log(_live_through_insured(), expect_version=VERSION)
-    assert result.status == "pass"
-    assert result.reason == "hr_insured"
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_office_profitable"
     text = "\n".join(result.lines)
-    assert "soak.walk status=pass reason=hr_insured" in text
+    assert "soak.walk status=pending reason=waiting_for_office_profitable" in text
 
 
 def test_walk_fails_missing_hr_insured_after_desk():
@@ -1443,14 +1479,297 @@ def test_chain_frozen_needs_then_insurance_then_missing_hr_insured():
     assert desk_at < ins_at
 
 
-def test_chain_desk_then_staff_plan_then_insurance_then_hr_insured():
-    """Chain: desk.met → staff.planned → insurance.on → survival.paid → reason=hr_insured."""
-    walked = walk.walk_log(_live_through_insured(), expect_version=VERSION)
+def test_chain_desk_then_staff_plan_then_insurance_then_office_profitable():
+    """Chain: desk.met → staff.planned → insurance.on → survival.paid → office diploma → law firm profitable."""
+    walked = walk.walk_log(_live_through_office(), expect_version=VERSION)
     assert walked.status == "pass"
-    assert walked.reason == "hr_insured"
+    assert walked.reason == "office_profitable"
     names = [step.name for step in walked.steps if step.status == "pass"]
     assert "desk" in names
     assert "insurance" in names
+    assert "office" in names
     desk_at = next(i for i, step in enumerate(walked.steps) if step.name == "desk")
     ins_at = next(i for i, step in enumerate(walked.steps) if step.name == "insurance")
-    assert desk_at < ins_at
+    office_at = next(i for i, step in enumerate(walked.steps) if step.name == "office")
+    assert desk_at < ins_at < office_at
+
+
+def _office_course(day: int = 31) -> str:
+    return (
+        f"course.taken version={VERSION} day={day} course=office-businesses "
+        f"street=ba:street_thirdstreet number=41 call=EducationHelper.Command_CompleteCourse"
+    )
+
+
+def _office_open(day: int = 32) -> str:
+    return "\n".join(
+        [
+            (
+                f"building.rented version={VERSION} day={day} street=ba:street_thirdstreet "
+                f"number=8 call=Helpers.BuildingHelper.RentBuilding"
+            ),
+            (
+                f"layout.loaded version={VERSION} day={day} street=ba:street_thirdstreet "
+                f"number=8 type=ba:businesstype_lawfirm layout=LawFirm "
+                f"open=8-17 neighborhood=ba:neighborhood_lowermanhattan "
+                f"call=BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet"
+            ),
+            (
+                f"store.health version={VERSION} place=ba:street_thirdstreet 8 "
+                f"g1=true g2=true g3=true g4=true g5=true ready=true "
+                f"customers=12 revenue=1800 profits=410"
+            ),
+        ]
+    )
+
+
+def _live_through_office() -> str:
+    return "\n".join(
+        [
+            _live_through_insured(),
+            _office_course(),
+            _office_open(),
+            f"day.rolled version={VERSION} day=34",
+        ]
+    )
+
+
+def test_walk_stays_pending_after_hr_insured_until_office_profitable():
+    result = walk.walk_log(_live_through_insured(), expect_version=VERSION)
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_office_profitable"
+
+
+def test_walk_passes_office_profitable_after_law_firm_ready():
+    result = walk.walk_log(_live_through_office(), expect_version=VERSION)
+    assert result.status == "pass"
+    assert result.reason == "office_profitable"
+    text = "\n".join(result.lines)
+    assert "soak.walk status=pass reason=office_profitable" in text
+
+
+def test_walk_fails_missing_office_profitable_after_hr_insured():
+    log = "\n".join([_live_through_insured(), "day.rolled version=" + VERSION + " day=40"])
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "fail"
+    assert result.reason == "missing_office_profitable"
+
+
+def test_walk_stays_pending_when_diploma_lands_before_law_firm_g5():
+    log = "\n".join([_live_through_insured(), _office_course()])
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_office_profitable"
+
+
+def test_walk_stays_pending_when_law_firm_g5_lands_before_the_diploma():
+    log = "\n".join([_live_through_insured(), _office_open()])
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_office_profitable"
+
+
+def test_harvest_live_1_25_2_office_fitout_tick_over_2500():
+    """Live 1.25.2 day 21: Law Firm fit-out topMaxMs=2714.1 scanN=9.
+
+    Winner: alarm_tick. Office later reached g5, but the tick fail already locked the walk.
+    """
+    log = "\n".join(
+        [
+            _alarm_base(),
+            _perf(21, "BizTick", 2714.1, 9),
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "fail"
+    assert result.reason == "alarm_tick"
+
+
+def test_harvest_live_1_25_2_later_gym_sells_without_marketing_hold():
+    """Live 1.25.2 day 15: 7th Avenue 20 sold with marketing=0 and no hold.
+
+    5th Avenue 28 last hold was capacity on day 9. Winner: alarm_selling_no_mkt.
+    """
+    log = "\n".join(
+        [
+            _alarm_base(),
+            (
+                f"marketing.started version={VERSION} day=3 street=ba:street_twentyfirststreet "
+                f"number=9 type=SmallInternet+MediumInternet dailyCost=350 "
+                f"call=Dialogs.MarketingAgencyDialog.OnMarketingSettingsSet"
+            ),
+            (
+                f"marketing.held version={VERSION} day=9 street=ba:street_fifthavenue "
+                f"number=28 reason=capacity"
+            ),
+            (
+                f"store.health version={VERSION} place=ba:street_fifthavenue 28 "
+                f"g1=true g2=true g3=true g4=true g5=true ready=true "
+                f"customers=499 revenue=12180.15 profits=12000.53"
+            ),
+            (
+                f"spend.store version={VERSION} day=14 street=ba:street_fifthavenue "
+                f"number=28 kind=service sales=12175.6 goods=0 wages=55.7774 rent=124 "
+                f"marketing=0 theft=0 license=0 ongoing=179.7774 profit=11995.82 "
+                f"check=11995.8226 gap=-0.0026"
+            ),
+            (
+                f"store.health version={VERSION} place=ba:street_seventhavenue 20 "
+                f"g1=true g2=true g3=true g4=true g5=true ready=true "
+                f"customers=260 revenue=9359.84 profits=9099.294"
+            ),
+            (
+                f"spend.store version={VERSION} day=14 street=ba:street_seventhavenue "
+                f"number=20 kind=service sales=9359.84 goods=168.8524 wages=56.6938 "
+                f"rent=35 marketing=0 theft=0 license=0 ongoing=91.6938 profit=9099.294 "
+                f"check=9099.2938 gap=0.0002"
+            ),
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "fail"
+    assert result.reason == "alarm_selling_no_mkt"
+
+
+def test_harvest_live_1_25_2_1_law_firm_proving_g5_is_not_a_g5_hold():
+    """Live 1.25.2.2 day 25: Broadway Street 21 had g1–g4 and g5=false.
+
+    Profits were -297|-305.4333|499.0811 after one profitable weekday.
+    Starter 21st Street 15 stayed g5=true. Winner: waiting, not alarm_g5_hold.
+    """
+    log = "\n".join(
+        [
+            _alarm_base(),
+            f"roi.unlocked version={VERSION} day=20 street=ba:street_twentyfirststreet number=15",
+            (
+                f"building.rented version={VERSION} day=20 street=ba:street_broadwaystreet "
+                f"number=21 call=Helpers.BuildingHelper.RentBuilding"
+            ),
+            (
+                f"layout.loaded version={VERSION} day=20 street=ba:street_broadwaystreet "
+                f"number=21 type=ba:businesstype_lawfirm layout=LawFirm "
+                f"open=8-17 neighborhood=ba:neighborhood_lowermanhattan "
+                f"call=BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet"
+            ),
+            (
+                f"store.health version={VERSION} place=ba:street_twentyfirststreet 15 "
+                f"g1=true g2=true g3=true g4=true g5=true ready=true "
+                f"customers=290 revenue=7173.25 profits=7092.11|7012.14|6703.909"
+            ),
+            (
+                f"store.health version={VERSION} place=ba:street_broadwaystreet 21 "
+                f"g1=true g2=true g3=true g4=true g5=false ready=false "
+                f"customers=9 revenue=1233 profits=-297|-305.4333|499.0811"
+            ),
+            f"day.rolled version={VERSION} day=25",
+            f"day.rolled version={VERSION} day=26",
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.reason != "alarm_g5_hold"
+
+
+def test_walk_allows_same_day_rent_after_roi_unlock():
+    log = "\n".join(
+        [
+            _alarm_base(),
+            f"roi.unlocked version={VERSION} day=5 street=ba:street_seventhavenue number=20",
+            (
+                f"store.health version={VERSION} place=ba:street_seventhavenue 20 "
+                f"g1=true g2=true g3=true g4=true g5=false ready=false "
+                f"customers=200 revenue=3200 profits=100"
+            ),
+            f"building.rented version={VERSION} day=5 street=ba:street_fifthavenue number=80 call=Helpers.BuildingHelper.RentBuilding",
+            _store(5, "ba:street_fifthavenue", 80),
+            f"day.rolled version={VERSION} day=7",
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.reason != "alarm_g5_hold"
+
+
+def test_chain_law_firm_proving_g5_does_not_fail_the_unlock_hold():
+    """Chain: ceo.log → roi.unlocked → law firm g1–g4 → g5 still proving → walk stays clear.
+
+    Winner: the unlocking gym is already g5=true. The new office is not a Store N+1 G5 hold.
+    """
+    log = "\n".join(
+        [
+            _intro(),
+            _store(1, "ba:street_twentyfirststreet", 15),
+            _sales(),
+            f"roi.unlocked version={VERSION} day=20 street=ba:street_twentyfirststreet number=15",
+            (
+                f"store.health version={VERSION} place=ba:street_twentyfirststreet 15 "
+                f"g1=true g2=true g3=true g4=true g5=true ready=true "
+                f"customers=290 revenue=7173.25 profits=100"
+            ),
+            (
+                f"layout.loaded version={VERSION} day=20 street=ba:street_broadwaystreet "
+                f"number=21 type=ba:businesstype_lawfirm layout=LawFirm "
+                f"open=8-17 neighborhood=ba:neighborhood_lowermanhattan "
+                f"call=BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet"
+            ),
+            (
+                f"store.health version={VERSION} place=ba:street_broadwaystreet 21 "
+                f"g1=true g2=true g3=true g4=true g5=false ready=false "
+                f"customers=9 revenue=1233 profits=499.0811"
+            ),
+            f"day.rolled version={VERSION} day=26",
+        ]
+    )
+    judged = judge.judge_log(log, day_limit=6, expect_version=VERSION)
+    assert judged.status == "pass"
+    walked = walk.walk_log(log, expect_version=VERSION)
+    assert walked.reason != "alarm_g5_hold"
+
+
+def test_harvest_live_1_25_2_law_firm_weekday_loss_never_turns_g5():
+    """Live 1.25.2: 2nd Avenue 10 sold, weekday profit about -226 vs rent 1040.
+
+    Weekend profits=-231.3123|-1040|-1040 and g5=false. Winner: waiting_for_office_profitable.
+    """
+    log = "\n".join(
+        [
+            _live_through_insured(),
+            _office_course(),
+            (
+                f"building.rented version={VERSION} day=16 street=ba:street_secondavenue "
+                f"number=10 call=Helpers.BuildingHelper.RentBuilding"
+            ),
+            (
+                f"layout.loaded version={VERSION} day=16 street=ba:street_secondavenue "
+                f"number=10 type=ba:businesstype_lawfirm layout=LawFirm "
+                f"open=8-17 neighborhood=ba:neighborhood_hellskitchen "
+                f"call=BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet"
+            ),
+            (
+                f"agency.hired version={VERSION} day=17 street=ba:street_secondavenue "
+                f"number=10 skill=ba:skill_lawyer seat=desk@8-17 agency=workforce price=500 "
+                f"call=Helpers.EmployeeHelper.HireCandidate"
+            ),
+            (
+                f"store.health version={VERSION} place=ba:street_secondavenue 10 "
+                f"g1=true g2=true g3=true g4=true g5=false ready=false "
+                f"customers=9 revenue=1233 profits=-226.3982|-231.3123|-1040"
+            ),
+            f"day.rolled version={VERSION} day=21",
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_office_profitable"
+
+
+def test_chain_hr_insured_then_office_diploma_then_law_firm_profitable():
+    """Chain: hr_insured → office diploma → law firm open → profitable."""
+    walked = walk.walk_log(_live_through_office(), expect_version=VERSION)
+    assert walked.status == "pass"
+    assert walked.reason == "office_profitable"
+    names = [step.name for step in walked.steps if step.status == "pass"]
+    assert "insurance" in names
+    assert "office" in names
+    ins_at = next(i for i, step in enumerate(walked.steps) if step.name == "insurance")
+    office_at = next(i for i, step in enumerate(walked.steps) if step.name == "office")
+    assert ins_at < office_at
+

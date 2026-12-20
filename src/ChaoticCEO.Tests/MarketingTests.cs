@@ -1261,6 +1261,106 @@ public class MarketingTests
     }
 
     [Fact]
+    public void Marketing_skips_an_already_held_capacity_store_and_holds_the_later_store()
+    {
+        var owned = new[]
+        {
+            CapacityGym("ba:street_fifthavenue", 28),
+            CapacityGym("ba:street_seventhavenue", 20),
+        };
+        var held = new HashSet<string> { "ba:street_fifthavenue 28|capacity" };
+
+        var next = Marketing.Next(owned, hasLoan: false, GameApi.Live());
+        Assert.False(next.Started);
+        Assert.Equal("capacity", next.Reason);
+        Assert.Equal("ba:street_fifthavenue", next.Street);
+        Assert.Equal(28, next.Number);
+
+        var due = Marketing.NextUnheld(
+            owned,
+            hasLoan: false,
+            GameApi.Live(),
+            (place, reason) => !held.Contains(place + "|" + reason));
+        Assert.False(due.Started);
+        Assert.Equal("capacity", due.Reason);
+        Assert.Equal("ba:street_seventhavenue", due.Street);
+        Assert.Equal(20, due.Number);
+    }
+
+    [Fact]
+    public void Marketing_skips_an_already_held_store_and_starts_the_later_ready_store()
+    {
+        var owned = new[]
+        {
+            CapacityGym("ba:street_fifthavenue", 28),
+            OwnedA1("ba:street_seventhavenue", 20, alreadyActive: false),
+        };
+        var due = Marketing.NextUnheld(
+            owned,
+            hasLoan: false,
+            GameApi.Live(),
+            (place, reason) => place != "ba:street_fifthavenue 28" || reason != "capacity");
+        Assert.True(due.Started);
+        Assert.Equal("ba:street_seventhavenue", due.Street);
+        Assert.Equal(20, due.Number);
+    }
+
+    [Fact]
+    public void Chain_earlier_capacity_hold_then_later_store_marketing_held()
+    {
+        // Chain: store N ready → G1+G3 → mix → marketing.held
+        // Winner when store 2 capacity is already held: store 3 capacity.
+        StoreHealth.Reset();
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-mkt-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var store2 = StoreHealth.Assess(GymFactsAt("ba:street_fifthavenue 28", temporarilyClosed: false, cleanerStaffed: true));
+            var store3 = StoreHealth.Assess(GymFactsAt("ba:street_seventhavenue 20", temporarilyClosed: false, cleanerStaffed: true));
+            Assert.True(store2.Open);
+            Assert.True(store2.Staffed);
+            Assert.True(store3.Open);
+            Assert.True(store3.Staffed);
+            Assert.Equal("allowed", Marketing.Gate(store3.Open, store3.Staffed));
+
+            StoreHealth.RecordMany(dir.FullName, new[] { store2, store3 });
+            var latest2 = StoreHealth.Latest(store2.Place);
+            var latest3 = StoreHealth.Latest(store3.Place);
+            Assert.NotNull(latest2);
+            Assert.NotNull(latest3);
+
+            var owned = new[]
+            {
+                CapacityFrom(latest2!, "ba:street_fifthavenue", 28),
+                CapacityFrom(latest3!, "ba:street_seventhavenue", 20),
+            };
+            var watch = new MarketingWatch();
+            var save = new object();
+            watch.MarkHeld(save, "ba:street_fifthavenue 28", "capacity");
+
+            var due = Marketing.NextUnheld(
+                owned,
+                hasLoan: false,
+                GameApi.Live(),
+                (place, reason) => watch.HoldDue(save, place, reason));
+            Assert.False(due.Started);
+            Assert.Equal("capacity", due.Reason);
+            Assert.Equal("ba:street_seventhavenue", due.Street);
+            Assert.Equal(20, due.Number);
+
+            var written = Marketing.RecordHeld(dir.FullName, due, 15);
+            Assert.Equal(
+                "marketing.held version=" + LoadLog.Version
+                    + " day=15 street=ba:street_seventhavenue number=20 reason=capacity",
+                written);
+        }
+        finally
+        {
+            StoreHealth.Reset();
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
     public void Chain_store_n_open_unstaffed_holds_marketing_g3()
     {
         // Chain: store N ready → G1+G3 → mix → marketing.held
@@ -1340,6 +1440,45 @@ public class MarketingTests
             api,
             open,
             staffed);
+    }
+
+    private static MarketingStoreFacts CapacityGym(string street, int number)
+    {
+        return new MarketingStoreFacts(
+            street,
+            number,
+            open: true,
+            staffed: true,
+            alreadyActive: false,
+            squareMeters: 75,
+            traffic: 18,
+            reachMultiplier: 1m,
+            strength: 1m,
+            peak: 14,
+            usableCap: 15,
+            customers: 260,
+            revenue: 9359.84m);
+    }
+
+    private static MarketingStoreFacts CapacityFrom(
+        StoreHealth health,
+        string street,
+        int number)
+    {
+        return new MarketingStoreFacts(
+            street,
+            number,
+            health.Open,
+            health.Staffed,
+            alreadyActive: false,
+            squareMeters: 75,
+            traffic: 18,
+            reachMultiplier: 1m,
+            strength: 1m,
+            peak: 14,
+            usableCap: 15,
+            health.Customers,
+            health.Revenue);
     }
 
     private static MarketingStoreFacts OwnedA1(string street, int number, bool alreadyActive)

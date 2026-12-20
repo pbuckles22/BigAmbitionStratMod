@@ -76,9 +76,24 @@ namespace ChaoticCEO
     {
         public static bool LookingToHire { get; private set; }
 
+        public const int MaxClaimsPerPulse = 1;
+
+        private static int _pulseClaims;
+
         public static void ResetSearch()
         {
             LookingToHire = false;
+            _pulseClaims = 0;
+        }
+
+        public static bool ClaimDue()
+        {
+            return _pulseClaims < MaxClaimsPerPulse;
+        }
+
+        public static void NotePulseClaim()
+        {
+            _pulseClaims++;
         }
 
         public static void NoteClaim(string? skill)
@@ -158,6 +173,11 @@ namespace ChaoticCEO
                 default:
                     return false;
             }
+        }
+
+        public static bool UsesWorkforce(string? skill)
+        {
+            return HqRole(skill) || (skill ?? "") == OfficeLeap.LawyerSkill;
         }
 
         public static bool FullTimeOnly(string? skill)
@@ -294,7 +314,7 @@ namespace ChaoticCEO
                 return Hold(role, chair, where, number, day, "campaign");
             }
 
-            var agency = hqRole ? Workforce : Anderson;
+            var agency = hqRole || UsesWorkforce(role) ? Workforce : Anderson;
             var rush = Price(1, heads);
             if (cash >= rush)
             {

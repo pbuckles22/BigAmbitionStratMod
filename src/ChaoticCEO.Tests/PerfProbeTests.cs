@@ -130,7 +130,46 @@ public class PerfProbeTests
         Assert.True(SceneCache.Fresh(now: 3.5f, cachedAt: 1.0f, ttlSec: 3.0f));
         Assert.False(SceneCache.Fresh(now: 4.1f, cachedAt: 1.0f, ttlSec: 3.0f));
         Assert.False(SceneCache.Fresh(now: 1.0f, cachedAt: 0f, ttlSec: 3.0f));
-        Assert.Equal(3.0f, SceneCache.DefaultTtlSec);
+        Assert.Equal(6.0f, SceneCache.DefaultTtlSec);
+    }
+
+    [Fact]
+    public void SceneCache_ttl_outlives_one_business_pulse()
+    {
+        Assert.True(SceneCache.DefaultTtlSec > TimeAdvance.BusinessInterval);
+        Assert.True(SceneCache.Fresh(
+            now: 1.0f + TimeAdvance.BusinessInterval,
+            cachedAt: 1.0f,
+            ttlSec: SceneCache.DefaultTtlSec));
+        Assert.True(SceneCache.ReuseFind(
+            cachedType: "CleaningStationController",
+            wantType: "CleaningStationController",
+            now: 4.0f,
+            cachedAt: 1.0f,
+            ttlSec: SceneCache.DefaultTtlSec));
+        Assert.False(SceneCache.ReuseFind(
+            cachedType: "CleaningStationController",
+            wantType: "ItemController",
+            now: 4.0f,
+            cachedAt: 1.0f,
+            ttlSec: SceneCache.DefaultTtlSec));
+    }
+
+    [Fact]
+    public void Chain_unready_law_firm_reuses_station_find_on_the_next_pulse()
+    {
+        // Chain: office fit-out → unready G3 → HasCleaner scan → next BizTick cache hit
+        // Winner: TTL longer than BusinessInterval, and a second type does not evict the first.
+        Assert.True(StoreOps.RetryStationCover(BusinessTypes.LawFirm));
+        Assert.False(StoreStaff.ReadsCashRegister(BusinessTypes.LawFirm));
+        Assert.Equal(3.0f, TimeAdvance.BusinessInterval);
+        Assert.True(SceneCache.ReuseFind(
+            "CleaningStationController",
+            "CleaningStationController",
+            now: 1.0f + TimeAdvance.BusinessInterval,
+            cachedAt: 1.0f,
+            ttlSec: SceneCache.DefaultTtlSec));
+        Assert.True(SceneCache.KeepFind("CleaningStationController", "ItemController"));
     }
 
     [Fact]

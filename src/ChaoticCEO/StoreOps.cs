@@ -249,6 +249,14 @@ namespace ChaoticCEO
         /// Reassigning an employee who belongs to another store leaves orphaned WorkShifts in the old store
         /// that crash BizMan's Schedule UI ("New Text / {hours} h").
         /// </summary>
+        // Live 1.25.2: gym trainer cover already retries on Deliver. A Law Firm
+        // lawyer campaign due the next morning needs the same pulse, or G3 stays empty.
+        public static bool RetryStationCover(string? businessType)
+        {
+            var type = businessType ?? "";
+            return type == BusinessTypes.Gym || OfficeLeap.IsLawFirm(type);
+        }
+
         public static bool CanAssignToBuilding(string? employeeAssignedAddress, string? targetAddress)
         {
             if (string.IsNullOrEmpty(targetAddress))

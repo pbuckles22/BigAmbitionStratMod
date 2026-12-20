@@ -139,6 +139,13 @@ namespace ChaoticCEO
                 return StallPick.None();
             }
 
+            // AgencyHire.Open is weekday-only. Saturday and Sunday cannot restaff,
+            // so those mornings do not count toward a G3 stall.
+            if (gate == "g3" && StoreHealth.GameWeekdayZeroMon(day) > 4)
+            {
+                return StallPick.None();
+            }
+
             if (!States.TryGetValue(health.Place, out var state) || state.Gate != gate)
             {
                 state = new StallState(gate, falseDays: 1, day, new List<string>());

@@ -171,6 +171,11 @@ namespace ChaoticCEO
             return new LiveProbe(Cleaner.OnStation(false, live), true);
         }
 
+        public static bool ReadsCashRegister(string? businessType)
+        {
+            return FitOut.CashierNeeded(businessType);
+        }
+
         public static LiveProbe RegisterOnDuty(
             bool shiftRegister,
             bool cashierNeeded,
@@ -188,7 +193,12 @@ namespace ChaoticCEO
                 return new LiveProbe(false, false);
             }
 
-            var live = liveRead != null && liveRead();
+            if (liveRead == null)
+            {
+                return new LiveProbe(false, false);
+            }
+
+            var live = liveRead();
             return new LiveProbe(live, true);
         }
     }

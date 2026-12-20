@@ -115,7 +115,7 @@ namespace ChaoticCEO
                 cash = Cash();
             }
 
-            var hq = AgencyHire.HqRole(role);
+            var hq = AgencyHire.UsesWorkforce(role);
 
             var pick = AgencyHire.Decide(
                 autopilot,
@@ -191,10 +191,16 @@ namespace ChaoticCEO
                 return null;
             }
 
+            if (!AgencyHire.ClaimDue())
+            {
+                return null;
+            }
+
             try
             {
                 candidate.assignedAddress = registration.Address;
                 EmployeeHelper.HireCandidate(candidate);
+                AgencyHire.NotePulseClaim();
             }
             catch (Exception ex)
             {
@@ -373,7 +379,7 @@ namespace ChaoticCEO
                     return false;
                 }
 
-                var hq = AgencyHire.HqRole(skill);
+                var hq = AgencyHire.UsesWorkforce(skill);
                 var street = hq ? AgencyHire.WorkforceStreet : AgencyHire.AndersonStreet;
                 var number = hq ? AgencyHire.WorkforceNumber : AgencyHire.AndersonNumber;
                 foreach (var campaign in current.RecruitmentCampaigns)

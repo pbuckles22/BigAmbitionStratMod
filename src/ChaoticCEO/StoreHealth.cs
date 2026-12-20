@@ -532,6 +532,55 @@ namespace ChaoticCEO
             return index.Find(street, number);
         }
 
+        public static IReadOnlyList<int> LookupDays(StatementIndex? index, string? street, int number)
+        {
+            if (index == null || string.IsNullOrEmpty(street) || number <= 0)
+            {
+                return Array.Empty<int>();
+            }
+
+            return index.FindDays(street, number);
+        }
+
+        // Mirrors TimeHelper.GetDayOfWeek(int): (dayNumber - 1) % 7, Monday = 0.
+        public static int GameWeekdayZeroMon(int day)
+        {
+            if (day <= 0)
+            {
+                return -1;
+            }
+
+            return (day - 1) % 7;
+        }
+
+        public static IReadOnlyList<decimal> OpenScheduleProfits(
+            IReadOnlyList<int>? days,
+            IReadOnlyList<decimal>? profits,
+            int openDayMask)
+        {
+            if (profits == null || profits.Count == 0)
+            {
+                return Array.Empty<decimal>();
+            }
+
+            if (days == null || days.Count != profits.Count)
+            {
+                return profits;
+            }
+
+            var kept = new List<decimal>(profits.Count);
+            for (var index = 0; index < profits.Count; index++)
+            {
+                var weekday = GameWeekdayZeroMon(days[index]);
+                if (weekday >= 0 && weekday < 7 && (openDayMask & (1 << weekday)) != 0)
+                {
+                    kept.Add(profits[index]);
+                }
+            }
+
+            return kept;
+        }
+
         public static void Remember(IReadOnlyList<StoreHealth?>? rows)
         {
             _latest.Clear();
@@ -713,12 +762,17 @@ namespace ChaoticCEO
     {
         private readonly Dictionary<string, decimal[]> _rows;
 
-        private StatementIndex(Dictionary<string, decimal[]> rows)
+        private readonly Dictionary<string, int[]> _days;
+
+        private StatementIndex(Dictionary<string, decimal[]> rows, Dictionary<string, int[]> days)
         {
             _rows = rows;
+            _days = days;
         }
 
-        public static StatementIndex Empty { get; } = new StatementIndex(new Dictionary<string, decimal[]>());
+        public static StatementIndex Empty { get; } = new StatementIndex(
+            new Dictionary<string, decimal[]>(),
+            new Dictionary<string, int[]>());
 
         public static StatementIndex Build(IReadOnlyList<FinancialDay>? days, int currentDay)
         {
@@ -764,20 +818,24 @@ namespace ChaoticCEO
             }
 
             var rows = new Dictionary<string, decimal[]>(buckets.Count, StringComparer.Ordinal);
+            var dayRows = new Dictionary<string, int[]>(buckets.Count, StringComparer.Ordinal);
             foreach (var pair in buckets)
             {
                 var list = pair.Value;
                 list.Sort((left, right) => left.Day.CompareTo(right.Day));
                 var profits = new decimal[list.Count];
+                var dayNumbers = new int[list.Count];
                 for (var index = 0; index < list.Count; index++)
                 {
                     profits[index] = list[index].Profit;
+                    dayNumbers[index] = list[index].Day;
                 }
 
                 rows[pair.Key] = profits;
+                dayRows[pair.Key] = dayNumbers;
             }
 
-            return new StatementIndex(rows);
+            return new StatementIndex(rows, dayRows);
         }
 
         public IReadOnlyList<decimal> Find(string street, int number)
@@ -788,6 +846,16 @@ namespace ChaoticCEO
             }
 
             return Array.Empty<decimal>();
+        }
+
+        public IReadOnlyList<int> FindDays(string street, int number)
+        {
+            if (_days.TryGetValue(Key(street, number), out var days))
+            {
+                return days;
+            }
+
+            return Array.Empty<int>();
         }
 
         private static string Key(string street, int number)

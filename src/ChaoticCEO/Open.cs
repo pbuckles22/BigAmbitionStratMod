@@ -74,7 +74,8 @@ namespace ChaoticCEO
             IReadOnlyList<StoreHealth>? ownedHealth = null,
             bool factoryPipeline = false,
             IReadOnlyList<UnitRoiStore>? roiStores = null,
-            bool hard = false)
+            bool hard = false,
+            bool officeLeap = false)
         {
             if (candidates == null || candidates.Count == 0)
             {
@@ -91,7 +92,7 @@ namespace ChaoticCEO
             OpenCandidate? winner = null;
             foreach (var candidate in candidates)
             {
-                if (!Eligible(stage, candidate, busy, factoryPipeline))
+                if (!Eligible(stage, candidate, busy, factoryPipeline, officeLeap))
                 {
                     continue;
                 }
@@ -167,7 +168,12 @@ namespace ChaoticCEO
             return pick.Unlock;
         }
 
-        private static bool Eligible(int stage, OpenCandidate? candidate, bool busy, bool factoryPipeline)
+        private static bool Eligible(
+            int stage,
+            OpenCandidate? candidate,
+            bool busy,
+            bool factoryPipeline,
+            bool officeLeap)
         {
             if (candidate == null
                 || candidate.Type.Length == 0
@@ -180,6 +186,11 @@ namespace ChaoticCEO
 
             if (stage <= Stage.Starter)
             {
+                if (officeLeap && OfficeLeap.IsLawFirm(candidate.Type))
+                {
+                    return true;
+                }
+
                 if (!StageOneType(candidate.Type))
                 {
                     return false;

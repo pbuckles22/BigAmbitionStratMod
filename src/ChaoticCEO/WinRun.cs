@@ -136,7 +136,8 @@ namespace ChaoticCEO
             IReadOnlyList<UnitRoiStore>? roiStores = null,
             bool hard = false,
             IReadOnlyList<OwnedLot>? ownedLots = null,
-            decimal loanRoom = 0m)
+            decimal loanRoom = 0m,
+            bool officeLeap = false)
         {
             var pending = pendingOpen ?? "";
             var roi = ownedHealth != null && ownedHealth.Count > 0
@@ -183,7 +184,8 @@ namespace ChaoticCEO
                     truckLoadFraction,
                     ownedHealth,
                     roiStores: roiStores,
-                    hard: hard);
+                    hard: hard,
+                    officeLeap: officeLeap);
                 if (open.Chosen && !roi.Unlock)
                 {
                     open = OpenPick.None();

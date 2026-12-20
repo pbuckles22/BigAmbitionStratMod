@@ -1,7 +1,7 @@
 """Walk ceo.log with the live game through the latest shipped ladder step.
 
 The day-6 sales gate stays. After sales, the walker prints each store open,
-HQ rent, first HR hire, second HR hire, Headhunter with unboundHr=0, a workstation demand buy, hospital insurance, and paid survival, then stops on PASS or FAIL.
+HQ rent, first HR hire, second HR hire, Headhunter with unboundHr=0, a workstation demand buy, hospital insurance, paid survival, the office diploma, and a profitable Law Firm, then stops on PASS or FAIL.
 Pricing Manager lines are recorded when present but are not a ladder wait
 (10.5-cash.1c: UseNativePricingManager = false). A continue boot with sales
 and no intro still walks.
@@ -139,6 +139,7 @@ def scan_alarms(body: str, strict_nocheats: bool = False) -> tuple[str, list[str
     loan = 0.0
     repaid = False
     unlock_day = 0
+    unlock_place = ""
     later_rent_after_unlock = False
     hard = False
     marketing_era = False
@@ -186,6 +187,7 @@ def scan_alarms(body: str, strict_nocheats: bool = False) -> tuple[str, list[str
                 underpriced = True
             if (
                 unlock_day
+                and (not unlock_place or place == unlock_place)
                 and row.get("g1") == "true"
                 and row.get("g2") == "true"
                 and row.get("g3") == "true"
@@ -246,9 +248,10 @@ def scan_alarms(body: str, strict_nocheats: bool = False) -> tuple[str, list[str
 
         if line.startswith("roi.unlocked "):
             unlock_day = day or last_day
+            unlock_place = place
             later_rent_after_unlock = False
             g5_hold = False
-        if line.startswith("building.rented ") and unlock_day and (day or last_day) > unlock_day:
+        if line.startswith("building.rented ") and unlock_day and (day or last_day) >= unlock_day:
             later_rent_after_unlock = True
             g5_hold = False
 
@@ -381,6 +384,10 @@ def walk_log(
     insured = False
     survived = False
     insured_day = 0
+    office_diploma = False
+    office_day = 0
+    law_places: set[str] = set()
+    office_profitable = False
     unbound_hr: int | None = None
     unbound_day = 0
     pricing_ids: list[str] = []
@@ -399,6 +406,22 @@ def walk_log(
         if line.startswith("layout.loaded "):
             street = fields.get("street", "")
             number = fields.get("number", "")
+            kind = (fields.get("type", "") or "").lower()
+            if "lawfirm" in kind:
+                place = f"{street} {number}".strip()
+                if place:
+                    law_places.add(place)
+                if not office_day:
+                    office_day = day
+                steps.append(
+                    WalkStep(
+                        "office",
+                        "pass",
+                        day,
+                        f"street={street} number={number}",
+                    )
+                )
+                continue
             step = WalkStep(
                 "store",
                 "pass",
@@ -471,6 +494,18 @@ def walk_log(
 
         if line.startswith("survival.paid "):
             survived = True
+            continue
+
+        if line.startswith("course.taken ") and fields.get("course") == "office-businesses":
+            office_diploma = True
+            continue
+
+        if line.startswith("store.health "):
+            place = _place(fields, line)
+            if place in law_places and fields.get("g5") == "true":
+                office_profitable = True
+                if day:
+                    office_day = day
             continue
 
         if line.startswith("desk.met "):
@@ -613,8 +648,9 @@ def walk_log(
         return finish("fail", "desk_unmet", desk_day or parsed.max_day)
 
     desk_ready = hunt_ready and (desk_met or (not desk_asked and parsed.max_day >= until_day))
-    if hunt_ready and desk_met and insured and survived:
-        return finish("pass", "hr_insured", insured_day or desk_day)
+    hr_insured_ready = hunt_ready and desk_ready and insured and survived
+    if hr_insured_ready and office_diploma and office_profitable:
+        return finish("pass", "office_profitable", office_day or insured_day or desk_day)
 
     if parsed.max_day >= until_day:
         if not stores_after_start:
@@ -633,7 +669,9 @@ def walk_log(
             return finish("fail", "missing_desk_demand")
         if not insured or not survived:
             return finish("fail", "missing_hr_insured")
-        return finish("pass", "hr_insured", parsed.max_day)
+        if not office_diploma or not office_profitable:
+            return finish("fail", "missing_office_profitable")
+        return finish("pass", "office_profitable", parsed.max_day)
 
     if not stores_after_start:
         return finish("pending", "waiting_for_store")
@@ -649,4 +687,6 @@ def walk_log(
         return finish("pending", "waiting_for_desk")
     if not desk_met:
         return finish("pending", "waiting_for_desk")
-    return finish("pending", "waiting_for_hr_insured")
+    if not insured or not survived:
+        return finish("pending", "waiting_for_hr_insured")
+    return finish("pending", "waiting_for_office_profitable")
