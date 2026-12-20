@@ -10,6 +10,6 @@
 | [strategy/](strategy/) | Long engineering specs — superseded on conflict with the canon pair |
 | [game-api.md](game-api.md) | Recorded vs unverified game calls |
 | [game-build.md](game-build.md) | Managed DLL pin |
-| [checkpoint_autosave_spec.md](checkpoint_autosave_spec.md) | Phase 0 milestone checkpoint saves. Save write API is unverified until **10.5-cp.1**. |
+| [checkpoint_autosave_spec.md](checkpoint_autosave_spec.md) | Phase 0 milestone checkpoint saves. Save write API recorded on **10.5-cp.1**; live writer is **10.5-cp.2**. |
 
 Skills and rules reference `doc/requirements/` when present.

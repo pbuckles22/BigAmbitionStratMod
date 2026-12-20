@@ -1,35 +1,29 @@
 # Checkpoint Auto-Save Specification (ChaoticCEO)
 
-**Status:** accepted into canon 2026-12-20 from the transient dropzone note. Implementation is **Phase 0** (`10.5-cp.1`–`10.5-cp.3`). The save write path is **not yet recorded** in [game-api.md](game-api.md). BigAmbTaxi (`Chauffeur`) is a hint, not a ChaoticCEO verification.
+**Status:** accepted into canon 2026-12-20 from the transient dropzone note. Implementation is **Phase 0** (`10.5-cp.1`–`10.5-cp.3`). **10.5-cp.1** recorded the Build 3682 write path in [game-api.md](game-api.md). The live writer is **10.5-cp.2**. The mod still does not save.
 
 **Soak gate (after Phase 0 ships):** an individual Phase C–E mini-win may start from the nearest `cp_*` save. Each phase close, and final victory on **10.7d.2**, still requires a full new-game Day-1 soak. Day-6 sales stays a checkpoint inside Day-1 runs. Detail: [TEST_PLAN.md](../../TEST_PLAN.md).
 
 ## 1. Purpose
 
-Running a full Day-1-to-late-game soak to test a Factory or Rival War change wastes hours of calendar time. After **10.5-cp.1** confirms the Build 3682 write path, ChaoticCEO will write named **milestone checkpoint saves** (`.hsg`) as an unattended run crosses each major phase boundary.
+Running a full Day-1-to-late-game soak to test a Factory or Rival War change wastes hours of calendar time. Using the Build 3682 write path recorded on **10.5-cp.1**, ChaoticCEO will write named **milestone checkpoint saves** (`.hsg`) once **10.5-cp.2** ships, as an unattended run crosses each major phase boundary.
 
 When a developer or soak script needs to validate an individual Phase C, D, or E mini-win, it loads the nearest checkpoint save instead of replaying Days 1–60. A full Day-1 soak is reserved for phase closes and final release verification (**10.7d.2**).
 
 ## 2. Save API — verify on this repo before any bridge
 
-`SaveGameManager.Current` is already used throughout the mod. The write calls below are **unverified in ChaoticCEO**. **10.5-cp.1** inspects `.decompiled/` and records exact signatures in [game-api.md](game-api.md). Do not treat a sibling-mod citation as a recorded call.
+`SaveGameManager.Current` is already used throughout the mod. **10.5-cp.1** recorded these Build 3682 signatures in [game-api.md](game-api.md):
 
-Candidate calls to inspect:
+- `SaveGameManager.JoinSaveGameThreads()` joins the compress thread only. It does not wait for the screenshot. `JoinSaveGameThreadsCoroutine()` waits until `SavingGameInProgress` is false.
+- `SaveGameManager.Save(SaveType saveType, string saveGameName = null, string characterFolder = null)` returns `bool` and writes `<name>.hsg` into the character folder.
+- `SaveGamePathHelper.GetCharacterFolderPath(string characterName)` resolves the character save folder. Callers pass `Current.characterId`.
 
-- `SaveGameManager.JoinSaveGameThreads()` — claimed to block until any in-flight async save thread finishes. If confirmed, call it before and after every mod-initiated save.
-- `SaveGameManager.Save(SaveGameManager.SaveType.Default, name)` — claimed to write `<name>.hsg` into the active character's save folder and return `bool`.
-- `SaveGamePathHelper.GetCharacterFolderPath(save.characterId)` — claimed to resolve the character save folder.
+### Recorded verification (`10.5-cp.1`)
 
-### Pre-code verification check (`10.5-cp.1`)
+1. **`Save(Default, checkpointName)` does mutate `SaveGameManager.Current.SaveGameName`.** Capture the original name before saving and restore it immediately after the post-save join so the player's normal manual save slot is never hijacked. `RecoverSave` and `MidnightSave` do not assign that field.
+2. **`Save()` does not read TimeMachine.** `TimeMachine.IsSkippingTime` does not exist; the skip flag is `TimeMachine.isRunning`. `CanSave` and `Save` do not check it. **10.5-cp.2** still joins before and after the write. Pause skip only if a live check shows a conflict.
 
-Before writing `CheckpointBridge.cs`, inspect `SaveGameManager.Save` in `.decompiled/` for two behaviors:
-
-1. **Does `Save(Default, checkpointName)` mutate `SaveGameManager.Current.SaveGameName`?**
-   If yes, capture the original name before saving and restore it immediately after the post-save join so the player's normal manual save slot is never hijacked.
-2. **Is `Save()` safe to call at the end of `day.rolled` while `TimeMachine` is active?**
-   If `TimeMachine.IsSkippingTime` conflicts with `Save()`, pause the skip for 1 tick, join → save → join, and let `TimeAdvanceBridge.Sync` resume on the next tick.
-
-Until those reads are recorded, the mod still does not save. [strategy.md](strategy.md) keeps that sentence until Phase 0 ships.
+The mod still does not save. [strategy.md](strategy.md) keeps that sentence until Phase 0 ships.
 
 ## 3. Safety guardrails and opt-in policy
 

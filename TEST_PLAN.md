@@ -2259,6 +2259,24 @@ Human check. New game. Installed mod is **1.25.1.1**.
 
 **Human + Judge PASS 2026-12-19** on **1.25.1.1**. New game. Starter `3rd Street 41`. Store #2 `21st Street 20` day 6. Store #3 `5th Avenue 23` day 12. HQ `2nd Street 40` day 12. `staff.planned` HR `target=100` day 13. `insurance.contacted` Bronze day 13. `insurance.on` Bronze then Silver day 14. Day 2 `survival.paid` `food=true`; day 3 `needs.read` hunger `59.75` `energyOff=false`. Day 30 `headhunter.bound` and `staff.planned kind=headhunter skill=75`. `soak.judge status=pass reason=sales day=2 sales=3684.4 version=1.25.1.1`. `soak.walk status=pass reason=hr_insured day=30 sales=3684.4 version=1.25.1.1`. `soak.regress status=pass reason=regress day=29 sales=3684.4 version=1.25.1.1`. `Check-SoakWall` `status=pass reason=wall n=30 mean=11.68 max=12.94`. No `needs.held`. No `staff.held`. Prior **1.25.1** fail: paid food was soda and hunger stayed on the floor.
 
+## Story 10.5-cp.1 - Verify save API and CheckpointPolicy
+
+Headless. Public version stays **1.25.2.2**. The mod still does not save. This slice records Build 3682 `SaveGameManager.Save` / `JoinSaveGameThreads` / `SaveGameName` mutation in `game-api.md` and ships pure `CheckpointPolicy`: six ids `cp_01`–`cp_06`, once-per-run, safe filename, `AutoSave | PauseForManualSave | Off`. Chain: `milestone gate → policy → save plan (once)`. Live `CheckpointBridge` is **10.5-cp.2**.
+
+Tier 1: `CheckpointPolicy_names_the_six_reserved_checkpoint_ids`, `CheckpointPolicy_stays_off_until_config_or_the_soak_harness_arms_it`, `CheckpointPolicy_writes_once_per_character_run_and_restores_a_manual_save_name`, `CheckpointPolicy_refuses_an_unsafe_name_and_a_closed_gate`, `CheckpointPolicy_pause_mode_asks_for_a_manual_save_and_does_not_write`, `CheckpointPolicy_a_new_character_or_run_start_can_mint_the_same_id`, `CheckpointPolicy_game_api_records_save_join_and_the_name_mutation`, `Chain_milestone_gate_policy_save_plan_once`, `Chain_milestone_gate_policy_pause_plan_does_not_write`. Gate: `dotnet test` 2123/2123; pytest 297 passed / 12 skipped; Release `1.25.2.2+1390`, 0 warnings.
+
+Human check. Headless. No soak. Do not start the game.
+
+1. Stay at the desk. Do not boot Big Ambitions.
+2. You should see the recorded save signatures in `doc/requirements/game-api.md` and the six checkpoint ids in `CheckpointPolicy`.
+3. Steps: read the checkpoint-save row in `game-api.md`; confirm `Save(Default, name)` assigns `Current.SaveGameName`; confirm the live writer is still **10.5-cp.2**.
+4. **PASS if** those signatures are recorded and the Tier 1 suite is green. **FAIL if** the note still lists checkpoint save as unverified for **10.5-cp.1**, or a test in `CheckpointPolicyTests` fails.
+5. Evidence: `game-api.md` checkpoint-save row; `dotnet test` 2123/2123. Secondary.
+6. Version marker: public **1.25.2.2** (no bump; headless).
+7. **Stop at: 0 days.** No soak; do not start the game.
+
+**Human PASS 2026-12-20** on **1.25.2.2**. Headless. **Stop at: 0 days.** `game-api.md` records `SaveGameManager.Save`, `JoinSaveGameThreads()`, `Save(Default)` assigning `Current.SaveGameName`, and skip flag `TimeMachine.isRunning`. Six ids `cp_01_gym1_ready`–`cp_06_pre_huang`. Live writer stays **10.5-cp.2**. The mod still does not save. Gate: `dotnet test` 2123/2123; pytest 297 passed / 12 skipped; Release `1.25.2.2+1390`, 0 warnings.
+
 ## Story 10.5d-office-leap - Office diploma and one profitable Law Firm
 
 Public **1.25.2.2**. After three gyms and a fitted HQ, the autopilot finishes Office Businesses, then rents a full-CAPEX Law Firm (prefer 50-cap, Mon–Fri 08:00–17:00), staffs one lawyer from City Workforce on each office computer, and waits until that office is profitable on weekday open days. Gyms stay at the Stage 1 cap of 3. Contested districts stay at 2. District-wide gym and office scale is later. Chain: `gym cap → office diploma → law firm open → lawyer cover → profitable`. Walk exit: `--strict-nocheats` `reason=office_profitable` after `course.taken course=office-businesses` and a Law Firm `store.health g5=true`.
