@@ -6,7 +6,7 @@
 
 **Where we are:** Public tip **1.25.2.2**. Full regress is green: `soak.regress status=pass reason=regress day=29 sales=3680.6 version=1.25.2.2`, wall mean **12.16 s** (max 15.38, n=37). One Law Firm flagship is profitable after the office diploma. Staff plans write training target 100. Hospital insurance starts Bronze and upgrades to Silver. Paid pizza, sleep, and owner happiness replace needs holds. Workstation demands buy the parent-desk item and log `desk.met`. Headhunters bind after HR training. `--strict-nocheats` is live. Production needs and staff holds stay behind DevTestHarnessOnly. Walk-Soak alarms are live. Tick `topMaxMs` warns above 1000 ms and fails above 2500 ms until `BizTick` / `FindObjectsOfType` is optimized. Lump-sum `PayOffLoan` is gated. The **1.24.3.41** soak self-funded Store #2, so that live payoff proof still waits on a take. District-wide office scale, live warehouses, factories, the tax-shelter war chest, and serial wars are not built.
 
-**Next story:** **10.5e**. Phase A is closed. **10.5d-office-leap** landed **1.25.2.2**.
+**Next story:** **10.5-cp.1**. Phase A and Phase B are closed. **10.5d-office-leap** landed **1.25.2.2**. Phase 0 checkpoint auto-save ships before **10.5e**.
 
 Story rows and checkboxes live in [PM_PLAN.md](../../../PM_PLAN.md). This file wins on **order** when older epic text disagrees. It does not override [START_TO_WIN.md](../START_TO_WIN.md) or [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md). Domain numbers stay in `01`–`06`.
 
@@ -17,23 +17,26 @@ These nine items are closed in canon. Code catches up on the story named here. S
 | # | Lock | Ships in |
 | --- | --- | --- |
 | 1 | Factory Worker skill raises output. HR-train toward 100%. Community curve `recipe × (skill / 2 + 50)%` is a calibration hint until **10.6a** reads the game. | **10.6a** |
-| 2 | Freight Truck T1 needs a driver at **≥95%**. Bridge with Mersaidi Dash (≥50%) or Vord Courier (≥75%) until then. | **10.5e** |
+| 2 | Freight Truck T1 needs a driver at **≥95%**. Bridge with Mersaidi Dash (≥50%) or Vord Courier (≥75%) until then. | **10.5e.5** |
 | 3 | `FluidPricing` owns peacetime and the post-war snapback. `UseNativePricingManager = false`. Do not hire a Pricing Manager to leave Stage 2. | already **10.5-cash.1c**; retire **14.25** |
-| 4 | Central import hub is 2-bay I1/P1/Q1. Each business type gets a **1-bay H1–H3** distribution hub. Truck busy on those hubs is route stops (4→8), not a 60-box nightly cap. | **10.5f** |
+| 4 | Central import hub is 2-bay I1/P1/Q1. Each business type gets a **1-bay H1–H3** distribution hub. Truck busy on those hubs is route stops (4→8), not a 60-box nightly cap. | **10.5f.5** |
 | 5 | Unstaffed gym **00:00–24:00**. Staffed gym **06:00–20:00** (`[7,7]` = 49h). Never **05:00–24:00**. One 6h cleaner. | shipped **10.5-cash.3–.5** |
 | 6 | Next HR search at **90%** combined occupancy (`TotalStaff / Sum(HrCaps)`), using the live assignable-employee cap. **10.5b.1** shipped 95% and applied it to the second hire. The training pair and the 90% search are corrected on the current tip. Headhunter, extra desks, and the live assignable-employee cap shipped on **10.5-hq-scale**. | shipped **10.5-hq-scale** |
-| 7 | One log: `ceo.log`. Milestones M1–M11 are an offline `script/Report-Progress.py` view. No second runtime log. | **10.7d** (replaces **10.5-backlog**) |
-| 8 | Kill order is **Ingrid → Thierry → Jessica → Huang**. One war at a time. | **10.7c** |
-| 9 | Headers track tip **1.24.3.48.1**. Product win is four rivals, not `$100M`. Game id is `ba:businesstype_graphicdesigner`. | shipped **10.5-desk-demand** |
+| 7 | One log: `ceo.log`. Milestones M1–M11 are an offline `script/Report-Progress.py` view. No second runtime log. | **10.7d.1** (replaces **10.5-backlog**) |
+| 8 | Kill order is **Ingrid → Thierry → Jessica → Huang**. One war at a time. | **10.7c.5** |
+| 9 | Headers track tip **1.25.2.2**. Product win is four rivals, not `$100M`. Game id is `ba:businesstype_graphicdesigner`. | shipped **10.5-desk-demand** |
 
 ## Course locks
 
 1. **Stage1GymCap = 3** (hard ceiling 4), at most one gym per district. Gyms are the Week-1 cash springboard. They are not the empire.
 2. After that cap, **Week-2 Law Firm / Office** (prefer a 50-cap K1, Mon–Fri 08:00–17:00) on a full-CAPEX Vantander loan. Offices stay zero-warehouse.
 3. **10.5-hq-scale** landed **1.24.3.47.1** before the office leap: Headhunters (1 per 2 HR Managers, auto-replace on, dealbreakers off), desks expanded when free desks fall under 2. Search at 90% is already live.
-4. Keep Epic **20** and **15.7** parked. Walk-Soak fails a single tick over **1000 ms**. Reopen those stories only if a realistic 35–45 unit Stage 3–4 run crosses 1.0 s or the 13.0 s day-wall.
+4. Keep Epic **20** and **15.7** parked. Walk-Soak **WARN**s a single tick over **1000 ms** and **FAIL**s over **2500 ms** until a later `BizTick` / `FindObjectsOfType` story tightens FAIL back to 1000 ms. Reopen those stories only if a realistic 35–45 unit Stage 3–4 run crosses 1.0 s or the 13.0 s day-wall.
 5. Factory order: **Expensive Jewelry → Electronics → Expensive Clothing**. Clothing first only when 3+ clothing flagships are already live. **Import** cinema snacks for 1¢ attacks. Manufacture snacks only if multi-cinema importer caps bind.
-6. Defensive guardrails that still need a live path: tax accrual helpers into `Money.Reserve` (**10.6c**), real HR and paid survival instead of needs/staff holds (**7.9 + 14.10**, then **10.5-cash.15**), and retail blueprints at 100% interior quality with a trained guard on every open shift (**10.5-retail-blueprint**).
+6. Defensive guardrails that still need a live path: tax accrual helpers into `Money.Reserve` (**10.6c.1**), and retail blueprints at 100% interior quality with a trained guard on every open shift (**10.5-rb.1** / **10.5-rb.2**). Real HR and paid survival already shipped on **7.9 + 14.10** and **10.5-cash.15**.
+7. After Phase 0 ships, individual Phase C–E mini-wins may soak from the nearest `cp_*` save. Each phase close and **10.7d.2** still require a full new-game Day-1 soak. Spec: [checkpoint_autosave_spec.md](../checkpoint_autosave_spec.md).
+8. Warehouse, factory, and flagship retail fit-out is **blueprint-first**: stamp a full-capacity layout on Day 1. Do not add new dynamic mid-run shelf-expansion. Leave dormant `StorageShelf` code in place. Confirm the Build 3682 Installation Firm / blueprint call on the story that stamps it.
+9. Milestone day windows in [06](06_soak_milestones_and_copilot.md) are calibration, not a hard Walk-Soak FAIL. Day 90–120 victory is a pacing hope until a live Day-1 zero-to-win soak measures it.
 
 Peacetime export stays on when `ExportUnitPrice > UnitRaw + UnitWage`, with the finished-goods importer last on the factory plan. **Pause exports for the whole empire while any Special war is active.**
 
@@ -64,34 +67,76 @@ Regress is green at **1.24.3.46**. Phase A is closed.
 3. **7.9 + 14.10** — landed **1.25.1.1**. Staff-plan write, Hospital insurance Bronze → Silver → Gold (Gold before store #6–8 in a rival district), `EmployeeNeedsMonitor` on `day.rolled`. Replace needs holds with paid food, sleep, and owner happiness ≥50%. Soak exit: `--strict-nocheats` `reason=hr_insured`. The **1.25.1.1** soak passed `reason=hr_insured` at sales `3684.4`.
 4. **10.5d-office-leap** — landed **1.25.2.2**. `DiplomaName.OfficeBusinesses`, then one Law Firm flagship, Mon–Fri 08:00–17:00, profitable on weekday open days. Gyms stay at 3. Contested districts stay at 2. District-wide gym and office scale is later. Soak exit: `reason=office_profitable`. The **1.25.2.2** soak passed `reason=office_profitable` at sales `3680.6`.
 
+## Phase 0 — Checkpoint auto-save
+
+Spec: [checkpoint_autosave_spec.md](../checkpoint_autosave_spec.md). Save write API is unverified until **10.5-cp.1**. Phase 0 soaks are new-game Day-1.
+
+1. **10.5-cp.1** — verify `SaveGameManager.Save` and pure `CheckpointPolicy`. Headless. Exit: Tier 1 green.
+2. **10.5-cp.2** — live `CheckpointBridge` writer plus pause fallback. Human check: `cp_01` `.hsg` appears and loads without overwriting a manual save.
+3. **10.5-cp.3** — wire `cp_01`–`cp_06` into the day-end loop. First mint of `cp_03_hq_office` is a new-game run through the shipped office-leap exit.
+
 ## Phase C — Two-tier logistics and blueprinted retail
 
-1. **10.5e** — first 2-bay warehouse only when non-gym retail starts. `LiveDump.FillSlots` becomes a live truck order and slot assign, with the driver-skill bridge above. Soak exit: `reason=wh_ready`.
-2. **10.5f** — `ConnectStores`, `AssignPlans`, and `RestockWarehouses` become live calls. One Purchasing Agent per importer, one Logistics Manager per warehouse, Monday 08:00 import lock, 1-bay H1–H3 hubs. Folds **14.9.7** (Stage 2 second register at ≥85% checkout). Soak exit: `reason=wh_supplied`.
-3. **10.5-retail-blueprint** — one flagship per district (75-cap in safe districts, ≤2 in contested). 100% interior surfaces and decorations. HR-trained security on every open shift for clothing, jewelry, and electronics. Soak exit: `reason=retail_flagship`.
+Parent indexes stay. Each mini-win is one decision, one bridge, one check-in. After Phase 0, soak from `cp_03_hq_office` unless the row says Day-1.
+
+1. **10.5e.1** — auto-enroll the Warehouse/Import course before Warehouse #1.
+2. **10.5e.2** — rent the first 2-bay `I1`/`I3` warehouse only when non-gym retail starts. Hard-reject 1-bay `H`-series. Warehouses do not count toward rival war.
+3. **10.5e.3** — one-shot full-capacity warehouse blueprint (pallet shelves placed Day 1). Confirm the Build 3682 book/stamp call first.
+4. **10.5e.4** — `LiveDump.FillSlots` becomes a live truck order and slot assign. Soak exit: `reason=wh_ready`.
+5. **10.5e.5** — driver-skill vehicle tiering and morning repair. Freight Truck T1 waits for **≥95%**.
+6. **10.5f.1** — hire/seat one Purchasing Agent per importer and bind the live importer contract.
+7. **10.5f.2** — hire/seat one Logistics Manager per warehouse and make `AssignPlans` live.
+8. **10.5f.3** — live `RestockWarehouses`, Monday 08:00 lock, pending-import invoices live in `Money.Reserve` once.
+9. **10.5f.4** — live `ConnectStores` and zero-downtime wholesaler handover. Soak exit: `reason=wh_supplied`.
+10. **10.5f.5** — Stage 3 import hub plus typed 1-bay `H1`–`H3` hubs. Busy = route stops.
+11. **10.5-rb.1** — one 75-cap `M1` flagship per district via a non-blocking blueprint; 100% interior. Soak exit: `reason=retail_flagship`.
+12. **10.5-rb.2** — HR-trained guards on every open shift for clothing, jewelry, and electronics; folds **14.9.7** second register at ≥85% checkout.
+13. **10.5-rb.3** — `FluidPricing` Regime 9 `supply_spike_jump`; capture `cp_04_wh_retail`. Phase C close is a new-game Day-1 soak.
 
 ## Phase D — Factories, war-safe export, tax chest (**10.6**)
 
-1. **10.6a** — Jewelry → Electronics → Clothing, 24/7, workers on HR training, Factory → typed hub → retail. Confirm the skill curve and the 02:00 vs 08:00 dispatch hour in `.decompiled`. Soak exit: `reason=factory_live`.
-2. **10.6b** — overflow export with the importer last; pause while any Special war is active. Soak exit: `reason=factory_export`.
-3. **10.6c** — wire `TaxBillBridge.Rate`, `CurrentPeriodTax`, `TaxPolicy.EffectiveUnbilledTax`, and `RateFromPercent` into `Money.Reserve`. Back taxes first down to 3 survival days. In the 5-day shield window, up to 60% may buy deductible trucks, shelves, factories, and buildings (**7.10**). Target a safe-district run rate before Stage 4 wars. Soak exit: `reason=war_chest_ready`.
+Soak from `cp_04_wh_retail` after Phase 0, unless the row is phase close.
+
+1. **10.6a.1** — record Factory and blueprint APIs in `game-api.md`. Docs + reflection only.
+2. **10.6a.2** — Factory course, then rent an `I1`–`I3` or `P1`–`Q3` lot registered as Factory.
+3. **10.6a.3** — Jewelry factory golden blueprint plus raw-input importer bind.
+4. **10.6a.4** — 24/7 factory shifts and HR-train workers toward 100%. Confirm the skill curve in `.decompiled`.
+5. **10.6a.5** — Factory → typed hub → retail. Soak exit: `reason=factory_live`.
+6. **10.6a.6** — scale Electronics, then Clothing, in the locked factory order.
+7. **10.6b.1** — peacetime overflow export with the importer last. Soak exit: `reason=factory_export`.
+8. **10.6b.2** — pause exports while any Special war is active; resume on peace.
+9. **10.6c.1** — wire the four tax helpers into `Money.Reserve`. Back taxes first down to 3 survival days.
+10. **10.6c.2** — 5-day tax-shield window, tenant rent 5–10% below market, headless building buy (**7.10** bridge). F9 Buy button stays parked with **7.11**/**7.12**.
+11. **10.6c.3** — war-chest gate and `cp_05_warchest`. Phase D close is a new-game Day-1 soak. Soak exit: `reason=war_chest_ready`.
 
 ## Phase E — Serial liquidation (**10.7**)
 
-1. **10.7a** — `StrategicReserve` leases (folds Epic 17 spot-hold). Off in Stage 1. On in Stage 2+ only when squat rent is ≤5% of empire net daily profit and cash clears reserve, pending imports, and $25k.
-2. **10.7b** — war pricing inside the empire war-loss budget (≤15% of daily net profit, ≥15 days of reserve). Clear overrides on surrender and snap monopoly prices up 25–30%. Folds **14.24** and **14.26**.
-3. **10.7c** — `MaxActiveRivalWars = 1` in the locked order. Pre-war cinema snack starvation or the 40-day expansion trap. Never buy a bleeding rival store except their final business.
-4. **10.7d** — `rival.defeated` per rival and product win on the fourth surrender. Offline M1–M11 scorecard from `ceo.log`. Exit: unattended zero-to-victory soak, `--strict-nocheats`, wall mean ≤13.0 s.
+Soak from `cp_05_warchest` after Phase 0. **10.7c.2** / Huang may use `cp_06_pre_huang`. Squat is Phase E in **build order**; in a finished game it stays off in Stage 1 and turns on in Stage 2+ only behind the 5% rent cap.
+
+1. **10.7a.1** — persist `LeaseRole`. Off in Stage 1. On in Stage 2+ only when squat rent is ≤5% of empire net daily profit and cash clears reserve (invoices already inside Reserve) and $25k.
+2. **10.7a.2** — Tier 0 squat vacant Cinemas/Theaters as `StrategicReserve`.
+3. **10.7a.3** — Tier 1 pre-war `M1`/`C2` squat and Tier 2 vacancy lockout during war.
+4. **10.7b.1** — war pricing inside the empire war-loss budget. Folds **14.24** and **14.26**.
+5. **10.7b.2** — intraday retaliation and monopoly snapback +25–30% on surrender.
+6. **10.7c.1** — 7-district rival holdings auditor.
+7. **10.7c.2** — pre-war cinema neutralizer (1¢ snacks, business-only buyout).
+8. **10.7c.3** — 6-store 40-day expansion trap. Never buy a bleeding rival store except the final business.
+9. **10.7c.4** — poaching defense (Gold insurance + 2-day counter).
+10. **10.7c.5** — serial war machine, `MaxActiveRivalWars = 1`, capture `cp_06_pre_huang` after Rival #3.
+11. **10.7d.1** — `rival.defeated` per rival, product win on the fourth surrender, offline M1–M11 scorecard.
+12. **10.7d.2** — Day-1 zero-to-victory soak, `--strict-nocheats`, wall mean ≤13.0 s. Day ≤120 is calibration, not a hard FAIL. Phase E close is this Day-1 soak.
 
 ## Parked or folded
 
 | Item | Disposition |
 | --- | --- |
-| **14.21, 14.22, 14.23** | Verify the FluidPricing tests already cover floor, 5-day cooldown, and the 85% raise. Then close. Do not rebuild. |
+| **14.21, 14.22, 14.23** | Closed 2026-12-20. FluidPricing tests already cover floor, 5-day cooldown, and the 85% raise. Do not rebuild. |
 | **14.25** | Retired. `UseNativePricingManager = false`. Leave **10.5c** files dormant. |
-| **14.24, 14.26** | Folded into **10.7b**. |
+| **14.24, 14.26** | Folded into **10.7b.1**. |
+| **14.9.7** | Folded into **10.5-rb.2**, not **10.5f**. |
 | **10.5-judge** | Folded into **10.5-cash.14**. |
-| **10.5-backlog** | Replaced by **10.7d**. A second log is a lock violation. |
+| **10.5-backlog** | Replaced by **10.7d.1**. A second log is a lock violation. |
 | **Epic 17** | Folded into **10.5-cash.9**, **10.5d-office-leap**, and **10.7a**. |
+| **7.10** F9 Buy button | Parked with **7.11**/**7.12**. Headless `SendBuyBuildingOffer` ships on **10.6c.2**. |
 | **7.11, 7.12** | Advisor UI. Not on the zero-to-win ladder. |
-| **15.7, 15.8, 10.5b.3, Epic 20** | Parked. Reopen only on the performance tripwire in course lock 4. |
+| **15.7, 15.8, 10.5b.3, Epic 20** | Parked. Reopen only on the performance tripwire in course lock 4. **10.5b.3** has no remaining product row; keep the parked stub. |

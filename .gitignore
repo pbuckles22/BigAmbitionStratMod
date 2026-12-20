@@ -47,6 +47,9 @@ doc/gemini/*
 doc/gemini/dropzone/*
 !doc/gemini/dropzone/.gitkeep
 
+# Local milestone checkpoint saves. Never commit.
+doc/checkpoints/
+
 # Local compile counter. Never commit.
 build_number.txt
 

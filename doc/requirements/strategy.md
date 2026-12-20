@@ -31,7 +31,7 @@ The stage is a pure decision. The autopilot never runs a stage's actions before 
 
 | Stage | Gate in | Supply / engine | Stores and layouts | People and fleet |
 | --- | --- | --- | --- | --- |
-| 1 Gym foundation | New game + Basic HR path | No mandatory wholesaler for Gym/Office | Starter **15-cap Gym** first; safe-district Gym density; <=2 trading per contested | Unmanned Gym bridge Days 1-2 allowed; then trainers = ceil(cap/20) + part-time cleaner |
+| 1 Gym foundation | New game + Basic HR path | No mandatory wholesaler for Gym/Office | Starter **15-cap Gym** first; **Stage1GymCap = 3** (hard max 4), one gym per district; <=2 trading per contested | Unstaffed gym **00:00–24:00** with a 6h cleaner. Trainers stay optional. Then the Week-2 Law Firm / Office leap |
 | 2 HQ + safe scale | Gym proven + cash for HQ course/lease | HQ automation before mass retail | Gyms + zero-logistics Offices across safe districts | HR, Headhunter, then Logistics/Purchasing as retail starts (`FluidPricing` owns peacetime; Pricing Manager hire off by default) |
 | 3 Industrial war chest | HQ live + safe scaling | Import hub + Big-3 factories + nightly factory->importer export; 60-day real-estate tax shelter | Blueprinted retail after logistics; factories/WH/HQ never count toward war trigger | LM per WH/factory; PA per importer; Monday 08:00 import cash protected |
 | 4 Special wars | Funded war budget (~$300k–$500k/day safe profit target) | Same | Sequential Special liquidation per START_TO_WIN Phase 6 | Poach defenses before 6-8 contested stores |
@@ -49,7 +49,7 @@ The stage is a pure decision. The autopilot never runs a stage's actions before 
 ### Cash-first expansion unlock
 
 - Store N+1 waits on **proven unit ROI**, not a forced billboard on a 15-cap room: G1–G4 true, legal ≤49h hours, cover near live market (never $8.00 for gyms), and **2** consecutive profitable open days (**3** on Hard). Detail: [strategy/01_cash_first_and_finance.md](strategy/01_cash_first_and_finance.md).
-- Early gyms prefer a **30-cap C1/C2** over stacking **15-cap** A1/A2 rooms once cash covers fit-out.
+- Early gyms prefer a **30-cap C1/C2** over stacking **15-cap** A1/A2 rooms when cash or a Full-CAPEX loan covers fit-out.
 - Gym cover seeds at **0.95×** live district market, climbs by **PriceStep** only while units hold and sat ≥ 75%, refuses the live acceptable ceiling, and steps back on a dip (**CeilingCooldownDays** = 5). Fluid engine owns peacetime; Pricing Manager hire is off by default. Detail: [strategy/05_pricing_and_monopoly.md](strategy/05_pricing_and_monopoly.md).
 - A gym drinks fridge gets a lightweight wholesaler for Energy Drinks and Soda once cash > reserve + **$2,500**.
 
@@ -65,15 +65,15 @@ Every owned business is scored on all five gates. Expansion uses unit ROI (G1–
 | G4 | Selling | On scheduled open days: customers > 0 and revenue > 0 | Fix stock/staff first; then prices or marketing |
 | G5 | Profitable | Most recent open day profit > 0, and rolling open-day profit over **ProfitProofDays** = 3 days > 0 | Hold stage promotion; tune contract size and prices |
 
-Stage 1 → 2 also needs **HealthyGoodsStores** ≥ **Stage2Stores**, liquid cash ≥ **Stage2Cash**, and positive empire daily profit large enough to carry HQ + warehouse overhead. Stage 2+ warehouse handover keeps wholesaler contracts live until warehouse stock covers **RefillDays**.
+Stage 1 → 2 is the shipped HQ gate: Basic HR done, **two** stores G5 Ready, and cash above reserve covering the HQ course plus setup budget. Gyms do not need a goods-store count. The HQ course waits on that shipped `HqGate`, even though Store N+1 `open` uses 2 profitable days. Stage 2+ warehouse handover keeps wholesaler contracts live until warehouse stock covers **RefillDays**. Stage-1 gyms stop at **Stage1GymCap = 3**, then the Week-2 Law Firm / Office leap.
 
 ### Live stage exits (Epic 10 ships — aligned to START_TO_WIN / MOD_PLAN_AUDIT)
 
 | Story | Done when | Out of scope |
 | --- | --- | --- |
 | **10.3** | Store #1 is a ready **15-cap Gym** (G1–G5 polymorphic; no wholesaler contract required); `ready=true` for **ProfitProofDays**; stall pause when remedies exhaust | Mass franchise, HQ |
-| **10.4** | Safe-district Gym/Office density + ContestedPeaceCap respected; prior Ready before next open. Waits rewrite vs gift-three-store exit | HQ / warehouse until Stage 2 gate |
-| **10.5** | HQ live: Headhunter + mutually training HRs; `FluidPricing` peacetime; Gyms/Offices scaling in safe districts; Contested ≤2 | Factories / Special wars |
+| **10.4** | Safe-district Gym density + ContestedPeaceCap respected. Store N+1 opens on unit ROI, not G5 Ready. Stage1GymCap = 3 | HQ / warehouse until Stage 2 gate |
+| **10.5** | HQ live: Headhunter + mutually training HRs; `FluidPricing` peacetime; one Law Firm leap; then Phase C warehouse, logistics, and blueprinted retail | Factories / Special wars |
 | **10.6** | Big-3 factory + export path + tax-shelter war chest; funded loss-leader budget | Special wars |
 | **10.7** | Sequential Special Rival kills (Ingrid → Thierry → Jessica → Huang); product win on fourth surrender | LLM / RL; `$100M` is not this exit |
 
@@ -106,7 +106,7 @@ A gate that stays false for **StuckDays** = 3 open days runs that gate’s *If f
 - Raise by **PriceStep** = 5% while daily units hold, satisfaction ≥ **PriceSatisfied** = 75%, not in cooldown, and the next price is at or under the live acceptable ceiling.
 - When units drop or satisfaction falls, step back to the price with the larger (price − wholesale cost) × units (`ItemSoldPerPriceEntry`) and lock **CeilingCooldownDays** = 5.
 - Cadence is once per `day.rolled`. Competitor scans exclude player-owned stores. `UseNativePricingManager = false` by default.
-- Writes go through `BillBridge` / retail prices pre-HQ, or `PricingManagerPlan.SetPrice` when a plan exists. Detail: [strategy/05_pricing_and_monopoly.md](strategy/05_pricing_and_monopoly.md).
+- Writes go through the live FluidPricing / retail-price path. Do not call `PricingManagerPlan.SetPrice` for peacetime, and do not hire a Pricing Manager (`UseNativePricingManager = false`). Detail: [strategy/05_pricing_and_monopoly.md](strategy/05_pricing_and_monopoly.md).
 
 ## 5. Where stock comes from
 
@@ -143,15 +143,16 @@ A gate that stays false for **StuckDays** = 3 open days runs that gate’s *If f
 - Keep a cash reserve of **ReserveDays** = 7 days of total costs, plus billed tax and unbilled tax at **EstimatedTaxRate** = 25% when the save has no brackets, plus pending import invoices due within 48h once importers are live. No ordinary action spends that reserve.
 - Fixtures, trucks, pallet shelves, and buildings lower taxable profit in the period they are bought, for the whole game. Back taxes are paid first, down to **MinSurvivalDays** = 3 of operating cost. In the **TaxShieldWindowDays** = 5 before an assessment, those planned buys may spend up to **TaxShieldDaySpend** = 60% above the operating reserve. Loan principal is not a deduction.
 - The next location waits until the open stores clear cash-first unit ROI. If **SelfFundDays** = 2 of profit cover the shortfall, wait. Otherwise take one **Full-CAPEX** loan (Deposit + FitOut + SeedStock + 3d wages) whose daily repayment is at most **LoanCover** = 50% of projected daily profit. Prefer **Vantander Bank** over **Jensen Capital** after Store #1. Take Jensen only when Vantander cannot cover the full shortfall. Do not take the bank's maximum. A freshly borrowed Full-CAPEX target spend is exempt from **DaySpend**.
-- Repay a loan only as a **100% lump sum** via `PayOffLoan` when Available − Reserve ≥ remaining principal and no higher-ROI store/HQ/warehouse is queued; partial extra payments stay off (1.0 interest is on original principal until $0).
+- Repay a loan only as a **100% lump sum** via `PayOffLoan` when Available − Reserve ≥ remaining principal and no higher-ROI store/HQ/warehouse is queued. Pending import invoices live inside Reserve once; do not subtract them a second time. Partial extra payments stay off (1.0 interest is on original principal until $0).
 - `cost.read` includes live loan daily payments.
 - Each day the autopilot spends at most **DaySpend** = 25% of cash above the reserve.
 
 ## 9. Real estate
 
-- From Stage 4, buy by shortest payback (purchase price ÷ daily rent, story 6.5).
+- Stage 3 tax-shield buys (**10.6c.2**) may purchase deductible buildings inside the 5-day window even when payback exceeds 365 days, because the buy is a tax shelter ahead of the IRS assessment.
+- Outside that window, buy by shortest payback (purchase price ÷ daily rent). A building whose payback is longer than **PaybackMax** = 365 days is not bought.
 - Headquarters come first, then warehouses, then retail.
-- A building whose payback is longer than **PaybackMax** = 365 days is not bought.
+- After a building buy, set tenant rent **5–10%** below market so occupancy stays near 100%.
 
 ## 10. Closing
 
@@ -164,7 +165,7 @@ A gate that stays false for **StuckDays** = 3 open days runs that gate’s *If f
 **The player.** During time advance the player sleeps and eats before energy, hunger, or happiness reach **NeedFloor** = 20%. F6 and Esc stop a running skip and it stays stopped. While that skip is on screen, the morning does not move a delivery date and does not open a rent or loan dialog.
 
 **Staff.**
-- Each morning, an unmet employee demand is logged. One open for **DemandDays** = 3 days is cleared with a bonus when the game allows it (story **14.14**). Insurance, wages, and hours are not cleared with a bonus (story **14.10**).
+- Each morning, an unmet employee demand is logged. One open for **DemandDays** = 3 days is cleared with a bonus when the game allows it (story **14.14**). Insurance, wages, and hours are not cleared with a bonus (story **14.10**). Water coolers (**18.8**) and workstation/office amenities (**10.5-desk-demand**) are bought, not bonused.
 - An empty cleaning station is hired again (story **14.14**). A sick, retired, quitting, or poached employee is replaced through the headhunter.
 - Training targets full skill (story 11.0).
 
@@ -174,14 +175,14 @@ A gate that stays false for **StuckDays** = 3 open days runs that gate’s *If f
 - A customer demand the store can meet (for example uniforms) is met.
 - Opening hours use the static **type + stage** table in [strategy/02_hours_shifts_and_hr.md](strategy/02_hours_shifts_and_hr.md), not yesterday histograms. An unstaffed gym is **00:00–24:00**; a staffed gym is **14h 06:00–20:00**, never **05:00–24:00**. Stage 1 retail stays **08:00–16:00** Mon–Sat.
 - Station shifts are the template’s blocks so no worker exceeds **49** weekly hours (14h golden = **2 × 7h**). Cleaners are **1×6h** midday per 15–30 cap store, not mirrored station blocks.
-- Customer capacity matches the layout. A capacity miss logs one line. It does not retry every frame. Once spend room is at least **RackSpendRoom** = $2,500, a storage rack is added when target stock reaches **RackTriggerRatio** = 85% of that fixture’s space and the floor has room, including in Stage 1. A second register stays a Stage 2 check at 85% of checkout.
+- Customer capacity matches the layout. A capacity miss logs one line. It does not retry every frame. Warehouse, factory, and flagship retail fit-out is blueprint-first: stamp full-capacity shelving on Day 1. Do not add new dynamic mid-run shelf expansion. A second register stays a Stage 2 check at 85% of checkout (**10.5-rb.2**).
 
 **Market and money.**
 - A marketing campaign runs only when G1 and G3 are true, peak customers are below **90%** of usable capacity, and its daily cost is below **MarketingCover** = 50% of the gain it measures; pick the cheapest mix at the **97%+** promotion cliff. Detail: [strategy/01_cash_first_and_finance.md](strategy/01_cash_first_and_finance.md).
 - Taxes and back taxes are paid on time (story 13.4).
 - A rival takeover offer is logged and declined unless it beats payback (story 13.6).
 
-**Saves.** The game’s autosave keeps the run. The mod does not save.
+**Saves.** The game’s autosave keeps the run. The mod does not save until Phase 0 (**10.5-cp**) ships. After that, named `cp_*` checkpoint saves follow [checkpoint_autosave_spec.md](checkpoint_autosave_spec.md).
 
 ## Monitoring and self-healing
 
@@ -195,7 +196,7 @@ A gate that stays false for **StuckDays** = 3 open days runs that gate’s *If f
 - cash below reserve
 - pin mismatch
 
-Each count is a pure function with a Tier 1 test. An empty cleaning station is hired again (story **14.14**). A paused autopilot still covers the wholesaler contracts that morning. Free space on the register or the shelf cuts the line (story **14.15**). The eight counts stay the audit line.
+Each count is a pure function with a Tier 1 test. An empty cleaning station is hired again (story **14.14**). A paused autopilot still covers the wholesaler contracts that morning. **HARD LOCK:** Cover never clips the buy line to free space. Free space only decides `FixtureFull`. The eight counts stay the audit line.
 
 **Self-heal.** Each finding maps to one action through the existing confirm, bridge, and record pattern:
 - connect the store

@@ -1,8 +1,8 @@
 # 06 — Soak milestones and BigCopilot oracle (sacred)
 
-**Canon:** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) outrank this file. Day-6 sales PASS doctrine stays in [TEST_PLAN.md](../../../TEST_PLAN.md) and [soak-outcome-gate.mdc](../../../.cursor/rules/soak-outcome-gate.mdc). Index: [INDEX.md](INDEX.md).
+**Canon:** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) outrank this file. Day-6 sales PASS doctrine stays in [TEST_PLAN.md](../../../TEST_PLAN.md) and [testing-gates.mdc](../../../.cursor/rules/testing-gates.mdc). Index: [INDEX.md](INDEX.md).
 
-**Stories:** **10.5-cash.12**, **10.5-cash.14–.15**. **10.5-judge** folds into **.14**. **10.5-backlog** is replaced by **10.7d**.
+**Stories:** **10.5-cash.12**, **10.5-cash.14–.15**. **10.5-judge** folds into **.14**. **10.5-backlog** is replaced by **10.7d.1**.
 
 ChaoticCEO does **not** depend on BigCopilot at runtime. BigCopilot is an optional independent audit oracle beside soaks.
 
@@ -39,7 +39,7 @@ Day-6 sales gate stays. Add fail-fast alarms so regressions die the morning they
 6. **ALARM_CHEAT_ACTIVE** — under `--strict-nocheats`, any `needs.held` or `staff.held` (**10.5-cash.15**)
 7. **ALARM_CRASH_OR_CLOCK** — `crash.caught`, rollMs > 2000, or unexplained bizMs jump > 1000ms on a day adding no staff/buildings
 8. **ALARM_TICK** — single-tick `topMaxMs` > 1000 warns (`day`, `top`, `topMaxMs`, `scanN`); **FAIL** is `topMaxMs` > 2500 until a later `BizTick` / `FindObjectsOfType` story tightens FAIL back to 1000 ms. Epic 20 and **15.7** stay parked unless a realistic 35–45 unit run also crosses this or the 13.0 s day wall.
-9. **ALARM_SELLING_NO_MKT** — after **10.5-cash.16**, a staffed selling store with `marketing=0`.
+9. **ALARM_SELLING_NO_MKT** — after **10.5-cash.16**, an **eligible** staffed selling store with `marketing=0` and no `marketing.held reason=capacity|cliff|cover`. A store held by the 90% capacity gate or the 50% cost gate must keep `marketing=0`.
 10. **ALARM_WRONG_STORE_STOP** — after **10.5-cash.17**, `marketing.stopped` on a different store than the one that had the campaign.
 11. **ALARM_G5_HOLD** — after **10.5-cash.18**, Store N+1 held only because G5 is false.
 
@@ -49,7 +49,9 @@ Suggested morning audit lines (future): `staff.audit`, `marketing.audit`, `empir
 
 ## Day-indexed milestone ladder (calibration)
 
-Easy/Hard target days are calibration until a story locks them. The scorecard is an offline `script/Report-Progress.py` view of `ceo.log` (**10.7d**). **10.5-backlog** does not add a second runtime log. **10.5-judge** folds into alarm list above (**10.5-cash.14**).
+Easy/Hard target days are calibration until a story locks them. Missing a community day window is **not**, by itself, a Walk-Soak FAIL. After Phase 0, individual Phase C–E mini-wins may soak from `cp_*`; phase close and **10.7d.2** stay Day-1. The scorecard is an offline `script/Report-Progress.py` view of `ceo.log` (**10.7d.1**). **10.5-backlog** does not add a second runtime log. **10.5-judge** folds into alarm list above (**10.5-cash.14**).
+
+Dropzone pacing windows (Easy/Normal, calibration only): Gym #1 Ready days 4–6; Gym #2 Ready + HQ course days 8–11; Gym #3 Ready + HQ live days 12–15; Law Firm #1 Ready days 18–22 (live **1.25.2.2** office `g5=true` was day 23); Warehouse + importer + retail days 28–35; Big-3 + war chest days 45–65; four rivals days 90–120 is a hope, while M8–M11 stays ≤140 / ≤180 until a live Day-1 win soak. Around Day 20 the expected count is about 4 trading businesses + HQ + one Law Firm, not a gym swarm.
 
 | ID | Name | Easy day | Hard day | Exit criteria (ceo.log) |
 | --- | --- | ---: | ---: | --- |

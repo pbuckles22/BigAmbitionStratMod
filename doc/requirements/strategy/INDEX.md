@@ -6,7 +6,7 @@
 
 1. [START_TO_WIN.md](../START_TO_WIN.md) — product bible (win, districts, Option C, no-cheats, Gym-first path)
 2. [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) — engineering redlines
-3. [00_northstar.md](00_northstar.md) — **execution bible** (Phases A–E). Wins on which story is next. Does not override 1–2.
+3. [00_northstar.md](00_northstar.md) — **execution bible** (Phases 0–E). Wins on which story is next. Does not override 1–2.
 4. **This folder’s numbered docs (`01`–`06`)** — detailed operating doctrine
 5. [strategy.md](../strategy.md) — one-sentence testable rules (must not contradict 1–4)
 6. Older unnumbered notes in this folder — history only; **SUPERSEDED on conflict** with 1–4
@@ -19,7 +19,7 @@ Gemini dropzone dumps under `doc/gemini/` are **not** canon. The 2026-12-16 audi
 
 | File | Domain | Implements via |
 | --- | --- | --- |
-| [00_northstar.md](00_northstar.md) | Day 0 → four Special Rivals. Phase order, gym cap, office leap, factory order, folded stories | Phases A–E in [PM_PLAN.md](../../../PM_PLAN.md). **Next:** **10.5d-office-leap** |
+| [00_northstar.md](00_northstar.md) | Day 0 → four Special Rivals. Phase order, gym cap, office leap, factory order, folded stories | Phases 0–E in [PM_PLAN.md](../../../PM_PLAN.md). **Next:** **10.5-cp.1** |
 
 ## Numbered specs
 
@@ -27,10 +27,10 @@ Gemini dropzone dumps under `doc/gemini/` are **not** canon. The 2026-12-16 audi
 | --- | --- | --- |
 | [01_cash_first_and_finance.md](01_cash_first_and_finance.md) | Capital velocity, gym pricing, drinks, 15→30→75 caps, marketing knapsack + ROI, loans, tax shield | **10.5-cash.1–.11**, **10.5-cash.1a–.1d**, **10.5-cash.13**, **10.5-cash.16–.19**; tax detail also **14.11** |
 | [02_hours_shifts_and_hr.md](02_hours_shifts_and_hr.md) | Static `SchedulePolicy` templates (4 archetypes + gym unstaffed/staffed), Monday freeze, cleaner decoupling, employee-needs monitor, HR occupancy | **10.5-cash.3–.5**, **10.5b / 10.5b.1**, **10.5-hq-scale**, **10.5-desk-demand**, **14.10** |
-| [03_expansion_squatting_rivals.md](03_expansion_squatting_rivals.md) | 7-district matrix, joint payback scorer, lease squat, cinema + 4-rival kill order | **10.5-cash.8–.9**, **10.5-cash.18**, **10.5d-office-leap**, **10.7** |
-| [04_logistics_and_factories.md](04_logistics_and_factories.md) | Stage 1–4 supply, two-tier hubs, Freight Truck, Monday 08:00 lock, factory order | **10.5e**, **10.5f**, **10.6** |
-| [05_pricing_and_monopoly.md](05_pricing_and_monopoly.md) | Fluid peacetime engine, live ceiling, MinViablePrice, cooldown, war dump; Pricing Manager hire off | **10.5-cash.1a–.1d**, **10.7b** (**14.21–14.23** verify-and-close; **14.25** retired; **14.24** / **14.26** folded) |
-| [06_soak_milestones_and_copilot.md](06_soak_milestones_and_copilot.md) | 1.24.3.12 defect harvest, M1–M11 ladder, walk alarms, BigCopilot oracle | **10.5-cash.12**, **10.5-cash.14–.15** (**10.5-judge** folded into **.14**; **10.5-backlog** replaced by **10.7d**) |
+| [03_expansion_squatting_rivals.md](03_expansion_squatting_rivals.md) | 7-district matrix, joint payback scorer, lease squat, cinema + 4-rival kill order | **10.5-cash.8–.9**, **10.5-cash.18**, **10.5d-office-leap**, **10.7a–d** |
+| [04_logistics_and_factories.md](04_logistics_and_factories.md) | Stage 1–4 supply, two-tier hubs, Freight Truck, Monday 08:00 lock, factory order | **10.5e.1–.5**, **10.5f.1–.5**, **10.6** |
+| [05_pricing_and_monopoly.md](05_pricing_and_monopoly.md) | Fluid peacetime engine, live ceiling, MinViablePrice, cooldown, war dump; Pricing Manager hire off | **10.5-cash.1a–.1d**, **10.5-rb.3**, **10.7b** (**14.21–14.23** closed; **14.25** retired; **14.24** / **14.26** folded) |
+| [06_soak_milestones_and_copilot.md](06_soak_milestones_and_copilot.md) | 1.24.3.12 defect harvest, M1–M11 ladder, walk alarms, BigCopilot oracle | **10.5-cash.12**, **10.5-cash.14–.15** (**10.5-judge** folded into **.14**; **10.5-backlog** replaced by **10.7d.1**) |
 
 ## Contradiction summary (old → new)
 
@@ -52,7 +52,7 @@ Gemini dropzone dumps under `doc/gemini/` are **not** canon. The 2026-12-16 audi
 | Kill order | Thierry or Ingrid first | **Ingrid → Thierry → Jessica → Huang** |
 | Gym count | Uncapped Stage-1 gyms | **Stage1GymCap = 3** (hard max 4), then the Law Firm leap |
 | Hubs | Every warehouse is 2-bay; 60 boxes/day | 2-bay import hub; **1-bay H1–H3** per type; busy = route stops |
-| Second log | **10.5-backlog** writes a second progression log | Offline M1–M11 view in **10.7d**; one log remains `ceo.log` |
+| Second log | **10.5-backlog** writes a second progression log | Offline M1–M11 view in **10.7d.1**; one log remains `ceo.log` |
 
 ## Older notes (history)
 

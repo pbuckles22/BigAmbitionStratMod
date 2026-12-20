@@ -4,8 +4,8 @@
 
 1. Kill order is **Ingrid Schneider → Thierry Laurent Moreau → Jessica Johnson → Huang Guo**. One war at a time.
 2. Peacetime prices are **FluidPricing** at `day.rolled` (`UseNativePricingManager = false`). War prices are a bounded override at $0.01–$1, cleared on surrender with a +25–30% snapback. A district Pricing Manager does not own peacetime.
-3. Freight Truck T1 needs a driver at **≥95%** skill. Bridge with Mersaidi Dash (≥50%) or Vord Courier (≥75%) until a 95% driver is seated. Confirm the exact gates in `.decompiled` on **10.5e**.
-4. Factory order is **Expensive Jewelry → Electronics → Expensive Clothing**. Import cinema snacks. Factory Worker skill raises output; HR-train toward 100% (confirm the curve on **10.6a**).
+3. Freight Truck T1 needs a driver at **≥95%** skill. Bridge with Mersaidi Dash (≥50%) or Vord Courier (≥75%) until a 95% driver is seated. Confirm the exact gates in `.decompiled` on **10.5e.5**.
+4. Factory order is **Expensive Jewelry → Electronics → Expensive Clothing**. Import cinema snacks. Factory Worker skill raises output; HR-train toward 100% (confirm the curve on **10.6a.1** / **10.6a.4**).
 5. Auto-export peacetime overflow only while export price beats raw plus wage. **Pause exports during any Special war.**
 6. Stage-1 gyms stop at **Stage1GymCap = 3** (hard max 4), one per district, then the Week-2 Law Firm / Office leap.
 
@@ -68,7 +68,7 @@ Sprinkle in two Phase 2 habits from Charlie Pryor's 1.0 run. First, **prototype 
 | :---- | :---- | :---- | :---- |
 | **HR Manager** | **1st** | Replaces sick workers automatically and passively trains employees in their primary skill (\~2% skill points/day; veteran guides note max-skill HRs train up to 25 staff/day and can passively train one another)28. | **Hire cheap \~10% skill staff and let HR train them to 100%**28. Fresh 100% hires demand double wages and expensive perks, whereas HR-trained hires keep low wages and zero demands28. |
 | **Headhunter** | **2nd** | Automates recruiting; skill governs recruiting speed, HR Managers supervised, and replacement match quality19. | Pair with HR immediately so expanding stores and replacing poached workers runs hands-free14. |
-| **Pricing Manager** | **3rd** | Assign **one per district**. Runs daily at 08:00 and auto-updates prices across all stores in that district between market price and the max acceptable ceiling28. | Automatically captures the **\+30% monopoly bonus**28. Note a minor community debate: some players prefer 100% skill before trusting them, while detailed testing shows lower-skill managers simply price conservatively (never above ceiling) until HR trains them up28. **Crucial:** Never undercuts below market price and leaves manually priced items untouched28. |
+| **Pricing Manager** | **not hired** | Canon lock #2: `FluidPricing` owns peacetime. Do not hire a Pricing Manager. The 1.0 employee, if a human hires one, is one per district and never prices below market; that is not a mod hire order. |
 | **Logistics Manager** | **4th** | Assign **one per warehouse**. Automates daily stock deliveries to linked stores; capacity depends on manager skill, warehouse vehicle slots, and truck type19. | Automatically delivers only what each store needs based on current stock; receiving stores must have storage shelves placed20. |
 | **Purchasing Agent** | **5th** | Automates recurring importer orders into warehouses and factories17. | Unlocks wholesale-to-importer margins; train via HR to optimize sourcing performance28. |
 
@@ -109,10 +109,10 @@ Victory comes from exploiting how rival accounting actually works in 1.0. Rivals
 ### **Active War Execution Protocol**
 
 > 1. **Match the rival's exact products and prioritize Offices:** Different products do not compete—you must sell the **exact same items or services** in the same district as the rival's top earners25. Hit rival **Offices** first when present because they require zero logistics setup25.  
-> 2. **Manually slash attack prices to $0.01–$1:** Pricing Managers never price below market value28. Set your war-store prices manually to $0.01–$1 in BizMan; your district Pricing Manager will automatically ignore manually priced items while continuing to optimize your peaceful lines18.  
+> 2. **Slash attack prices to $0.01–$1:** Canon lock #2. War prices are a bounded FluidPricing override at $0.01–$1. Do not hire a Pricing Manager to run peacetime or war. Clear overrides on surrender so FluidPricing snaps monopoly prices up 25–30%.  
 > 3. **Hold for 12–15 days and NEVER buy bleeding rival stores:** Give the rival's rolling 7-day profit at least a full week to crater27. Leave every unprofitable rival store open so its losses drag total weekly income below \$2,0001.  
 > 4. **Claim prime vacated lots selectively:** Once a normal rival store closes after 7 consecutive red days, lease the lot if it is a valuable 75 m²+ storefront or theater you want to control13.  
-> 5. **Confirm permanent surrender and restore monopoly pricing:** When total weekly income falls under \$2,000 (or their final business closes), the Special Rival sends a goodbye/bankruptcy message and is **permanently gone**1. Immediately clear your manual $0.01–$1 overrides so your district Pricing Manager restores optimal \+30% monopoly prices at 08:00 the next morning28.
+> 5. **Confirm permanent surrender and restore monopoly pricing:** When total weekly income falls under \$2,000 (or their final business closes), the Special Rival sends a goodbye/bankruptcy message and is **permanently gone**1. Immediately clear war overrides so FluidPricing snaps monopoly prices up 25–30%.
 
 ### **Target-by-Target Liquidation Order (Weakest to Final Boss)**
 

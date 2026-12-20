@@ -9,6 +9,7 @@ description: Detailed Tier 2 soak execution, continue-log performance thresholds
 - `Judge-Soak.py --expect-version <v> --day-limit 6 --watch` (default `--interval 1`) prints `ignore_bytes=…` and stays `pending` (`missing_log` / `waiting_for_boot` / `waiting_for_sales`) until a **new** `mod.loaded` after watch start. Prior sales in old logs never count; instant `pass` on an old log is a bug (restart watch before new game).
 - `--day-limit 6` is the fail-by if sales never appear; still leave skip running through day 6 so `Check-SoakWall.py --expect-version <v>` has ≥3 Day 2+ `perf.summary skipActive=` samples (`mean <= 13.0s`; single-day spike OK).
 - For features that cannot exist on the starter (HQ, Store #2, staffed 14h, loans, marketing, war), do not guess a day count: run `Walk-Soak.py --watch` until `reason=<piece>` (`--until-day` is fail ceiling, not target). See `TEST_PLAN.md` → *How long to let skip run*.
+- **Checkpoint soaks (after Phase 0):** an individual Phase C–E mini-win may load the nearest `cp_*` save named in `doc/requirements/checkpoint_autosave_spec.md`, then Walk-Soak until that piece. A `cp_*` load is **not** the phase-close ship gate. Phase C, D, and E close, and **10.7d.2**, stay new-game Day-1 soaks. Missing a community day window in `06_soak_milestones_and_copilot.md` is calibration, not a hard Walk-Soak FAIL.
 
 ## Continue Log (`Check-SoakLog.py` — Not a Ship Gate)
 Continue runs past day 6 do not replace new-game sales PASS or Day 2–6 mean wall. Run:

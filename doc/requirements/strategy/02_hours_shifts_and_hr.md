@@ -55,7 +55,7 @@ Stage 1 retail **keeps** Mon–Sat 08:00–16:00 so early cash and existing Stag
 
 ### Gym (`ba:businesstype_gym`) — not a normal retail window
 
-Gyms do not need cashiers. Trainers are optional uplift; a **single** trainer throttles a 15-cap gym.
+Gyms do not need cashiers. Stage 1 gyms stay **unstaffed** (0 trainers) with one 6h cleaner. Trainers are optional later uplift. One trainer can cover a 15-cap gym; a **single** trainer throttles a **75-cap** gym.
 
 - **Unstaffed bootstrap (0 trainers):** **00:00–24:00 Mon–Sun**. Rent is fixed; a 02:00 customer is 100% incremental margin. Do **not** staff this window with 8h trainer blocks.
 - **Staffed (≥1 trainer):** **Do not use 05:00–24:00.** A 19h station is 133h/wk and three awkward shifts. Switch to **14h golden 06:00–20:00**, 2 FT at 49h (`06–13` + `13–20`).

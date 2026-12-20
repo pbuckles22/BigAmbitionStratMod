@@ -104,4 +104,6 @@ The autopilot needs these and build 3682 has not been searched for them. Each is
 
 | action | story | what it must do |
 | --- | --- | --- |
-| — | — | 7.9 staff-plan write is recorded above. |
+| checkpoint save | **10.5-cp.1** | Record `SaveGameManager.Save`, `JoinSaveGameThreads`, and any `SaveGameName` mutation from `.decompiled/`. A sibling-mod citation is not a recorded call. Spec: [checkpoint_autosave_spec.md](checkpoint_autosave_spec.md). |
+| warehouse / factory / retail blueprint book | **10.5e.3**, **10.6a.3**, **10.5-rb.1** | Confirm the Build 3682 Installation Firm or blueprint-stamp call before fit-out code. Do not assume a Workshop golden file exists in-repo. |
+| factory register / recipe / dispatch hour | **10.6a.1** | Record Factory registration, recipe assignment, worker skill curve, and 02:00 vs 08:00 dispatch. |

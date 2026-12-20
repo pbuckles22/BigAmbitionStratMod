@@ -4,7 +4,7 @@
 
 **Status:** Go-forward fluid engine. Supersedes Stage 1–2 “hire a Pricing Manager to own peacetime” from **10.5c**. Live gym overshoot on **1.24.3.12** (`$26.90`, customers 191→11) is the harvest that forced this rewrite.
 
-**Stories:** **10.5-cash.1a–.1d**, **14.21–14.26**, **10.7** (war dumps). Optional Stage 3+ native handoff stays gated behind `UseNativePricingManager`.
+**Stories:** **10.5-cash.1a–.1d**, **14.21–14.23** (closed 2026-12-20), **10.5-rb.3** (Regime 9), **10.7b** (war dumps). Optional Stage 3+ native handoff stays gated behind `UseNativePricingManager`.
 
 **Target code (by story):** `FluidPricing.cs`, `Prices.cs` (legacy parity), `MarketPriceBridge` / `PricingBridge`, `LiveDump` midnight pass, `GymCover` Regime 1, `PricingStaff` hire gate, `FluidPricingTests`.
 
@@ -104,7 +104,7 @@ Evaluate every (District, Store, Item) in order. First match wins.
 | 9 | `supply_spike_jump` | Shortage / backorder + sat ≥ 0.75 | Jump toward market × 1.25 / 1.50 × 0.95 |
 | 10 | `yield_climb` / `profit_stepback` / `hold_optimal` | Default peacetime | Climb **+5%** while units hold, sat ≥ 0.75, and not in cooldown **and** next price ≤ live acceptable ceiling. On unit/sat dip: step back to best `(price − unitCost) × units` trial ≥ floor and lock **CeilingCooldownDays = 5**. Else hold. |
 
-**War-loss budget:** daily war losses ≤ **15%** of empire daily net profit and cash ≥ **15** days of operating reserve. Lock exact reads in **14.24**.
+**War-loss budget:** daily war losses ≤ **15%** of empire daily net profit and cash ≥ **15** days of operating reserve. Lock exact reads in **10.7b.1**. Regime 9 `supply_spike_jump` ships on **10.5-rb.3**.
 
 ---
 
@@ -130,7 +130,7 @@ Low-skill native managers undershoot ceilings, burn HQ desks / HR slots / wages,
 
 ## War mode
 
-Authorized only inside the empire war-loss budget (**14.24** / **10.7**):
+Authorized only inside the empire war-loss budget (**10.7b.1**):
 
 - Target rival SKUs and cinema snacks may go to **$0.01–$1**.
 - Clear manual overrides on surrender.

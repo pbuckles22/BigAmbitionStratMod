@@ -96,8 +96,8 @@ Then site-score the next lot ([03_expansion_squatting_rivals.md](03_expansion_sq
 - Take Jensen only when Vantander cannot cover the **full** shortfall. Do not take a partial loan.
 - A freshly borrowed Full-CAPEX target spend is exempt from **DaySpend** = 25%.
 - Keep minimum payments while expansion ROIC beats idle cash.
-- Call `PayOffLoan` only as a **100% lump sum** when Available − Reserve ≥ remaining principal and no higher-ROI store/HQ/warehouse is queued.
-- Refinance a Jensen note once Vantander opens when that is cheaper.
+- Call `PayOffLoan` only as a **100% lump sum** when Available − Reserve ≥ remaining principal and no higher-ROI store/HQ/warehouse is queued. Pending import invoices live inside Reserve once; do not subtract them beside Reserve.
+- Refinance a Jensen note once Vantander opens when that is cheaper. **Deferred:** no open story owns this. Do not reopen **10.5-cash.10** for it.
 
 `cost.read` must include live loan daily payments (`loan=` must not stay 0 while payments hit cash).
 
@@ -109,7 +109,7 @@ Then site-score the next lot ([03_expansion_squatting_rivals.md](03_expansion_sq
 2. **Unlock on unit ROI**, not artificial maxed caps.
 3. **Full-CAPEX Vantander leverage** and lump-sum payoff only.
 4. **Multi-district ladder, then stop:** Gyms #2–#3 in different districts, at most one gym per district. **Stage1GymCap = 3** (hard max 4). Contested ≤2. Do not open gym #5. The next multiplier is the Week-2 Law Firm / Office leap ([00_northstar.md](00_northstar.md) Phase B).
-5. **HQ hire order:** HR → peer HR → Headhunter. FluidPricing owns peacetime (`UseNativePricingManager = false`). A Pricing Manager is not on this ladder ([START_TO_WIN.md](../START_TO_WIN.md) Phase 3, corrected 2026-12-16). HQ course once Store #2 is profitable.
+5. **HQ hire order:** HR → peer HR → Headhunter. FluidPricing owns peacetime (`UseNativePricingManager = false`). A Pricing Manager is not on this ladder ([START_TO_WIN.md](../START_TO_WIN.md) Phase 3, corrected 2026-12-16). HQ starts around Store #2. The shipped `HqGate` still waits until **two** stores are G5 Ready. That gate is closed history; do not reopen Phase A/B to retune it unless a later story is asked.
 
 ---
 

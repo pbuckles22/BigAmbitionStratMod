@@ -2,7 +2,7 @@
 
 **Canon:** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) outrank this file on conflict. Index: [INDEX.md](INDEX.md). Stocking burn math detail also lives in [logistics_stocking_strategy_1_5x_buffer_2_open_day_moving_average.md](logistics_stocking_strategy_1_5x_buffer_2_open_day_moving_average.md).
 
-**Stories:** **10.5e**, **10.5f**, **10.6**.
+**Stories:** **10.5e.1–.5**, **10.5f.1–.5**, **10.5-rb.1–.3**, **10.6a–c**.
 
 ---
 
@@ -26,12 +26,13 @@ No warehouses. Zero-logistics Gyms. Optional direct Wholesaler for drinks or a s
 ### Stage 2 (Days 15–25)
 
 - Rent first **2-bay I1/I2/I3** (~1,292 m², ~$700/day) in Garment, Murray Hill, or Industry City. Ignore foot traffic.
-- Equip **Pallet Shelves** ($2,500; **60 boxes** each vs 16 on Storage Shelf) from AJ Pederson & Son (13 5th Ave) or Factory Supply Depot (2 25th St). Start 15–25 shelves; add 10-shelf blocks when UsedBoxes / (Shelves × 60) ≥ **0.80**.
-- Trigger warehouse only when the first retail (non-gift-only) path needs it — story **10.5e**. Warehouses never count toward rival war triggers.
+- Complete the **Warehouse/Import** course (**10.5e.1**) before Warehouse #1.
+- Stamp a full-capacity pallet blueprint on Day 1 (**10.5e.3**). Do not add dynamic mid-run 10-shelf expansion. Confirm the Build 3682 Installation Firm / blueprint call on that story. Pallet shelves ($2,500; **60 boxes** each vs 16 on Storage Shelf).
+- Trigger warehouse only when the first **non-gym retail** path needs it — story **10.5e.2**. Warehouses never count toward rival war triggers.
 
 ### Stage 3–4
 
-Split into Import Hub + per-type Distribution Hubs as above. Hire/seat Logistics Manager (**1 per warehouse/factory**) and Purchasing Agent (**1 per importer**) — story **10.5f**.
+Split into Import Hub + per-type Distribution Hubs as above. Hire/seat Logistics Manager (**1 per warehouse/factory**) and Purchasing Agent (**1 per importer**) — stories **10.5f.1** and **10.5f.2**.
 
 ### Vehicles
 
@@ -46,7 +47,7 @@ Order T1 from General US Trucks (1 7th Ave) with $5,000 warehouse delivery (~2h)
 ### Five operational laws
 
 1. **Smart Delivery:** recurring 7-day burn × **1.15** top-ups; order Target − WarehouseOnHand.
-2. **Monday 08:00 cash & shelf lock:** Importers charge 100% of invoice and verify free pallet slots at 08:00 on arrival — $1 short cancels the week. Reserve Sum(PendingImportInvoicesDueWithin48h) on top of the 7-day operating reserve before leases or buys.
+2. **Monday 08:00 cash & shelf lock:** Importers charge 100% of invoice and verify free pallet slots at 08:00 on arrival — $1 short cancels the week. Pending import invoices due within 48h live inside `Money.Reserve` once; do not subtract them a second time beside Reserve.
 3. **Rank destinations highest-profit first:** LM delivers Stop 1→8; Midtown / Hamptons / Lower Manhattan flagships first.
 4. **Split high-volume SKUs across importers;** suppress bullwhip — do not rewrite targets every morning during 2–3 day hub-fill lag.
 5. **Zero-downtime handover:** never remove a store’s Wholesaler line until its hub holds ≥ **RefillDays** (3–7) of physical stock on an active truck route.
@@ -55,7 +56,7 @@ Order T1 from General US Trucks (1 7th Ave) with $5,000 warehouse delivery (~2h)
 
 ## Factory strategy
 
-Avoid factories in Stage 1. Launch Factory #1 when:
+Complete the **Factory** Business School course (**10.6a.2**) before Factory #1. Stamp a golden factory blueprint on Day 1 (**10.6a.3**); do not procedurally place machines mid-run. Avoid factories in Stage 1. Launch Factory #1 when:
 
 - Liquid cash ~**$1.5M–$2.0M** above 7-day reserve + Monday import obligations
 - HQ Purchasing, Logistics, and HR are clean

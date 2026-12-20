@@ -21,6 +21,8 @@
 
 **New game vs continue:** Epic 18 ships and any “store sells” claim use a **new game**. A continue save may prove a narrow bugfix; it does not pass the crawl gate.
 
+**Checkpoint soaks (after Phase 0 ships):** an individual Phase C–E mini-win may start from the nearest `cp_*` save named in [checkpoint_autosave_spec.md](doc/requirements/checkpoint_autosave_spec.md). Day-6 sales stays a checkpoint **inside** Day-1 runs. Each phase close (C, D, E) and final victory on **10.7d.2** still require a full new-game Day-1 soak. A `cp_*` load is not the phase-close ship gate. Missing a community day window is not, by itself, a Walk-Soak FAIL. Spec and start-save names live in [PM_PLAN.md](PM_PLAN.md).
+
 **Tiers**
 
 1. **Tier 1 (headless):** `dotnet test` + `python -m pytest -q`. Decisions and the soak judge rules live here. Long-run finds become named tests here before the next soak.
@@ -29,7 +31,7 @@
 
 **Harvest rule:** When a soak or human session finds a bad pattern, add a fixture to `tests/test_soak_judge.py` (or a C# Tier 1 for a pure decision) **before** the next long run. Default = **regression**. **Special case** only when it cannot be expressed headless, or is mutually exclusive / one-shot — say so in the checklist. When unsure after a life lesson: **over-test** (add the fixture). See [.cursor/rules/soak-outcome-gate.mdc](.cursor/rules/soak-outcome-gate.mdc) → *Regression vs special case*.
 
-**Strategy soak ladder:** Cash-first and later velocity milestones (M1–M11), Walk-Soak hard-invariant alarms, and the BigCopilot oracle loop (no runtime HTTP) live in [doc/requirements/strategy/06_soak_milestones_and_copilot.md](doc/requirements/strategy/06_soak_milestones_and_copilot.md). Stories **10.5-cash.14–.15** and **10.5-judge** implement pieces of that ladder. Day-6 sales stays a **checkpoint**. After **10.5-regress-close**, the store-ship stop is `python script/Regress-Soak.py --expect-version <ship> --watch` until `soak.regress status=pass reason=regress`. **10.5-regress** itself lands the runner on known-RED **1.24.3.19**. **10.5-cash.12** and **10.5-cash.5a** use their own named stops until that close.
+**Strategy soak ladder:** Cash-first and later velocity milestones (M1–M11), Walk-Soak hard-invariant alarms, and the BigCopilot oracle loop (no runtime HTTP) live in [doc/requirements/strategy/06_soak_milestones_and_copilot.md](doc/requirements/strategy/06_soak_milestones_and_copilot.md). Stories **10.5-cash.14–.15** and **10.5-judge** implement pieces of that ladder. Day-6 sales stays a **checkpoint**. After **10.5-regress-close**, the store-ship stop is `python script/Regress-Soak.py --expect-version <ship> --watch` until `soak.regress status=pass reason=regress`. **10.5-regress** itself lands the runner on known-RED **1.24.3.19**. **10.5-cash.12** and **10.5-cash.5a** use their own named stops until that close. After Phase 0, individual Phase C–E mini-wins may Walk-Soak from `cp_*`; phase close and **10.7d.2** stay new-game Day-1.
 
 **How long to let skip run (required in every human ask):** Put a **Stop at:** line. The human counts days **or** waits for a watcher exit — never “keep playing until it feels mature.” Extra days past that stop on the same `ceo.log` are a **continue reading** ([soak-outcome-gate.mdc](.cursor/rules/soak-outcome-gate.mdc) → *Continue log*), not the ship gate.
 
@@ -44,7 +46,7 @@
 | --- | --- |
 | **Full regress (`reason=regress`)** | Default store ship after **10.5-regress-close**. New game. Sales, Store #2 Ready, HQ, and HR #2 must all land. Until that close, use the story’s named stop. |
 | **Sales soak through day 6** | Checkpoint only. The behavior exists on a **new-game starter** by day 6 (stamp, layout, unstaffed gym hours, drinks, cover, wall, “no overnight trainers”). |
-| **Piece soak (Walk-Soak)** | The behavior **cannot exist** until HQ, Store #2, Stage 2 14h hire, staffed gym, loan payoff, marketing, HR #2, or a rival. Ship a walker wait for **that** evidence (`reason=`), not a guessed day count. |
+| **Piece soak (Walk-Soak)** | The behavior **cannot exist** until HQ, Store #2, Stage 2 14h hire, staffed gym, loan payoff, marketing, HR #2, or a rival. Ship a walker wait for **that** evidence (`reason=`), not a guessed day count. After Phase 0, a Phase C–E mini-win may load the named `cp_*` save, then Walk-Soak until that piece. Phase close still starts from a new game. |
 | **Headless / 0 days** | Pure lookup (e.g. 14h `[7,7]` partition) with **no** live hire path on the starter. Lock in Tier 1; do not ask them to wait for a staffed gym. |
 
 Agent duty: chat **Stop at: Regress-Soak `reason=regress` (fail ceiling day 40)** or **Stop at: Walk-Soak `reason=X` (fail if missing by day N)** or **Stop at: 0 days**. Day-6 sales alone is a checkpoint, not the stop. Silence is a defect.
@@ -55,7 +57,7 @@ Agent duty: chat **Stop at: Regress-Soak `reason=regress` (fail ceiling day 40)*
 
 Where: desk optional. Autopilot / time advance may run. You do not need to watch the UI every morning.
 
-**Order (do not multitask):** start Python **first**, then the new game.
+**Order (do not multitask):** start Python **first**, then the new game. After Phase 0, an individual Phase C–E mini-win may load the named `cp_*` save after the watcher starts. Phase close and **10.7d.2** still start a new game.
 
 1. Restart / install so this build will load (`dotnet build -c Release …` when the ship changed the mod).
 2. In the repo root, **start the watcher before the game**:
