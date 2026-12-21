@@ -31,7 +31,8 @@ namespace ChaoticCEO
                 return false;
             }
 
-            PaidSurvival.Record(localAppData, survival, day);
+            var after = PaidSurvival.AfterCare(survival, TimeAdvanceBridge.Read());
+            PaidSurvival.Record(localAppData, after, day);
             return true;
         }
     }

@@ -814,7 +814,7 @@ namespace ChaoticCEO
             var facts = new List<BareLeaseFact>();
             foreach (var building in current.BuildingRegistrations)
             {
-                if (building == null)
+                if (building == null || HomeRent.SkipStoreWork(building.GetBuildingType()))
                 {
                     continue;
                 }
@@ -958,6 +958,22 @@ namespace ChaoticCEO
             }
 
             return BareOpen.Watch(localAppData, current.Day, facts);
+        }
+
+        public static string? TryHome(string localAppData)
+        {
+            if (string.IsNullOrEmpty(localAppData) || !InCity())
+            {
+                return null;
+            }
+
+            var current = SaveGameManager.Current;
+            if (current == null)
+            {
+                return null;
+            }
+
+            return HomeRentBridge.Live(localAppData, current.Day);
         }
 
         public static string? TryRent(RentWatch watch, string localAppData)
@@ -1852,7 +1868,8 @@ namespace ChaoticCEO
                 if (building == null
                     || !building.RentedByPlayer
                     || string.IsNullOrEmpty(building.StreetName)
-                    || building.StreetNumber <= 0)
+                    || building.StreetNumber <= 0
+                    || HomeRent.SkipStoreWork(building.GetBuildingType()))
                 {
                     continue;
                 }
@@ -2190,6 +2207,7 @@ namespace ChaoticCEO
             {
                 if (building == null
                     || !building.RentedByPlayer
+                    || HomeRent.SkipStoreWork(building.GetBuildingType())
                     || !DeliveryPad.ReadyForPad(building.businessTypeName, building.Layout, DeliveryPadBridge.HasNonPadItems(building))
                     || string.IsNullOrEmpty(building.StreetName)
                     || building.StreetNumber <= 0
@@ -2436,8 +2454,19 @@ namespace ChaoticCEO
             TimeAdvanceBridge.EnsureLivingSpender();
             var needs = TimeAdvanceBridge.Read();
             PaidSurvival.RecordNeeds(localAppData, needs, current.Day);
+            if (TimeAdvance.CareReady(TimeAdvanceBridge.SceneSettled(), TimeAdvanceBridge.TopBarReady()))
+            {
+                TimeAdvanceBridge.KeepHappy();
+                needs = TimeAdvanceBridge.Read();
+            }
+
             if (TimeAdvance.BelowFloor(needs))
             {
+                if (!TimeAdvance.CareReady(TimeAdvanceBridge.SceneSettled(), TimeAdvanceBridge.TopBarReady()))
+                {
+                    return null;
+                }
+
                 var care = TimeAdvance.Care(needs, GameApi.Live());
                 if (!care.Due || !PaidSurvivalBridge.Care(localAppData, care, current.Day))
                 {
@@ -2445,9 +2474,12 @@ namespace ChaoticCEO
                 }
 
                 TimeAdvance.RecordCare(localAppData, care, current.Day);
+                var after = TimeAdvanceBridge.Read();
                 return PaidSurvival.Record(
                     localAppData,
-                    PaidSurvival.Decide(needs, Cash(current), GameApi.Live()),
+                    PaidSurvival.AfterCare(
+                        PaidSurvival.Decide(needs, Cash(current), GameApi.Live()),
+                        after),
                     current.Day);
             }
 
@@ -5124,7 +5156,8 @@ namespace ChaoticCEO
                 if (building == null
                     || !building.RentedByPlayer
                     || string.IsNullOrEmpty(building.StreetName)
-                    || building.StreetNumber <= 0)
+                    || building.StreetNumber <= 0
+                    || HomeRent.SkipStoreWork(building.GetBuildingType()))
                 {
                     continue;
                 }

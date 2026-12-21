@@ -181,6 +181,7 @@ namespace ChaoticCEO
             using (PerfProbe.Measure(TimingPhase.BizTick))
             {
                 CrashTrace.Guard("TryExit", pulse, () => LiveDump.TryExit(_outside, _localAppData));
+                CrashTrace.Guard("TryHome", pulse, () => LiveDump.TryHome(_localAppData));
                 string? rentLine = null;
                 CrashTrace.Guard("TryRent", pulse, () => rentLine = LiveDump.TryRent(_rents, _localAppData));
                 if (SceneSettle.YieldAfterRent(SceneSettle.BuildingRentedLine(rentLine)))

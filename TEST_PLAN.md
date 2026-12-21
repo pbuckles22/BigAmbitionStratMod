@@ -2297,17 +2297,23 @@ Human check. Load a save in the city. This slice is partial: stop after the chec
 
 ## Story 10.5-happiness - Raise owner happiness on a day-123 load
 
-Public version bumps on ship. Day-123 load logs `needs.read happiness=0` with energy and hunger full. Care treats low happiness as sleep and food. Park `+15` cannot beat `no_home` `-50`. `survival.paid` still names `AddModifier` while happiness stays 0. Chain: `load save → happiness 0 → paid happiness care → happiness ≥ 50`.
+Public version bumps on ship. Day-123 load logs `needs.read happiness=0` with energy and hunger full. Care treats low happiness as sleep and food. Park `+15` cannot beat `no_home` `-50`. `survival.paid` still names `AddModifier` while happiness stays 0. Chain: `load save → happiness 0 → paid happiness care → happiness ≥ 50`. Care now starts at `NeedFloor + SkipHeadroom` so a skip tick cannot land a morning bar under 80. Happiness stacks overnight modifiers `read` (48h), `hygiene` (24h), `went_swimming` (24h), and `walked_in_the_park` (24h). TV and games last 2h and do not count toward the morning score. `first_apartment` lasts 120h, so the check must run past that expiry.
 
-Human check. Load the day-123 Benjamin Westbrook save. Stop after happiness is visible.
+**2026-12-21 FAIL (1.25.4).** Day-123 load. `home.rented` `45 3rd Street`. Day 124 `needs.read` energy `97.54` hunger `89.16` happiness `100`. Day 125 `80.98` / `85.28` / `100`. Day 126 `83.99` / `78.36` / `85`. Day 128 `78.99` / `81.58` / `60`. `store.fitout` did not name the apartment. Harvest: `Harvest_live_1_25_4_skip_tick_can_drop_hunger_under_eighty`, `Harvest_live_1_25_4_skip_tick_can_drop_energy_under_eighty`, `Harvest_live_1_25_4_tv_expiry_leaves_morning_happiness_at_sixty`. Chain: `load save → happiness 0 → rent apartment → skip headroom meal → read stack → TV expires → bars ≥ 80`.
 
-1. You are on the load screen for Benjamin Westbrook, day 123.
-2. You should see the owner happiness bar at or above 50 after care, and the mod should not eat only because happiness was low.
-3. Steps: load `cp_01_gym1_ready` or `Save 1 - 10.5-cp2`; stand in the city; watch care; read `ceo.log`.
-4. **PASS if** a later `needs.read` or care line shows happiness ≥ 50, and `survival.paid` does not leave `happiness=0`. **FAIL if** happiness stays 0, care eats with full hunger only because happiness is low, or `crash.caught where=TimeAdvanceBridge.Care.1` repeats.
-5. Evidence: `ceo.log` `needs.read` happiness and `survival.paid`.
-6. Version marker: the ship version for this story.
-7. **Stop at: happiness ≥ 50.** Do not keep playing.
+**2026-12-21 FAIL (1.25.4.2).** Day-123 load. `home.rented` and `home.designed` Modern. Days 124–127 mornings stayed ≥ 80. After the 120h apartment buff expired: day 128 happiness `75`, days 131–133 `50`, day 135 `25`, day 136 `50`. Energy and hunger stayed ≥ 80. Care raised happiness during the day, then mornings opened low because Plan stopped at apartment+read. Harvest: `Harvest_live_1_25_4_2_apartment_expiry_leaves_morning_happiness_at_seventy_five`, `Harvest_live_1_25_4_2_read_alone_leaves_morning_happiness_at_twenty_five`. Chain: `load save → happiness 0 → rent apartment → interior design → apartment buff expires → overnight stack → morning ≥ 80`.
+
+Human check. Load the day-123 Benjamin Westbrook save. Installed mod is **1.25.4.3**. Keep skip running through day 136 so the apartment buff can expire and mornings still stay high.
+
+1. You are on the load screen for Benjamin Westbrook, day 123. Quit to desktop first so the next boot writes `mod.loaded version=1.25.4.3`. Stay outside the apartment so Interior Design can install.
+2. You should see Persona energy, hunger, and happiness at or above 80, `No home` gone, and a rented apartment furnished by the paid Modern interior design: bed, fridge, laptop, and the rest of that layout. The apartment should stay a home, not a store fit-out. After day 128 the first-apartment happiness buff is gone; mornings should still stay at or above 80.
+3. Steps: load `cp_01_gym1_ready` or `Save 1 - 10.5-cp2`; stand in the city; open Persona; leave skip running through day 136; open Persona again; walk into the apartment; read `ceo.log`.
+4. **PASS if** `home.rented` names a residential street and number, `home.designed` names `Modern` and `InsertLayoutSet`, Persona no longer shows `No home`, energy, hunger, and happiness stay ≥ 80 on every morning through day 136, the home shows the Modern layout furniture, and `store.fitout` does not name the apartment. **FAIL if** any morning bar sits under 80, happiness falls to 75/50/25 after day 128, the owner still has no home, the apartment is still the empty shell, `store.fitout` or `store.health` names the apartment, `survival.paid` still prints `happiness=0` after care, or `crash.caught where=TimeAdvanceBridge.Care.1` or `HomeRentBridge.Design.1` repeats.
+5. Evidence: `ceo.log` `home.rented`, `home.designed`, `needs.read`, and `survival.paid`. Secondary: Persona bars.
+6. Version marker: public **1.25.4.3**.
+7. **Stop at: day 136 with energy, hunger, and happiness ≥ 80.** Do not keep playing.
+
+**Human PASS 2026-12-21** on **1.25.4.3**. Day-123 load. `home.rented` `45 3rd Street`. `home.designed` Modern `41082`. Day 136 `needs.read` energy `84.62` hunger `89.21` happiness `90`. Days 132–133 happiness `80`. Persona day 138 energy `100` hunger `92` happiness `100`. Apartment shows the Modern layout. `store.fitout` did not name the apartment. Prior **1.25.4.2** fail: day 128 happiness `75`, days 131–133 `50`, day 135 `25`, day 136 `50`. **Stop at: day 136.**
 
 ## Story 10.5d-office-leap - Office diploma and one profitable Law Firm
 

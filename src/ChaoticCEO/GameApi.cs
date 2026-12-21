@@ -90,6 +90,7 @@ namespace ChaoticCEO
                 ["wholesaler contract drop"] = "Entities.DeliveryContract.Remove",
                 ["wholesaler contract"] = "Dialogs.WholesaleStoreManagerDialog.StartContract",
                 ["rent"] = "Helpers.BuildingHelper.RentBuilding",
+                ["home design"] = "BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet",
                 ["cleaner"] = "CleaningStationController.AssignEmployee",
                 ["guard"] = "Controllers.SecurityGuardLockerController.AssignEmployee",
                 ["uniforms"] = "BuildingRegistration.uniformsBySkill",

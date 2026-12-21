@@ -230,20 +230,23 @@ public class HrPolicyTests
     public void PaidSurvival_keeps_owner_happiness_at_fifty()
     {
         var api = GameApi.Live();
-        Assert.Equal(50f, PaidSurvival.HappinessFloor);
-        Assert.Equal(20f, TimeAdvance.NeedFloor);
-        Assert.True(PaidSurvival.Due(new PlayerNeeds(80f, 80f, 49.9f, true, true)));
-        Assert.False(PaidSurvival.Due(new PlayerNeeds(80f, 80f, 50f, true, true)));
-        Assert.True(TimeAdvance.BelowFloor(new PlayerNeeds(80f, 80f, 49.9f, true, true)));
-        Assert.False(TimeAdvance.BelowFloor(new PlayerNeeds(20.01f, 20.01f, 50f, true, true)));
+        Assert.Equal(80f, PaidSurvival.HappinessFloor);
+        Assert.Equal(80f, TimeAdvance.NeedFloor);
+        Assert.True(PaidSurvival.Due(new PlayerNeeds(100f, 100f, 79.9f, true, true)));
+        Assert.True(PaidSurvival.Due(new PlayerNeeds(80.01f, 80.01f, 80f, true, true)));
+        Assert.False(PaidSurvival.Due(new PlayerNeeds(TimeAdvance.CareFloor + 0.01f, TimeAdvance.CareFloor + 0.01f, 80f, true, true)));
+        Assert.True(TimeAdvance.BelowFloor(new PlayerNeeds(100f, 100f, 79.9f, true, true)));
+        Assert.True(TimeAdvance.BelowFloor(new PlayerNeeds(80.01f, 80.01f, 80f, true, true)));
+        Assert.False(TimeAdvance.BelowFloor(new PlayerNeeds(TimeAdvance.CareFloor + 0.01f, TimeAdvance.CareFloor + 0.01f, 80f, true, true)));
 
-        var care = TimeAdvance.Care(new PlayerNeeds(80f, 80f, 49.9f, true, true), api);
+        var care = TimeAdvance.Care(new PlayerNeeds(100f, 100f, 79.9f, true, true), api);
         Assert.True(care.Due);
-        Assert.True(care.Slept);
-        Assert.True(care.Ate);
-        Assert.Equal(api.Call("sleep"), care.SleepCall);
-        Assert.Equal(api.Call("food"), care.FoodCall);
-        Assert.Equal("ItemHelper.TryToConsume", care.FoodCall);
+        Assert.False(care.Slept);
+        Assert.False(care.Ate);
+        Assert.True(care.Happy);
+        Assert.Equal("", care.SleepCall);
+        Assert.Equal("", care.FoodCall);
+        Assert.Equal(api.Call("happiness"), care.HappinessCall);
         Assert.Equal(api.Call("happiness"), PaidSurvival.HappinessCall(api));
         Assert.Equal("Helpers.HappinessHelper.AddModifier", PaidSurvival.HappinessCall(api));
     }
@@ -350,7 +353,7 @@ public class HrPolicyTests
     {
         // Chain: skip needs → living spend → paid survival
         var api = GameApi.Live();
-        var start = new PlayerNeeds(50f, 100f, 100f, false, false);
+        var start = new PlayerNeeds(100f, 100f, 100f, false, false);
         var drained = new PlayerNeeds(20f, 55f, 80f, false, false);
         var hungry = new PlayerNeeds(40f, 20f, 80f, false, false);
         var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-skip-" + Guid.NewGuid().ToString("N")));
@@ -400,7 +403,7 @@ public class HrPolicyTests
     {
         // Chain: skip needs → living spend → needs.read freeze → paid survival stays off
         var api = GameApi.Live();
-        var dayOne = new PlayerNeeds(50f, 100f, 100f, energyOff: false, happinessOff: false);
+        var dayOne = new PlayerNeeds(100f, 100f, 100f, energyOff: false, happinessOff: false);
         var frozen = Needs.Hold();
         var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-freeze-" + Guid.NewGuid().ToString("N")));
         try
@@ -412,7 +415,7 @@ public class HrPolicyTests
             var lines = File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Contains(" day=1", first);
-            Assert.Contains(" energy=50", first);
+            Assert.Contains(" energy=100", first);
             Assert.Contains(" energyOff=false", first);
             Assert.Contains(" day=2", second);
             Assert.Contains(" energy=100", second);
@@ -438,7 +441,7 @@ public class HrPolicyTests
     public void PaidSurvival_records_one_paid_line()
     {
         var api = GameApi.Live();
-        var pick = PaidSurvival.Decide(new PlayerNeeds(80f, 80f, 40f, true, true), cash: 200m, api);
+        var pick = PaidSurvival.Decide(new PlayerNeeds(100f, 100f, 40f, true, true), cash: 200m, api);
         var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-surv-" + Guid.NewGuid().ToString("N")));
         try
         {
@@ -447,10 +450,13 @@ public class HrPolicyTests
 
             Assert.True(pick.Due);
             Assert.True(pick.Paid);
-            Assert.Equal(api.Call("food"), pick.FoodCall);
+            Assert.False(pick.Ate);
+            Assert.False(pick.Slept);
+            Assert.Equal(api.Call("happiness"), pick.HappinessCall);
             Assert.StartsWith("survival.paid version=" + LoadLog.Version, written);
             Assert.Contains(" happiness=40", written);
-            Assert.Contains(" food=true", written);
+            Assert.Contains(" food=false", written);
+            Assert.Contains(" sleep=false", written);
             Assert.Equal(written, again);
         }
         finally
@@ -510,7 +516,7 @@ public class HrPolicyTests
             offerPending: false,
             offerReady: false,
             api);
-        var survival = PaidSurvival.Decide(new PlayerNeeds(80f, 80f, 40f, true, true), cash: 500m, api);
+        var survival = PaidSurvival.Decide(new PlayerNeeds(100f, 100f, 40f, true, true), cash: 500m, api);
         var bonus = StaffDemand.Clear(StaffDemand.DemandDays, HrPolicy.BronzeDemand, employee, api);
 
         Assert.True(stage2);
@@ -523,7 +529,9 @@ public class HrPolicyTests
         Assert.Equal(api.Call("insurance contact"), insurance.Call);
         Assert.False(bonus.Cleared);
         Assert.True(survival.Paid);
-        Assert.Equal(api.Call("food"), survival.FoodCall);
+        Assert.False(survival.Ate);
+        Assert.False(survival.Slept);
+        Assert.Equal(api.Call("happiness"), survival.HappinessCall);
         Assert.NotEqual(api.Call("employee demand"), insurance.Call);
         Assert.False(PricingStaff.UseNativePricingManager);
     }

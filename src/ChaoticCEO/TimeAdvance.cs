@@ -7,22 +7,33 @@ namespace ChaoticCEO
     public sealed class TimeCarePick
     {
         public TimeCarePick(bool slept, bool ate, string sleepCall, string foodCall)
+            : this(slept, ate, false, sleepCall, foodCall, "")
+        {
+        }
+
+        public TimeCarePick(bool slept, bool ate, bool happy, string sleepCall, string foodCall, string happinessCall)
         {
             Slept = slept;
             Ate = ate;
+            Happy = happy;
             SleepCall = sleepCall ?? "";
             FoodCall = foodCall ?? "";
+            HappinessCall = happinessCall ?? "";
         }
 
         public bool Slept { get; }
 
         public bool Ate { get; }
 
-        public bool Due => Slept || Ate;
+        public bool Happy { get; }
+
+        public bool Due => Slept || Ate || Happy;
 
         public string SleepCall { get; }
 
         public string FoodCall { get; }
+
+        public string HappinessCall { get; }
     }
 
     public sealed class TimeSkipPick
@@ -43,9 +54,14 @@ namespace ChaoticCEO
 
     public static class TimeAdvance
     {
-        public const float NeedFloor = 20f;
+        public const float NeedFloor = 80f;
 
-        public const float HappinessFloor = 50f;
+        public const float HappinessFloor = 80f;
+
+        // One 0.5s skip tick at rate 153 drops about 4.6 hunger. Care before NeedFloor so the next tick stays ≥ 80.
+        public const float SkipHeadroom = 6f;
+
+        public const float CareFloor = NeedFloor + SkipHeadroom;
 
         public const string DaySpan = "1d";
 
@@ -197,8 +213,8 @@ namespace ChaoticCEO
                 return false;
             }
 
-            return now.Energy <= NeedFloor
-                || now.Hunger <= NeedFloor
+            return now.Energy <= CareFloor
+                || now.Hunger <= CareFloor
                 || now.Happiness < HappinessFloor;
         }
 
@@ -211,9 +227,10 @@ namespace ChaoticCEO
 
             var sleepCall = api.Call("sleep");
             var foodCall = api.Call("food");
+            var happinessCall = api.Call("happiness");
             var happinessLow = now.Happiness < HappinessFloor;
-            var sleep = now.Energy <= NeedFloor || happinessLow;
-            var food = now.Hunger <= NeedFloor || happinessLow;
+            var sleep = now.Energy <= CareFloor;
+            var food = now.Hunger <= CareFloor;
             if (sleep && sleepCall.Length == 0)
             {
                 return NoneCare();
@@ -224,11 +241,23 @@ namespace ChaoticCEO
                 return NoneCare();
             }
 
+            if (happinessLow && happinessCall.Length == 0)
+            {
+                return NoneCare();
+            }
+
             return new TimeCarePick(
                 sleep,
                 food,
+                happinessLow,
                 sleep ? sleepCall : "",
-                food ? foodCall : "");
+                food ? foodCall : "",
+                happinessLow ? happinessCall : "");
+        }
+
+        public static bool CareReady(bool cityReady, bool topBarReady)
+        {
+            return cityReady && topBarReady;
         }
 
         public static bool NeedsBoost(bool alreadyFast)
@@ -545,7 +574,7 @@ namespace ChaoticCEO
 
         private static TimeCarePick NoneCare()
         {
-            return new TimeCarePick(false, false, "", "");
+            return new TimeCarePick(false, false, false, "", "", "");
         }
 
         private static TimeSkipPick NoneSkip()

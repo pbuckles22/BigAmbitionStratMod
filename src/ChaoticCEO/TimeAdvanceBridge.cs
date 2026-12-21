@@ -166,9 +166,28 @@ namespace ChaoticCEO
             return CarePaid(pick);
         }
 
+        public static bool TopBarReady()
+        {
+            try
+            {
+                var uis = InstanceBehavior<UI.UIs>.Instance;
+                return uis != null && uis.topBar != null && uis.timeMachine != null;
+            }
+            catch (System.Exception ex)
+            {
+                CrashTrace.Seen(ex, "TimeAdvanceBridge.TopBarReady.1", "");
+                return false;
+            }
+        }
+
         public static bool CarePaid(TimeCarePick? pick)
         {
             if (pick == null || !pick.Due)
+            {
+                return false;
+            }
+
+            if (!TimeAdvance.CareReady(SceneSettled(), TopBarReady()))
             {
                 return false;
             }
@@ -196,9 +215,9 @@ namespace ChaoticCEO
                     EatPaid();
                 }
 
-                if (current.Happiness < PaidSurvival.HappinessFloor)
+                if (pick.Happy || current.Happiness < PaidSurvival.HappinessFloor)
                 {
-                    HappinessHelper.AddModifier(PaidSurvival.HappinessModifier, -1, true);
+                    RaiseHappiness(current);
                     HappinessHelper.UpdateHappiness();
                 }
 
@@ -209,6 +228,60 @@ namespace ChaoticCEO
             {
                 CrashTrace.Seen(ex, "TimeAdvanceBridge.Care.1", "");
                 return false;
+            }
+        }
+
+        public static bool KeepHappy()
+        {
+            if (!TimeAdvance.CareReady(SceneSettled(), TopBarReady()))
+            {
+                return false;
+            }
+
+            var current = SaveGameManager.Current;
+            if (current == null)
+            {
+                return false;
+            }
+
+            try
+            {
+                RaiseHappiness(current);
+                HappinessHelper.UpdateHappiness();
+                SaveGameManager.MarkChange();
+                return true;
+            }
+            catch (System.Exception ex)
+            {
+                CrashTrace.Seen(ex, "TimeAdvanceBridge.KeepHappy.1", "");
+                return false;
+            }
+        }
+
+        private static void RaiseHappiness(GameInstance current)
+        {
+            var active = new System.Collections.Generic.List<string>();
+            if (current.happinessModifiers != null)
+            {
+                foreach (var modifier in current.happinessModifiers)
+                {
+                    if (modifier != null && !string.IsNullOrEmpty(modifier.type))
+                    {
+                        active.Add(modifier.type);
+                    }
+                }
+            }
+
+            var plan = HappinessCare.Plan(active);
+            foreach (var type in plan.Add)
+            {
+                HappinessHelper.AddModifier(type, -1, true);
+            }
+
+            // Hygiene, swim, and park last 24h. Refresh the overnight set so a morning cannot land after expiry.
+            foreach (var type in HappinessCare.OvernightKeep)
+            {
+                HappinessHelper.AddModifier(type, -1, true);
             }
         }
 
@@ -257,6 +330,17 @@ namespace ChaoticCEO
                 if (game != null)
                 {
                     game.ChangeHunger(item.saturation);
+                }
+            }
+
+            current = SaveGameManager.Current;
+            if (current != null)
+            {
+                var missing = Needs.Full - current.Hunger;
+                var game = InstanceBehavior<GameManager>.Instance;
+                if (missing > 0f && game != null)
+                {
+                    game.ChangeHunger((int)System.Math.Ceiling(missing));
                 }
             }
         }

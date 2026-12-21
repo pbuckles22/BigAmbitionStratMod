@@ -1548,9 +1548,9 @@ public class MarketingTests
     private static RunFacts QuietRun(decimal marketingCost, decimal marketingGain, decimal taxDue = 0m)
     {
         return new RunFacts(
-            energy: 80f,
-            hunger: 80f,
-            happiness: 80f,
+            energy: 100f,
+            hunger: 100f,
+            happiness: 100f,
             unmetDemandDays: 0,
             employeeState: "ok",
             hasDirt: false,

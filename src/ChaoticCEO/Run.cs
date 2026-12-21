@@ -100,12 +100,12 @@ namespace ChaoticCEO
                 return RunPick.None();
             }
 
-            if (facts.Energy <= NeedFloor || facts.Happiness <= NeedFloor)
+            if (facts.Energy <= TimeAdvance.CareFloor || facts.Happiness <= NeedFloor)
             {
                 return new RunPick("sleep", true);
             }
 
-            if (facts.Hunger <= NeedFloor)
+            if (facts.Hunger <= TimeAdvance.CareFloor)
             {
                 return new RunPick("eat", true);
             }

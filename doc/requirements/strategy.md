@@ -162,7 +162,7 @@ A gate that stays false for **StuckDays** = 3 open days runs that gate’s *If f
 
 ## 11. Running the business
 
-**The player.** During time advance the player sleeps and eats before energy, hunger, or happiness reach **NeedFloor** = 20%. F6 and Esc stop a running skip and it stays stopped. While that skip is on screen, the morning does not move a delivery date and does not open a rent or loan dialog.
+**The player.** During time advance the player sleeps, eats, and raises happiness before energy, hunger, or happiness fall below **NeedFloor** = 80%. The first home is Uncle Fred's apartment. After rent, the owner pays Interior Design for that apartment size; the layout furniture is included in that price. F6 and Esc stop a running skip and it stays stopped. While that skip is on screen, the morning does not move a delivery date and does not open a rent or loan dialog.
 
 **Staff.**
 - Each morning, an unmet employee demand is logged. One open for **DemandDays** = 3 days is cleared with a bonus when the game allows it (story **14.14**). Insurance, wages, and hours are not cleared with a bonus (story **14.10**). Water coolers (**18.8**) and workstation/office amenities (**10.5-desk-demand**) are bought, not bonused.

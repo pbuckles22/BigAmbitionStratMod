@@ -2003,7 +2003,7 @@ public class AuditTests
             Assert.Contains("tax.paid ", taxLine);
             Assert.True(care.Due);
             Assert.True(care.Slept);
-            Assert.False(care.Ate);
+            Assert.True(care.Ate);
             Assert.Equal(prefix.Api.Call("sleep"), care.SleepCall);
             Assert.Contains("time.cared ", careLine);
             Assert.True(advanced.Advanced);
@@ -2140,8 +2140,9 @@ public class AuditTests
             Assert.True(cleared.Cleared);
             Assert.True(paid.Paid);
             Assert.True(care.Due);
-            Assert.True(care.Slept);
-            Assert.True(care.Ate);
+            Assert.False(care.Slept);
+            Assert.False(care.Ate);
+            Assert.True(care.Happy);
             Assert.Contains("time.cared ", careLine);
             Assert.False(blocked.Advanced);
             Assert.Equal("", timeLine);

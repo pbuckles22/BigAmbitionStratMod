@@ -19,8 +19,8 @@ public class RunDecideTests
     {
         var pick = Run.Decide(Facts(
             energy: Run.NeedFloor,
-            hunger: 80f,
-            happiness: 80f));
+            hunger: 100f,
+            happiness: 100f));
 
         Assert.True(pick.Chosen);
         Assert.Equal("sleep", pick.Action);
@@ -30,9 +30,9 @@ public class RunDecideTests
     public void Run_decide_eats_before_hunger_hits_need_floor()
     {
         var pick = Run.Decide(Facts(
-            energy: 80f,
+            energy: 100f,
             hunger: Run.NeedFloor,
-            happiness: 80f));
+            happiness: 100f));
 
         Assert.True(pick.Chosen);
         Assert.Equal("eat", pick.Action);
@@ -42,8 +42,8 @@ public class RunDecideTests
     public void Run_decide_happiness_at_need_floor_sleeps_and_eats_with_sleep_first()
     {
         var pick = Run.Decide(Facts(
-            energy: 80f,
-            hunger: 80f,
+            energy: 100f,
+            hunger: 100f,
             happiness: Run.NeedFloor));
 
         Assert.True(pick.Chosen);
@@ -192,9 +192,9 @@ public class RunDecideTests
     }
 
     private static RunFacts Facts(
-        float energy = 80f,
-        float hunger = 80f,
-        float happiness = 80f,
+        float energy = 100f,
+        float hunger = 100f,
+        float happiness = 100f,
         int unmetDemandDays = 0,
         string employeeState = "ok",
         bool hasDirt = false,

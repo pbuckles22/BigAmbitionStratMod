@@ -49,7 +49,7 @@ namespace ChaoticCEO
 
     public static class PaidSurvival
     {
-        public const float HappinessFloor = 50f;
+        public const float HappinessFloor = 80f;
 
         public const string FoodItem = "ba:itemname_pizza";
 
@@ -99,6 +99,30 @@ namespace ChaoticCEO
                 care.FoodCall,
                 happy,
                 "paid");
+        }
+
+        public static SurvivalPick AfterCare(SurvivalPick? pick, PlayerNeeds? after)
+        {
+            if (pick == null)
+            {
+                return None(after == null ? 0f : after.Happiness, "ok");
+            }
+
+            if (!pick.Paid || after == null)
+            {
+                return pick;
+            }
+
+            return new SurvivalPick(
+                pick.Due,
+                pick.Paid,
+                pick.Slept,
+                pick.Ate,
+                after.Happiness,
+                pick.SleepCall,
+                pick.FoodCall,
+                pick.HappinessCall,
+                pick.Reason);
         }
 
         public static string RecordNeeds(string localAppData, PlayerNeeds? now, int day)

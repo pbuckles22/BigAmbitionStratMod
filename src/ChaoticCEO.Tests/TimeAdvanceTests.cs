@@ -8,7 +8,8 @@ public class TimeAdvanceTests
     [Fact]
     public void TimeAdvance_need_floor_is_twenty_and_locks_the_day_span()
     {
-        Assert.Equal(20f, TimeAdvance.NeedFloor);
+        Assert.Equal(80f, TimeAdvance.NeedFloor);
+        Assert.Equal(80f, TimeAdvance.HappinessFloor);
         Assert.Equal("1d", TimeAdvance.DaySpan);
         Assert.Equal(7, TimeAdvance.WeekDays);
     }
@@ -16,11 +17,12 @@ public class TimeAdvanceTests
     [Fact]
     public void TimeAdvance_a_need_at_or_below_the_floor_is_due_and_one_above_is_not()
     {
-        Assert.True(TimeAdvance.BelowFloor(new PlayerNeeds(20f, 100f, 100f, true, true)));
-        Assert.True(TimeAdvance.BelowFloor(new PlayerNeeds(100f, 19.9f, 100f, true, true)));
-        Assert.True(TimeAdvance.BelowFloor(new PlayerNeeds(100f, 100f, 20f, true, true)));
-        Assert.True(TimeAdvance.BelowFloor(new PlayerNeeds(20.01f, 20.01f, 20.01f, true, true)));
-        Assert.False(TimeAdvance.BelowFloor(new PlayerNeeds(20.01f, 20.01f, 50f, true, true)));
+        Assert.True(TimeAdvance.BelowFloor(new PlayerNeeds(80f, 100f, 100f, true, true)));
+        Assert.True(TimeAdvance.BelowFloor(new PlayerNeeds(100f, 79.9f, 100f, true, true)));
+        Assert.True(TimeAdvance.BelowFloor(new PlayerNeeds(100f, 100f, 79.9f, true, true)));
+        Assert.True(TimeAdvance.BelowFloor(new PlayerNeeds(64f, 71f, 70f, true, true)));
+        Assert.True(TimeAdvance.BelowFloor(new PlayerNeeds(80.01f, 80.01f, 80f, true, true)));
+        Assert.False(TimeAdvance.BelowFloor(new PlayerNeeds(TimeAdvance.CareFloor + 0.01f, TimeAdvance.CareFloor + 0.01f, 80f, true, true)));
         Assert.False(TimeAdvance.BelowFloor(Needs.Hold()));
     }
 
@@ -28,7 +30,7 @@ public class TimeAdvanceTests
     public void TimeAdvance_cares_with_sleep_when_energy_hits_the_floor()
     {
         var api = GameApi.Live();
-        var care = TimeAdvance.Care(new PlayerNeeds(20f, 80f, 80f, true, true), api);
+        var care = TimeAdvance.Care(new PlayerNeeds(80f, 100f, 100f, true, true), api);
 
         Assert.True(care.Due);
         Assert.True(care.Slept);
@@ -42,7 +44,7 @@ public class TimeAdvanceTests
     public void TimeAdvance_cares_with_food_when_hunger_hits_the_floor()
     {
         var api = GameApi.Live();
-        var care = TimeAdvance.Care(new PlayerNeeds(80f, 20f, 80f, true, true), api);
+        var care = TimeAdvance.Care(new PlayerNeeds(100f, 80f, 100f, true, true), api);
 
         Assert.True(care.Due);
         Assert.False(care.Slept);
@@ -53,16 +55,19 @@ public class TimeAdvanceTests
     }
 
     [Fact]
-    public void TimeAdvance_happiness_at_the_floor_sleeps_and_eats()
+    public void TimeAdvance_happiness_at_the_floor_raises_happiness_without_sleep_or_food()
     {
         var api = GameApi.Live();
-        var care = TimeAdvance.Care(new PlayerNeeds(80f, 80f, 20f, true, true), api);
+        var care = TimeAdvance.Care(new PlayerNeeds(100f, 100f, 20f, true, true), api);
 
         Assert.True(care.Due);
-        Assert.True(care.Slept);
-        Assert.True(care.Ate);
-        Assert.Equal("BedController.PerformActivity", care.SleepCall);
-        Assert.Equal("ItemHelper.TryToConsume", care.FoodCall);
+        Assert.False(care.Slept);
+        Assert.False(care.Ate);
+        Assert.True(care.Happy);
+        Assert.Equal("", care.SleepCall);
+        Assert.Equal("", care.FoodCall);
+        Assert.Equal("Helpers.HappinessHelper.AddModifier", care.HappinessCall);
+        Assert.Equal(api.Call("happiness"), care.HappinessCall);
     }
 
     [Fact]
@@ -79,10 +84,48 @@ public class TimeAdvanceTests
     }
 
     [Fact]
+    public void Harvest_live_1_25_4_skip_tick_can_drop_hunger_under_eighty()
+    {
+        // Harvest: 2026-12-21 1.25.4 day 126 needs.read energy=83.99 hunger=78.36
+        // after care waited until hunger <= 80. One skip tick at rate 153 drops ~4.6 hunger.
+        var api = GameApi.Live();
+        var morning = new PlayerNeeds(83.99f, 78.36f, 85f, false, false);
+        var beforeTick = new PlayerNeeds(90f, 84.5f, 85f, false, false);
+        var care = TimeAdvance.Care(beforeTick, api);
+
+        Assert.Equal(80f, TimeAdvance.NeedFloor);
+        Assert.True(morning.Hunger < TimeAdvance.NeedFloor);
+        Assert.True(beforeTick.Hunger > TimeAdvance.NeedFloor);
+        Assert.True(TimeAdvance.BelowFloor(beforeTick));
+        Assert.True(care.Due);
+        Assert.True(care.Ate);
+        Assert.False(care.Slept);
+        Assert.Equal("ItemHelper.TryToConsume", care.FoodCall);
+    }
+
+    [Fact]
+    public void Harvest_live_1_25_4_skip_tick_can_drop_energy_under_eighty()
+    {
+        // Harvest: 2026-12-21 1.25.4 day 128 needs.read energy=78.99 hunger=81.58
+        var api = GameApi.Live();
+        var morning = new PlayerNeeds(78.99f, 81.58f, 60f, false, false);
+        var beforeTick = new PlayerNeeds(84.5f, 90f, 85f, false, false);
+        var care = TimeAdvance.Care(beforeTick, api);
+
+        Assert.True(morning.Energy < TimeAdvance.NeedFloor);
+        Assert.True(beforeTick.Energy > TimeAdvance.NeedFloor);
+        Assert.True(TimeAdvance.BelowFloor(beforeTick));
+        Assert.True(care.Due);
+        Assert.True(care.Slept);
+        Assert.False(care.Ate);
+        Assert.Equal("BedController.PerformActivity", care.SleepCall);
+    }
+
+    [Fact]
     public void TimeAdvance_skips_care_when_every_need_is_above_the_floor()
     {
         var api = GameApi.Live();
-        var care = TimeAdvance.Care(new PlayerNeeds(20.01f, 50f, 50f, true, true), api);
+        var care = TimeAdvance.Care(new PlayerNeeds(TimeAdvance.CareFloor + 0.01f, TimeAdvance.CareFloor + 0.01f, 80f, true, true), api);
         var noCall = TimeAdvance.Care(new PlayerNeeds(10f, 10f, 10f, true, true), api: null);
 
         Assert.False(care.Due);
@@ -538,7 +581,7 @@ public class TimeAdvanceTests
     public void TimeAdvance_records_sleep_only_care_and_skips_a_blank_care()
     {
         var api = GameApi.Live();
-        var sleepOnly = TimeAdvance.Care(new PlayerNeeds(12f, 80f, 80f, true, true), api);
+        var sleepOnly = TimeAdvance.Care(new PlayerNeeds(12f, 100f, 100f, true, true), api);
         var none = TimeAdvance.Care(Needs.Hold(), api);
         var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-time-" + Guid.NewGuid().ToString("N")));
         try

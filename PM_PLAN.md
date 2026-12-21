@@ -1,6 +1,6 @@
 # PM_PLAN — BigAmbitionStratMod
 
-In-game advisor and autopilot for Big Ambitions 1.0 (build **3682**). Version scheme `MAJOR.EPIC.COUNTER`. Current public tip **1.25.3** (**10.5-cp.2** passed). Next story is **10.5-happiness**. The first ship of a new epic phase is `1.N.1`. When an epic runs after a higher-numbered epic, **EPIC** is `max(shipped_epic) + 1`. Never go backwards.
+In-game advisor and autopilot for Big Ambitions 1.0 (build **3682**). Version scheme `MAJOR.EPIC.COUNTER`. Current public tip **1.25.4.3** (**10.5-happiness** passed). Next story is **10.5-cp.3**. The first ship of a new epic phase is `1.N.1`. When an epic runs after a higher-numbered epic, **EPIC** is `max(shipped_epic) + 1`. Never go backwards.
 
 ## Canon (read first)
 
@@ -32,7 +32,7 @@ Accepted roadmap. Completed epic history below stays as the record. Forward work
 
 **Folded or parked:** **14.21–14.23** closed against FluidPricing tests. **14.25** retired. **14.9.7** folds into **10.5-rb.2**. **7.10** F9 button parked with **7.11 / 7.12**. Headless building buy ships on **10.6c.2**. **15.7**, **15.8**, **10.5b.3**, Epic **20** stay parked unless a 35–45 unit run crosses 1.0 s per tick or the 13.0 s day wall.
 
-**Next:** **10.5-happiness**. Day-123 load leaves owner happiness at 0; care eats and sleeps instead of raising happiness. **10.5-cp.2** landed **1.25.3**. **10.5-cp.3** wires day-end checkpoints after that fix. After Phase 0, individual Phase C–E mini-wins may soak from `cp_*`. Phase close and **10.7d.2** stay new-game Day-1.
+**Next:** **10.5-cp.3**. Wire day-end `cp_01`–`cp_06`. **10.5-happiness** landed **1.25.4.3**. After Phase 0, individual Phase C–E mini-wins may soak from `cp_*`. Phase close and **10.7d.2** stay new-game Day-1.
 
 ## Dropzone fold (2026-12-20)
 
@@ -40,7 +40,7 @@ Six transient dropzone notes were folded into canon. Phase A and Phase B stay cl
 
 ## Doctrine audit (2026-12-18)
 
-Closed stories were checked against [00_northstar.md](doc/requirements/strategy/00_northstar.md) and numbered `01`–`06`. Live tip **1.25.3**. Next is **10.5-happiness**. Phase A closed on **.15**. **10.5-hq-scale** opened Phase B. **10.5-desk-demand** landed **1.24.3.48.1**. **7.9 + 14.10** landed **1.25.1.1**. **10.5d-office-leap** landed **1.25.2.2**.
+Closed stories were checked against [00_northstar.md](doc/requirements/strategy/00_northstar.md) and numbered `01`–`06`. Live tip **1.25.4.3**. Next is **10.5-cp.3**. Phase A closed on **.15**. **10.5-hq-scale** opened Phase B. **10.5-desk-demand** landed **1.24.3.48.1**. **7.9 + 14.10** landed **1.25.1.1**. **10.5d-office-leap** landed **1.25.2.2**.
 
 Already on the ladder, not duplicated: **.10** lump-sum `PayOffLoan`, **.11** `cost.read loan=`, **.14** walk alarms, **.15** `needs.held` / `staff.held`, **10.5-hq-scale**, **10.5d**, **10.5e/f**, **10.6**, **10.7d** product win.
 
@@ -76,7 +76,7 @@ Epic 1 closed on 17 businesses and 5865 statement rows. `ba:businesstype_liquors
 
 One story per branch. Human check after **2.2**, after **3.3**, and on every story in Epics 5 through 13. Monte Carlo is only **8.4–8.5**. From Epic 7 on, a story is done in game when F9 shows it, or when the save changes. A headless story has to say so.
 
-**Epic 18** closed 2026-12-09 at **1.21.14.3** (remote open, SkipTime, soak sales). Gym #1 does not wait on a wholesaler contract, and Installation Firm work does not block overnight. Forward work is the north-star ladder above. Next story is **10.5-happiness**.
+**Epic 18** closed 2026-12-09 at **1.21.14.3** (remote open, SkipTime, soak sales). Gym #1 does not wait on a wholesaler contract, and Installation Firm work does not block overnight. Forward work is the north-star ladder above. Next story is **10.5-cp.3**.
 
 ## Epic 1 — Save ledger
 
@@ -259,7 +259,7 @@ Starts after Epic **8**. Public versions `1.16.COUNTER`. **Superseded product pa
   - **10.5-cp** `[ ]` **Phase 0 parent — checkpoint auto-save.** Spec: [checkpoint_autosave_spec.md](doc/requirements/checkpoint_autosave_spec.md). Save write API recorded on **10.5-cp.1**; live writer is **10.5-cp.2**. Phase 0 soaks are new-game Day-1.
     - **10.5-cp.1** `[x]` Verify `SaveGameManager.Save` / `JoinSaveGameThreads` in `.decompiled` and record them in `game-api.md`. Pure `CheckpointPolicy`: six ids `cp_01`–`cp_06`, once-per-run, safe filename, `AutoSave | PauseForManualSave | Off`. Headless. Public version stays **1.25.2.2**. Chain: `milestone gate → policy → save plan (once)`. Gate: `dotnet test` 2123/2123; pytest 297 passed / 12 skipped; Release `1.25.2.2+1390`, 0 warnings. **Human PASS 2026-12-20 (CMPH):** `game-api.md` records `Save(Default)` assigning `Current.SaveGameName`, `JoinSaveGameThreads()` waiting only for the compress thread, and skip flag `TimeMachine.isRunning`. The mod still does not save. **Stop at: 0 days.** **Out:** live `CheckpointBridge` (**10.5-cp.2**).
     - **10.5-cp.2** `[x]` Live `CheckpointBridge` writer plus pause fallback. Join → Save → join; restore `SaveGameName` if mutated. Log `checkpoint.saved` or `checkpoint.ready` + `autopilot.paused reason=checkpoint`. Human check: `cp_01` `.hsg` appears and loads without overwriting a manual save. Version **1.25.3**. Chain: `save plan → thread join → Save → checkpoint.saved`. Gate: `dotnet test` 2133/2133; pytest 297 passed / 12 skipped; Release `1.25.3+1394`, 0 warnings. **Human PASS 2026-12-20 (CMPH):** load screen lists `cp_01_gym1_ready` and `Save 1 - 10.5-cp2`; `checkpoint.saved name=cp_01_gym1_ready day=123`. **Stop at: checkpoint load.** **Out:** day-end `cp_01`–`cp_06` (**10.5-cp.3**); happiness care (**10.5-happiness**).
-    - **10.5-happiness** `[ ]` **Bug, after 10.5-cp.2.** Day-123 load logs `needs.read happiness=0` with energy and hunger full. `TimeAdvance.Care` treats happiness under 50 as sleep and food, so the owner eats instead of a happiness activity. `CarePaid` then calls `HappinessHelper.AddModifier` with `ba:happinessmodifier_walked_in_the_park` (`+15`), which cannot beat `no_home` (`-50`) once the park boost is capped. `survival.paid` still prints `happiness=0` and `happinessCall=Helpers.HappinessHelper.AddModifier`. Load also logs `crash.caught where=TimeAdvanceBridge.Care.1`. Raise owner happiness to **≥50** with real modifiers (TV, video games, home, or enough stacked boosts). Do not sleep or eat only because happiness is low. Do not run `CarePaid` before the energy/top-bar UI exists. Log happiness after `UpdateHappiness`. Doctrine: paid survival **7.9 + 14.10**; [strategy.md](doc/requirements/strategy.md) player needs. Chain: `load save → happiness 0 → paid happiness care → happiness ≥ 50`. Human check: load the day-123 Benjamin Westbrook save; happiness rises; care does not eat only for happiness.
+    - **10.5-happiness** `[x]` **Bug, after 10.5-cp.2.** Version **1.25.4.3**. Day-123 load rents Uncle Fred's apartment, pays Interior Design for the Modern B1 layout, and keeps energy, hunger, and happiness ≥ 80 with sleep, eat, and overnight modifiers `read`, `hygiene`, `went_swimming`, and `walked_in_the_park`. Care does not eat or sleep only because happiness is low. Chain: `load save → happiness 0 → rent apartment → interior design → apartment buff expires → overnight stack → morning ≥ 80`. Gate: `dotnet test` 2167/2167; pytest 297 passed / 12 skipped; Release `1.25.4.3+1414`, 0 warnings. **Human PASS 2026-12-21 (CMPH):** `home.rented` `45 3rd Street`; `home.designed` Modern `41082`; day 136 morning energy `84.62` hunger `89.21` happiness `90`; days 132–133 happiness `80`. Prior **1.25.4.2** fail: day 128 happiness `75`, days 131–133 `50`, day 135 `25`. **Stop at: day 136.** **Out:** day-end `cp_01`–`cp_06` (**10.5-cp.3**).
     - **10.5-cp.3** `[ ]` Wire `cp_01`–`cp_06` into the day-end loop, gated by `checkpoints=on` or the soak harness. First mint of `cp_03_hq_office` is a new-game run through the shipped office-leap exit. Chain: `WinRun day end → milestone true → CheckpointBridge`.
   - **10.5-retail-blueprint** `[ ]` **Phase C parent, after 10.5f.** Split into **10.5-rb.1–.3**. Soak from `cp_03_hq_office` after Phase 0. Phase C close is a new-game Day-1 soak.
     - **10.5-rb.1** `[ ]` One 75-cap `M1` flagship per district (safe + ≤2 contested) via a non-blocking overnight blueprint, including backroom storage. Audit 100% interior surfaces and decorations. Confirm the Build 3682 book/stamp call first. Soak exit: `reason=retail_flagship`.
@@ -361,13 +361,13 @@ Starts after Epic **8**. Public versions `1.16.COUNTER`. **Superseded product pa
 14. **10.5-cash.8** `[x]` — landed **1.24.3.37**.
 15. **10.5-cash.9** `[x]` — landed **1.24.3.38**.
 16. **10.5-cash.19** `[x]` — landed **1.24.3.39**.
-17. **10.5-cash.11** `[x]` — landed **1.24.3.40**. **10.5-cash.10** landed **1.24.3.41**. **10.5-cash.16** landed **1.24.3.42**. **10.5-cash.17** landed **1.24.3.43**. **10.5-cash.18** landed **1.24.3.44**. **10.5-cash.14** landed **1.24.3.45**. **10.5-cash.15** landed **1.24.3.46**. **10.5-hq-scale** landed **1.24.3.47.1**. **10.5-desk-demand** landed **1.24.3.48.1**. **7.9 + 14.10** landed **1.25.1.1**. **10.5d-office-leap** landed **1.25.2.2**. **10.5-cp.1** recorded the save API. **10.5-cp.2** landed **1.25.3**. Next is **10.5-happiness** in [00_northstar.md](doc/requirements/strategy/00_northstar.md).
+17. **10.5-cash.11** `[x]` — landed **1.24.3.40**. **10.5-cash.10** landed **1.24.3.41**. **10.5-cash.16** landed **1.24.3.42**. **10.5-cash.17** landed **1.24.3.43**. **10.5-cash.18** landed **1.24.3.44**. **10.5-cash.14** landed **1.24.3.45**. **10.5-cash.15** landed **1.24.3.46**. **10.5-hq-scale** landed **1.24.3.47.1**. **10.5-desk-demand** landed **1.24.3.48.1**. **7.9 + 14.10** landed **1.25.1.1**. **10.5d-office-leap** landed **1.25.2.2**. **10.5-cp.1** recorded the save API. **10.5-cp.2** landed **1.25.3**. **10.5-happiness** landed **1.25.4.3**. Next is **10.5-cp.3** in [00_northstar.md](doc/requirements/strategy/00_northstar.md).
 18. **10.5b.3** `[ ]` **Parked stub.** No remaining product row. Reopen only if still wanted after the cash-first blockers. Not on this ladder.
 19. **Epic 20** `[ ]` **Parked stub.** No remaining epic row. Reopen only on the performance tripwire in north-star course lock 4.
 
 Full `reason=regress` is the store-ship stop again for Day-1 runs.
 
-**Next:** **10.5-happiness**. Day-123 happiness stays 0 after paid care. A 700-day continue is not re-proven on this tip.
+**Next:** **10.5-cp.3**. Day-end `cp_01`–`cp_06`. A 700-day continue is not re-proven on this tip.
 
 ## Epic 14 — Live readings
 
