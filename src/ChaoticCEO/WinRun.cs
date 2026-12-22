@@ -40,14 +40,22 @@ namespace ChaoticCEO
     public sealed class WinRunDay
     {
         public WinRunDay(AutopilotDay loop, string reached)
+            : this(loop, reached, null)
+        {
+        }
+
+        public WinRunDay(AutopilotDay loop, string reached, IReadOnlyList<CheckpointSavePlan>? checkpoints)
         {
             Loop = loop ?? AutopilotDay.Skipped("");
             Reached = reached ?? "";
+            Checkpoints = checkpoints ?? Array.Empty<CheckpointSavePlan>();
         }
 
         public AutopilotDay Loop { get; }
 
         public string Reached { get; }
+
+        public IReadOnlyList<CheckpointSavePlan> Checkpoints { get; }
     }
 
     public sealed class WinRunResult
@@ -257,7 +265,8 @@ namespace ChaoticCEO
             string? bar,
             string? health,
             Func<TimeSkipPick, bool>? timeBridge = null,
-            Func<PlaybookStep, string, bool>? actionBridge = null)
+            Func<PlaybookStep, string, bool>? actionBridge = null,
+            CheckpointWorld? checkpoints = null)
         {
             if (string.IsNullOrWhiteSpace(localAppData) || day <= 0)
             {
@@ -292,7 +301,10 @@ namespace ChaoticCEO
                 ClearPending();
             }
 
-            return new WinRunDay(loop, reached);
+            var minted = checkpoints == null
+                ? null
+                : CheckpointBridge.TryDayEnd(localAppData, day, checkpoints);
+            return new WinRunDay(loop, reached, minted);
         }
 
         public static WinRunResult Run(

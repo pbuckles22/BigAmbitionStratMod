@@ -1,6 +1,6 @@
 # Checkpoint Auto-Save Specification (ChaoticCEO)
 
-**Status:** accepted into canon 2026-12-20 from the transient dropzone note. Implementation is **Phase 0** (`10.5-cp.1`–`10.5-cp.3`). **10.5-cp.1** recorded the Build 3682 write path in [game-api.md](game-api.md). **10.5-cp.2** landed **1.25.3** with the live `CheckpointBridge` writer. Day-end wiring of `cp_01`–`cp_06` stays **10.5-cp.3**.
+**Status:** accepted into canon 2026-12-20 from the transient dropzone note. Implementation is **Phase 0** (`10.5-cp.1`–`10.5-cp.3`). **10.5-cp.1** recorded the Build 3682 write path in [game-api.md](game-api.md). **10.5-cp.2** landed **1.25.3** with the live `CheckpointBridge` writer. **10.5-cp.3** landed **1.25.5** and wires day-end `cp_01`–`cp_06`.
 
 **Soak gate (after Phase 0 ships):** an individual Phase C–E mini-win may start from the nearest `cp_*` save. Each phase close, and final victory on **10.7d.2**, still requires a full new-game Day-1 soak. Day-6 sales stays a checkpoint inside Day-1 runs. Detail: [TEST_PLAN.md](../../TEST_PLAN.md).
 

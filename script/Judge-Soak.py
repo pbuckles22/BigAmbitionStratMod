@@ -137,6 +137,45 @@ def main(argv: list[str] | None = None) -> int:
     timing_through = 5
     waiting_timing_note = False
 
+    if args.watch:
+        import soak_harness
+
+        soak_harness.arm(path)
+
+    try:
+        return _watch_loop(
+            args,
+            soak,
+            path,
+            started,
+            last,
+            timing,
+            timing_printed,
+            baseline,
+            watch_text,
+            timing_through,
+            waiting_timing_note,
+        )
+    finally:
+        if args.watch:
+            import soak_harness
+
+            soak_harness.disarm(path)
+
+
+def _watch_loop(
+    args,
+    soak,
+    path,
+    started,
+    last,
+    timing,
+    timing_printed,
+    baseline,
+    watch_text,
+    timing_through,
+    waiting_timing_note,
+) -> int:
     while True:
         if args.watch:
             if not path.is_file() and baseline == 0:

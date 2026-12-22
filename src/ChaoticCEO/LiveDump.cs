@@ -396,7 +396,9 @@ namespace ChaoticCEO
                 HudLine(),
                 Health.Latest(localAppData),
                 timeBridge: TimeAdvanceBridge.Defer,
-                actionBridge: (step, call) => ExecutePlaybook(localAppData, step, call));
+                actionBridge: (step, call) => ExecutePlaybook(localAppData, step, call),
+                checkpoints: CheckpointWorldFrom(current, ownedHealth));
+            CheckpointBridge.ExecuteDue(localAppData, day.Checkpoints);
             if (HqGate.MayAdvance(Autopilot.Enabled, Autopilot.StallPaused, Autopilot.DryRun))
             {
                 TryAdvanceHq(localAppData);
@@ -5845,6 +5847,121 @@ namespace ChaoticCEO
             }
 
             return 0m;
+        }
+
+        private static CheckpointWorld CheckpointWorldFrom(
+            GameInstance current,
+            IReadOnlyList<StoreHealth> ownedHealth)
+        {
+            var lots = OwnedLots(current);
+            var gymCount = Where.GymCount(lots);
+            var gym1Ready = false;
+            var gym1Key = "";
+            var allGymsReady = gymCount > 0;
+            var lawFirmReady = false;
+            var sawGym = false;
+            var sawLawFirm = false;
+            if (lots != null)
+            {
+                foreach (var lot in lots)
+                {
+                    if (lot == null)
+                    {
+                        continue;
+                    }
+
+                    var place = lot.Street + " " + lot.Number.ToString(CultureInfo.InvariantCulture);
+                    var health = HealthAt(ownedHealth, place);
+                    if (string.Equals(lot.BusinessType, BusinessTypes.Gym, StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!sawGym)
+                        {
+                            sawGym = true;
+                            gym1Key = place;
+                            gym1Ready = health != null && health.Ready;
+                        }
+
+                        if (health == null || !health.Ready)
+                        {
+                            allGymsReady = false;
+                        }
+                    }
+
+                    if (!sawLawFirm && OfficeLeap.IsLawFirm(lot.BusinessType))
+                    {
+                        sawLawFirm = true;
+                        lawFirmReady = health != null && health.Ready;
+                    }
+                }
+            }
+
+            if (!sawGym)
+            {
+                allGymsReady = false;
+            }
+
+            var gym1Days = CheckpointStreak.Note(
+                (current.characterId ?? "") + "\n" + gym1Key,
+                current.Day,
+                gym1Ready);
+            return new CheckpointWorld(
+                gym1Ready,
+                gym1Days,
+                gymCount,
+                allGymsReady,
+                CountBareLeases(current),
+                HeadquartersStaffed(current),
+                lawFirmReady,
+                warehouseReady: false,
+                importerBound: false,
+                retailFlagshipReady: false,
+                factoriesRunning: false,
+                goldInsurance: false,
+                warChestReady: false,
+                rivalsDefeated: 0,
+                midtownStores: 0,
+                current.SaveGameName,
+                current.characterId ?? "",
+                current.Day,
+                ToMoney(current.Money));
+        }
+
+        private static StoreHealth? HealthAt(IReadOnlyList<StoreHealth>? ownedHealth, string place)
+        {
+            if (ownedHealth == null || string.IsNullOrEmpty(place))
+            {
+                return null;
+            }
+
+            foreach (var row in ownedHealth)
+            {
+                if (row != null && string.Equals(row.Place, place, StringComparison.Ordinal))
+                {
+                    return row;
+                }
+            }
+
+            return null;
+        }
+
+        private static bool HeadquartersStaffed(GameInstance current)
+        {
+            if (!HeadquartersFitted(current) || current.EmployeeInstances == null)
+            {
+                return false;
+            }
+
+            foreach (var employee in current.EmployeeInstances)
+            {
+                if (employee != null
+                    && !employee.IsCandidate
+                    && employee.HasSkill(HqPlans.HrSkill))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static decimal ToMoney(object value)

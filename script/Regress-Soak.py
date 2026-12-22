@@ -115,64 +115,73 @@ def main(argv: list[str] | None = None) -> int:
             "Waiting for mod.loaded, then sales + shipped feature matrix through HR #2."
         )
         sys.stdout.flush()
+        import soak_harness
 
-    while True:
-        if args.watch:
-            if not path.is_file() and baseline == 0:
-                watch_text = ""
+        soak_harness.arm(path)
+
+    try:
+        while True:
+            if args.watch:
+                if not path.is_file() and baseline == 0:
+                    watch_text = ""
+                else:
+                    watch_text, baseline = _new_text(path, baseline)
+                result = regress.regress_log(
+                    watch_text,
+                    day_limit=args.day_limit,
+                    expect_version=args.expect_version,
+                    require_boot=True,
+                    until_day=args.until_day,
+                    matrix=matrix,
+                    strict_nocheats=args.strict_nocheats,
+                    stop_at=args.stop_at,
+                    allow_known_crash=args.allow_known_crash,
+                )
+            elif not path.is_file():
+                result = regress.RegressResult("pending", "missing_log")
+                result.lines = [regress.format_regress(result)]
             else:
-                watch_text, baseline = _new_text(path, baseline)
-            result = regress.regress_log(
-                watch_text,
-                day_limit=args.day_limit,
-                expect_version=args.expect_version,
-                require_boot=True,
-                until_day=args.until_day,
-                matrix=matrix,
-                strict_nocheats=args.strict_nocheats,
-                stop_at=args.stop_at,
-                allow_known_crash=args.allow_known_crash,
-            )
-        elif not path.is_file():
-            result = regress.RegressResult("pending", "missing_log")
-            result.lines = [regress.format_regress(result)]
-        else:
-            text = path.read_text(encoding="utf-8", errors="replace")
-            result = regress.regress_log(
-                text,
-                day_limit=args.day_limit,
-                expect_version=args.expect_version,
-                require_boot=False,
-                until_day=args.until_day,
-                matrix=matrix,
-                strict_nocheats=args.strict_nocheats,
-                stop_at=args.stop_at,
-                allow_known_crash=args.allow_known_crash,
-            )
+                text = path.read_text(encoding="utf-8", errors="replace")
+                result = regress.regress_log(
+                    text,
+                    day_limit=args.day_limit,
+                    expect_version=args.expect_version,
+                    require_boot=False,
+                    until_day=args.until_day,
+                    matrix=matrix,
+                    strict_nocheats=args.strict_nocheats,
+                    stop_at=args.stop_at,
+                    allow_known_crash=args.allow_known_crash,
+                )
 
-        for line in result.lines:
-            if line not in printed:
-                print(line)
-                printed.add(line)
-                sys.stdout.flush()
+            for line in result.lines:
+                if line not in printed:
+                    print(line)
+                    printed.add(line)
+                    sys.stdout.flush()
 
-        if result.status == "fail":
-            return 1
-        if result.status == "pass":
-            return 0
-        if not args.watch:
-            return 2
-        if args.timeout > 0 and (time.monotonic() - started) >= args.timeout:
-            timeout = regress.RegressResult(
-                "fail",
-                "timeout",
-                result.day,
-                result.sales,
-                result.version,
-            )
-            print(regress.format_regress(timeout))
-            return 1
-        time.sleep(max(1.0, args.interval))
+            if result.status == "fail":
+                return 1
+            if result.status == "pass":
+                return 0
+            if not args.watch:
+                return 2
+            if args.timeout > 0 and (time.monotonic() - started) >= args.timeout:
+                timeout = regress.RegressResult(
+                    "fail",
+                    "timeout",
+                    result.day,
+                    result.sales,
+                    result.version,
+                )
+                print(regress.format_regress(timeout))
+                return 1
+            time.sleep(max(1.0, args.interval))
+    finally:
+        if args.watch:
+            import soak_harness
+
+            soak_harness.disarm(path)
 
 
 if __name__ == "__main__":
