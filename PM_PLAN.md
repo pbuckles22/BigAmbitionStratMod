@@ -1,6 +1,6 @@
 # PM_PLAN — BigAmbitionStratMod
 
-In-game advisor and autopilot for Big Ambitions 1.0 (build **3682**). Version scheme `MAJOR.EPIC.COUNTER`. Current public tip **1.25.5.1** (remote Law Firm tick scan passed). Next story is **10.5e.1**. The first ship of a new epic phase is `1.N.1`. When an epic runs after a higher-numbered epic, **EPIC** is `max(shipped_epic) + 1`. Never go backwards.
+In-game advisor and autopilot for Big Ambitions 1.0 (build **3682**). Version scheme `MAJOR.EPIC.COUNTER`. Current public tip **1.25.5.1** (warehouse catalog recorded; no bump). Next story is **10.5e.2**. The first ship of a new epic phase is `1.N.1`. When an epic runs after a higher-numbered epic, **EPIC** is `max(shipped_epic) + 1`. Never go backwards.
 
 ## Canon (read first)
 
@@ -24,7 +24,7 @@ Accepted roadmap. Completed epic history below stays as the record. Forward work
 
 **Phase 0** (closed): **10.5-cp.1** verify save API + `CheckpointPolicy` → **10.5-cp.2** live `CheckpointBridge` → **10.5-happiness** raise owner happiness → **10.5-cp.3** wire `cp_01`–`cp_06`.
 
-**Phase C:** **10.5e.1** Warehouse/Import course → **10.5e.2** 2-bay rent → **10.5e.3** pallet blueprint → **10.5e.4** live `FillSlots` → **10.5e.5** driver-skill truck → **10.5f.1** PA + importer → **10.5f.2** LM + `AssignPlans` → **10.5f.3** restock + Monday lock → **10.5f.4** `ConnectStores` → **10.5f.5** typed 1-bay hubs → **10.5-rb.1** M1 flagship blueprint → **10.5-rb.2** guards + **14.9.7** → **10.5-rb.3** Regime 9 + `cp_04`.
+**Phase C:** **10.5e.1** warehouse catalog (no diploma) → **10.5e.2** 2-bay rent → **10.5e.3** pallet blueprint → **10.5e.4** live `FillSlots` → **10.5e.5** driver-skill truck → **10.5f.1** PA + importer → **10.5f.2** LM + `AssignPlans` → **10.5f.3** restock + Monday lock → **10.5f.4** `ConnectStores` → **10.5f.5** typed 1-bay hubs → **10.5-rb.1** M1 flagship blueprint → **10.5-rb.2** guards + **14.9.7** → **10.5-rb.3** Regime 9 + `cp_04`.
 
 **Phase D (10.6):** **10.6a.1** factory API record → **10.6a.2** Factory course + lot → **10.6a.3** Jewelry blueprint → **10.6a.4** 24/7 + HR train → **10.6a.5** factory→hub→retail → **10.6a.6** Electronics then Clothing → **10.6b.1** peacetime export → **10.6b.2** war-pause export → **10.6c.1** tax reserve → **10.6c.2** shield buys + tenant rent → **10.6c.3** war chest + `cp_05`.
 
@@ -32,7 +32,7 @@ Accepted roadmap. Completed epic history below stays as the record. Forward work
 
 **Folded or parked:** **14.21–14.23** closed against FluidPricing tests. **14.25** retired. **14.9.7** folds into **10.5-rb.2**. **7.10** F9 button parked with **7.11 / 7.12**. Headless building buy ships on **10.6c.2**. **15.7**, **15.8**, **10.5b.3**, Epic **20** stay parked unless a 35–45 unit run crosses 1.0 s per tick or the 13.0 s day wall.
 
-**Next:** **10.5e.1**. Auto-enroll the Warehouse/Import course before Warehouse #1. **10.5-cp.3** landed **1.25.5**. Tick fix **1.25.5.1** skips remote station scans on an unready office. Phase 0 is closed. Individual Phase C–E mini-wins may soak from `cp_*`. Phase close and **10.7d.2** stay new-game Day-1.
+**Next:** **10.5e.2**. Rent the first 2-bay warehouse when non-gym retail starts. **10.5e.1** recorded that Build 3682 has no warehouse diploma. Public version stays **1.25.5.1**. **10.5-cp.3** landed **1.25.5**. Tick fix **1.25.5.1** skips remote station scans on an unready office. Phase 0 is closed. Individual Phase C–E mini-wins may soak from `cp_*`. Phase close and **10.7d.2** stay new-game Day-1.
 
 ## Dropzone fold (2026-12-20)
 
@@ -40,7 +40,7 @@ Six transient dropzone notes were folded into canon. Phase A and Phase B stay cl
 
 ## Doctrine audit (2026-12-18)
 
-Closed stories were checked against [00_northstar.md](doc/requirements/strategy/00_northstar.md) and numbered `01`–`06`. Live tip **1.25.5.1**. Next is **10.5e.1**. Phase 0 closed on **10.5-cp.3**. Phase A closed on **.15**. **10.5-hq-scale** opened Phase B. **10.5-desk-demand** landed **1.24.3.48.1**. **7.9 + 14.10** landed **1.25.1.1**. **10.5d-office-leap** landed **1.25.2.2**.
+Closed stories were checked against [00_northstar.md](doc/requirements/strategy/00_northstar.md) and numbered `01`–`06`. Live tip **1.25.5.1**. Next is **10.5e.2**. Phase 0 closed on **10.5-cp.3**. Phase A closed on **.15**. **10.5-hq-scale** opened Phase B. **10.5-desk-demand** landed **1.24.3.48.1**. **7.9 + 14.10** landed **1.25.1.1**. **10.5d-office-leap** landed **1.25.2.2**.
 
 Already on the ladder, not duplicated: **.10** lump-sum `PayOffLoan`, **.11** `cost.read loan=`, **.14** walk alarms, **.15** `needs.held` / `staff.held`, **10.5-hq-scale**, **10.5d**, **10.5e/f**, **10.6**, **10.7d** product win.
 
@@ -76,7 +76,7 @@ Epic 1 closed on 17 businesses and 5865 statement rows. `ba:businesstype_liquors
 
 One story per branch. Human check after **2.2**, after **3.3**, and on every story in Epics 5 through 13. Monte Carlo is only **8.4–8.5**. From Epic 7 on, a story is done in game when F9 shows it, or when the save changes. A headless story has to say so.
 
-**Epic 18** closed 2026-12-09 at **1.21.14.3** (remote open, SkipTime, soak sales). Gym #1 does not wait on a wholesaler contract, and Installation Firm work does not block overnight. Forward work is the north-star ladder above. Next story is **10.5e.1**.
+**Epic 18** closed 2026-12-09 at **1.21.14.3** (remote open, SkipTime, soak sales). Gym #1 does not wait on a wholesaler contract, and Installation Firm work does not block overnight. Forward work is the north-star ladder above. Next story is **10.5e.2**.
 
 ## Epic 1 — Save ledger
 
@@ -268,7 +268,7 @@ Starts after Epic **8**. Public versions `1.16.COUNTER`. **Superseded product pa
     - **10.5-rb.3** `[ ]` Wire `FluidPricing` Regime 9 `supply_spike_jump` on importer shortages/backorders. Capture `cp_04_wh_retail`. Phase C close is Day-1.
   - **10.5d-office-leap** `[x]` **Reshapes 10.5d (Phase B).** Version **1.25.2.2**. Finish `DiplomaName.OfficeBusinesses`, then a full-CAPEX Law Firm (prefer 50-cap, Mon–Fri 08:00–17:00), seat one lawyer per office computer, and wait until that office is profitable on weekday open days. Gyms stay at the Stage 1 cap of 3. Contested districts stay at 2. District-wide gym and office scale is later. Weekend mornings do not count toward a G3 stall. Chain: `gym cap → office diploma → law firm open → lawyer cover → profitable`. **Human + Judge PASS 2026-12-20 (CMPH):** `soak.judge status=pass reason=sales day=2 sales=3680.6 version=1.25.2.2`; `soak.walk status=pass reason=office_profitable day=16 sales=3680.6 version=1.25.2.2`; `soak.regress status=pass reason=regress day=29 sales=3680.6 version=1.25.2.2`; `Check-SoakWall` `status=pass reason=wall n=37 mean=12.16 max=15.38`. Live: starter `11th Street 24`; Store #2 `10th Avenue 16` day 6; Store #3 `1st Street 26` day 12; HQ `11th Street 18` day 12; diploma day 13; Law Firm `2nd Avenue 10` day 16; office `g5=true` day 23. No `stall.remedy gate=g3`. No `needs.held`. No `staff.held`. Prior **1.25.2.1** fails: `alarm_g3_stall_early` and `alarm_g5_hold`. **Out:** district-wide gym and office scale.
   - **10.5e** `[ ]` **Phase C parent — warehouse, blueprint, FillSlots, driver skill.** Doctrine: [strategy/04_logistics_and_factories.md](doc/requirements/strategy/04_logistics_and_factories.md). After Phase 0, soak from `cp_03_hq_office`. Warehouses do not count toward rival war. Day ceilings are calibration.
-    - **10.5e.1** `[ ]` Auto-enroll the Warehouse/Import Business School course before renting Warehouse #1. Chain: `Phase C gate → enroll Warehouse course → diploma complete`.
+    - **10.5e.1** `[x]` Record that Build 3682 has no warehouse diploma. `ba:businesstype_warehouse` has `courseRequired` `Undefined`. Do not enroll Product Manufacturing here; that course stays **10.6a.2**. Public version stays **1.25.5.1**. Chain: `gym cap → office diploma → warehouse catalog → no diploma required`. Gate: `dotnet test` 2192/2192; pytest 301 passed / 12 skipped; Release `1.25.5.1+1429`, 0 warnings. **Human PASS 2026-12-22 (CMPH):** headless. `game-api.md` records no warehouse diploma, warehouse `courseRequired` `Undefined`, and factory `DiplomaName.ProductManufacturing`. **Stop at: 0 days.** **Out:** warehouse rent (**10.5e.2**).
     - **10.5e.2** `[ ]` Rent the first 2-bay warehouse (`I1`/`I3`) only when non-gym retail starts. Hard-reject 1-bay `H`-series. Chain: `retail trigger → 2-bay I1/I3 pick → rent`.
     - **10.5e.3** `[ ]` One-shot full-capacity warehouse blueprint: all reachable pallet shelves on Day 1. No dynamic mid-run shelf auto-expansion. Confirm the Installation Firm / blueprint call first. Chain: `warehouse lot → apply pallet blueprint → verify pallet slots`.
     - **10.5e.4** `[ ]` Convert `LiveDump.FillSlots` from log-only pause to live `ContractVehicleForSale.Order` + `VehicleSlot.AssignVehicle`. **Soak exit:** `reason=wh_ready`. Chain: `empty garage slot → order truck → assign slot → slot.filled`.

@@ -6,7 +6,7 @@
 
 **Where we are:** Public tip **1.25.5.1**. Day-end checkpoints mint `cp_01_gym1_ready`, `cp_02_stage1_cap`, and `cp_03_hq_office` once per new-game run when `checkpoints=on` or a soak watcher is armed. Day-123 happiness care rents Uncle's apartment, installs the Modern layout, and keeps morning bars ≥ 80 after the apartment buff expires. Full regress is green: `soak.regress status=pass reason=regress day=29 sales=3680.6 version=1.25.2.2`, wall mean **12.16 s** (max 15.38, n=37). One Law Firm flagship is profitable after the office diploma. Staff plans write training target 100. Hospital insurance starts Bronze and upgrades to Silver. Paid pizza, sleep, and owner happiness replace needs holds. Workstation demands buy the parent-desk item and log `desk.met`. Headhunters bind after HR training. `--strict-nocheats` is live. Production needs and staff holds stay behind DevTestHarnessOnly. Walk-Soak alarms are live. Tick `topMaxMs` warns above 1000 ms and fails above 2500 ms until `BizTick` / `FindObjectsOfType` is optimized. Lump-sum `PayOffLoan` is gated. The **1.24.3.41** soak self-funded Store #2, so that live payoff proof still waits on a take. District-wide office scale, live warehouses, factories, the tax-shelter war chest, and serial wars are not built.
 
-**Next story:** **10.5e.1**. Phase 0, Phase A, and Phase B are closed. **10.5-cp.3** landed **1.25.5**. Tick fix **1.25.5.1** skips remote station scans on an unready office. Warehouse course enrollment is next. Individual Phase C mini-wins may soak from `cp_03_hq_office`.
+**Next story:** **10.5e.2**. Phase 0, Phase A, and Phase B are closed. **10.5e.1** recorded that Build 3682 has no warehouse diploma. Public version stays **1.25.5.1**. Individual Phase C mini-wins may soak from `cp_03_hq_office`.
 
 Story rows and checkboxes live in [PM_PLAN.md](../../../PM_PLAN.md). This file wins on **order** when older epic text disagrees. It does not override [START_TO_WIN.md](../START_TO_WIN.md) or [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md). Domain numbers stay in `01`–`06`.
 
@@ -80,7 +80,7 @@ Spec: [checkpoint_autosave_spec.md](../checkpoint_autosave_spec.md). Save write 
 
 Parent indexes stay. Each mini-win is one decision, one bridge, one check-in. After Phase 0, soak from `cp_03_hq_office` unless the row says Day-1.
 
-1. **10.5e.1** — auto-enroll the Warehouse/Import course before Warehouse #1.
+1. **10.5e.1** — record that warehouse rent needs no diploma; Product Manufacturing stays the factory course.
 2. **10.5e.2** — rent the first 2-bay `I1`/`I3` warehouse only when non-gym retail starts. Hard-reject 1-bay `H`-series. Warehouses do not count toward rival war.
 3. **10.5e.3** — one-shot full-capacity warehouse blueprint (pallet shelves placed Day 1). Confirm the Build 3682 book/stamp call first.
 4. **10.5e.4** — `LiveDump.FillSlots` becomes a live truck order and slot assign. Soak exit: `reason=wh_ready`.

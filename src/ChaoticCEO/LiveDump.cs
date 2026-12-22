@@ -4525,6 +4525,10 @@ namespace ChaoticCEO
             {
                 requiredCourse = OfficeLeap.DiplomaCourse;
             }
+            else if (string.IsNullOrEmpty(requiredCourse))
+            {
+                requiredCourse = SchoolCatalog.RequiredBeforeWarehouse();
+            }
             if (!string.IsNullOrEmpty(localAppData)
                 && WinRun.PendingOpen.Length > 0
                 && SplitPlace(roi.Place, out var roiStreet, out var roiNumber))

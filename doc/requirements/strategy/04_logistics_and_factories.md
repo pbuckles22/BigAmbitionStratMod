@@ -26,7 +26,7 @@ No warehouses. Zero-logistics Gyms. Optional direct Wholesaler for drinks or a s
 ### Stage 2 (Days 15–25)
 
 - Rent first **2-bay I1/I2/I3** (~1,292 m², ~$700/day) in Garment, Murray Hill, or Industry City. Ignore foot traffic.
-- Complete the **Warehouse/Import** course (**10.5e.1**) before Warehouse #1.
+- Warehouse rent needs no Business School diploma on Build 3682 (**10.5e.1**). `ba:businesstype_warehouse` has `courseRequired` `Undefined`. Complete **Product Manufacturing** before Factory #1 (**10.6a.2**).
 - Stamp a full-capacity pallet blueprint on Day 1 (**10.5e.3**). Do not add dynamic mid-run 10-shelf expansion. Confirm the Build 3682 Installation Firm / blueprint call on that story. Pallet shelves ($2,500; **60 boxes** each vs 16 on Storage Shelf).
 - Trigger warehouse only when the first **non-gym retail** path needs it — story **10.5e.2**. Warehouses never count toward rival war triggers.
 

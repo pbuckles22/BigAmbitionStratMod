@@ -2349,6 +2349,24 @@ Human check. New game. Installed mod is **1.25.5.1**.
 
 **Human PASS 2026-12-22** on **1.25.5.1**. `soak.judge status=pass reason=sales day=2 sales=3684.4 version=1.25.5.1`. `soak.walk status=pass reason=office_profitable day=17 sales=3684.4 version=1.25.5.1`. `Check-SoakWall` `status=pass reason=wall n=28 mean=12.30 max=15.96`. Live: starter `3rd Street 41`; Store #2 `10th Avenue 12` day 6; Store #3 `7th Avenue 22` day 12; Law Firm `2nd Avenue 16` day 17; day 17 `topMaxMs=2217.08`; peak tick day 23 `2467.46`; office `g5=true` day 23; `cp_01` day 5; `cp_02` day 15; `cp_03` day 23; `headhunter.bound` day 30. No `needs.held`. No `staff.held`. Prior **1.25.5** fail: `alarm_tick` day 17 `topMaxMs=2870.57`. **Stop at: office_profitable.**
 
+## Story 10.5e.1 - Warehouse catalog, no diploma
+
+Headless. Public version stays **1.25.5.1**. Build 3682 has no warehouse diploma. `ba:businesstype_warehouse` has `courseRequired` `Undefined`. Product Manufacturing stays **10.6a.2**. Chain: `gym cap → office diploma → warehouse catalog → no diploma required`. Warehouse rent stays **10.5e.2**.
+
+Tier 1: `WarehouseCourse_build_3682_has_no_warehouse_diploma`, `WarehouseCourse_game_api_records_warehouse_needs_no_diploma`, `WarehouseCourse_does_not_take_product_manufacturing_before_warehouse`, `WarehouseCourse_market_demands_still_maps_and_food_safety_stays_off_the_school_ladder`, `Chain_office_diploma_warehouse_catalog_no_diploma_required`, `Chain_unfinished_office_diploma_still_holds_when_warehouse_needs_no_course`, `Chain_market_demands_hold_wins_over_empty_warehouse_course`.
+
+Human check. Headless. No soak. Do not start the game.
+
+1. Stay at the desk. Do not boot Big Ambitions.
+2. You should see the warehouse-course row in `doc/requirements/game-api.md`: no warehouse diploma, warehouse `courseRequired` `Undefined`, factory `DiplomaName.ProductManufacturing`.
+3. Steps: read that row; confirm `SchoolCatalog.RequiredBeforeWarehouse()` is empty; confirm Product Manufacturing is not enrolled on this story.
+4. **PASS if** those catalog facts are recorded and the Tier 1 suite is green. **FAIL if** the note still requires a Warehouse/Import course, or a test in `WarehouseCourseTests` fails.
+5. Evidence: `game-api.md` warehouse-course row; `dotnet test`. Secondary.
+6. Version marker: public **1.25.5.1** (no bump; headless).
+7. **Stop at: 0 days.** No soak; do not start the game.
+
+**Human PASS 2026-12-22** on **1.25.5.1**. Headless. **Stop at: 0 days.** `game-api.md` records no warehouse diploma, warehouse `courseRequired` `Undefined`, and factory `DiplomaName.ProductManufacturing`. Product Manufacturing stays **10.6a.2**. Gate: `dotnet test` 2192/2192; pytest 301 passed / 12 skipped; Release `1.25.5.1+1429`, 0 warnings.
+
 ## Story 10.5d-office-leap - Office diploma and one profitable Law Firm
 
 Public **1.25.2.2**. After three gyms and a fitted HQ, the autopilot finishes Office Businesses, then rents a full-CAPEX Law Firm (prefer 50-cap, Mon–Fri 08:00–17:00), staffs one lawyer from City Workforce on each office computer, and waits until that office is profitable on weekday open days. Gyms stay at the Stage 1 cap of 3. Contested districts stay at 2. District-wide gym and office scale is later. Chain: `gym cap → office diploma → law firm open → lawyer cover → profitable`. Walk exit: `--strict-nocheats` `reason=office_profitable` after `course.taken course=office-businesses` and a Law Firm `store.health g5=true`.
