@@ -2333,6 +2333,22 @@ Human check. New game. Installed mod is **1.25.5**. Soak watchers arm checkpoint
 
 **Human PASS 2026-12-21** on **1.25.5**. `soak.judge status=pass reason=sales day=2 sales=2366.8 version=1.25.5`. `soak.walk status=pass reason=office_profitable day=14 sales=2366.8 version=1.25.5`. `Check-SoakWall` `status=pass reason=wall n=31 mean=12.80 max=15.92`. `checkpoint.saved` `cp_01_gym1_ready` day 5, `cp_02_stage1_cap` day 11, `cp_03_hq_office` day 19. The three `.hsg` files are in that character's SaveGames folder. No `cp_04`–`cp_06`. No `needs.held`. No `staff.held`. **Stop at: office_profitable.** Warehouse course stays **10.5e.1**. Gate: `dotnet test` 2179/2179; pytest 300 passed / 12 skipped; Release `1.25.5+1419`, 0 warnings.
 
+## Fix 1.25.5.1 - Remote Law Firm tick scan
+
+Public **1.25.5.1**. Live **1.25.5** Walk-Soak failed `alarm_tick` on day 17 Law Firm `4th Avenue 53` fit-out `topMaxMs=2870.57` `scanN=5`. While the player is outside, cleaner G3 and fixture reads use the schedule and `itemInstances`. They do not `FindObjectsOfType` for that remote building. Inside an unready store, the live station read stays. Chain: `gym cap → office diploma → law firm open → unready G3 → remote skip station find`. Harvest: `test_harvest_live_1_25_5_office_fitout_tick_over_2500`. Gate: `dotnet test` 2185/2185; pytest 301 passed / 12 skipped; Release `1.25.5.1+1426`, 0 warnings.
+
+Human check. New game. Installed mod is **1.25.5.1**.
+
+1. You are on the desktop, Big Ambitions quit, so the next load writes a new `mod.loaded`. Start the watchers first: `python script/Judge-Soak.py --expect-version 1.25.5.1 --day-limit 6 --watch`, then `python script/Walk-Soak.py --expect-version 1.25.5.1 --strict-nocheats --watch`.
+2. You should see the starter gym sell, then later a Law Firm open and staff. Walk-Soak may print `soak.walk warn=tick` above 1000 ms. It should not print `reason=alarm_tick`.
+3. Start a new game. Leave the starter store. Skip time until Walk-Soak exits. Do not load a continue save.
+4. **PASS if** Judge-Soak prints `soak.judge status=pass reason=sales`, Walk-Soak prints `soak.walk status=pass reason=office_profitable`, both with `version=1.25.5.1`, Check-SoakWall exits 0, and no `perf.summary` `topMaxMs` is over 2500. **FAIL if** either watcher fails, `reason=alarm_tick` appears, a Law Firm never opens, `needs.held` or `staff.held` appears, or Walk-Soak hits day 40 without `office_profitable`.
+5. Evidence: `perf.summary` `topMaxMs` and `scanN` on the Law Firm open day; `layout.loaded` for that office. After exit, run `python script/Check-SoakWall.py --expect-version 1.25.5.1`. Secondary.
+6. Version marker: `mod.loaded version=1.25.5.1`.
+7. **Stop at: Walk-Soak `reason=office_profitable` (fail ceiling day 40).** Day-6 sales is the checkpoint inside that run.
+
+**Human PASS 2026-12-22** on **1.25.5.1**. `soak.judge status=pass reason=sales day=2 sales=3684.4 version=1.25.5.1`. `soak.walk status=pass reason=office_profitable day=17 sales=3684.4 version=1.25.5.1`. `Check-SoakWall` `status=pass reason=wall n=28 mean=12.30 max=15.96`. Live: starter `3rd Street 41`; Store #2 `10th Avenue 12` day 6; Store #3 `7th Avenue 22` day 12; Law Firm `2nd Avenue 16` day 17; day 17 `topMaxMs=2217.08`; peak tick day 23 `2467.46`; office `g5=true` day 23; `cp_01` day 5; `cp_02` day 15; `cp_03` day 23; `headhunter.bound` day 30. No `needs.held`. No `staff.held`. Prior **1.25.5** fail: `alarm_tick` day 17 `topMaxMs=2870.57`. **Stop at: office_profitable.**
+
 ## Story 10.5d-office-leap - Office diploma and one profitable Law Firm
 
 Public **1.25.2.2**. After three gyms and a fitted HQ, the autopilot finishes Office Businesses, then rents a full-CAPEX Law Firm (prefer 50-cap, Mon–Fri 08:00–17:00), staffs one lawyer from City Workforce on each office computer, and waits until that office is profitable on weekday open days. Gyms stay at the Stage 1 cap of 3. Contested districts stay at 2. District-wide gym and office scale is later. Chain: `gym cap → office diploma → law firm open → lawyer cover → profitable`. Walk exit: `--strict-nocheats` `reason=office_profitable` after `course.taken course=office-businesses` and a Law Firm `store.health g5=true`.

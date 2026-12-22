@@ -1,3 +1,4 @@
+using System;
 using System.Diagnostics;
 using System.Globalization;
 using ChaoticCEO;
@@ -170,6 +171,117 @@ public class PerfProbeTests
             cachedAt: 1.0f,
             ttlSec: SceneCache.DefaultTtlSec));
         Assert.True(SceneCache.KeepFind("CleaningStationController", "ItemController"));
+    }
+
+    [Fact]
+    public void SceneCache_outside_store_does_not_need_a_station_find()
+    {
+        Assert.False(SceneCache.NeedSceneFind(playerInside: false));
+        Assert.True(SceneCache.NeedSceneFind(playerInside: true));
+    }
+
+    [Fact]
+    public void StoreFixtures_outside_store_skips_the_scene_fallback()
+    {
+        Assert.False(StoreFixtures.NeedSceneFallback(playerInside: false, named: false));
+        Assert.False(StoreFixtures.NeedSceneFallback(playerInside: false, named: true));
+        Assert.True(StoreFixtures.NeedSceneFallback(playerInside: true, named: false));
+        Assert.False(StoreFixtures.NeedSceneFallback(playerInside: true, named: true));
+    }
+
+    [Fact]
+    public void StoreStaff_remote_unready_cleaner_does_not_live_read()
+    {
+        var reads = 0;
+        var probe = StoreStaff.CleanerOnStation(
+            shiftStaffed: false,
+            playerInside: false,
+            () =>
+            {
+                reads++;
+                return true;
+            });
+
+        Assert.Equal(0, reads);
+        Assert.False(probe.ReadLive);
+        Assert.False(probe.Staffed);
+    }
+
+    [Fact]
+    public void StoreStaff_inside_unready_cleaner_still_live_reads()
+    {
+        var reads = 0;
+        var probe = StoreStaff.CleanerOnStation(
+            shiftStaffed: false,
+            playerInside: true,
+            () =>
+            {
+                reads++;
+                return false;
+            });
+
+        Assert.Equal(1, reads);
+        Assert.True(probe.ReadLive);
+        Assert.False(probe.Staffed);
+    }
+
+    [Fact]
+    public void Chain_gym_cap_office_diploma_law_firm_open_remote_skip_station_find()
+    {
+        // Chain: gym cap → office diploma → law firm open → unready G3 → remote skip station find
+        // Winner while the player is outside: schedule G3. A live station find would hitch the tick.
+        Assert.True(OfficeLeap.NeedsDiploma(gymCount: 3, hqFitted: true, diplomaDone: false));
+        Assert.Equal(
+            BusinessTypes.LawFirm,
+            OfficeLeap.NextType(3, hqFitted: true, diplomaDone: true, lawFirmOwned: false));
+        Assert.True(StoreOps.RetryStationCover(BusinessTypes.LawFirm));
+        Assert.False(StoreStaff.ReadsCashRegister(BusinessTypes.LawFirm));
+
+        var shifts = StoreStaff.FromShifts(Array.Empty<StaffShift>(), warnedNoEmployee: false);
+        Assert.False(shifts.CleanerStaffed);
+
+        var reads = 0;
+        var probe = StoreStaff.CleanerOnStation(
+            shifts.CleanerStaffed,
+            playerInside: false,
+            () =>
+            {
+                reads++;
+                return false;
+            });
+        Assert.Equal(0, reads);
+        Assert.False(probe.ReadLive);
+        Assert.False(probe.Staffed);
+        Assert.False(SceneCache.NeedSceneFind(playerInside: false));
+        Assert.False(StoreFixtures.NeedSceneFallback(playerInside: false, named: true));
+    }
+
+    [Fact]
+    public void Chain_remote_staffed_cleaner_shift_stays_on_station_without_a_find()
+    {
+        // Chain: gym cap → office diploma → law firm open → cleaner shift → remote skip station find
+        // Winner: the staffed shift. Outside or inside, the live read stays off.
+        Assert.Equal(
+            BusinessTypes.LawFirm,
+            OfficeLeap.NextType(3, hqFitted: true, diplomaDone: true, lawFirmOwned: false));
+
+        var shifts = StoreStaff.FromShifts(
+            new[] { new StaffShift("cleaner-1", "station-1", StaffShift.Cleaner) },
+            warnedNoEmployee: false);
+        Assert.True(shifts.CleanerStaffed);
+
+        var reads = 0;
+        var probe = StoreStaff.CleanerOnStation(
+            shifts.CleanerStaffed,
+            playerInside: false,
+            () =>
+            {
+                reads++;
+                return false;
+            });
+        Assert.Equal(0, reads);
+        Assert.False(probe.ReadLive);
+        Assert.True(probe.Staffed);
     }
 
     [Fact]

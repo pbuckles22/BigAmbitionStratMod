@@ -3148,6 +3148,7 @@ namespace ChaoticCEO
                 building.warnedLastHourAboutNoEmployee);
             var ops = StoreStaff.CleanerOnStation(
                 shifts.CleanerStaffed,
+                InsideBuilding(building),
                 () => StoreOpsBridge.HasCleaner(building)).Staffed;
             var capacity = CapacityBridge.AlreadyMatched(localAppData, street, number);
             var contract = !Modes.SignsContract(building.businessTypeName)
@@ -3755,6 +3756,7 @@ namespace ChaoticCEO
                 registration.warnedLastHourAboutNoEmployee).CleanerStaffed;
             if (StoreStaff.CleanerOnStation(
                 shiftStaffed,
+                InsideBuilding(registration),
                 () => StoreOpsBridge.HasCleaner(registration)).Staffed)
             {
                 watch.Fill(place);
@@ -5254,6 +5256,16 @@ namespace ChaoticCEO
             return Helpers.BuildingHelper.GetTodaySchedule(building)?.isOpen;
         }
 
+        private static bool InsideBuilding(BuildingRegistration building)
+        {
+            return StarterBridge.Inside(
+                new BuildingRent(
+                    building.StreetName ?? "",
+                    building.StreetNumber,
+                    true,
+                    ""));
+        }
+
         private static StaffSense SenseStaff(BuildingRegistration building)
         {
             var fromShifts = StoreStaff.FromShifts(
@@ -5270,6 +5282,7 @@ namespace ChaoticCEO
                 StoreStaff.ReadsCashRegister(type) ? () => CashierBridge.HasCashier(building) : null).Staffed;
             var cleaner = StoreStaff.CleanerOnStation(
                 fromShifts.CleanerStaffed,
+                InsideBuilding(building),
                 () => StoreOpsBridge.HasCleaner(building)).Staffed;
             var satisfaction = StoreStaff.Satisfaction(
                 register,

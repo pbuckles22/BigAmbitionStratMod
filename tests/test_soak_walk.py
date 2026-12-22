@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.25.5"
+VERSION = "1.25.5.1"
 
 
 def _intro() -> str:
@@ -1578,6 +1578,22 @@ def test_harvest_live_1_25_2_office_fitout_tick_over_2500():
         [
             _alarm_base(),
             _perf(21, "BizTick", 2714.1, 9),
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "fail"
+    assert result.reason == "alarm_tick"
+
+
+def test_harvest_live_1_25_5_office_fitout_tick_over_2500():
+    """Live 1.25.5 day 17: Law Firm 4th Avenue 53 fit-out topMaxMs=2870.57 scanN=5.
+
+    Winner: alarm_tick. The office was still g3=false, and the tick fail locked the walk.
+    """
+    log = "\n".join(
+        [
+            _alarm_base(),
+            _perf(17, "BizTick", 2870.57, 5),
         ]
     )
     result = walk.walk_log(log, expect_version=VERSION)

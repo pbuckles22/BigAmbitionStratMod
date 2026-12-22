@@ -119,6 +119,11 @@ namespace ChaoticCEO
 
             return new StoreFixtures(cleaning, guard, uniform);
         }
+
+        public static bool NeedSceneFallback(bool playerInside, bool named)
+        {
+            return SceneCache.NeedSceneFind(playerInside) && !named;
+        }
     }
 
     public static class StoreOps

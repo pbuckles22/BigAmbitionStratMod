@@ -11,6 +11,13 @@ namespace ChaoticCEO
             return !hasLiveRef;
         }
 
+        // Remote buildings have no loaded station controllers. A city-wide
+        // FindObjectsOfType cannot answer that office and hitches the BizTick.
+        public static bool NeedSceneFind(bool playerInside)
+        {
+            return playerInside;
+        }
+
         public static bool Fresh(float now, float cachedAt, float ttlSec)
         {
             return cachedAt > 0f && now - cachedAt < ttlSec;

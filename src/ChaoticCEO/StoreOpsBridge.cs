@@ -203,12 +203,15 @@ namespace ChaoticCEO
             }
 
             var fixtures = StoreFixtures.FromNames(names);
-            if (!fixtures.UniformLocker && ActiveCount<UniformLockerController>() > 0)
+            var inside = Inside(registration);
+            if (StoreFixtures.NeedSceneFallback(inside, fixtures.UniformLocker)
+                && ActiveCount<UniformLockerController>() > 0)
             {
                 fixtures = new StoreFixtures(fixtures.CleaningStation, fixtures.GuardLocker, true);
             }
 
-            if (!fixtures.CleaningStation && ActiveCount<CleaningStationController>() > 0)
+            if (StoreFixtures.NeedSceneFallback(inside, fixtures.CleaningStation)
+                && ActiveCount<CleaningStationController>() > 0)
             {
                 fixtures = new StoreFixtures(true, fixtures.GuardLocker, fixtures.UniformLocker);
             }
@@ -262,6 +265,12 @@ namespace ChaoticCEO
 
             try
             {
+                if (!SceneCache.NeedSceneFind(Inside(registration)))
+                {
+                    var cleaningId = ItemId(registration, "ba:itemname_cleaningstation");
+                    return ScheduledId(registration, cleaningId, WorkShiftType.Cleaning).Length > 0;
+                }
+
                 var cleaner = ReadCleaner(registration);
                 return cleaner != null
                     && cleaner.EmployeeId.Length > 0
@@ -378,6 +387,16 @@ namespace ChaoticCEO
                 && registration.uniformsBySkill.TryGetValue(StoreOps.CleanerSkill, out var dressed))
             {
                 uniform = dressed ?? "";
+            }
+
+            if (!SceneCache.NeedSceneFind(Inside(registration)))
+            {
+                var cleaningId = ItemId(registration, "ba:itemname_cleaningstation");
+                var employeeId = ScheduledId(registration, cleaningId, WorkShiftType.Cleaning);
+                shift = employeeId.Length > 0;
+                person = shift;
+                type = shift ? StoreOps.UnstartedType("Cleaner") : "";
+                return shift;
             }
 
             var cleaner = ReadCleaner(registration);
@@ -553,8 +572,23 @@ namespace ChaoticCEO
             return true;
         }
 
+        private static bool Inside(BuildingRegistration registration)
+        {
+            return StarterBridge.Inside(
+                new BuildingRent(
+                    registration.StreetName ?? "",
+                    registration.StreetNumber,
+                    true,
+                    ""));
+        }
+
         private static T? Find<T>(BuildingRegistration registration, string itemName) where T : Component
         {
+            if (!SceneCache.NeedSceneFind(Inside(registration)))
+            {
+                return null;
+            }
+
             ItemInstance? match = null;
             foreach (var item in Items(registration))
             {

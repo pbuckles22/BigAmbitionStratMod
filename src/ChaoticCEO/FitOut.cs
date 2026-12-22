@@ -162,9 +162,19 @@ namespace ChaoticCEO
 
         public static LiveProbe CleanerOnStation(bool shiftStaffed, Func<bool>? liveRead)
         {
-            if (shiftStaffed)
+            return CleanerOnStation(shiftStaffed, playerInside: true, liveRead);
+        }
+
+        public static LiveProbe CleanerOnStation(
+            bool shiftStaffed,
+            bool playerInside,
+            Func<bool>? liveRead)
+        {
+            // Winner: a staffed shift skips the live read. Outside, the scene
+            // cannot see that building's station, so the schedule stays the answer.
+            if (shiftStaffed || !SceneCache.NeedSceneFind(playerInside))
             {
-                return new LiveProbe(Cleaner.OnStation(true, false), false);
+                return new LiveProbe(Cleaner.OnStation(shiftStaffed, false), false);
             }
 
             var live = liveRead != null && liveRead();
