@@ -33,6 +33,7 @@ Build 3682.
 | stamp | BuildingRegistration.Stamp |
 | truck buy | Buildings.ContractVehicleForSale.Order |
 | slot assign | Entities.VehicleSlot.AssignVehicle |
+| warehouse truck fill | **10.5e.4.** After the Industrial stamp, live `FillSlots` orders `ba:vehicletype_freighttruckt1` from General US Trucks at `ba:street_seventhavenue` 1 with `new ContractVehicleForSale(type, null).Order(warehouseAddress, Contact.GetContact(store, FurnitureAndEquipment), false)`. `Order` queues `vehicleDeliveryContracts`; cash (`price` + `$5,000` delivery) is taken on delivery. Vanilla `VehicleDeliveryHelper.TryPlaceVehicleInWarehouse` then calls `VehicleSlot.AssignVehicle`. The bridge also calls `AssignVehicle` when a matching `VehicleInstance` is already at the warehouse and the slot is empty. `Purchase` is not used. Driver seat stays **10.5e.5**. An unnamed rented warehouse is keyed by street and number. Wrapped by `WarehouseFillBridge`. |
 | hire | Helpers.EmployeeHelper.HireCandidate |
 | cashier | Controllers.CashRegisterController.AssignEmployee |
 | plan assign | Buildings.Office.Headquarters.HrManagerPlan.AssignEmployee |

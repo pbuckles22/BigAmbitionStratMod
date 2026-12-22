@@ -174,7 +174,11 @@ namespace ChaoticCEO
                 return;
             }
 
-            // The line names Order and AssignVehicle. This pause does not call them.
+            if (TryFillOwnedWarehouse(localAppData, current))
+            {
+                return;
+            }
+
             watch.Tick(
                 localAppData,
                 current,
@@ -182,6 +186,59 @@ namespace ChaoticCEO
                 GameApi.Live(),
                 Garage(current),
                 Drivers(current));
+        }
+
+        private static bool TryFillOwnedWarehouse(string localAppData, GameInstance current)
+        {
+            var warehouse = FindOwnedWarehouse(current) as Warehouse;
+            if (warehouse == null)
+            {
+                return false;
+            }
+
+            var size = WarehouseFitBridge.SizeOf(warehouse);
+            var pallets = WarehouseFitBridge.CountPallets(warehouse);
+            var fitted = WarehouseFit.Fitted(size, pallets);
+            var cash = ToMoney(current.Money);
+            var reserve = Money.Reserve(Operating(current));
+            if (!WarehouseFillBridge.Live(
+                current,
+                warehouse,
+                fitted,
+                cash,
+                reserve,
+                out _,
+                out var reason)
+                && !string.IsNullOrEmpty(reason)
+                && reason != "unfitted")
+            {
+                WarehouseFill.Miss(localAppData, current.Day, reason);
+            }
+
+            var key = WarehouseFill.Key(
+                warehouse.BusinessName,
+                warehouse.StreetName,
+                warehouse.StreetNumber);
+            if (warehouse.vehicleSlots != null)
+            {
+                var index = 1;
+                foreach (var slot in warehouse.vehicleSlots)
+                {
+                    if (slot != null && !string.IsNullOrEmpty(slot.vehicleInstanceId))
+                    {
+                        WarehouseFill.Record(
+                            localAppData,
+                            current.Day,
+                            key,
+                            index,
+                            slot.employeeDriverId ?? "");
+                    }
+
+                    index++;
+                }
+            }
+
+            return true;
         }
 
         public static void ConnectStores(ConnectWatch watch, string localAppData)
@@ -4046,8 +4103,16 @@ namespace ChaoticCEO
                 var warehouse = building as Warehouse;
                 if (warehouse == null
                     || warehouse.businessTypeName != GameIds.BusinessWarehouse
-                    || string.IsNullOrEmpty(warehouse.BusinessName)
                     || warehouse.vehicleSlots == null)
+                {
+                    continue;
+                }
+
+                var key = WarehouseFill.Key(
+                    warehouse.BusinessName,
+                    warehouse.StreetName,
+                    warehouse.StreetNumber);
+                if (key.Length == 0)
                 {
                     continue;
                 }
@@ -4058,7 +4123,7 @@ namespace ChaoticCEO
                     if (slot != null)
                     {
                         var filled = !string.IsNullOrEmpty(slot.vehicleInstanceId);
-                        slots.Add(new GarageSlot(warehouse.BusinessName, index, filled, slot.employeeDriverId ?? ""));
+                        slots.Add(new GarageSlot(key, index, filled, slot.employeeDriverId ?? ""));
                     }
 
                     index++;

@@ -407,8 +407,10 @@ def walk_log(
     warehouse_h_series = False
     warehouse_fitted = False
     warehouse_short_pallets = False
+    slot_filled = False
     warehouse_day = 0
     warehouse_fit_day = 0
+    slot_fill_day = 0
     unbound_hr: int | None = None
     unbound_day = 0
     pricing_ids: list[str] = []
@@ -467,6 +469,26 @@ def walk_log(
                     "fail" if short else "pass",
                     day,
                     f"size={size} design={design} pallets={pallets}",
+                )
+            )
+            continue
+
+        if line.startswith("slot.filled "):
+            order = fields.get("order", "") or ""
+            assign = fields.get("assign", "") or ""
+            slot_fill_day = day or slot_fill_day
+            live = (
+                order == "Buildings.ContractVehicleForSale.Order"
+                and assign == "Entities.VehicleSlot.AssignVehicle"
+            )
+            if live:
+                slot_filled = True
+            steps.append(
+                WalkStep(
+                    "slot_fill",
+                    "pass" if live else "fail",
+                    day,
+                    f"order={order} assign={assign}",
                 )
             )
             continue
@@ -739,6 +761,14 @@ def walk_log(
             return finish("fail", "missing_warehouse_fitted")
         if judged.status == "pass":
             return finish("pending", "waiting_for_warehouse_fitted")
+    want_ready = until_reason == "wh_ready"
+    if want_ready:
+        if warehouse_rented and warehouse_fitted and slot_filled:
+            return finish("pass", "wh_ready", slot_fill_day or parsed.max_day)
+        if parsed.max_day >= until_day:
+            return finish("fail", "missing_wh_ready")
+        if judged.status == "pass":
+            return finish("pending", "waiting_for_wh_ready")
     if hr_insured_ready and office_diploma and office_profitable:
         return finish("pass", "office_profitable", office_day or insured_day or desk_day)
 

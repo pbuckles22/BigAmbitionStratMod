@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.25.7"
+VERSION = "1.25.8"
 
 
 def _intro() -> str:
@@ -1602,7 +1602,7 @@ def test_harvest_live_1_25_5_office_fitout_tick_over_2500():
 
 
 def test_harvest_live_1_25_6_run_a_day17_tick_over_2500():
-    """Live 1.25.7 Run A day 17: remint topMaxMs=3106.61 scanN=1.
+    """Live 1.25.8 Run A day 17: remint topMaxMs=3106.61 scanN=1.
 
     Winner: alarm_tick. Run A stop is cp_03 mint; the tick fail still locks the walk.
     """
@@ -1618,7 +1618,7 @@ def test_harvest_live_1_25_6_run_a_day17_tick_over_2500():
 
 
 def test_harvest_live_1_25_6_continue_law_firm_closed_day_marketing_fails_unstaffed_mkt():
-    """Live 1.25.7 continue day 41: Law Firm 5th Avenue 21 sales=0 marketing=3600.
+    """Live 1.25.8 continue day 41: Law Firm 5th Avenue 21 sales=0 marketing=3600.
 
     Winner: alarm_unstaffed_mkt. This is continue reading after warehouse_rented.
     """
@@ -1865,7 +1865,7 @@ def test_walk_from_checkpoint_without_until_reason_does_not_force_warehouse_rent
 
 
 def test_harvest_live_1_25_6_checkpoint_walk_day_rolled_before_autopilot_stays_pending():
-    """Harvest: 1.25.7 Aldo cp_03 Walk-Soak failed autopilot_absent before autopilot.day."""
+    """Harvest: 1.25.8 Aldo cp_03 Walk-Soak failed autopilot_absent before autopilot.day."""
     log = "\n".join(
         [
             f"mod.loaded version={VERSION} build=3682",
@@ -1973,7 +1973,7 @@ def test_chain_cli_from_checkpoint_locks_warehouse_rented(tmp_path: Path):
 
 
 def test_harvest_live_1_25_6_checkpoint_day24_walk_stays_pending_before_sales():
-    """Harvest: 1.25.7 cp_03 load day 24 Walk-Soak must wait for sales, not fail day-limit 6."""
+    """Harvest: 1.25.8 cp_03 load day 24 Walk-Soak must wait for sales, not fail day-limit 6."""
     log = "\n".join(
         [
             f"mod.loaded version={VERSION} build=3682",
@@ -2022,7 +2022,7 @@ def test_chain_checkpoint_day24_sales_then_warehouse_rented():
 
 
 def test_harvest_live_1_25_6_checkpoint_warehouse_rent_crash_fails_alarm_crash():
-    """Harvest: 1.25.7 cp_03 load day 23 RentBridge.Live NRE before topBar."""
+    """Harvest: 1.25.8 cp_03 load day 23 RentBridge.Live NRE before topBar."""
     log = "\n".join(
         [
             f"mod.loaded version={VERSION} build=3682",
@@ -2049,7 +2049,7 @@ def test_harvest_live_1_25_6_checkpoint_warehouse_rent_crash_fails_alarm_crash()
 
 
 def test_harvest_live_1_25_6_checkpoint_load_day_wall_does_not_fail_slow_clock():
-    """Harvest: 1.25.7 cp_03 load-day skipActive=15.84 must not fail Walk-Soak slow_clock."""
+    """Harvest: 1.25.8 cp_03 load-day skipActive=15.84 must not fail Walk-Soak slow_clock."""
     log = "\n".join(
         [
             f"mod.loaded version={VERSION} build=3682",
@@ -2222,4 +2222,156 @@ def test_chain_checkpoint_load_then_i3_industrial_warehouse_fit():
     )
     assert walked.status == "pass"
     assert walked.reason == "warehouse_fitted"
+
+
+def _slot_filled(
+    day: int = 20,
+    warehouse: str = "ba:street_sixthavenue 12",
+    slot: int = 1,
+) -> str:
+    return (
+        f"slot.filled version={VERSION} day={day} warehouse={warehouse} "
+        f"slot={slot} order=Buildings.ContractVehicleForSale.Order "
+        f"assign=Entities.VehicleSlot.AssignVehicle driver="
+    )
+
+
+def test_walk_from_checkpoint_stays_pending_until_wh_ready():
+    log = "\n".join(
+        [_checkpoint_boot(), _warehouse_rented(), _warehouse_fitted()]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_ready",
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_wh_ready"
+
+
+def test_walk_from_checkpoint_does_not_pass_wh_ready_on_fit_alone():
+    log = "\n".join(
+        [_checkpoint_boot(), _warehouse_rented(), _warehouse_fitted()]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_ready",
+    )
+    assert result.reason != "warehouse_fitted"
+    assert result.reason != "warehouse_rented"
+
+
+def test_walk_from_checkpoint_passes_wh_ready_after_slot_filled():
+    log = "\n".join(
+        [
+            _checkpoint_boot(),
+            _warehouse_rented(),
+            _warehouse_fitted(),
+            _slot_filled(),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_ready",
+    )
+    assert result.status == "pass"
+    assert result.reason == "wh_ready"
+    text = "\n".join(result.lines)
+    assert "soak.walk status=pass reason=wh_ready" in text
+
+
+def test_walk_from_checkpoint_does_not_pass_wh_ready_on_bought_zero():
+    log = "\n".join(
+        [
+            _checkpoint_boot(),
+            _warehouse_rented(),
+            _warehouse_fitted(),
+            f"slot.summary version={VERSION} day=20 bought=0",
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_ready",
+    )
+    assert result.status != "pass"
+    assert result.reason != "wh_ready"
+
+
+def test_chain_checkpoint_load_then_live_slot_fill():
+    """Chain: cp_03 load → sales → warehouse.rented → warehouse.fitted → slot.filled → reason=wh_ready."""
+    walked = walk.walk_log(
+        "\n".join(
+            [
+                _checkpoint_boot(),
+                _warehouse_rented(size="I1", bays=2),
+                _warehouse_fitted(size="I1", design="Industrial", pallets=42),
+                _slot_filled(warehouse="ba:street_sixthavenue 12", slot=1),
+            ]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_ready",
+    )
+    assert walked.status == "pass"
+    assert walked.reason == "wh_ready"
+    names = [step.name for step in walked.steps if step.status == "pass"]
+    assert "sales" in names
+    assert "warehouse" in names
+    assert "warehouse_fit" in names
+    assert "slot_fill" in names
+
+
+def test_chain_checkpoint_load_i3_fit_then_live_slot_fill():
+    """Chain: cp_03 load → sales → warehouse.rented I3 → warehouse.fitted pallets=39 → slot.filled → reason=wh_ready."""
+    walked = walk.walk_log(
+        "\n".join(
+            [
+                _checkpoint_boot(),
+                _warehouse_rented(size="I3", bays=2),
+                _warehouse_fitted(size="I3", design="Industrial", pallets=39),
+                _slot_filled(warehouse="ba:street_sixthavenue 12", slot=1),
+            ]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_ready",
+    )
+    assert walked.status == "pass"
+    assert walked.reason == "wh_ready"
+
+
+def test_harvest_live_1_25_7_fitted_then_bought_zero_is_not_wh_ready():
+    """Harvest: 1.25.8 day-20 slot.summary bought=0 after Industrial fit is not wh_ready."""
+    log = "\n".join(
+        [
+            _checkpoint_boot(),
+            (
+                f"warehouse.rented version={VERSION} day=19 "
+                "street=ba:street_twentythirdstreet number=11 size=I1 bays=2 "
+                "call=Helpers.BuildingHelper.RentBuilding"
+            ),
+            (
+                f"warehouse.fitted version={VERSION} day=19 "
+                "street=ba:street_twentythirdstreet number=11 size=I1 "
+                "design=Industrial pallets=42 "
+                "call=BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet"
+            ),
+            f"slot.summary version={VERSION} day=20 bought=0",
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_ready",
+    )
+    assert result.status != "pass"
+    assert result.reason != "wh_ready"
 

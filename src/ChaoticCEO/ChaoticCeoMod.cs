@@ -177,6 +177,7 @@ namespace ChaoticCEO
                 {
                     _daytimeWarehouseDay = day;
                     CrashTrace.Guard("TryAdvanceWarehouseDaytime", pulse, () => LiveDump.TryAdvanceWarehouse(_localAppData));
+                    CrashTrace.Guard("FillSlotsDaytime", pulse, () => LiveDump.FillSlots(_slots, _localAppData));
                 }
             }
 
@@ -225,6 +226,7 @@ namespace ChaoticCEO
                     BizGuard("ResetSearch", pulse, AgencyHireBridge.ResetSearch);
                     BizGuard("TryCapacity", pulse, () => LiveDump.TryCapacity(_capacity, _localAppData));
                     BizGuard("TryWholesaler", pulse, () => LiveDump.TryWholesaler(_contracts, _localAppData));
+                    BizGuard("FillSlots", pulse, () => LiveDump.FillSlots(_slots, _localAppData));
                     // Hire/ops keep running on FF — LeaveSkipAlone is clock-hostile only.
                     BizGuard("TryCashier", pulse, () => LiveDump.TryCashier(_cashiers, _localAppData));
                     BizGuard("Headcount", pulse, () => HeadcountBridge.Hold(_headcount, _localAppData));
