@@ -216,6 +216,7 @@ public class AgencyHireTests
         Assert.Equal(50f, AgencyHire.SkillFloor("ba:skill_headhunter"));
         Assert.Equal(20f, AgencyHire.SkillFloor("ba:skill_hrmanager"));
         Assert.Equal(20f, AgencyHire.SkillFloor("ba:skill_cleaning"));
+        Assert.Equal(50f, AgencyHire.SkillFloor("ba:skill_deliverydriver"));
     }
 
     [Fact]
@@ -342,6 +343,75 @@ public class AgencyHireTests
         var open = new[] { batch.Line, first };
         Assert.True(AgencyHire.Pending(open, "ba:street_seventhavenue", 15, "ba:skill_cleaning", "", out _, out _, out _, out _));
         Assert.False(AgencyHire.Pending(new[] { batch.Line, first, second }, "ba:street_seventhavenue", 15, "ba:skill_cleaning", "", out _, out _, out _, out _));
+    }
+
+    [Fact]
+    public void AgencyHire_two_same_seat_hires_the_same_day_write_two_lines()
+    {
+        // Live 1.25.9 day 20: two Anderson drivers hired to seat=wh-driver.
+        // The second agency.hired line matched the first and ceo.log kept one.
+        var batch = AgencyHire.Decide(
+            autopilot: true,
+            basicHr: true,
+            hqRole: false,
+            hqCourse: false,
+            hqOffice: false,
+            cash: 5_000m,
+            day: 19,
+            hour: 8,
+            campaignOpen: false,
+            skill: "ba:skill_deliverydriver",
+            seat: "batch",
+            street: "ba:street_twentythirdstreet",
+            number: 11,
+            candidates: 2);
+        var first = AgencyHire.Hired(batch, day: 20, seat: "wh-driver", employee: "HslLVcfqEkKG43bxvJpWQA==");
+        var second = AgencyHire.Hired(batch, day: 20, seat: "wh-driver", employee: "DK56z4QeFk2gADGWfjZV0A==");
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-agency-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            AgencyHire.Record(dir.FullName, first);
+            AgencyHire.Record(dir.FullName, second);
+            var lines = File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName));
+            Assert.NotEqual(first, second);
+            Assert.Contains("employee=HslLVcfqEkKG43bxvJpWQA==", first);
+            Assert.Contains("employee=DK56z4QeFk2gADGWfjZV0A==", second);
+            Assert.Equal(2, lines.Count(line => line.StartsWith("agency.hired ")));
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void Chain_two_warehouse_driver_hires_close_the_two_candidate_campaign()
+    {
+        // Chain: gym cap → office diploma → warehouse catalog → retail trigger → cp_03 saved → top bar ready → 2-bay I1/I3 pick → rent → warehouse owned → apply Industrial pallet blueprint → verify pallet slots → empty garage slot → hire driver → driver skill → vehicle tier → order truck → assign slot → seat driver → train 100% → upgrade T1 → morning repair
+        // Winner after two same-day wh-driver hires: campaign closed. One dropped hired line leaves the order pending.
+        var batch = AgencyHire.Decide(
+            autopilot: true,
+            basicHr: true,
+            hqRole: false,
+            hqCourse: false,
+            hqOffice: false,
+            cash: 5_000m,
+            day: 19,
+            hour: 8,
+            campaignOpen: false,
+            skill: "ba:skill_deliverydriver",
+            seat: "batch",
+            street: "ba:street_twentythirdstreet",
+            number: 11,
+            candidates: 2);
+        var first = AgencyHire.Hired(batch, day: 20, seat: "wh-driver", employee: "HslLVcfqEkKG43bxvJpWQA==");
+        var second = AgencyHire.Hired(batch, day: 20, seat: "wh-driver", employee: "DK56z4QeFk2gADGWfjZV0A==");
+
+        Assert.True(batch.Order);
+        Assert.Equal(2, batch.Candidates);
+        Assert.True(AgencyHire.Pending(new[] { batch.Line, first }, "ba:street_twentythirdstreet", 11, "ba:skill_deliverydriver", "", out _, out _, out _, out _));
+        Assert.False(AgencyHire.Pending(new[] { batch.Line, first, second }, "ba:street_twentythirdstreet", 11, "ba:skill_deliverydriver", "", out _, out _, out _, out _));
+        Assert.Empty(AgencyHire.OpenOrders(new[] { batch.Line, first, second }));
     }
 
     [Fact]

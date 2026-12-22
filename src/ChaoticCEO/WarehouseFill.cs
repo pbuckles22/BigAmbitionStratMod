@@ -6,7 +6,7 @@ using System.IO;
 namespace ChaoticCEO
 {
     // 10.5e.4. Live truck order and slot assign after the warehouse pallet stamp.
-    // Freight Truck T1 is the standard hub vehicle. Driver-skill tiering stays 10.5e.5.
+    // 10.5e.5 picks Dash / Courier / Freight Truck T1 from driver skill.
     public static class WarehouseFill
     {
         public const string VehicleType = "ba:vehicletype_freighttruckt1";

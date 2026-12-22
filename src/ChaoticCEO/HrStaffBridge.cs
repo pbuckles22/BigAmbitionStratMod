@@ -1151,7 +1151,8 @@ namespace ChaoticCEO
                     employee.id,
                     IsStore(current, employee.assignedAddress),
                     onPlan,
-                    IsHq(current, employee.assignedAddress)));
+                    IsHq(current, employee.assignedAddress),
+                    IsWarehouse(current, employee.assignedAddress)));
             }
 
             return workers;
@@ -1177,6 +1178,27 @@ namespace ChaoticCEO
                     && type != BusinessTypes.Headquarters
                     && type != BusinessTypes.Warehouse
                     && type != BusinessTypes.Empty;
+            }
+
+            return false;
+        }
+
+        private static bool IsWarehouse(GameInstance current, Address? address)
+        {
+            if (address == null || current.BuildingRegistrations == null)
+            {
+                return false;
+            }
+
+            foreach (var registration in current.BuildingRegistrations)
+            {
+                if (registration == null || registration.Address != address)
+                {
+                    continue;
+                }
+
+                return registration.RentedByPlayer
+                    && registration.businessTypeName == BusinessTypes.Warehouse;
             }
 
             return false;

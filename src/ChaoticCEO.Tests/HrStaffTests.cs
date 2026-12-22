@@ -231,6 +231,37 @@ namespace ChaoticCEO.Tests
         }
 
         [Fact]
+        public void Decide_binds_a_warehouse_driver_so_training_can_reach_100()
+        {
+            var staff = new[]
+            {
+                Hq("hr-1", bound: true),
+                new HrWorker("drv-1", store: false, bound: false, hq: false, warehouse: true),
+                new HrWorker("buyer-1", store: false, bound: false),
+            };
+
+            var pick = HrStaff.Grow(
+                true,
+                true,
+                "ba:street_thirdavenue 12",
+                new[]
+                {
+                    new HrDesk("hr-1", 50f, Array.Empty<string>()),
+                    new HrDesk("hr-2", 50f, Array.Empty<string>()),
+                },
+                spare: null,
+                staff,
+                20,
+                "ba:street_thirdavenue",
+                12);
+
+            Assert.Equal(HrStep.Bind, pick.Step);
+            Assert.Equal(new[] { "drv-1" }, pick.Bind);
+            Assert.Equal(100, pick.TrainingTarget);
+            Assert.DoesNotContain("buyer-1", pick.BoundLine);
+        }
+
+        [Fact]
         public void Decide_caps_the_bind_at_max_and_keeps_staff_already_on_the_plan()
         {
             var staff = new List<HrWorker> { Store("kept", bound: true) };

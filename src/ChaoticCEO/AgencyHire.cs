@@ -157,6 +157,13 @@ namespace ChaoticCEO
                 return 50f;
             }
 
+            // Dash needs 50. Campaign rolls stop at 50, so floor the driver
+            // campaign there and let HR train toward 100.
+            if (skill == "ba:skill_deliverydriver")
+            {
+                return 50f;
+            }
+
             return 20f;
         }
 
@@ -330,14 +337,14 @@ namespace ChaoticCEO
             return Hold(role, chair, where, number, day, "cash");
         }
 
-        public static string Hired(AgencyPick? pick, int day, string? seat = null)
+        public static string Hired(AgencyPick? pick, int day, string? seat = null, string? employee = null)
         {
             if (pick == null || !pick.Order)
             {
                 return "";
             }
 
-            return "agency.hired version=" + LoadLog.Version
+            var line = "agency.hired version=" + LoadLog.Version
                 + " day=" + day.ToString(CultureInfo.InvariantCulture)
                 + " street=" + pick.Street
                 + " number=" + pick.Number.ToString(CultureInfo.InvariantCulture)
@@ -346,6 +353,12 @@ namespace ChaoticCEO
                 + " agency=" + pick.Agency
                 + " price=" + pick.Price.ToString(CultureInfo.InvariantCulture)
                 + " call=" + HireCall;
+            if (!string.IsNullOrEmpty(employee))
+            {
+                line += " employee=" + employee;
+            }
+
+            return line;
         }
 
         public static bool Pending(

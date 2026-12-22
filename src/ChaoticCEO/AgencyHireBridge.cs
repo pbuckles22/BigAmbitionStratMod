@@ -213,7 +213,7 @@ namespace ChaoticCEO
             var key = SkillKey(registration.StreetName ?? "", registration.StreetNumber, role);
             if (Open.TryGetValue(key, out var pick))
             {
-                Write(localAppData, AgencyHire.Hired(pick, Day(), seat));
+                Write(localAppData, AgencyHire.Hired(pick, Day(), seat, candidate.id));
                 if (Left.TryGetValue(key, out var left))
                 {
                     left--;

@@ -36,7 +36,8 @@ namespace ChaoticCEO
                 filledSlots = CountFilled(warehouse);
 
                 var pending = Pending(current, warehouse);
-                var truckPrice = TruckPrice();
+                var vehicleType = VehicleTierBridge.NextVehicleType(warehouse);
+                var truckPrice = TruckPrice(vehicleType);
                 var deliveryFee = DeliveryFee();
                 var open = 0;
                 for (var i = 0; i < warehouse.vehicleSlots.Count; i++)
@@ -53,19 +54,26 @@ namespace ChaoticCEO
                         continue;
                     }
 
+                    vehicleType = VehicleTierBridge.NextVehicleType(warehouse);
+                    truckPrice = TruckPrice(vehicleType);
+                    var driverSkill = VehicleTierBridge.NextDriverSkill(warehouse);
                     var heldCash = cash - (pending * WarehouseFill.Cost(truckPrice, deliveryFee));
-                    if (!WarehouseFill.ShouldOrder(
-                        warehouseFitted,
-                        slotFilled: false,
-                        pending: false,
-                        heldCash,
-                        reserve,
-                        truckPrice,
-                        deliveryFee))
+                    if (vehicleType.Length == 0
+                        || !VehicleTier.ShouldOrder(
+                            warehouseFitted,
+                            slotFilled: false,
+                            pending: false,
+                            heldCash,
+                            reserve,
+                            driverSkill))
                     {
                         if (!warehouseFitted)
                         {
                             reason = "unfitted";
+                        }
+                        else if (vehicleType.Length == 0)
+                        {
+                            reason = VehicleTierBridge.CountHired(warehouse) <= 0 ? "driver" : "skill";
                         }
                         else if (!WarehouseFill.Afford(
                             WarehouseFill.Cost(truckPrice, deliveryFee),
@@ -78,7 +86,7 @@ namespace ChaoticCEO
                         return filledSlots > 0;
                     }
 
-                    if (!Order(warehouse))
+                    if (!Order(warehouse, vehicleType))
                     {
                         reason = "order";
                         return filledSlots > 0;
@@ -120,13 +128,20 @@ namespace ChaoticCEO
 
         public static decimal TruckPrice()
         {
-            var type = VehicleTypeHelper.GetVehicleType(WarehouseFill.VehicleType);
+            return TruckPrice(WarehouseFill.VehicleType);
+        }
+
+        public static decimal TruckPrice(string? vehicleType)
+        {
+            var type = VehicleTypeHelper.GetVehicleType(
+                string.IsNullOrEmpty(vehicleType) ? WarehouseFill.VehicleType : vehicleType);
             if (type != null && type.price > 0f)
             {
                 return (decimal)type.price;
             }
 
-            return WarehouseFill.CatalogPrice;
+            var catalog = VehicleTier.Price(vehicleType);
+            return catalog > 0m ? catalog : WarehouseFill.CatalogPrice;
         }
 
         public static decimal DeliveryFee()
@@ -221,9 +236,10 @@ namespace ChaoticCEO
             return pending;
         }
 
-        private static bool Order(Warehouse warehouse)
+        private static bool Order(Warehouse warehouse, string? vehicleType)
         {
-            var type = VehicleTypeHelper.GetVehicleType(WarehouseFill.VehicleType);
+            var type = VehicleTypeHelper.GetVehicleType(
+                string.IsNullOrEmpty(vehicleType) ? WarehouseFill.VehicleType : vehicleType);
             var store = FindStore();
             if (type == null || store == null || warehouse.Address == null)
             {

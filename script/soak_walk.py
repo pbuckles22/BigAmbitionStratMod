@@ -408,9 +408,11 @@ def walk_log(
     warehouse_fitted = False
     warehouse_short_pallets = False
     slot_filled = False
+    driver_seated = False
     warehouse_day = 0
     warehouse_fit_day = 0
     slot_fill_day = 0
+    driver_seat_day = 0
     unbound_hr: int | None = None
     unbound_day = 0
     pricing_ids: list[str] = []
@@ -489,6 +491,28 @@ def walk_log(
                     "pass" if live else "fail",
                     day,
                     f"order={order} assign={assign}",
+                )
+            )
+            continue
+
+        if line.startswith("driver.seated "):
+            driver = fields.get("driver", "") or ""
+            vehicle = fields.get("vehicle", "") or ""
+            skill_raw = fields.get("skill", "")
+            try:
+                skill = float(skill_raw)
+            except (TypeError, ValueError):
+                skill = 0.0
+            driver_seat_day = day or driver_seat_day
+            seated = len(driver) > 0 and len(vehicle) > 0 and skill >= 50.0
+            if seated:
+                driver_seated = True
+            steps.append(
+                WalkStep(
+                    "driver_seat",
+                    "pass" if seated else "fail",
+                    day,
+                    f"driver={driver} skill={skill_raw} vehicle={vehicle}",
                 )
             )
             continue
@@ -769,6 +793,14 @@ def walk_log(
             return finish("fail", "missing_wh_ready")
         if judged.status == "pass":
             return finish("pending", "waiting_for_wh_ready")
+    want_driven = until_reason == "wh_driven"
+    if want_driven:
+        if warehouse_rented and warehouse_fitted and slot_filled and driver_seated:
+            return finish("pass", "wh_driven", driver_seat_day or slot_fill_day or parsed.max_day)
+        if parsed.max_day >= until_day:
+            return finish("fail", "missing_wh_driven")
+        if judged.status == "pass":
+            return finish("pending", "waiting_for_wh_driven")
     if hr_insured_ready and office_diploma and office_profitable:
         return finish("pass", "office_profitable", office_day or insured_day or desk_day)
 

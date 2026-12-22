@@ -45,6 +45,7 @@ namespace ChaoticCEO
             StorageShelfBridge.ResetSurvey();
             Stall.Clear();
             AgencyHireBridge.Reset();
+            VehicleTierBridge.Reset();
             RemoteShelfBridge.Reset();
             CheckpointBridge.Reset();
             return opened;
@@ -201,6 +202,9 @@ namespace ChaoticCEO
             var fitted = WarehouseFit.Fitted(size, pallets);
             var cash = ToMoney(current.Money);
             var reserve = Money.Reserve(Operating(current));
+            VehicleTierBridge.Hire(localAppData, warehouse, fitted);
+            VehicleTierBridge.Upgrade(localAppData, current, warehouse, cash, reserve);
+            cash = ToMoney(current.Money);
             if (!WarehouseFillBridge.Live(
                 current,
                 warehouse,
@@ -214,6 +218,9 @@ namespace ChaoticCEO
             {
                 WarehouseFill.Miss(localAppData, current.Day, reason);
             }
+
+            VehicleTierBridge.Seat(localAppData, current, warehouse);
+            VehicleTierBridge.RepairMorning(localAppData, current, warehouse);
 
             var key = WarehouseFill.Key(
                 warehouse.BusinessName,

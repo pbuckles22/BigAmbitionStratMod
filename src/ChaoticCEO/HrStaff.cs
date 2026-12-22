@@ -15,12 +15,13 @@ namespace ChaoticCEO
 
     public sealed class HrWorker
     {
-        public HrWorker(string id, bool store, bool bound, bool hq = false)
+        public HrWorker(string id, bool store, bool bound, bool hq = false, bool warehouse = false)
         {
             Id = id ?? "";
             Store = store;
             Bound = bound;
             Hq = hq;
+            Warehouse = warehouse;
         }
 
         public string Id { get; }
@@ -30,6 +31,8 @@ namespace ChaoticCEO
         public bool Bound { get; }
 
         public bool Hq { get; }
+
+        public bool Warehouse { get; }
     }
 
     public sealed class HrEmployee
@@ -1198,7 +1201,7 @@ namespace ChaoticCEO
 
         private static bool Bindable(HrWorker worker)
         {
-            return worker.Store || worker.Hq;
+            return worker.Store || worker.Hq || worker.Warehouse;
         }
 
         private static HashSet<string> StoreIds(IReadOnlyList<HrWorker>? staff)
