@@ -119,6 +119,7 @@ namespace ChaoticCEO
                 ["pack shelf"] = "ItemInstance.ConvertToCargoInstance",
                 ["checkpoint join"] = "SaveGameManager.JoinSaveGameThreads",
                 ["checkpoint save"] = "SaveGameManager.Save",
+                ["warehouse blueprint"] = "InteriorInstallationFirmHelper.GetInteriorDesignLayout+BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet",
             };
             return new ApiNote(
                 LoadLog.PinnedBuild,

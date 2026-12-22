@@ -536,7 +536,7 @@ namespace ChaoticCEO
             var warehouseOwned = WarehouseOwned(current);
             if (!WarehouseRent.NeedHealthScan(warehouseOwned))
             {
-                return null;
+                return TryFitOwnedWarehouse(localAppData, current);
             }
 
             var ownedLots = OwnedLots(current);
@@ -578,13 +578,49 @@ namespace ChaoticCEO
                 reg.businessTypeName = BusinessTypes.Warehouse;
             }
 
-            return WarehouseRent.Record(
+            var rented = WarehouseRent.Record(
                 localAppData,
                 current.Day,
                 pick.Street,
                 pick.Number,
                 pick.Size,
                 pick.Bays);
+            var fitted = TryFitOwnedWarehouse(localAppData, current);
+            return fitted ?? rented;
+        }
+
+        private static string? TryFitOwnedWarehouse(string localAppData, GameInstance current)
+        {
+            var warehouse = FindOwnedWarehouse(current);
+            if (warehouse == null)
+            {
+                return null;
+            }
+
+            var size = WarehouseFitBridge.SizeOf(warehouse);
+            var pallets = WarehouseFitBridge.CountPallets(warehouse);
+            var needsPad = WarehouseFitBridge.NeedsPad(warehouse);
+            if (!WarehouseFit.ShouldFit(warehouseOwned: true, size, pallets)
+                && !(WarehouseFit.Fitted(size, pallets) && needsPad))
+            {
+                return null;
+            }
+
+            var cash = ToMoney(current.Money);
+            var reserve = Money.Reserve(Operating(current));
+            if (!WarehouseFitBridge.Live(warehouse, cash, reserve, out pallets, out var reason))
+            {
+                return WarehouseFit.Miss(localAppData, current.Day, reason);
+            }
+
+            return WarehouseFit.Record(
+                localAppData,
+                current.Day,
+                warehouse.StreetName ?? "",
+                warehouse.StreetNumber,
+                size,
+                WarehouseFit.Design,
+                pallets);
         }
 
         private static bool ExecutePlaybook(string localAppData, PlaybookStep step, string call)
@@ -5922,9 +5958,14 @@ namespace ChaoticCEO
 
         private static bool WarehouseOwned(GameInstance current)
         {
+            return FindOwnedWarehouse(current) != null;
+        }
+
+        private static BuildingRegistration? FindOwnedWarehouse(GameInstance current)
+        {
             if (current.BuildingRegistrations == null)
             {
-                return false;
+                return null;
             }
 
             foreach (var building in current.BuildingRegistrations)
@@ -5934,11 +5975,11 @@ namespace ChaoticCEO
                     && registration.RentedByPlayer
                     && registration.businessTypeName == BusinessTypes.Warehouse)
                 {
-                    return true;
+                    return registration;
                 }
             }
 
-            return false;
+            return null;
         }
 
         private static bool LawFirmReady(GameInstance current, IReadOnlyList<StoreHealth> ownedHealth)

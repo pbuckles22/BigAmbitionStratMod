@@ -405,7 +405,10 @@ def walk_log(
     office_profitable = False
     warehouse_rented = False
     warehouse_h_series = False
+    warehouse_fitted = False
+    warehouse_short_pallets = False
     warehouse_day = 0
+    warehouse_fit_day = 0
     unbound_hr: int | None = None
     unbound_day = 0
     pricing_ids: list[str] = []
@@ -439,6 +442,31 @@ def walk_log(
                     "fail" if (size.startswith("H") or bays < 2) else "pass",
                     day,
                     f"size={size} bays={bays}",
+                )
+            )
+            continue
+
+        if line.startswith("warehouse.fitted "):
+            size = (fields.get("size", "") or "").upper()
+            design = fields.get("design", "") or ""
+            pallets_raw = fields.get("pallets", "")
+            try:
+                pallets = int(float(pallets_raw))
+            except (TypeError, ValueError):
+                pallets = 0
+            floor = 42 if size == "I1" else 39 if size == "I3" else 0
+            warehouse_fit_day = day or warehouse_fit_day
+            short = floor <= 0 or pallets < floor or design != "Industrial"
+            if short:
+                warehouse_short_pallets = True
+            else:
+                warehouse_fitted = True
+            steps.append(
+                WalkStep(
+                    "warehouse_fit",
+                    "fail" if short else "pass",
+                    day,
+                    f"size={size} design={design} pallets={pallets}",
                 )
             )
             continue
@@ -651,6 +679,9 @@ def walk_log(
     if warehouse_h_series:
         return finish("fail", "warehouse_h_series", warehouse_day or parsed.max_day)
 
+    if warehouse_short_pallets:
+        return finish("fail", "warehouse_pallets", warehouse_fit_day or parsed.max_day)
+
     if alarm_reason:
         return finish("fail", alarm_reason)
 
@@ -700,6 +731,14 @@ def walk_log(
             return finish("fail", "missing_warehouse_rented")
         if judged.status == "pass":
             return finish("pending", "waiting_for_warehouse_rented")
+    want_fitted = until_reason == "warehouse_fitted"
+    if want_fitted:
+        if warehouse_rented and warehouse_fitted:
+            return finish("pass", "warehouse_fitted", warehouse_fit_day or parsed.max_day)
+        if parsed.max_day >= until_day:
+            return finish("fail", "missing_warehouse_fitted")
+        if judged.status == "pass":
+            return finish("pending", "waiting_for_warehouse_fitted")
     if hr_insured_ready and office_diploma and office_profitable:
         return finish("pass", "office_profitable", office_day or insured_day or desk_day)
 

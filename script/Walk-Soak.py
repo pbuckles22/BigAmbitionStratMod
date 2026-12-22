@@ -83,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--until-reason",
         default="",
-        help="Walk until this pass reason (warehouse_rented on 10.5e.2).",
+        help="Walk until this pass reason (warehouse_fitted on 10.5e.3).",
     )
     args = parser.parse_args(argv)
 
@@ -107,7 +107,7 @@ def main(argv: list[str] | None = None) -> int:
                 "soak.walk.watch Ignoring prior log. Load checkpoint "
                 f"{args.from_checkpoint} when ready. "
                 "Waiting for a new mod.loaded, then sales and "
-                f"{args.until_reason or 'warehouse_rented'}."
+                f"{args.until_reason or 'warehouse_fitted'}."
             )
         else:
             print(
