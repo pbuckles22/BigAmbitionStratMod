@@ -26,13 +26,24 @@ namespace ChaoticCEO
                 return null;
             }
 
-            StatementDump.Write(localAppData, day, days);
-            RouteDump.Write(localAppData, routes, holds);
+            using (PerfProbe.MeasureRollStep("Roll.StatementDump"))
+            {
+                StatementDump.Write(localAppData, day, days);
+            }
+
+            using (PerfProbe.MeasureRollStep("Roll.RouteDump"))
+            {
+                RouteDump.Write(localAppData, routes, holds);
+            }
+
             var line = Line(day);
             File.AppendAllText(LoadLog.CeoLogPath(localAppData), line + System.Environment.NewLine);
             if (needs != null)
             {
-                SupplyNight.Run(localAppData, day, needs, sales, dryRun: false);
+                using (PerfProbe.MeasureRollStep("Roll.SupplyNight"))
+                {
+                    SupplyNight.Run(localAppData, day, needs, sales, dryRun: false);
+                }
             }
 
             return line;

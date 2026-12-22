@@ -11,6 +11,7 @@ alwaysApply: true
 - **Single evidence sink:** `%LocalAppData%\ChaoticCEO\ceo.log` (never add a second mod log).
 - **Tracked truth files:** `PM_PLAN.md`, `AGENT_HANDOFF.md`, `TEST_PLAN.md`, `TECH_DEBT.md`, `RISKS.md`, `RELEASE.md`, `INCIDENTS.md`, `doc/PROJECT_STATUS.md`. Read `PM_PLAN.md` for current story/next work—never guess or rely on stale chat notes.
 - **Skills:** Live in `.cursor/skills/`—do not rename skill titles on upstream merges.
+- **Load Game asks:** Always name the character **and** the save: `Load Game → Aldo Robinson → cp_03_hq_office`. See [load-who-and-save.mdc](load-who-and-save.mdc).
 
 ## Sacred Strategy Doctrine
 Numbered files in `doc/requirements/strategy/` (`INDEX.md`, `00_northstar.md`, `01`–`06`) are sacred operating doctrine. `00_northstar.md` is the execution bible (which story is next). Stories changing Open, Where, Price, Hours, Marketing, Loans, HR, Logistics, or War must cite and implement the numbered file—never invent conflicting rules.

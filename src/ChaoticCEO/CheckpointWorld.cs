@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+
 namespace ChaoticCEO
 {
     public sealed class CheckpointWorld
@@ -21,7 +24,8 @@ namespace ChaoticCEO
             string currentSaveGameName,
             string characterId,
             int runStartDay,
-            decimal cash)
+            decimal cash,
+            IReadOnlyList<string>? existingCheckpoints = null)
         {
             Gym1Ready = gym1Ready;
             Gym1ReadyOpenDays = gym1ReadyOpenDays < 0 ? 0 : gym1ReadyOpenDays;
@@ -42,6 +46,7 @@ namespace ChaoticCEO
             CharacterId = characterId ?? "";
             RunStartDay = runStartDay;
             Cash = cash;
+            ExistingCheckpoints = existingCheckpoints ?? Array.Empty<string>();
         }
 
         public bool Gym1Ready { get; }
@@ -81,5 +86,7 @@ namespace ChaoticCEO
         public int RunStartDay { get; }
 
         public decimal Cash { get; }
+
+        public IReadOnlyList<string> ExistingCheckpoints { get; }
     }
 }

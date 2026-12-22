@@ -26,7 +26,7 @@ When a change is runnable, prioritize getting a verified build to the human—no
 
 ## 4. 7-Point Player Ask & Results Reporting
 Never ask before installing the new build. Every runtime ask (chat + handoff `Next`) includes:
-1. **Where they are** (screen/mode)  2. **What they should see** (plain words)  3. **Numbered steps**  4. **PASS if / FAIL if** (1 line each)  5. **Evidence** (named log lines, secondary)  6. **Version** marker  7. **Stop at** (default store ship: **day 6** via `Judge-Soak --day-limit 6`; variable piece: `Walk-Soak.py --watch` until `reason=<piece>`; headless: **0 days**—never "keep playing"). Note clearly if this slice is partial.
+1. **Where they are** (screen/mode)  2. **What they should see** (plain words)  3. **Numbered steps**  4. **PASS if / FAIL if** (1 line each)  5. **Evidence** (named log lines, secondary)  6. **Version** marker  7. **Stop at** (default store ship: **day 6** via `Judge-Soak --day-limit 6`; variable piece: `Walk-Soak.py --watch` until `reason=<piece>`; Phase C–E mini-win: load the nearest `cp_*` with `--from-checkpoint` when that save exists; headless: **0 days**—never "keep playing"). Note clearly if this slice is partial. Any load step names **who** (character) **and** the save: `Load Game → Aldo Robinson → cp_03_hq_office`. See [load-who-and-save.mdc](load-who-and-save.mdc).
 - **After human replies:** Quote measured numbers first in chat (this run vs. prior run + verdict; never just "see the log"). If no runtime session ran, write `Measured: none this turn`.
 
 ## 5. Ship Commands (Permission + Work Matrix)

@@ -31,6 +31,7 @@ namespace ChaoticCEO
 
     public static class Warehouses
     {
+        // Legacy StageSim family-home pick. Live first warehouse rent is WarehouseRent (10.5e.2).
         public static WarehousePick Decide(
             string? family,
             bool enteringFamily,

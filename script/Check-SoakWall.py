@@ -7,6 +7,7 @@ time cannot drift above MaxDayWallSec without a fail. Does not check in logs.
 Examples:
   python script/Check-SoakWall.py --expect-version 1.21.2.11
   python script/Check-SoakWall.py --log path/to/ceo.log --expect-version 1.21.2.11
+  python script/Check-SoakWall.py --expect-version 1.25.6 --from-checkpoint
 """
 
 from __future__ import annotations
@@ -55,6 +56,11 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Minimum Day 2+ samples (default soak_judge.MinWallAvgSamples)",
     )
+    parser.add_argument(
+        "--from-checkpoint",
+        action="store_true",
+        help="Checkpoint load: wall samples start after the load day and skipHeld == 0",
+    )
     args = parser.parse_args(argv)
 
     soak = _load_judge()
@@ -79,11 +85,12 @@ def main(argv: list[str] | None = None) -> int:
 
     max_mean = soak.MaxDayWallSec if args.max_mean is None else args.max_mean
     min_samples = soak.MinWallAvgSamples if args.min_samples is None else args.min_samples
-    print(soak.format_wall_report(parsed))
+    print(soak.format_wall_report(parsed, from_checkpoint=args.from_checkpoint))
     result = soak.wall_check(
         parsed,
         max_mean=max_mean,
         min_samples=min_samples,
+        from_checkpoint=args.from_checkpoint,
     )
     print(soak.format_judgment(result).replace("soak.judge", "soak.wall.judge", 1))
     # Post-run requires a scored mean — pending (too few days) is a fail here.

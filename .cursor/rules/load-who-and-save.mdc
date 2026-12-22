@@ -1,0 +1,16 @@
+---
+description: Every load-game instruction must name the character and the save
+alwaysApply: true
+---
+
+# Load instructions name who and the save
+
+When telling the human to load a game, name **both**:
+1. **Who** — the character name shown in Load Game (example: `Aldo Robinson`)
+2. **The load** — the save name (example: `cp_03_hq_office`)
+
+Write it as: `Load Game → Aldo Robinson → cp_03_hq_office`.
+
+A save name alone is not enough. Several characters can hold `cp_03_hq_office`. A folder hash alone is not enough. If the character name is unknown, look it up from that character's SaveGames folder (`New <Name> Save Game portrait.jpg`) before asking. Do not guess.
+
+Forbidden in any load ask: a save name alone, a folder hash alone, or a placeholder such as `[Run A character]`, `the character`, or `whoever minted it`. If the clean save is not minted yet, do not ask them to load. After **who** and the save are known, start the watchers first, then ask them to load.

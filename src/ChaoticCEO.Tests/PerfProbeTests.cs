@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Globalization;
+using System.Threading;
 using ChaoticCEO;
 using Xunit;
 
@@ -76,6 +77,77 @@ public class PerfProbeTests
         var cleared = PerfProbe.FlushDaySummary(50);
         Assert.Contains("bizN=0", cleared);
         Assert.Contains("bizMs=0", cleared);
+    }
+
+    [Fact]
+    public void PerfProbe_flush_biztick_names_the_slowest_call_on_the_worst_tick()
+    {
+        PerfProbe.Reset();
+        var tick = Stopwatch.Frequency / 1000;
+        PerfProbe.BeginBizTick();
+        PerfProbe.AddBizCall("TryOps", tick * 2);
+        PerfProbe.AddBizCall("TryHr", tick);
+        PerfProbe.EndBizTick();
+        PerfProbe.BeginBizTick();
+        PerfProbe.AddBizCall("TryCapacity", tick * 8);
+        PerfProbe.AddBizCall("TryLoan", tick);
+        PerfProbe.EndBizTick();
+        var line = PerfProbe.FlushBizTickLine(20);
+        Assert.StartsWith("perf.biztick day=20 ", line);
+        Assert.Contains("top=TryCapacity", line);
+        Assert.Contains("calls=2", line);
+        Assert.DoesNotContain("TryOps", line);
+        var cleared = PerfProbe.FlushBizTickLine(21);
+        Assert.Equal("", cleared);
+    }
+
+    [Fact]
+    public void PerfProbe_flush_roll_names_the_slowest_roll_step()
+    {
+        PerfProbe.Reset();
+        var tick = Stopwatch.Frequency / 1000;
+        PerfProbe.AddRollStep("Roll.ReadStores", tick * 2);
+        PerfProbe.AddRollStep("Roll.StatementDump", tick * 9);
+        PerfProbe.AddRollStep("Roll.SupplyNight", tick);
+        var line = PerfProbe.FlushRollLine(1130);
+        Assert.StartsWith("perf.roll day=1130 ", line);
+        Assert.Contains("top=Roll.StatementDump", line);
+        Assert.Contains("StatementDumpMs=", line);
+        Assert.DoesNotContain("top=Roll.ReadStores", line);
+        Assert.Equal("", PerfProbe.FlushRollLine(1131));
+    }
+
+    [Fact]
+    public void PerfProbe_end_biztick_before_flush_keeps_the_midnight_roll_on_that_day()
+    {
+        PerfProbe.Reset();
+        var tick = Stopwatch.Frequency / 1000;
+        PerfProbe.BeginBizTick();
+        PerfProbe.AddBizCall("Roll", tick * 8);
+        PerfProbe.EndBizTick();
+        var line = PerfProbe.FlushBizTickLine(1129);
+        Assert.StartsWith("perf.biztick day=1129 ", line);
+        Assert.Contains("top=Roll", line);
+        Assert.Contains("calls=1", line);
+        PerfProbe.EndBizTick();
+        Assert.Equal("", PerfProbe.FlushBizTickLine(1130));
+    }
+
+    [Fact]
+    public void PerfProbe_measure_biz_call_records_the_named_scope()
+    {
+        PerfProbe.Reset();
+        PerfProbe.BeginBizTick();
+        using (PerfProbe.MeasureBizCall("TryHr"))
+        {
+            Thread.Sleep(2);
+        }
+
+        PerfProbe.EndBizTick();
+        var line = PerfProbe.FlushBizTickLine(4);
+        Assert.StartsWith("perf.biztick day=4 ", line);
+        Assert.Contains("top=TryHr", line);
+        Assert.Contains("calls=1", line);
     }
 
     [Fact]
@@ -328,6 +400,32 @@ public class PerfProbeTests
         Assert.Contains("bizMs=" + Ms(oneSec + oneSec), line);
         Assert.Contains("fastN=1", line);
         Assert.Contains("fastMs=" + Ms(oneSec / 10), line);
+    }
+
+    [Fact]
+    public void Chain_skipping_through_perf_biztick_names_the_slow_call()
+    {
+        // Chain: skipping → LeaveSkipAlone → IntroScan settle → PerfSummary flush → perf.biztick names the slow call
+        var skipping = true;
+        Assert.True(TimeAdvance.LeaveSkipAlone(skipping, clockHostile: true));
+        Assert.False(TimeAdvance.LeaveSkipAlone(skipping, clockHostile: false));
+        Assert.Equal(3.0f, TimeAdvance.BusinessInterval);
+        Assert.True(IntroScan.ShouldSettle(customizerPresent: false, startedAlready: true));
+        Assert.True(IntroScan.SkipFind(settled: true));
+        PerfProbe.Reset();
+        PerfProbe.NoteSkip(skipActive: true, unscaledDeltaSec: 2f);
+        var tick = Stopwatch.Frequency / 1000;
+        PerfProbe.BeginBizTick();
+        PerfProbe.AddBizCall("TryOps", tick);
+        PerfProbe.AddBizCall("TryHr", tick * 6);
+        PerfProbe.EndBizTick();
+        var biz = PerfProbe.FlushBizTickLine(20);
+        var line = PerfProbe.FlushDaySummary(20);
+        Assert.StartsWith("perf.summary day=20 ", line);
+        Assert.StartsWith("perf.biztick day=20 ", biz);
+        Assert.Contains("top=TryHr", biz);
+        Assert.Contains("calls=1", biz);
+        Assert.Equal("", PerfProbe.FlushBizTickLine(21));
     }
 
     private static string Ms(long ticks)

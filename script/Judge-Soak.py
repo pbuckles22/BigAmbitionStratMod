@@ -71,13 +71,13 @@ def _session_text(path: Path, watch_text: str, watching: bool) -> str:
     return path.read_text(encoding="utf-8", errors="replace")
 
 
-def _print_wall(soak, text: str) -> object:
+def _print_wall(soak, text: str, from_checkpoint: bool = False) -> object:
     if "mod.loaded " not in (text or ""):
         return None
     body = soak.session_from_last_boot(text)
     parsed = soak.parse_log(body)
-    print(soak.format_wall_report(parsed))
-    return soak.wall_check(parsed)
+    print(soak.format_wall_report(parsed, from_checkpoint=from_checkpoint))
+    return soak.wall_check(parsed, from_checkpoint=from_checkpoint)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -93,6 +93,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Watch poll seconds (default 1 for Day 2+ wall HWM)",
     )
     parser.add_argument("--timeout", type=float, default=0.0, help="Watch timeout seconds (0=none)")
+    parser.add_argument(
+        "--from-checkpoint",
+        default="",
+        help="Named cp_* save for a Phase C-E mini-win. Skips the new-game intro gate.",
+    )
     args = parser.parse_args(argv)
 
     soak = _load_judge()
@@ -110,10 +115,17 @@ def main(argv: list[str] | None = None) -> int:
             f"expect_version={args.expect_version or 'any'} "
             f"ignore_bytes={baseline}"
         )
-        print(
-            "soak.watch Ignoring prior log. Start a NEW game when ready. "
-            "Waiting for a new mod.loaded, then sales or a hard fail."
-        )
+        if args.from_checkpoint:
+            print(
+                "soak.watch Ignoring prior log. Load checkpoint "
+                f"{args.from_checkpoint} when ready. "
+                "Waiting for a new mod.loaded, then sales or a hard fail."
+            )
+        else:
+            print(
+                "soak.watch Ignoring prior log. Start a NEW game when ready. "
+                "Waiting for a new mod.loaded, then sales or a hard fail."
+            )
         print(
             "soak.ritual New game: character START GAME should auto "
             "(intro.started; click grey CONTINUE yourself). Then leave the starter "
@@ -195,8 +207,16 @@ def _watch_loop(
                     day_limit=args.day_limit,
                     expect_version=args.expect_version,
                     require_boot=True,
+                    from_checkpoint=bool(args.from_checkpoint),
                 )
-                if result.status != "fail" and soak.watch_day_avg_over_hwm(timing):
+                load_day = 1
+                if args.from_checkpoint and watch_text:
+                    load_day = soak.parse_log(soak.session_from_last_boot(watch_text)).first_day or 1
+                if result.status != "fail" and soak.watch_day_avg_over_hwm(
+                    timing,
+                    from_checkpoint=bool(args.from_checkpoint),
+                    load_day=load_day,
+                ):
                     result = soak.Judgment(
                         "fail",
                         "slow_clock",
@@ -213,6 +233,7 @@ def _watch_loop(
                 day_limit=args.day_limit,
                 expect_version=args.expect_version,
                 require_boot=False,
+                from_checkpoint=bool(args.from_checkpoint),
             )
 
         line = soak.format_judgment(result)
@@ -224,12 +245,20 @@ def _watch_loop(
         if result.status == "fail":
             if args.watch:
                 print(soak.format_timing(timing, through_day=timing_through))
-            _print_wall(soak, _session_text(path, watch_text, args.watch))
+            _print_wall(
+                soak,
+                _session_text(path, watch_text, args.watch),
+                from_checkpoint=bool(args.from_checkpoint),
+            )
             sys.stdout.flush()
             return 1
 
         if result.status == "pass":
-            if args.watch and not soak.timing_complete(timing, timing_through):
+            if (
+                args.watch
+                and not args.from_checkpoint
+                and not soak.timing_complete(timing, timing_through)
+            ):
                 if not waiting_timing_note:
                     print(
                         "soak.timing waiting_for=day.rolled "
@@ -241,7 +270,11 @@ def _watch_loop(
             else:
                 if args.watch:
                     print(soak.format_timing(timing, through_day=timing_through))
-                wall = _print_wall(soak, _session_text(path, watch_text, args.watch))
+                wall = _print_wall(
+                    soak,
+                    _session_text(path, watch_text, args.watch),
+                    from_checkpoint=bool(args.from_checkpoint),
+                )
                 if wall is not None and wall.status == "fail":
                     print(
                         soak.format_judgment(wall).replace(

@@ -38,7 +38,52 @@ namespace ChaoticCEO
 
         private static long _dayTopTicks;
 
+        private static string _tickTopCall = "";
+
+        private static long _tickTopTicks;
+
+        private static long _tickTotalTicks;
+
+        private static string _dayBizTopCall = "";
+
+        private static long _dayBizTopCallTicks;
+
+        private static long _dayBizWorstTicks;
+
+        private static int _dayBizCalls;
+
+        private static bool _tickOpen;
+
+        private static readonly string[] RollSteps =
+        {
+            "Roll.ReadStores",
+            "Roll.ReadCost",
+            "Roll.SpendDump",
+            "Roll.ReadGarageCargo",
+            "Roll.ReadYields",
+            "Roll.ReadBuildings",
+            "Roll.SignGymDrinks",
+            "Roll.ClimbGymCovers",
+            "Roll.StatementDump",
+            "Roll.RouteDump",
+            "Roll.SupplyNight",
+        };
+
+        private static readonly long[] RollTicks = new long[RollSteps.Length];
+
+        private static string _rollTop = "";
+
+        private static long _rollTopTicks;
+
+        private static long _rollTotalTicks;
+
         public static void Reset()
+        {
+            ResetPhases();
+            ResetBizTick();
+        }
+
+        private static void ResetPhases()
         {
             for (var i = 0; i < Buckets.Length; i++)
             {
@@ -53,6 +98,155 @@ namespace ChaoticCEO
             _haveSkipSample = false;
             _dayTopPhase = TimingPhase.FastTick;
             _dayTopTicks = 0;
+        }
+
+        public static void BeginBizTick()
+        {
+            _tickTopCall = "";
+            _tickTopTicks = 0;
+            _tickTotalTicks = 0;
+            _tickOpen = true;
+        }
+
+        public static BizCallScope MeasureBizCall(string name)
+        {
+            return new BizCallScope(name ?? "");
+        }
+
+        public static RollStepScope MeasureRollStep(string name)
+        {
+            return new RollStepScope(name ?? "");
+        }
+
+        public static void EndBizTick()
+        {
+            if (!_tickOpen)
+            {
+                return;
+            }
+
+            _tickOpen = false;
+            _dayBizCalls++;
+            if (_tickTotalTicks > _dayBizWorstTicks)
+            {
+                _dayBizWorstTicks = _tickTotalTicks;
+                _dayBizTopCall = _tickTopCall;
+                _dayBizTopCallTicks = _tickTopTicks;
+            }
+        }
+
+        public static string FlushBizTickLine(int day)
+        {
+            if (_dayBizCalls <= 0)
+            {
+                return "";
+            }
+
+            var line = "perf.biztick day=" + day.ToString(CultureInfo.InvariantCulture)
+                + " top=" + _dayBizTopCall
+                + " topMs=" + ((float)(_dayBizTopCallTicks * TicksToMs)).ToString("0.##", CultureInfo.InvariantCulture)
+                + " totalMs=" + ((float)(_dayBizWorstTicks * TicksToMs)).ToString("0.##", CultureInfo.InvariantCulture)
+                + " calls=" + _dayBizCalls.ToString(CultureInfo.InvariantCulture);
+            _dayBizTopCall = "";
+            _dayBizTopCallTicks = 0;
+            _dayBizWorstTicks = 0;
+            _dayBizCalls = 0;
+            return line;
+        }
+
+        public static string FlushRollLine(int day)
+        {
+            if (_rollTotalTicks <= 0 && string.IsNullOrEmpty(_rollTop))
+            {
+                return "";
+            }
+
+            var line = "perf.roll day=" + day.ToString(CultureInfo.InvariantCulture)
+                + " top=" + _rollTop
+                + " topMs=" + ((float)(_rollTopTicks * TicksToMs)).ToString("0.##", CultureInfo.InvariantCulture)
+                + " totalMs=" + ((float)(_rollTotalTicks * TicksToMs)).ToString("0.##", CultureInfo.InvariantCulture);
+            for (var i = 0; i < RollSteps.Length; i++)
+            {
+                line += " " + ShortRollName(RollSteps[i]) + "Ms="
+                    + ((float)(RollTicks[i] * TicksToMs)).ToString("0.##", CultureInfo.InvariantCulture);
+            }
+
+            ResetRoll();
+            return line;
+        }
+
+        private static void ResetBizTick()
+        {
+            _tickTopCall = "";
+            _tickTopTicks = 0;
+            _tickTotalTicks = 0;
+            _tickOpen = false;
+            _dayBizTopCall = "";
+            _dayBizTopCallTicks = 0;
+            _dayBizWorstTicks = 0;
+            _dayBizCalls = 0;
+            ResetRoll();
+        }
+
+        private static void ResetRoll()
+        {
+            for (var i = 0; i < RollTicks.Length; i++)
+            {
+                RollTicks[i] = 0;
+            }
+
+            _rollTop = "";
+            _rollTopTicks = 0;
+            _rollTotalTicks = 0;
+        }
+
+        private static string ShortRollName(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+            {
+                return "";
+            }
+
+            return name.StartsWith("Roll.", StringComparison.Ordinal) ? name.Substring(5) : name;
+        }
+
+        internal static void AddRollStep(string name, long ticks)
+        {
+            if (ticks <= 0)
+            {
+                return;
+            }
+
+            _rollTotalTicks += ticks;
+            if (ticks > _rollTopTicks)
+            {
+                _rollTopTicks = ticks;
+                _rollTop = name ?? "";
+            }
+
+            for (var i = 0; i < RollSteps.Length; i++)
+            {
+                if (string.Equals(RollSteps[i], name, StringComparison.Ordinal))
+                {
+                    RollTicks[i] += ticks;
+                    break;
+                }
+            }
+        }
+
+        internal static void AddBizCall(string name, long ticks)
+        {
+            if (ticks <= 0)
+            {
+                return;
+            }
+
+            _tickTotalTicks += ticks;
+            if (ticks > _tickTopTicks)
+            {
+                _tickTopTicks = ticks;
+                _tickTopCall = name ?? "";
+            }
         }
 
         public static MeasureScope Measure(TimingPhase phase)
@@ -137,7 +331,7 @@ namespace ChaoticCEO
                 top,
                 topMs,
                 PhaseFields());
-            Reset();
+            ResetPhases();
             return line;
         }
 
@@ -199,6 +393,42 @@ namespace ChaoticCEO
             public void Dispose()
             {
                 Add(_phase, Stopwatch.GetTimestamp() - _start);
+            }
+        }
+
+        public readonly struct BizCallScope : IDisposable
+        {
+            private readonly string _name;
+
+            private readonly long _start;
+
+            public BizCallScope(string name)
+            {
+                _name = name ?? "";
+                _start = Stopwatch.GetTimestamp();
+            }
+
+            public void Dispose()
+            {
+                AddBizCall(_name, Stopwatch.GetTimestamp() - _start);
+            }
+        }
+
+        public readonly struct RollStepScope : IDisposable
+        {
+            private readonly string _name;
+
+            private readonly long _start;
+
+            public RollStepScope(string name)
+            {
+                _name = name ?? "";
+                _start = Stopwatch.GetTimestamp();
+            }
+
+            public void Dispose()
+            {
+                AddRollStep(_name, Stopwatch.GetTimestamp() - _start);
             }
         }
 

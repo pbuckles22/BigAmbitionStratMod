@@ -75,6 +75,16 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Fail on needs.held / staff.held (10.5-cash.15).",
     )
+    parser.add_argument(
+        "--from-checkpoint",
+        default="",
+        help="Named cp_* save for a Phase C-E mini-win.",
+    )
+    parser.add_argument(
+        "--until-reason",
+        default="",
+        help="Walk until this pass reason (warehouse_rented on 10.5e.2).",
+    )
     args = parser.parse_args(argv)
 
     sibling = HERE / "soak_walk.py"
@@ -92,10 +102,18 @@ def main(argv: list[str] | None = None) -> int:
             f"expect_version={args.expect_version or 'any'} "
             f"ignore_bytes={baseline}"
         )
-        print(
-            "soak.walk.watch Ignoring prior log. Start a NEW game when ready. "
-            "Waiting for a new mod.loaded, then sales, stores, HQ, and two HR hires."
-        )
+        if args.from_checkpoint:
+            print(
+                "soak.walk.watch Ignoring prior log. Load checkpoint "
+                f"{args.from_checkpoint} when ready. "
+                "Waiting for a new mod.loaded, then sales and "
+                f"{args.until_reason or 'warehouse_rented'}."
+            )
+        else:
+            print(
+                "soak.walk.watch Ignoring prior log. Start a NEW game when ready. "
+                "Waiting for a new mod.loaded, then sales, stores, HQ, and two HR hires."
+            )
         sys.stdout.flush()
         import soak_harness
 
@@ -115,6 +133,8 @@ def main(argv: list[str] | None = None) -> int:
                     require_boot=True,
                     until_day=args.until_day,
                     strict_nocheats=args.strict_nocheats,
+                    from_checkpoint=args.from_checkpoint,
+                    until_reason=args.until_reason,
                 )
             elif not path.is_file():
                 result = walk.WalkResult("pending", "missing_log")
@@ -128,6 +148,8 @@ def main(argv: list[str] | None = None) -> int:
                     require_boot=False,
                     until_day=args.until_day,
                     strict_nocheats=args.strict_nocheats,
+                    from_checkpoint=args.from_checkpoint,
+                    until_reason=args.until_reason,
                 )
 
             for line in result.lines:

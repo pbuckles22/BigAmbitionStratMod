@@ -402,6 +402,7 @@ namespace ChaoticCEO
             if (HqGate.MayAdvance(Autopilot.Enabled, Autopilot.StallPaused, Autopilot.DryRun))
             {
                 TryAdvanceHq(localAppData);
+                TryAdvanceWarehouse(localAppData);
             }
             return day.Loop;
         }
@@ -505,6 +506,85 @@ namespace ChaoticCEO
             }
 
             return null;
+        }
+
+        public static string? TryAdvanceWarehouse(string localAppData)
+        {
+            if (string.IsNullOrEmpty(localAppData)
+                || !HqGate.MayAdvance(Autopilot.Enabled, Autopilot.StallPaused, Autopilot.DryRun))
+            {
+                return null;
+            }
+
+            var current = SaveGameManager.Current;
+            if (current == null || current.BuildingRegistrations == null)
+            {
+                return null;
+            }
+
+            if (!WarehouseRent.Ready(TimeAdvanceBridge.SceneSettled(), TimeAdvanceBridge.TopBarReady()))
+            {
+                return null;
+            }
+
+            if (!WarehouseRent.AfterOfficeCheckpoint(
+                CheckpointBridge.OfficeCheckpointReady(current.SaveGameName)))
+            {
+                return null;
+            }
+
+            var warehouseOwned = WarehouseOwned(current);
+            if (!WarehouseRent.NeedHealthScan(warehouseOwned))
+            {
+                return null;
+            }
+
+            var ownedLots = OwnedLots(current);
+            var gymCount = Where.GymCount(ownedLots);
+            var hqFitted = HeadquartersFitted(current);
+            var diplomaDone = CourseBridge.HasDiploma(OfficeLeap.DiplomaSlug);
+            var lawOwned = OfficeLeap.LawFirmCount(ownedLots) > 0;
+
+            var lawReady = LawFirmReady(current, OwnedStoreHealth(current));
+            if (!WarehouseRent.ShouldRent(
+                gymCount,
+                hqFitted,
+                diplomaDone,
+                lawOwned,
+                lawReady,
+                warehouseOwned))
+            {
+                return null;
+            }
+
+            var cash = ToMoney(current.Money);
+            var reserve = Money.Reserve(Operating(current));
+            var lots = WarehouseLots(current);
+            var pick = WarehouseRent.Pick(lots, cash, reserve);
+            if (!pick.Chosen)
+            {
+                return WarehouseRent.Miss(localAppData, current.Day, pick.Reason);
+            }
+
+            var rent = new BuildingRent(pick.Street, pick.Number, true, "BuildingHelper.RentBuilding");
+            if (!RentBridge.Live(rent))
+            {
+                return WarehouseRent.Miss(localAppData, current.Day, "rent");
+            }
+
+            var reg = FindRented(current, pick.Street, pick.Number);
+            if (reg != null)
+            {
+                reg.businessTypeName = BusinessTypes.Warehouse;
+            }
+
+            return WarehouseRent.Record(
+                localAppData,
+                current.Day,
+                pick.Street,
+                pick.Number,
+                pick.Size,
+                pick.Bays);
         }
 
         private static bool ExecutePlaybook(string localAppData, PlaybookStep step, string call)
@@ -4014,21 +4094,57 @@ namespace ChaoticCEO
 
             var needs = new List<GoodsNeed>();
             var sales = new List<DailyUnits>();
-            ReadStores(current, needs, sales);
-            var parts = ReadCost(current);
-            DailyCost.Record(localAppData, DailyCost.Line(current.Day, Cash(current), parts));
-            foreach (var spend in SpendDumpBridge.Lines(current))
+            using (PerfProbe.MeasureRollStep("Roll.ReadStores"))
             {
-                DailyCost.Record(localAppData, spend);
+                ReadStores(current, needs, sales);
             }
-            var cargos = ReadGarageCargo(current);
+
+            CostParts parts;
+            using (PerfProbe.MeasureRollStep("Roll.ReadCost"))
+            {
+                parts = ReadCost(current);
+            }
+
+            DailyCost.Record(localAppData, DailyCost.Line(current.Day, Cash(current), parts));
+            using (PerfProbe.MeasureRollStep("Roll.SpendDump"))
+            {
+                foreach (var spend in SpendDumpBridge.Lines(current))
+                {
+                    DailyCost.Record(localAppData, spend);
+                }
+            }
+
+            IReadOnlyList<GarageCargo> cargos;
+            using (PerfProbe.MeasureRollStep("Roll.ReadGarageCargo"))
+            {
+                cargos = ReadGarageCargo(current);
+            }
+
             DailyCost.Record(localAppData, TruckLoad.Line(current.Day, cargos));
-            var payback = PaybackRate.Best(ReadYields(current));
+            PaybackBest payback;
+            using (PerfProbe.MeasureRollStep("Roll.ReadYields"))
+            {
+                payback = PaybackRate.Best(ReadYields(current));
+            }
+
             DailyCost.Record(localAppData, PaybackRate.Line(current.Day, payback));
-            var pulse = BuildingSignalRead.Read(ReadBuildings(current));
+            BuildingSignal pulse;
+            using (PerfProbe.MeasureRollStep("Roll.ReadBuildings"))
+            {
+                pulse = BuildingSignalRead.Read(ReadBuildings(current));
+            }
+
             DailyCost.Record(localAppData, BuildingSignalRead.Line(current.Day, pulse));
-            SignGymDrinks(localAppData, current);
-            ClimbGymCovers(localAppData, current);
+            using (PerfProbe.MeasureRollStep("Roll.SignGymDrinks"))
+            {
+                SignGymDrinks(localAppData, current);
+            }
+
+            using (PerfProbe.MeasureRollStep("Roll.ClimbGymCovers"))
+            {
+                ClimbGymCovers(localAppData, current);
+            }
+
             return watch.Tick(
                 localAppData,
                 current.Day,
@@ -5714,6 +5830,140 @@ namespace ChaoticCEO
             return rows;
         }
 
+        private static IReadOnlyList<WarehouseLot> WarehouseLots(GameInstance current)
+        {
+            var rows = new List<WarehouseLot>();
+            if (current.BuildingRegistrations == null)
+            {
+                return rows;
+            }
+
+            var wanted = Helpers.BusinessTypeHelper.GetSuitableBuildingType(BusinessTypes.Warehouse);
+            var rivalsEnabled = BigAmbitions.Rivals.RivalsHelper.IsFeatureEnabled;
+            foreach (var building in current.BuildingRegistrations)
+            {
+                var registration = building as BuildingRegistration;
+                if (registration == null)
+                {
+                    continue;
+                }
+
+                var def = Helpers.BuildingHelper.GetBuilding(registration.Address);
+                var dlcOwned = def == null || def.requiredDLC.DlcIsOwned();
+                var activeRival = false;
+                if (rivalsEnabled && !registration.BuildingOwnedByPlayer)
+                {
+                    var rival = BigAmbitions.Rivals.RivalsHelper.GetSpecialRival(registration.buildingOwnerRivalId);
+                    if (rival != null && rival.rivalData != null)
+                    {
+                        var state = BigAmbitions.Rivals.RivalsHelper.GetSpecialRivalState(rival.rivalData.id);
+                        activeRival = state != null && state.isActive;
+                    }
+                }
+
+                var screen = Rent.ScreenLot(
+                    registration.AvailableForRent,
+                    registration.RentedByPlayer,
+                    registration.BuildingCached?.BuildingType,
+                    wanted,
+                    dlcOwned,
+                    registration.BuildingOwnedByPlayer,
+                    rivalsEnabled,
+                    activeRival,
+                    starterOffer: null,
+                    requireStarterOffer: false);
+                if (!screen.Accepted)
+                {
+                    continue;
+                }
+
+                var street = registration.StreetName ?? "";
+                var number = registration.StreetNumber;
+                if (street.Length == 0 || number <= 0)
+                {
+                    continue;
+                }
+
+                var sizeId = def?.BuildingSize ?? registration.BuildingCached?.BuildingSize ?? "";
+                var version = def != null ? def.BuildingVersion : (registration.BuildingCached?.BuildingVersion ?? 1);
+                var size = WarehouseRent.SizeCode(sizeId, version);
+                var bays = WarehouseRent.FallbackBays(size);
+                try
+                {
+                    var data = Buildings.BuildingSizeHelper.GetData(sizeId);
+                    if (data != null && data.numberOfVehicleSlots > 0)
+                    {
+                        bays = data.numberOfVehicleSlots;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    CrashTrace.Seen(ex, "LiveDump.WarehouseLots.1", sizeId);
+                }
+
+                var dailyRentInt = def != null ? def.GetBuildingDailyMarketRent() : (int)registration.RentPerDay;
+                var deposit = Helpers.BuildingHelper.CalculateDeposit(registration, dailyRentInt);
+                var defaultLayout = def != null ? Helpers.BuildingHelper.CalculateDefaultLayoutPrice(def.Address) : 0;
+                var cost = Where.UpfrontRentCost(ToMoney(deposit), ToMoney(defaultLayout), ToMoney(dailyRentInt));
+                var traffic = def != null && def.trafficIndex > 0 ? (decimal)def.trafficIndex : 0m;
+                rows.Add(new WarehouseLot(
+                    street,
+                    number,
+                    def?.Neighbourhood ?? "",
+                    size,
+                    bays,
+                    Where.NormalizedRent(ToMoney(dailyRentInt)),
+                    cost,
+                    traffic));
+            }
+
+            return rows;
+        }
+
+        private static bool WarehouseOwned(GameInstance current)
+        {
+            if (current.BuildingRegistrations == null)
+            {
+                return false;
+            }
+
+            foreach (var building in current.BuildingRegistrations)
+            {
+                var registration = building as BuildingRegistration;
+                if (registration != null
+                    && registration.RentedByPlayer
+                    && registration.businessTypeName == BusinessTypes.Warehouse)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool LawFirmReady(GameInstance current, IReadOnlyList<StoreHealth> ownedHealth)
+        {
+            var lots = OwnedLots(current);
+            if (lots == null)
+            {
+                return false;
+            }
+
+            foreach (var lot in lots)
+            {
+                if (lot == null || !OfficeLeap.IsLawFirm(lot.BusinessType))
+                {
+                    continue;
+                }
+
+                var place = lot.Street + " " + lot.Number.ToString(CultureInfo.InvariantCulture);
+                var health = HealthAt(ownedHealth, place);
+                return health != null && health.Ready;
+            }
+
+            return false;
+        }
+
         private static IReadOnlyList<OwnedLot> OwnedLots(GameInstance current)
         {
             var rows = new List<OwnedLot>();
@@ -5940,7 +6190,25 @@ namespace ChaoticCEO
                 current.SaveGameName,
                 current.characterId ?? "",
                 current.Day,
-                ToMoney(current.Money));
+                ToMoney(current.Money),
+                ExistingCheckpoints(current));
+        }
+
+        private static IReadOnlyList<string> ExistingCheckpoints(GameInstance current)
+        {
+            if (current == null || string.IsNullOrEmpty(current.characterId))
+            {
+                return Array.Empty<string>();
+            }
+
+            try
+            {
+                return CheckpointFiles.NamesIn(SaveGamePathHelper.GetCharacterFolderPath(current.characterId));
+            }
+            catch (Exception)
+            {
+                return Array.Empty<string>();
+            }
         }
 
         private static StoreHealth? HealthAt(IReadOnlyList<StoreHealth>? ownedHealth, string place)

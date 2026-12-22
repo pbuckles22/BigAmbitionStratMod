@@ -328,12 +328,19 @@ def format_walk(result: WalkResult) -> str:
     )
 
 
-def _sales_judgment(text: str, day_limit: int, expect_version: str | None, require_boot: bool):
+def _sales_judgment(
+    text: str,
+    day_limit: int,
+    expect_version: str | None,
+    require_boot: bool,
+    from_checkpoint: bool = False,
+):
     judged = soak.judge_log(
         text,
         day_limit=day_limit,
         expect_version=expect_version,
         require_boot=require_boot,
+        from_checkpoint=from_checkpoint,
     )
     if judged.status == "fail" and judged.reason in ("intro_start", "intro_continue"):
         body = soak.session_from_last_boot(text) if require_boot else text
@@ -356,6 +363,8 @@ def walk_log(
     require_boot: bool = False,
     until_day: int = UntilDay,
     strict_nocheats: bool = False,
+    from_checkpoint: str = "",
+    until_reason: str = "",
 ) -> WalkResult:
     if require_boot and "mod.loaded " not in (text or ""):
         result = WalkResult("pending", "waiting_for_boot")
@@ -365,7 +374,13 @@ def walk_log(
     body = soak.session_from_last_boot(text) if (require_boot or text) else text
     parsed = soak.parse_log(body)
     version = parsed.version
-    judged = _sales_judgment(text, day_limit, expect_version, require_boot)
+    judged = _sales_judgment(
+        text,
+        day_limit,
+        expect_version,
+        require_boot,
+        from_checkpoint=bool(from_checkpoint),
+    )
     alarm_reason, tick_warns = scan_alarms(body, strict_nocheats=strict_nocheats)
 
     steps: list[WalkStep] = []
@@ -388,6 +403,9 @@ def walk_log(
     office_day = 0
     law_places: set[str] = set()
     office_profitable = False
+    warehouse_rented = False
+    warehouse_h_series = False
+    warehouse_day = 0
     unbound_hr: int | None = None
     unbound_day = 0
     pricing_ids: list[str] = []
@@ -402,6 +420,28 @@ def walk_log(
             continue
         fields = _fields(line)
         day = _day(fields)
+
+        if line.startswith("warehouse.rented "):
+            size = (fields.get("size", "") or "").upper()
+            bays_raw = fields.get("bays", "")
+            try:
+                bays = int(float(bays_raw))
+            except (TypeError, ValueError):
+                bays = 0
+            warehouse_day = day or warehouse_day
+            if size.startswith("H") or bays < 2:
+                warehouse_h_series = True
+            else:
+                warehouse_rented = True
+            steps.append(
+                WalkStep(
+                    "warehouse",
+                    "fail" if (size.startswith("H") or bays < 2) else "pass",
+                    day,
+                    f"size={size} bays={bays}",
+                )
+            )
+            continue
 
         if line.startswith("layout.loaded "):
             street = fields.get("street", "")
@@ -608,6 +648,9 @@ def walk_log(
         )
         return result
 
+    if warehouse_h_series:
+        return finish("fail", "warehouse_h_series", warehouse_day or parsed.max_day)
+
     if alarm_reason:
         return finish("fail", alarm_reason)
 
@@ -620,7 +663,7 @@ def walk_log(
     if judged.status == "pending":
         return finish("pending", judged.reason, judged.max_day)
 
-    wall = soak.wall_check(parsed)
+    wall = soak.wall_check(parsed, from_checkpoint=bool(from_checkpoint))
     if wall.status == "fail":
         return finish("fail", wall.reason)
 
@@ -649,6 +692,14 @@ def walk_log(
 
     desk_ready = hunt_ready and (desk_met or (not desk_asked and parsed.max_day >= until_day))
     hr_insured_ready = hunt_ready and desk_ready and insured and survived
+    want_warehouse = until_reason == "warehouse_rented"
+    if want_warehouse:
+        if warehouse_rented:
+            return finish("pass", "warehouse_rented", warehouse_day or parsed.max_day)
+        if parsed.max_day >= until_day:
+            return finish("fail", "missing_warehouse_rented")
+        if judged.status == "pass":
+            return finish("pending", "waiting_for_warehouse_rented")
     if hr_insured_ready and office_diploma and office_profitable:
         return finish("pass", "office_profitable", office_day or insured_day or desk_day)
 

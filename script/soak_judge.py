@@ -57,6 +57,7 @@ MaxTickJumpMs = 1000.0
 @dataclass
 class ParsedLog:
     version: str = ""
+    first_day: int = 0
     max_day: int = 0
     max_sales: float = 0.0
     first_sales_day: int = 0
@@ -202,6 +203,8 @@ def parse_log(text: str) -> ParsedLog:
             continue
         fields = _fields(line)
         day = _day(fields)
+        if day > 0 and (parsed.first_day == 0 or day < parsed.first_day):
+            parsed.first_day = day
         if day > parsed.max_day:
             parsed.max_day = day
 
@@ -357,17 +360,30 @@ def mean(values: list[float]) -> float:
     return sum(values) / len(values)
 
 
-def day2_plus_wall_samples(parsed: ParsedLog) -> list[float]:
+def _wall_sample_day_ok(day: int, parsed: ParsedLog, from_checkpoint: bool) -> bool:
+    """Day-1 soaks keep calendar Day 2+. Checkpoint soaks start after the load day."""
+    if from_checkpoint and parsed.first_day > 0:
+        return day > parsed.first_day
+    return day >= 2
+
+
+def day2_plus_wall_samples(
+    parsed: ParsedLog,
+    from_checkpoint: bool = False,
+) -> list[float]:
     """Day 2+ wall seconds. Prefer skipActive when the skip flag actually armed.
 
     A day that never sets the skip flag still records its wall in skipHeld.
     All-zero skipActive must not average to a fake 0s pass.
+    Checkpoint loads drop the load day and any day with skipHeld > 0.
     """
     skip_active: list[float] = []
     skip_held: list[float] = []
     for row in parsed.perf_summaries:
         day = _day(row)
-        if day < 2:
+        if not _wall_sample_day_ok(day, parsed, from_checkpoint):
+            continue
+        if from_checkpoint and _num(row, "skipHeld") > 0:
             continue
         if "skipActive" in row:
             skip_active.append(_num(row, "skipActive"))
@@ -382,7 +398,8 @@ def day2_plus_wall_samples(parsed: ParsedLog) -> list[float]:
 
     walls: list[float] = []
     for row in parsed.day_rolls:
-        if _finished_day_from_roll(row) < 2 or "wallSec" not in row:
+        finished = _finished_day_from_roll(row)
+        if not _wall_sample_day_ok(finished, parsed, from_checkpoint) or "wallSec" not in row:
             continue
         walls.append(_num(row, "wallSec"))
     return walls
@@ -410,6 +427,7 @@ def wall_check(
     max_mean: float = MaxDayWallSec,
     min_samples: int = MinWallAvgSamples,
     min_rate: float = MinSoakRate,
+    from_checkpoint: bool = False,
 ) -> Judgment:
     """Post-run foundational clock check against a real ceo.log session.
 
@@ -422,7 +440,7 @@ def wall_check(
     if rates and min(rates) < min_rate:
         return Judgment("fail", "slow_clock", parsed.max_day, parsed.max_sales, version)
 
-    samples = day2_plus_wall_samples(parsed)
+    samples = day2_plus_wall_samples(parsed, from_checkpoint=from_checkpoint)
     if len(samples) < min_samples:
         return Judgment(
             "pending",
@@ -439,9 +457,9 @@ def wall_check(
     return Judgment("pass", "wall", parsed.max_day, parsed.max_sales, version)
 
 
-def format_wall_report(parsed: ParsedLog) -> str:
+def format_wall_report(parsed: ParsedLog, from_checkpoint: bool = False) -> str:
     """Human/agent line: Day 2+ wall samples from the log (post-run / soak)."""
-    samples = day2_plus_wall_samples(parsed)
+    samples = day2_plus_wall_samples(parsed, from_checkpoint=from_checkpoint)
     rates = soak_rates(parsed)
     rate_bit = f" rate={min(rates):g}" if rates else " rate=missing"
     if not samples:
@@ -609,7 +627,11 @@ def format_continue_report(parsed: ParsedLog) -> str:
     )
 
 
-def watch_day_spans(timing: SoakTiming) -> list[float]:
+def watch_day_spans(
+    timing: SoakTiming,
+    from_checkpoint: bool = False,
+    load_day: int = 1,
+) -> list[float]:
     """Finished Day 2+ poll spans from --watch stamps."""
     if timing.boot_at is None or not timing.day_at:
         return []
@@ -620,14 +642,24 @@ def watch_day_spans(timing: SoakTiming) -> list[float]:
         finished = day - 1
         span = stamped - prev
         prev = stamped
-        if finished >= 2:
-            spans.append(span)
+        if from_checkpoint and load_day > 0:
+            if finished <= load_day:
+                continue
+        elif finished < 2:
+            continue
+        spans.append(span)
     return spans
 
 
-def watch_day_avg_over_hwm(timing: SoakTiming) -> bool:
+def watch_day_avg_over_hwm(
+    timing: SoakTiming,
+    from_checkpoint: bool = False,
+    load_day: int = 1,
+) -> bool:
     """True when Day 2+ watch poll-span mean exceeds MaxDayWallSec."""
-    return wall_avg_over_hwm(watch_day_spans(timing))
+    return wall_avg_over_hwm(
+        watch_day_spans(timing, from_checkpoint=from_checkpoint, load_day=load_day)
+    )
 
 
 def watch_day_over_hwm(timing: SoakTiming) -> bool:
@@ -635,7 +667,7 @@ def watch_day_over_hwm(timing: SoakTiming) -> bool:
     return watch_day_avg_over_hwm(timing)
 
 
-def _slow_clock(parsed: ParsedLog) -> bool:
+def _slow_clock(parsed: ParsedLog, from_checkpoint: bool = False) -> bool:
     if any(row.get("reason") == "slow" for row in parsed.time_idles):
         return True
     for row in parsed.time_advances:
@@ -643,9 +675,15 @@ def _slow_clock(parsed: ParsedLog) -> bool:
             continue
         if _num(row, "rate") < MinSoakRate:
             return True
-    if wall_avg_over_hwm(day2_plus_wall_samples(parsed)):
+    if wall_avg_over_hwm(day2_plus_wall_samples(parsed, from_checkpoint=from_checkpoint)):
         return True
     return False
+
+
+def _roll_closed(parsed: ParsedLog, rolled: int) -> bool:
+    """True when perf.summary for the finished day shows the roll completed."""
+    finished = rolled - 1
+    return any(_day(row) == finished for row in parsed.perf_summaries)
 
 
 def _autopilot_roll_applies(version: str) -> bool:
@@ -676,12 +714,21 @@ def _continue_gate_applies(version: str) -> bool:
     return _version_parts(version) >= (1, 21, 10)
 
 
+def _sales_fail_day(parsed: ParsedLog, day_limit: int, from_checkpoint: bool) -> int:
+    """Day-1 soaks fail at calendar day_limit. Checkpoint loads fail day_limit days after the load day."""
+    if from_checkpoint and parsed.first_day > 0:
+        return parsed.first_day + day_limit
+    return day_limit
+
+
 def judge_parsed(
     parsed: ParsedLog,
     day_limit: int = 6,
     expect_version: str | None = None,
     staffed_min_day: int = 3,
     hire_fail_count: int = 3,
+    from_checkpoint: bool = False,
+    require_boot: bool = False,
 ) -> Judgment:
     version = parsed.version
     # Watch may start before the game: no mod.loaded yet stays pending, not wrong_version.
@@ -707,7 +754,7 @@ def judge_parsed(
             version,
         )
 
-    if _slow_clock(parsed):
+    if _slow_clock(parsed, from_checkpoint=from_checkpoint):
         return Judgment(
             "fail",
             "slow_clock",
@@ -773,6 +820,16 @@ def judge_parsed(
         and rolled >= 3
         and not parsed.autopilot_days
     ):
+        # Watch polls mid-roll: day.rolled lands before autopilot.day.
+        # Stay pending until perf.summary closes that roll.
+        if require_boot and not _roll_closed(parsed, rolled):
+            return Judgment(
+                "pending",
+                "waiting_for_sales",
+                rolled,
+                parsed.max_sales,
+                version,
+            )
         return Judgment(
             "fail",
             "autopilot_absent",
@@ -784,7 +841,7 @@ def judge_parsed(
     if parsed.first_sales_day > 0 and parsed.first_sales > 0:
         if expect_version and not version:
             return Judgment("fail", "wrong_version", parsed.max_day, parsed.max_sales, version)
-        if _intro_gate_applies(version) and not parsed.intro_started:
+        if not from_checkpoint and _intro_gate_applies(version) and not parsed.intro_started:
             return Judgment(
                 "fail",
                 "intro_start",
@@ -792,7 +849,7 @@ def judge_parsed(
                 parsed.first_sales,
                 version,
             )
-        if _continue_gate_applies(version) and not parsed.intro_continued:
+        if not from_checkpoint and _continue_gate_applies(version) and not parsed.intro_continued:
             return Judgment(
                 "fail",
                 "intro_continue",
@@ -832,15 +889,16 @@ def judge_parsed(
                 version,
             )
 
+    sales_fail_day = _sales_fail_day(parsed, day_limit, from_checkpoint)
     hires_after_open = [h for h in parsed.hires if _day(h) >= 2]
     if (
-        parsed.max_day >= day_limit
+        parsed.max_day >= sales_fail_day
         and parsed.max_sales <= 0
         and len(hires_after_open) >= hire_fail_count
     ):
         return Judgment("fail", "hire_no_sales", parsed.max_day, parsed.max_sales, version)
 
-    if parsed.max_day >= day_limit and parsed.max_sales <= 0:
+    if parsed.max_day >= sales_fail_day and parsed.max_sales <= 0:
         return Judgment("fail", "no_sales", parsed.max_day, parsed.max_sales, version)
 
     return Judgment("pending", "waiting_for_sales", parsed.max_day, parsed.max_sales, version)
@@ -853,11 +911,13 @@ def judge_log(
     staffed_min_day: int = 3,
     hire_fail_count: int = 3,
     require_boot: bool = False,
+    from_checkpoint: bool = False,
 ) -> Judgment:
     """Judge a ceo.log slice.
 
     require_boot=True (watch mode): stay pending until a mod.loaded appears in
     this slice. That lets --watch start before the game without scoring old sales.
+    from_checkpoint=True: a named cp_* load has no new-game intro; sales still lock.
     """
     if require_boot and "mod.loaded " not in (text or ""):
         return Judgment("pending", "waiting_for_boot", 0, 0.0, "")
@@ -869,6 +929,8 @@ def judge_log(
         expect_version=expect_version,
         staffed_min_day=staffed_min_day,
         hire_fail_count=hire_fail_count,
+        from_checkpoint=from_checkpoint,
+        require_boot=require_boot,
     )
 
 

@@ -22,6 +22,21 @@ namespace ChaoticCEO
             }
         }
 
+        public static bool AlreadySaved(string name)
+        {
+            return _run != null && _run.AlreadySaved(name);
+        }
+
+        public static bool OfficeCheckpointReady(string? currentSaveGameName)
+        {
+            if (string.Equals(currentSaveGameName, CheckpointPolicy.Cp03, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            return AlreadySaved(CheckpointPolicy.Cp03);
+        }
+
         public static IReadOnlyList<CheckpointSavePlan> TryDayEnd(
             string localAppData,
             int day,
@@ -37,6 +52,7 @@ namespace ChaoticCEO
             var soakHarness = CheckpointSoak.Armed(localAppData);
             var mode = CheckpointPolicy.ResolveMode(cfg.CheckpointsOn, soakHarness, cfg.PauseForManualSave);
             var run = RunFor(world.CharacterId, world.RunStartDay);
+            SeedLoaded(run, world);
             foreach (var name in CheckpointGate.Due(world))
             {
                 var plan = CheckpointPolicy.Plan(
@@ -193,6 +209,26 @@ namespace ChaoticCEO
             }
 
             PauseForManual(localAppData, current.Day, after.Name);
+        }
+
+        private static void SeedLoaded(CheckpointRun run, CheckpointWorld world)
+        {
+            if (run == null || world == null || !CheckpointPolicy.IsSafeName(world.CurrentSaveGameName))
+            {
+                return;
+            }
+
+            run.MarkSaved(world.CurrentSaveGameName);
+            var existing = world.ExistingCheckpoints;
+            if (existing == null)
+            {
+                return;
+            }
+
+            for (var i = 0; i < existing.Count; i++)
+            {
+                run.MarkSaved(existing[i]);
+            }
         }
 
         private static CheckpointRun RunFor(string characterId, int runStartDay)

@@ -2,13 +2,13 @@
 
 **Status:** accepted into canon 2026-12-20 from the transient dropzone note. Implementation is **Phase 0** (`10.5-cp.1`–`10.5-cp.3`). **10.5-cp.1** recorded the Build 3682 write path in [game-api.md](game-api.md). **10.5-cp.2** landed **1.25.3** with the live `CheckpointBridge` writer. **10.5-cp.3** landed **1.25.5** and wires day-end `cp_01`–`cp_06`.
 
-**Soak gate (after Phase 0 ships):** an individual Phase C–E mini-win may start from the nearest `cp_*` save. Each phase close, and final victory on **10.7d.2**, still requires a full new-game Day-1 soak. Day-6 sales stays a checkpoint inside Day-1 runs. Detail: [TEST_PLAN.md](../../TEST_PLAN.md).
+**Soak gate (after Phase 0 ships, hard rule):** if the nearest `cp_*` save exists, an individual Phase C–E mini-win **must** start from that save. Watchers take `--from-checkpoint <name>`. Each phase close, and final victory on **10.7d.2**, still requires a full new-game Day-1 soak. Day-6 sales stays a checkpoint inside Day-1 runs. Detail: [TEST_PLAN.md](../../TEST_PLAN.md).
 
 ## 1. Purpose
 
 Running a full Day-1-to-late-game soak to test a Factory or Rival War change wastes hours of calendar time. Using the Build 3682 write path recorded on **10.5-cp.1**, ChaoticCEO will write named **milestone checkpoint saves** (`.hsg`) once **10.5-cp.2** ships, as an unattended run crosses each major phase boundary.
 
-When a developer or soak script needs to validate an individual Phase C, D, or E mini-win, it loads the nearest checkpoint save instead of replaying Days 1–60. A full Day-1 soak is reserved for phase closes and final release verification (**10.7d.2**).
+When a developer or soak script needs to validate an individual Phase C, D, or E mini-win, it **must** load the nearest checkpoint save instead of replaying Days 1–60, whenever that save exists. A full Day-1 soak is reserved for phase closes and final release verification (**10.7d.2**).
 
 ## 2. Save API — verify on this repo before any bridge
 
