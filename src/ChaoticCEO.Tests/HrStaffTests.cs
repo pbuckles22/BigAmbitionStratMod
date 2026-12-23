@@ -1511,6 +1511,70 @@ namespace ChaoticCEO.Tests
             };
         }
 
+        [Fact]
+        public void Grow_places_an_assignable_computer_not_a_bare_desk()
+        {
+            // Harvest 1.25.10 day 25: hq.desk kept buying ba:itemname_officedesk1
+            // while free stayed 0, and the third Purchasing Agent logged shift=0.
+            Assert.Equal("ba:itemname_officedesk1", HrStaff.GrowDesk);
+            Assert.Equal("ba:itemname_officechair2", HrStaff.GrowChair);
+            Assert.Equal("ba:itemname_computer", HrStaff.GrowComputer);
+            Assert.NotEqual(HrStaff.GrowDesk, HrStaff.GrowComputer);
+            Assert.True(HrStaff.GrowStation(HrStaff.GrowComputer));
+            Assert.False(HrStaff.GrowStation(HrStaff.GrowDesk));
+            var grown = HrStaff.DeskGrown(25, "ba:street_firststreet", 48, HrStaff.GrowComputer, 1);
+            Assert.Contains("item=ba:itemname_computer", grown);
+            Assert.DoesNotContain("item=ba:itemname_officedesk1", grown);
+        }
+
+        [Fact]
+        public void Stations_a_bare_officedesk1_is_not_a_free_seat()
+        {
+            var fixtures = new[]
+            {
+                new HrFixture("desk", "ba:itemname_officedesk1", "", workstation: true, assignable: false),
+                new HrFixture("taken", "ba:itemname_computer", "", workstation: true, assignable: true),
+            };
+            var stations = HrStaff.Stations(fixtures);
+            Assert.Equal(new[] { "taken" }, stations);
+            Assert.Equal("", HrStaff.OpenDesk(stations, new[] { "taken" }));
+            Assert.Equal(0, HrStaff.FreeCount(stations, new[] { "taken" }));
+            Assert.True(HrStaff.NeedDesk(0));
+        }
+
+        [Fact]
+        public void Chain_grown_computer_opens_the_next_hq_seat_after_two_pas()
+        {
+            // Chain: hr pair → campaign hire → train to 75 → bind → unboundHr=0 → grow assignable HQ computer → open desk
+            // Winner: the computer is the station. A bare officedesk1 stays off the grid.
+            var occupied = new[]
+            {
+                new HrFixture("hr-a", "ba:itemname_computer", "", workstation: true, assignable: true),
+                new HrFixture("hr-b", "ba:itemname_computer", "", workstation: true, assignable: true),
+                new HrFixture("pa-1", "ba:itemname_computer", "", workstation: true, assignable: true),
+                new HrFixture("pa-2", "ba:itemname_computer", "", workstation: true, assignable: true),
+                new HrFixture("bare", "ba:itemname_officedesk1", "", workstation: true, assignable: false),
+            };
+            var taken = new[] { "hr-a", "hr-b", "pa-1", "pa-2" };
+            var before = HrStaff.Stations(occupied);
+            Assert.Equal("", HrStaff.OpenDesk(before, taken));
+            Assert.Equal(0, HrStaff.FreeCount(before, taken));
+
+            var grown = new[]
+            {
+                occupied[0],
+                occupied[1],
+                occupied[2],
+                occupied[3],
+                occupied[4],
+                new HrFixture("grown", HrStaff.GrowComputer, "", workstation: true, assignable: true),
+            };
+            var after = HrStaff.Stations(grown);
+            Assert.Equal("grown", HrStaff.OpenDesk(after, taken));
+            Assert.Equal(1, HrStaff.FreeCount(after, taken));
+            Assert.True(HrStaff.GrowStation(HrStaff.GrowComputer));
+        }
+
         private static HrFixture[] HqDesks()
         {
             return new[]

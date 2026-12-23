@@ -1250,8 +1250,7 @@ namespace ChaoticCEO
                 return;
             }
 
-            const string item = "ba:itemname_officedesk1";
-            if (!PlaceDesk(hq, item))
+            if (!PlaceWorkstation(hq))
             {
                 return;
             }
@@ -1260,7 +1259,7 @@ namespace ChaoticCEO
             var after = HrStaff.FreeCount(HrStaff.Stations(Fixtures(hq)), TakenStations(hq, HrStaff.Stations(Fixtures(hq))));
             HrStaff.Record(
                 localAppData,
-                HrStaff.DeskGrown(current.Day, hq.StreetName ?? "", hq.StreetNumber, item, after));
+                HrStaff.DeskGrown(current.Day, hq.StreetName ?? "", hq.StreetNumber, HrStaff.GrowComputer, after));
         }
 
         private static HashSet<string> TakenStations(BuildingRegistration hq, List<string> stations)
@@ -1299,37 +1298,163 @@ namespace ChaoticCEO
             return taken;
         }
 
-        private static bool PlaceDesk(BuildingRegistration hq, string item)
+        private static bool PlaceWorkstation(BuildingRegistration hq)
         {
             try
             {
-                var price = ItemHelper.GetPrice(item, hq);
-                var info = new TransactionInfo(
-                    "ba:transaction_itempurchase",
-                    new Dictionary<string, string> { { "itemSoldInfo", item } },
-                    isTaxDeductible: false);
-                if (!GameManager.ChangeMoneySafe(-price, info, null, null, force: false, showNotification: true))
+                var orphan = OrphanDesk(hq);
+                if (orphan != null)
+                {
+                    return FinishWorkstation(hq, orphan);
+                }
+
+                var desk = PayAndPlace(hq, HrStaff.GrowDesk, NextDeskSpot(hq), 0f);
+                if (desk == null)
                 {
                     return false;
                 }
 
-                var placed = ItemHelper.InitializeNewInstance(item);
-                if (placed == null)
-                {
-                    GameManager.ChangeMoneySafe(price, info);
-                    return false;
-                }
-
-                placed.position = NextDeskSpot(hq);
-                placed.yRotation = 0f;
-                hq.AddItemInstanceToBuilding(placed);
-                return true;
+                return FinishWorkstation(hq, desk);
             }
             catch (Exception ex)
             {
-                CrashTrace.Seen(ex, "HrStaffBridge.PlaceDesk", item);
+                CrashTrace.Seen(ex, "HrStaffBridge.PlaceWorkstation", HrStaff.GrowComputer);
                 return false;
             }
+        }
+
+        private static bool FinishWorkstation(BuildingRegistration hq, ItemInstance desk)
+        {
+            if (!HasStacked(desk, HrStaff.GrowChair)
+                && PayAndAttach(hq, desk, HrStaff.GrowChair) == null)
+            {
+                return false;
+            }
+
+            if (!HasStacked(desk, HrStaff.GrowComputer)
+                && PayAndAttach(hq, desk, HrStaff.GrowComputer) == null)
+            {
+                return false;
+            }
+
+            return HasStacked(desk, HrStaff.GrowComputer);
+        }
+
+        private static ItemInstance? OrphanDesk(BuildingRegistration hq)
+        {
+            if (hq.itemInstances == null)
+            {
+                return null;
+            }
+
+            foreach (var item in hq.itemInstances.Values)
+            {
+                if (item == null
+                    || string.IsNullOrEmpty(item.itemName)
+                    || item.itemName.IndexOf("officedesk", StringComparison.OrdinalIgnoreCase) < 0)
+                {
+                    continue;
+                }
+
+                if (!HasStacked(item, HrStaff.GrowComputer) && !HasChildComputer(hq, item))
+                {
+                    return item;
+                }
+            }
+
+            return null;
+        }
+
+        private static bool HasChildComputer(BuildingRegistration hq, ItemInstance desk)
+        {
+            if (hq.itemInstances == null || string.IsNullOrEmpty(desk.id))
+            {
+                return false;
+            }
+
+            foreach (var item in hq.itemInstances.Values)
+            {
+                if (item != null
+                    && item.parentId == desk.id
+                    && HrStaff.GrowStation(item.itemName))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool HasStacked(ItemInstance desk, string itemName)
+        {
+            if (desk.stackedItems == null)
+            {
+                return false;
+            }
+
+            foreach (var child in desk.stackedItems)
+            {
+                if (child != null && child.childItemName == itemName)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static ItemInstance? PayAndPlace(
+            BuildingRegistration hq,
+            string item,
+            SerializableVector3 position,
+            float yRotation)
+        {
+            var price = ItemHelper.GetPrice(item, hq);
+            var info = new TransactionInfo(
+                "ba:transaction_itempurchase",
+                new Dictionary<string, string> { { "itemSoldInfo", item } },
+                isTaxDeductible: false);
+            if (!GameManager.ChangeMoneySafe(-price, info, null, null, force: false, showNotification: true))
+            {
+                return null;
+            }
+
+            var placed = ItemHelper.InitializeNewInstance(item);
+            if (placed == null)
+            {
+                GameManager.ChangeMoneySafe(price, info);
+                return null;
+            }
+
+            placed.position = position;
+            placed.yRotation = yRotation;
+            hq.AddItemInstanceToBuilding(placed);
+            return placed;
+        }
+
+        private static ItemInstance? PayAndAttach(BuildingRegistration hq, ItemInstance desk, string item)
+        {
+            // Same attach pattern as DeskDemandBridge.PayAndAttach
+            // (parentId + stackedItems). HQ shifts sit on the computer.
+            var placed = PayAndPlace(hq, item, desk.position, desk.yRotation);
+            if (placed == null)
+            {
+                return null;
+            }
+
+            placed.parentId = desk.id;
+            if (desk.stackedItems == null)
+            {
+                desk.stackedItems = new List<AttachableChild>();
+            }
+
+            desk.stackedItems.Add(new AttachableChild
+            {
+                attachmentIndex = desk.stackedItems.Count,
+                childId = placed.id,
+                childItemName = placed.itemName,
+            });
+            return placed;
         }
 
         private static SerializableVector3 NextDeskSpot(BuildingRegistration hq)

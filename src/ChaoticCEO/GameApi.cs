@@ -90,6 +90,8 @@ namespace ChaoticCEO
                 ["insurance upgrade"] = "Buildings.Office.Headquarters.HrManagerPlan.UpgradeHealthInsurancePlan",
                 ["happiness"] = "Helpers.HappinessHelper.AddModifier",
                 ["importer order"] = "UI.Smartphone.Apps.BizMan.PurchasingAgent.PurchasingAgentPlanUI.StartOrder",
+                ["importer bind"] = "Entities.ImportPartnership",
+                ["importer list"] = "Helpers.BuildingHelper.GetImportExportBuildingRegistrations",
                 ["wholesaler contract drop"] = "Entities.DeliveryContract.Remove",
                 ["wholesaler contract"] = "Dialogs.WholesaleStoreManagerDialog.StartContract",
                 ["rent"] = "Helpers.BuildingHelper.RentBuilding",

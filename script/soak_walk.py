@@ -409,10 +409,16 @@ def walk_log(
     warehouse_short_pallets = False
     slot_filled = False
     driver_seated = False
+    pa_seated = False
+    importer_bound = False
+    pa_ready = False
+    pa_missed = False
     warehouse_day = 0
     warehouse_fit_day = 0
     slot_fill_day = 0
     driver_seat_day = 0
+    pa_seat_day = 0
+    importer_bound_day = 0
     unbound_hr: int | None = None
     unbound_day = 0
     pricing_ids: list[str] = []
@@ -491,6 +497,72 @@ def walk_log(
                     "pass" if live else "fail",
                     day,
                     f"order={order} assign={assign}",
+                )
+            )
+            continue
+
+        if line.startswith("pa.missed "):
+            reason = fields.get("reason", "") or ""
+            pa_missed = reason == "shift=0" or pa_missed
+            steps.append(
+                WalkStep(
+                    "pa_miss",
+                    "fail",
+                    day,
+                    f"reason={reason}",
+                )
+            )
+            continue
+
+        if line.startswith("pa.ready "):
+            pa_ready = True
+            steps.append(
+                WalkStep(
+                    "pa_ready",
+                    "pass",
+                    day,
+                    f"bound={fields.get('bound', '')}",
+                )
+            )
+            continue
+
+        if line.startswith("pa.seated "):
+            employee = fields.get("employee", "") or ""
+            shift = fields.get("shift", "") or ""
+            pa_seat_day = day or pa_seat_day
+            seated = len(employee) > 0 and shift == "1"
+            if seated:
+                pa_seated = True
+            steps.append(
+                WalkStep(
+                    "pa_seat",
+                    "pass" if seated else "fail",
+                    day,
+                    f"employee={employee} shift={shift}",
+                )
+            )
+            continue
+
+        if line.startswith("importer.bound "):
+            employee = fields.get("employee", "") or ""
+            street = fields.get("street", "") or ""
+            number = fields.get("number", "") or ""
+            call = fields.get("call", "") or ""
+            importer_bound_day = day or importer_bound_day
+            bound = (
+                len(employee) > 0
+                and street == "ba:street_pier"
+                and len(number) > 0
+                and call == "Entities.ImportPartnership"
+            )
+            if bound:
+                importer_bound = True
+            steps.append(
+                WalkStep(
+                    "importer_bind",
+                    "pass" if bound else "fail",
+                    day,
+                    f"employee={employee} street={street} number={number}",
                 )
             )
             continue
@@ -801,6 +873,24 @@ def walk_log(
             return finish("fail", "missing_wh_driven")
         if judged.status == "pass":
             return finish("pending", "waiting_for_wh_driven")
+    want_pa = until_reason == "pa_bound"
+    if want_pa:
+        if pa_missed:
+            return finish("fail", "pa_unseated", pa_seat_day or parsed.max_day)
+        if (
+            warehouse_rented
+            and warehouse_fitted
+            and slot_filled
+            and driver_seated
+            and pa_seated
+            and importer_bound
+            and pa_ready
+        ):
+            return finish("pass", "pa_bound", importer_bound_day or pa_seat_day or parsed.max_day)
+        if parsed.max_day >= until_day:
+            return finish("fail", "missing_pa_bound")
+        if judged.status == "pass":
+            return finish("pending", "waiting_for_pa_bound")
     if hr_insured_ready and office_diploma and office_profitable:
         return finish("pass", "office_profitable", office_day or insured_day or desk_day)
 

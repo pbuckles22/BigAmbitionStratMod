@@ -1543,6 +1543,7 @@ namespace ChaoticCEO
                     PricingStaffBridge.Advance(localAppData, current, registration);
                     HeadhunterStaffBridge.Advance(localAppData, current, registration);
                     HrStaffBridge.GrowDesks(localAppData, current, registration);
+                    PurchasingStaffBridge.Advance(localAppData, current, registration);
                     HrPlanWriteBridge.Apply(localAppData, current, registration);
                     InsuranceBridge.Advance(localAppData, current);
                 }
@@ -6293,7 +6294,7 @@ namespace ChaoticCEO
                 HeadquartersStaffed(current),
                 lawFirmReady,
                 warehouseReady: false,
-                importerBound: false,
+                importerBound: PurchasingStaffBridge.ImporterBound(current),
                 retailFlagshipReady: false,
                 factoriesRunning: false,
                 goldInsurance: false,

@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.25.9"
+VERSION = "1.25.10"
 
 
 def _intro() -> str:
@@ -1602,7 +1602,7 @@ def test_harvest_live_1_25_5_office_fitout_tick_over_2500():
 
 
 def test_harvest_live_1_25_6_run_a_day17_tick_over_2500():
-    """Live 1.25.9 Run A day 17: remint topMaxMs=3106.61 scanN=1.
+    """Live 1.25.10 Run A day 17: remint topMaxMs=3106.61 scanN=1.
 
     Winner: alarm_tick. Run A stop is cp_03 mint; the tick fail still locks the walk.
     """
@@ -1618,7 +1618,7 @@ def test_harvest_live_1_25_6_run_a_day17_tick_over_2500():
 
 
 def test_harvest_live_1_25_6_continue_law_firm_closed_day_marketing_fails_unstaffed_mkt():
-    """Live 1.25.9 continue day 41: Law Firm 5th Avenue 21 sales=0 marketing=3600.
+    """Live 1.25.10 continue day 41: Law Firm 5th Avenue 21 sales=0 marketing=3600.
 
     Winner: alarm_unstaffed_mkt. This is continue reading after warehouse_rented.
     """
@@ -1865,7 +1865,7 @@ def test_walk_from_checkpoint_without_until_reason_does_not_force_warehouse_rent
 
 
 def test_harvest_live_1_25_6_checkpoint_walk_day_rolled_before_autopilot_stays_pending():
-    """Harvest: 1.25.9 Aldo cp_03 Walk-Soak failed autopilot_absent before autopilot.day."""
+    """Harvest: 1.25.10 Aldo cp_03 Walk-Soak failed autopilot_absent before autopilot.day."""
     log = "\n".join(
         [
             f"mod.loaded version={VERSION} build=3682",
@@ -1973,7 +1973,7 @@ def test_chain_cli_from_checkpoint_locks_warehouse_rented(tmp_path: Path):
 
 
 def test_harvest_live_1_25_6_checkpoint_day24_walk_stays_pending_before_sales():
-    """Harvest: 1.25.9 cp_03 load day 24 Walk-Soak must wait for sales, not fail day-limit 6."""
+    """Harvest: 1.25.10 cp_03 load day 24 Walk-Soak must wait for sales, not fail day-limit 6."""
     log = "\n".join(
         [
             f"mod.loaded version={VERSION} build=3682",
@@ -2022,7 +2022,7 @@ def test_chain_checkpoint_day24_sales_then_warehouse_rented():
 
 
 def test_harvest_live_1_25_6_checkpoint_warehouse_rent_crash_fails_alarm_crash():
-    """Harvest: 1.25.9 cp_03 load day 23 RentBridge.Live NRE before topBar."""
+    """Harvest: 1.25.10 cp_03 load day 23 RentBridge.Live NRE before topBar."""
     log = "\n".join(
         [
             f"mod.loaded version={VERSION} build=3682",
@@ -2049,7 +2049,7 @@ def test_harvest_live_1_25_6_checkpoint_warehouse_rent_crash_fails_alarm_crash()
 
 
 def test_harvest_live_1_25_6_checkpoint_load_day_wall_does_not_fail_slow_clock():
-    """Harvest: 1.25.9 cp_03 load-day skipActive=15.84 must not fail Walk-Soak slow_clock."""
+    """Harvest: 1.25.10 cp_03 load-day skipActive=15.84 must not fail Walk-Soak slow_clock."""
     log = "\n".join(
         [
             f"mod.loaded version={VERSION} build=3682",
@@ -2348,7 +2348,7 @@ def test_chain_checkpoint_load_i3_fit_then_live_slot_fill():
 
 
 def test_harvest_live_1_25_7_fitted_then_bought_zero_is_not_wh_ready():
-    """Harvest: 1.25.9 day-20 slot.summary bought=0 after Industrial fit is not wh_ready."""
+    """Harvest: 1.25.10 day-20 slot.summary bought=0 after Industrial fit is not wh_ready."""
     log = "\n".join(
         [
             _checkpoint_boot(),
@@ -2469,4 +2469,177 @@ def test_chain_checkpoint_load_then_driver_skill_tier_and_seat():
     )
     assert walked.status == "pass"
     assert walked.reason == "wh_driven"
+
+
+def _pa_seated(
+    day: int = 20,
+    employee: str = "pa-1",
+    skill: int = 22,
+) -> str:
+    return (
+        f"pa.seated version={VERSION} day={day} street=ba:street_thirdavenue "
+        f"number=12 employee={employee} skill={skill} shift=1 item=desk-1"
+    )
+
+
+def _importer_bound(
+    day: int = 20,
+    employee: str = "pa-1",
+    street: str = "ba:street_pier",
+    number: int = 1,
+) -> str:
+    return (
+        f"importer.bound version={VERSION} day={day} street={street} "
+        f"number={number} employee={employee} hq=ba:street_thirdavenue 12 "
+        f"call=Entities.ImportPartnership"
+    )
+
+
+def test_walk_from_checkpoint_stays_pending_until_pa_bound():
+    log = "\n".join(
+        [
+            _checkpoint_boot(),
+            _warehouse_rented(),
+            _warehouse_fitted(),
+            _slot_filled(),
+            _driver_seated(),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="pa_bound",
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_pa_bound"
+
+
+def test_walk_from_checkpoint_does_not_pass_pa_bound_on_empty_employee():
+    log = "\n".join(
+        [
+            _checkpoint_boot(),
+            _warehouse_rented(),
+            _warehouse_fitted(),
+            _slot_filled(),
+            _driver_seated(),
+            _pa_seated(),
+            _importer_bound(employee=""),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="pa_bound",
+    )
+    assert result.status != "pass"
+    assert result.reason != "pa_bound"
+
+
+def _pa_ready(day: int = 20, bound: int = 1) -> str:
+    return (
+        f"pa.ready version={VERSION} day={day} street=ba:street_thirdavenue "
+        f"number=12 bound={bound}"
+    )
+
+
+def _pa_missed(day: int = 25, employee: str = "pa-3") -> str:
+    return (
+        f"pa.missed version={VERSION} day={day} street=ba:street_thirdavenue "
+        f"number=12 employee={employee} reason=shift=0"
+    )
+
+
+def test_walk_from_checkpoint_stays_pending_after_the_first_importer_bind():
+    log = "\n".join(
+        [
+            _checkpoint_boot(),
+            _warehouse_rented(),
+            _warehouse_fitted(),
+            _slot_filled(),
+            _driver_seated(),
+            _pa_seated(),
+            _importer_bound(),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="pa_bound",
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_pa_bound"
+
+
+def test_walk_from_checkpoint_fails_pa_bound_when_a_later_pa_misses_the_seat():
+    log = "\n".join(
+        [
+            _checkpoint_boot(),
+            _warehouse_rented(),
+            _warehouse_fitted(),
+            _slot_filled(),
+            _driver_seated(),
+            _pa_seated(),
+            _importer_bound(),
+            _pa_missed(),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="pa_bound",
+    )
+    assert result.status == "fail"
+    assert result.reason == "pa_unseated"
+
+
+def test_walk_from_checkpoint_passes_pa_bound_after_importer_bind():
+    log = "\n".join(
+        [
+            _checkpoint_boot(),
+            _warehouse_rented(),
+            _warehouse_fitted(),
+            _slot_filled(),
+            _driver_seated(),
+            _pa_seated(),
+            _importer_bound(),
+            _pa_ready(),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="pa_bound",
+    )
+    assert result.status == "pass"
+    assert result.reason == "pa_bound"
+    text = "\n".join(result.lines)
+    assert "soak.walk status=pass reason=pa_bound" in text
+
+
+def test_chain_checkpoint_load_then_purchasing_agent_seat_and_importer_bind():
+    """Chain: cp_03 load → sales → warehouse.rented → warehouse.fitted → slot.filled → driver.seated → pa.seated → importer.bound → pa.ready → reason=pa_bound."""
+    walked = walk.walk_log(
+        "\n".join(
+            [
+                _checkpoint_boot(),
+                _warehouse_rented(),
+                _warehouse_fitted(),
+                _slot_filled(),
+                _driver_seated(skill=50, vehicle="ba:vehicletype_mersaididash"),
+                _pa_seated(),
+                _importer_bound(),
+                _pa_ready(),
+            ]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="pa_bound",
+    )
+    assert walked.status == "pass"
+    assert walked.reason == "pa_bound"
 

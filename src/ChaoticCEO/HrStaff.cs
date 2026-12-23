@@ -538,6 +538,17 @@ namespace ChaoticCEO
             return free;
         }
 
+        public const string GrowDesk = "ba:itemname_officedesk1";
+
+        public const string GrowChair = "ba:itemname_officechair2";
+
+        public const string GrowComputer = "ba:itemname_computer";
+
+        public static bool GrowStation(string? item)
+        {
+            return item == GrowComputer;
+        }
+
         public static bool NeedDesk(int freeDesks)
         {
             return freeDesks < 2;
