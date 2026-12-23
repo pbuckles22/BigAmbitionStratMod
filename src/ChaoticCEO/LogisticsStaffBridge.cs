@@ -20,6 +20,7 @@ namespace ChaoticCEO
             }
 
             EnsurePlans(current);
+            RepairHours(localAppData, current, hq);
             var warehouseOwned = WarehouseOwned(current);
             var hrReady = HrReady(current, hq);
             var binds = Binds(current);
@@ -153,6 +154,7 @@ namespace ChaoticCEO
             hired.assignedAddress = hq.Address;
             var open = HrStaffBridge.OpenDesk(hq);
             var shifted = open.Length > 0 && HrStaffBridge.Seat(hq, hired, open);
+            RepairOne(localAppData, current, hq, hired);
             SaveGameManager.MarkChange();
             LogisticsStaff.Record(localAppData, pick.HiredLine);
             LogisticsStaff.Record(
@@ -234,6 +236,132 @@ namespace ChaoticCEO
             return AgencyHireBridge.Claim(localAppData, hq, LogisticsStaff.Skill, "hq-lm");
         }
 
+        private static void RepairHours(string localAppData, GameInstance current, BuildingRegistration hq)
+        {
+            if (current.EmployeeInstances == null)
+            {
+                return;
+            }
+
+            foreach (var employee in current.EmployeeInstances)
+            {
+                if (employee == null
+                    || employee.IsCandidate
+                    || string.IsNullOrEmpty(employee.id)
+                    || !employee.HasSkill(LogisticsStaff.Skill)
+                    || !HrStaffBridge.Same(employee.assignedAddress, hq))
+                {
+                    continue;
+                }
+
+                RepairOne(localAppData, current, hq, employee);
+            }
+        }
+
+        private static void RepairOne(
+            string localAppData,
+            GameInstance current,
+            BuildingRegistration hq,
+            EmployeeInstance employee)
+        {
+            if (hq.scheduleDays == null || string.IsNullOrEmpty(employee.id))
+            {
+                return;
+            }
+
+            employee.UpdateWeeklyHoursAndDays(hq.scheduleDays);
+            if (!LogisticsStaff.NeedsHourRepair(employee.assignedWeeklyHours)
+                && HoursMatch(hq, employee.id))
+            {
+                LogisticsStaff.Record(
+                    localAppData,
+                    LogisticsStaff.Hours(
+                        current.Day,
+                        hq.StreetName ?? "",
+                        hq.StreetNumber,
+                        employee.id,
+                        employee.assignedWeeklyHours));
+                return;
+            }
+
+            var changed = false;
+            foreach (var day in hq.scheduleDays)
+            {
+                if (day?.workShifts == null)
+                {
+                    continue;
+                }
+
+                foreach (var shift in day.workShifts)
+                {
+                    if (shift == null || shift.employeeId != employee.id)
+                    {
+                        continue;
+                    }
+
+                    if (shift.startingHour != LogisticsStaff.HqFromHour
+                        || shift.endingHour != LogisticsStaff.HqToHour)
+                    {
+                        shift.startingHour = LogisticsStaff.HqFromHour;
+                        shift.endingHour = LogisticsStaff.HqToHour;
+                        changed = true;
+                    }
+                }
+            }
+
+            employee.UpdateWeeklyHoursAndDays(hq.scheduleDays);
+            if (changed)
+            {
+                SaveGameManager.MarkChange();
+            }
+
+            if (LogisticsStaff.FullTimeMet(employee.assignedWeeklyHours))
+            {
+                LogisticsStaff.Record(
+                    localAppData,
+                    LogisticsStaff.Hours(
+                        current.Day,
+                        hq.StreetName ?? "",
+                        hq.StreetNumber,
+                        employee.id,
+                        employee.assignedWeeklyHours));
+            }
+        }
+
+        private static bool HoursMatch(BuildingRegistration hq, string employeeId)
+        {
+            if (hq.scheduleDays == null)
+            {
+                return false;
+            }
+
+            var saw = false;
+            foreach (var day in hq.scheduleDays)
+            {
+                if (day?.workShifts == null)
+                {
+                    continue;
+                }
+
+                foreach (var shift in day.workShifts)
+                {
+                    if (shift == null || shift.employeeId != employeeId)
+                    {
+                        continue;
+                    }
+
+                    saw = true;
+                    if (shift.startingHour != LogisticsStaff.HqFromHour
+                        || shift.endingHour != LogisticsStaff.HqToHour)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return saw;
+        }
+
         private static void SeatUnseated(string localAppData, GameInstance current, BuildingRegistration hq)
         {
             if (current.EmployeeInstances == null)
@@ -255,6 +383,7 @@ namespace ChaoticCEO
 
                 var open = HrStaffBridge.OpenDesk(hq);
                 var shifted = open.Length > 0 && HrStaffBridge.Seat(hq, employee, open);
+                RepairOne(localAppData, current, hq, employee);
                 LogisticsStaff.Record(
                     localAppData,
                     LogisticsStaff.Seated(

@@ -203,6 +203,133 @@ public class LogisticsStaffTests
     }
 
     [Fact]
+    public void LogisticsStaff_hq_full_time_window_is_weekday_eight_to_sixteen()
+    {
+        Assert.True(AgencyHire.FullTimeOnly(LogisticsStaff.Skill));
+        Assert.Equal(8, LogisticsStaff.HqFromHour);
+        Assert.Equal(16, LogisticsStaff.HqToHour);
+        Assert.Equal(5, LogisticsStaff.HqOpenDays);
+        Assert.Equal(40, LogisticsStaff.WeeklyHours(LogisticsStaff.HqOpenDays, LogisticsStaff.HqFromHour, LogisticsStaff.HqToHour));
+        Assert.Equal(45, LogisticsStaff.WeeklyHours(5, 8, 17));
+        Assert.True(LogisticsStaff.FullTimeMet(40));
+        Assert.False(LogisticsStaff.FullTimeMet(24));
+        Assert.False(LogisticsStaff.FullTimeMet(45));
+        Assert.True(LogisticsStaff.NeedsHourRepair(24));
+        Assert.True(LogisticsStaff.NeedsHourRepair(45));
+        Assert.False(LogisticsStaff.NeedsHourRepair(40));
+        var bonus = StaffDemand.Clear(
+            unmetDays: StaffDemand.DemandDays,
+            demandName: AgencyHire.FullTimeDemand,
+            employeeId: "lm-1",
+            GameApi.Live());
+        Assert.False(bonus.Cleared);
+    }
+
+    [Fact]
+    public void AgencyHire_logistics_manager_rejects_part_time_only_candidates()
+    {
+        Assert.True(AgencyHire.FullTimeOnly(LogisticsStaff.Skill));
+        Assert.False(AgencyHire.AcceptsSchedule(new[] { AgencyHire.PartTimeDemand }, fullTimeOnly: true));
+        Assert.True(AgencyHire.AcceptsSchedule(new[] { AgencyHire.FullTimeDemand }, fullTimeOnly: true));
+        Assert.True(AgencyHire.AcceptsSchedule(Array.Empty<string>(), fullTimeOnly: true));
+    }
+
+    [Fact]
+    public void DeskDemand_meets_calculator_on_the_logistics_manager_parent_desk()
+    {
+        var seated = LogisticsStaff.Seated(25, HqStreet, HqNumber, "lm-1", shift: true, "computer-1");
+        var desk = DeskDemand.WorkDesk("computer-1", "office-desk-1");
+        var buy = DeskDemand.Decide(
+            "ba:jobdemand_hascalculator",
+            "lm-1",
+            desk,
+            onDesk: new[] { "ba:itemname_computer" },
+            cash: 5000m,
+            price: 10m,
+            street: HqStreet,
+            number: HqNumber,
+            GameApi.Live());
+        Assert.Contains("lm.seated ", seated);
+        Assert.Equal("office-desk-1", desk);
+        Assert.True(buy.Place);
+        Assert.Equal("ba:itemname_calculator", buy.Item);
+        Assert.Equal("office-desk-1", buy.DeskId);
+        Assert.True(DeskDemand.Met("ba:jobdemand_hascalculator", new[] { "ba:itemname_calculator" }));
+        Assert.False(DeskDemand.Met("ba:jobdemand_hascalculator", new[] { "ba:itemname_computer" }));
+    }
+
+    [Fact]
+    public void LogisticsStaff_hours_line_names_weekly_hours_after_repair()
+    {
+        var line = LogisticsStaff.Hours(25, HqStreet, HqNumber, "lm-1", 40);
+        Assert.Contains("lm.hours ", line);
+        Assert.Contains("employee=lm-1", line);
+        Assert.Contains("hours=40", line);
+        Assert.Contains("from=8", line);
+        Assert.Contains("to=16", line);
+    }
+
+    [Fact]
+    public void Chain_hq_eight_to_seventeen_repairs_lm_hours_to_forty()
+    {
+        // Chain: gym cap → office diploma → warehouse catalog → retail trigger → cp_03 saved → hire LM → seat LM → HQ 8-17 writes 45h → repair to 8-16 → full-time demand met
+        // Winner: 45h fails FullTimeMet, so the Logistics Manager shift trims to 40h.
+        WinRun.ClearPending();
+        Assert.True(WarehouseRent.AfterOfficeCheckpoint(cp03Saved: true));
+        var hire = Decide(person: Candidate("lm-1", 41f));
+        Assert.Equal(LogisticsStep.Hire, hire.Step);
+        var seated = LogisticsStaff.Seated(25, HqStreet, HqNumber, "lm-1", shift: true, "computer-1");
+        var overtime = LogisticsStaff.WeeklyHours(5, 8, 17);
+        Assert.Equal(45, overtime);
+        Assert.False(LogisticsStaff.FullTimeMet(overtime));
+        Assert.True(LogisticsStaff.NeedsHourRepair(overtime));
+        var repaired = LogisticsStaff.WeeklyHours(LogisticsStaff.HqOpenDays, LogisticsStaff.HqFromHour, LogisticsStaff.HqToHour);
+        Assert.Equal(40, repaired);
+        Assert.True(LogisticsStaff.FullTimeMet(repaired));
+        Assert.Contains("shift=1", seated);
+        WinRun.ClearPending();
+    }
+
+    [Fact]
+    public void Chain_lm_seated_then_full_time_hours_then_parent_desk_meets_calculator()
+    {
+        // Chain: gym cap → office diploma → warehouse catalog → retail trigger → cp_03 saved → top bar ready → 2-bay I1/I3 pick → rent → warehouse owned → apply Industrial pallet blueprint → verify pallet slots → empty garage slot → hire driver → driver skill → vehicle tier → order truck → assign slot → seat driver → train 100% → upgrade T1 → morning repair → warehouse family → grow assignable HQ computer → seat PA → bind Importer → hire LM → seat LM → AssignPlans live → full-time hours → parent desk → calculator → demand met
+        // Winner: a seated Logistics Manager keeps 40 weekday hours and the calculator sits on the parent desk.
+        WinRun.ClearPending();
+        Assert.True(WarehouseRent.AfterOfficeCheckpoint(cp03Saved: true));
+        Assert.True(WarehouseFit.Fitted("I1", 42));
+        Assert.True(PurchasingStaff.ImporterBound(new[]
+        {
+            new PurchasingBind("ba:street_pier", 1, "pa-1"),
+        }));
+        var hire = Decide(person: Candidate("lm-1", 41f));
+        Assert.Equal(LogisticsStep.Hire, hire.Step);
+        var seated = LogisticsStaff.Seated(25, HqStreet, HqNumber, "lm-1", shift: true, "computer-1");
+        var bind = Decide(person: Seated("lm-1", 41f));
+        Assert.Equal(LogisticsStep.Bind, bind.Step);
+        var hours = LogisticsStaff.WeeklyHours(LogisticsStaff.HqOpenDays, LogisticsStaff.HqFromHour, LogisticsStaff.HqToHour);
+        Assert.Equal(40, hours);
+        Assert.True(LogisticsStaff.FullTimeMet(hours));
+        Assert.False(StaffDemand.Clear(StaffDemand.DemandDays, AgencyHire.FullTimeDemand, "lm-1", GameApi.Live()).Cleared);
+        var desk = DeskDemand.WorkDesk("computer-1", "office-desk-1");
+        var buy = DeskDemand.Decide(
+            "ba:jobdemand_hascalculator",
+            "lm-1",
+            desk,
+            onDesk: Array.Empty<string>(),
+            cash: 5000m,
+            price: 10m,
+            street: HqStreet,
+            number: HqNumber,
+            GameApi.Live());
+        Assert.Contains("shift=1", seated);
+        Assert.True(buy.Place);
+        Assert.Equal("office-desk-1", buy.DeskId);
+        Assert.True(DeskDemand.Met("ba:jobdemand_hascalculator", new[] { buy.Item }));
+        WinRun.ClearPending();
+    }
+
+    [Fact]
     public void LoadLog_NoteOnce_writes_a_line_once_and_rescans_after_forget()
     {
         using var dir = new TempLm();

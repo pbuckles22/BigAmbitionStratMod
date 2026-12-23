@@ -2440,6 +2440,25 @@ Human check. Load the clean pre-warehouse `cp_03_hq_office`. Installed mod is **
 
 **Human + Judge PASS 2026-12-22** on **1.25.9**. `Load Game → Jeri Lacy → cp_03_hq_office`. `soak.judge status=pass reason=sales day=19 sales=11041.8 version=1.25.9`. `soak.walk status=pass reason=wh_driven day=20 sales=11041.8 version=1.25.9`. `warehouse.rented` `ba:street_twentythirdstreet` `11` `size=I1` `bays=2`. `warehouse.fitted` `design=Industrial` `pallets=42`. Day 20 `agency.hired` `ba:skill_deliverydriver`, `driver.seated` slot 1 `skill=50` `vehicle=ba:vehicletype_mersaididash`, and `slot.filled` `order=Buildings.ContractVehicleForSale.Order` `assign=Entities.VehicleSlot.AssignVehicle`. Day 21 slot 2 seated the same Dash at skill 50. `vehicle.checked` `damage=0`. No Freight Truck T1. `checkpoint.skipped reason=already_saved` for `cp_01`/`cp_02`/`cp_03`. `Check-SoakWall --from-checkpoint` `status=pass reason=wall n=3 mean=12.42 max=12.63`. No `crash.caught`. No `needs.held`. No `staff.held`. **Harvest:** two same-day `wh-driver` hires wrote one `agency.hired` line; `Hired` now names `employee=` so both lines record. Regression: `AgencyHire_two_same_seat_hires_the_same_day_write_two_lines` and `Chain_two_warehouse_driver_hires_close_the_two_candidate_campaign`.
 
+## Logistics Manager Full-time after gym hub energy cover
+
+Public **1.25.18**. A seated Logistics Manager keeps Mon–Fri 08:00–16:00 (40h). Full-time is met at 30–40 weekly hours. A cash bonus does not clear `ba:jobdemand_fulltime`. Desk demands still buy onto the parent desk. Chain: `warehouse.supplied → hire LM → seat LM → AssignPlans live → full-time hours → parent desk → desk.met`. Soak from `cp_03_hq_office`. Walk exit: `reason=hub_typed`.
+
+Human check. Usable checkpoint is Barbara McPeak `cp_03_hq_office` day 23. Installed mod is **1.25.18**. Use only the checkpoint watcher commands below.
+
+1. You are on the desktop, Big Ambitions quit, so the next load writes a new `mod.loaded`. If the checkpoint is already loaded, quit first.
+2. You should see each Logistics Manager seated at HQ on a weekday 08:00–16:00 shift. Desk items still land on the desk. Stay outside while skip runs.
+3. Steps, in this order:
+   1. Start the checkpoint watchers first and wait until both print `waiting_for_boot`.
+   2. Then launch Big Ambitions and pick **Load Game → Barbara McPeak → `cp_03_hq_office`**. Do not press Continue. Do not start a new game.
+   3. Leave the building if you spawned inside; turn skip on; AFK until Walk-Soak exits.
+4. **PASS if** Judge-Soak prints `soak.judge status=pass reason=sales`, Walk-Soak prints `soak.walk status=pass reason=hub_typed`, both with `version=1.25.18`, and the log has `lm.hours` `hours=40` `from=8` `to=16` after `lm.seated`. **FAIL if** a Logistics Manager stays under 30h or over 40h, hours are cleared with a bonus, Walk-Soak prints `reason=alarm_drink_dry`, or `crash.caught` / `needs.held` / `staff.held` appears.
+5. Evidence: `lm.seated`, `lm.hours` (`hours`, `from`, `to`), `desk.met`. After the wall samples, run `python script/Check-SoakWall.py --expect-version 1.25.18 --from-checkpoint`.
+6. Version marker: `mod.loaded version=1.25.18`.
+7. **Stop at: Walk-Soak `reason=hub_typed` (fail ceiling day 40).** This slice is partial: Logistics Manager Full-time and desk. **10.5-rb.1** stays next.
+
+**Human + Judge PASS 2026-12-23** on **1.25.18**. `Load Game → Barbara McPeak → cp_03_hq_office`. `soak.judge status=pass reason=sales day=23 sales=12484.1 version=1.25.18`. `soak.walk status=pass reason=hub_typed day=36 sales=12484.1 version=1.25.18`. Day 25 `lm.seated` Frank Blocker; day 31 `lm.seated` Suzanne Torres. Both `lm.hours hours=40 from=8 to=16` through day 36. Day 32 `desk.met` `ba:itemname_officephone`. Day 36 sales `14183.07`. Day 36 `health.check status=pass drinkDry=0`. `Check-SoakWall --from-checkpoint` `status=pass reason=wall n=10 mean=11.77 max=12.98`. Human: HQ schedule shows both Logistics Managers at 8h on weekdays. Continue past `hub_typed` is not the ship gate. **Stop at: hub_typed.**
+
 ## Gym Hub energy cover after drink price floor
 
 Public **1.25.17**. After the gym hub holds energy `RefillDays`, a gym energy spoke moves only when that fridge also holds two days. Restore reads the home hub for that SKU, so a dry gym hub still re-signs even if the import hub is full. Chain: `warehouse.supplied → import hub delivers to typed hub → rebalance store routes → gym hub holds energy RefillDays → fridge holds two-day energy → drop wholesaler / energy spoke on Gym Hub → restore if gym hub energy is dry`. Soak from `cp_03_hq_office`. Walk exit: `reason=hub_typed`.

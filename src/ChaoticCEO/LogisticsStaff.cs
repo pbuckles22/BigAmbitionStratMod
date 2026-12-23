@@ -116,6 +116,12 @@ namespace ChaoticCEO
     /// </summary>
     public static class LogisticsStaff
     {
+        public const int HqFromHour = 8;
+
+        public const int HqToHour = 16;
+
+        public const int HqOpenDays = 5;
+
         public const string Skill = "ba:skill_logisticsmanager";
 
         public const string HireCall = "Helpers.EmployeeHelper.HireCandidate";
@@ -332,6 +338,39 @@ namespace ChaoticCEO
                 + " create=" + PlanCreateCall
                 + " assign=" + PlanAssignCall
                 + " bind=" + WarehouseBindCall;
+        }
+
+        public static int WeeklyHours(int openDays, int fromHour, int toHour)
+        {
+            if (openDays <= 0 || toHour <= fromHour)
+            {
+                return 0;
+            }
+
+            return openDays * (toHour - fromHour);
+        }
+
+        public static bool FullTimeMet(int weeklyHours)
+        {
+            return weeklyHours >= SchedulePolicy.FtMinHours
+                && weeklyHours <= SchedulePolicy.FtNoOvertimeMax;
+        }
+
+        public static bool NeedsHourRepair(int weeklyHours)
+        {
+            return !FullTimeMet(weeklyHours);
+        }
+
+        public static string Hours(int day, string street, int number, string employee, int weeklyHours)
+        {
+            return "lm.hours version=" + LoadLog.Version
+                + " day=" + day.ToString(CultureInfo.InvariantCulture)
+                + " street=" + (street ?? "")
+                + " number=" + number.ToString(CultureInfo.InvariantCulture)
+                + " employee=" + (employee ?? "")
+                + " hours=" + weeklyHours.ToString(CultureInfo.InvariantCulture)
+                + " from=" + HqFromHour.ToString(CultureInfo.InvariantCulture)
+                + " to=" + HqToHour.ToString(CultureInfo.InvariantCulture);
         }
 
         public static string SeatMiss(int day, string street, int number, string employee, string reason)
