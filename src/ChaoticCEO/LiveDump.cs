@@ -281,7 +281,7 @@ namespace ChaoticCEO
             // Story 10.5f.4. Live AddDestination, Smart Delivery targets, and RefillDays wholesaler drop.
             var fridges = ReadFridges(current);
             var links = StoreConnect.Connect(GameApi.Live(), plans, holds, needs, sales, profits, fridges);
-            links = RebalanceTypedHubs(current, links, holds, sales, plans);
+            links = RebalanceTypedHubs(current, links, holds, sales, plans, fridges);
             ConnectBridge.Live(localAppData, current, links);
             RestoreGymDrinks(localAppData, current, holds, sales);
             watch.Tick(
@@ -3184,9 +3184,21 @@ namespace ChaoticCEO
                 {
                     cargo.TryGetValue(item, out var fridge);
                     var daily = sales == null ? 1 : DailyBurn(sales, place, item);
-                    var hubOnHand = importHub == null
+                    var importOnHand = importHub == null
                         ? 0
                         : HoldAmount(holds, hubKey, importHub, item);
+                    var typed = FindTypedHub(current, BusinessTypes.Gym);
+                    var typedKey = typed == null ? "" : WarehouseKey(typed);
+                    var typedOnHand = typed == null ? 0 : HoldAmount(holds, typedKey, typed, item);
+                    var home = TypedHub.HomeWarehouse(
+                        BusinessTypes.Gym,
+                        typedKey,
+                        hubKey,
+                        typedOnHand,
+                        daily,
+                        importOnHand,
+                        fridge);
+                    var hubOnHand = TypedHub.CoverOnHand(home, typedKey, typedOnHand, importOnHand);
                     if (GymDrinks.ShouldRestore(
                         WholesalerBridge.HasItem(street, number, item),
                         fridge,
@@ -6617,7 +6629,8 @@ namespace ChaoticCEO
             IReadOnlyList<StoreLink> links,
             IReadOnlyList<WarehouseHold> holds,
             IReadOnlyList<DailyUnits> sales,
-            IReadOnlyList<DeliveryStop> plans)
+            IReadOnlyList<DeliveryStop> plans,
+            IReadOnlyList<StoreFridge>? fridges)
         {
             var importHub = FindOwnedWarehouse(current);
             if (importHub == null)
@@ -6648,7 +6661,8 @@ namespace ChaoticCEO
                     var daily = DailyBurn(sales, link.Store, link.Item);
                     var onHand = HoldAmount(holds, typedKey, typed, link.Item);
                     var importOnHand = HoldAmount(holds, importKey, importHub, link.Item);
-                    var home = TypedHub.HomeWarehouse(type, typedKey, importKey, onHand, daily, importOnHand);
+                    var fridge = FridgeAmount(fridges, link.Store, link.Item);
+                    var home = TypedHub.HomeWarehouse(type, typedKey, importKey, onHand, daily, importOnHand, fridge);
                     rows.Add(new StoreLink(link.Store, home, link.Item, link.Add, link.Drop, link.Target));
                 }
             }
@@ -6673,6 +6687,7 @@ namespace ChaoticCEO
                     var daily = DailyBurn(sales, stop.Destination, stop.Item);
                     var onHand = HoldAmount(holds, typedKey, typed, stop.Item);
                     var importOnHand = HoldAmount(holds, importKey, importHub, stop.Item);
+                    var fridge = FridgeAmount(fridges, stop.Destination, stop.Item);
                     var moved = TypedHub.SpokeLink(
                         stop.Destination,
                         type,
@@ -6682,7 +6697,8 @@ namespace ChaoticCEO
                         daily,
                         stop.Item,
                         stop.Warehouse,
-                        importOnHand);
+                        importOnHand,
+                        fridge);
                     if (moved != null)
                     {
                         rows.Add(moved);
@@ -6872,6 +6888,24 @@ namespace ChaoticCEO
             }
 
             return burn;
+        }
+
+        private static int FridgeAmount(IReadOnlyList<StoreFridge>? fridges, string store, string item)
+        {
+            if (fridges == null)
+            {
+                return -1;
+            }
+
+            foreach (var fridge in fridges)
+            {
+                if (fridge != null && fridge.Store == store && fridge.Item == item)
+                {
+                    return fridge.OnHand;
+                }
+            }
+
+            return -1;
         }
 
         private static int HoldAmount(

@@ -187,6 +187,24 @@ public class GymDrinksTests
         WinRun.ClearPending();
     }
 
+    [Fact]
+    public void GymDrinks_restore_uses_gym_hub_energy_after_the_spoke_moves()
+    {
+        const string gymHub = "Gym Hub 8 12th Street, Lower Manhattan";
+        var hubOnHand = TypedHub.CoverOnHand(
+            gymHub,
+            gymHub,
+            typedOnHand: 0,
+            importOnHand: 1200);
+        Assert.Equal(0, hubOnHand);
+        Assert.True(GymDrinks.ShouldRestore(
+            onContract: false,
+            fridge: 429,
+            hubOnHand: hubOnHand,
+            daily: 103));
+        Assert.True(StoreConnect.DropReady(onHand: 1200, daily: 103, fridge: 429));
+    }
+
     private static DeliveryStop Contract(string warehouse, string store, string item)
     {
         return new DeliveryStop(warehouse, store, item, 1016, "");

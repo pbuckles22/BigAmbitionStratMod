@@ -641,6 +641,64 @@ public class ConnectLiveTests
         Assert.True(StoreConnect.DropReady(onHand: 28, daily: 4, fridge: 8));
     }
 
+    [Fact]
+    public void Chain_typed_hub_energy_move_waits_for_two_day_fridge()
+    {
+        // Chain: warehouse.supplied → gym hub holds energy RefillDays → fridge holds two-day energy → rebalance energy → gym fridge stays stocked
+        const string energy = "ba:itemname_energydrink";
+        const string gym = "ba:street_tenthavenue 2";
+        const string importHub = "Import Hub 12 5th Street, Murray Hill";
+        const string gymHub = "Gym Hub 8 12th Street, Lower Manhattan";
+        Assert.True(TypedHub.Stage3Ready(warehouseSupplied: true));
+        Assert.Equal(
+            importHub,
+            TypedHub.HomeWarehouse(
+                BusinessTypes.Gym,
+                gymHub,
+                importHub,
+                typedOnHand: 938,
+                daily: 134,
+                fridge: 74));
+        var stay = TypedHub.SpokeLink(
+            gym,
+            BusinessTypes.Gym,
+            gymHub,
+            importHub,
+            typedOnHand: 938,
+            daily: 134,
+            item: energy,
+            currentWarehouse: importHub,
+            fridge: 74);
+        Assert.Null(stay);
+        Assert.Equal(
+            gymHub,
+            TypedHub.HomeWarehouse(
+                BusinessTypes.Gym,
+                gymHub,
+                importHub,
+                typedOnHand: 938,
+                daily: 134,
+                fridge: 268));
+        var moved = TypedHub.SpokeLink(
+            gym,
+            BusinessTypes.Gym,
+            gymHub,
+            importHub,
+            typedOnHand: 938,
+            daily: 134,
+            item: energy,
+            currentWarehouse: importHub,
+            fridge: 268);
+        Assert.NotNull(moved);
+        var routes = StoreConnect.Relocate(
+            new[] { new DeliveryStop(importHub, gym, energy, null, "") },
+            new[] { moved! });
+        var energyRoute = Assert.Single(routes, stop => stop.Destination == gym && stop.Item == energy);
+        Assert.Equal(gymHub, energyRoute.Warehouse);
+        Assert.False(StoreConnect.DropReady(onHand: 938, daily: 134, fridge: 74));
+        Assert.True(StoreConnect.DropReady(onHand: 938, daily: 134, fridge: 268));
+    }
+
     private static SiteCandidate OfficeLot(
         string street,
         int number,

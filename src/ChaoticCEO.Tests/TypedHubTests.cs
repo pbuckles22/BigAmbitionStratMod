@@ -12,6 +12,7 @@ public class TypedHubTests
     private const string GymHub = "ba:street_fifthavenue 8";
     private const string Gym = "ba:street_thirdstreet 54";
     private const string Soda = "ba:itemname_sodacan";
+    private const string Energy = "ba:itemname_energydrink";
 
     [Fact]
     public void TypedHub_busy_is_route_stops_against_the_four_to_eight_limit()
@@ -199,6 +200,90 @@ public class TypedHubTests
         Assert.Equal(
             "UI.Smartphone.Apps.BizMan.LogisticsManagers.LogisticsManagerPlanUI.AddDestination",
             TypedHub.DeliveryCall);
+    }
+
+    [Fact]
+    public void TypedHub_energy_rebalance_waits_until_the_fridge_holds_two_days()
+    {
+        Assert.Equal(2, Wholesaler.CoverOpenDays);
+        Assert.False(TypedHub.RebalanceReady(onHand: 938, daily: 134, fridge: 74));
+        Assert.False(TypedHub.RebalanceReady(onHand: 938, daily: 134, fridge: 267));
+        Assert.True(TypedHub.RebalanceReady(onHand: 938, daily: 134, fridge: 268));
+        Assert.Equal(
+            ImportHub,
+            TypedHub.HomeWarehouse(
+                BusinessTypes.Gym,
+                GymHub,
+                ImportHub,
+                typedOnHand: 938,
+                daily: 134,
+                fridge: 74));
+        Assert.Equal(
+            GymHub,
+            TypedHub.HomeWarehouse(
+                BusinessTypes.Gym,
+                GymHub,
+                ImportHub,
+                typedOnHand: 938,
+                daily: 134,
+                fridge: 268));
+        Assert.Equal(
+            ImportHub,
+            TypedHub.HomeWarehouse(
+                BusinessTypes.Gym,
+                GymHub,
+                ImportHub,
+                typedOnHand: 100,
+                daily: 166,
+                fridge: 400));
+    }
+
+    [Fact]
+    public void TypedHub_cover_on_hand_follows_the_energy_home_hub()
+    {
+        Assert.Equal(
+            0,
+            TypedHub.CoverOnHand(GymHub, GymHub, typedOnHand: 0, importOnHand: 1200));
+        Assert.Equal(
+            1200,
+            TypedHub.CoverOnHand(ImportHub, GymHub, typedOnHand: 0, importOnHand: 1200));
+        Assert.Equal(
+            938,
+            TypedHub.CoverOnHand(GymHub, GymHub, typedOnHand: 938, importOnHand: 40));
+        Assert.True(GymDrinks.ShouldRestore(
+            onContract: false,
+            fridge: 429,
+            hubOnHand: TypedHub.CoverOnHand(GymHub, GymHub, typedOnHand: 0, importOnHand: 1200),
+            daily: 103));
+        Assert.False(GymDrinks.ShouldRestore(
+            onContract: false,
+            fridge: 429,
+            hubOnHand: TypedHub.CoverOnHand(ImportHub, GymHub, typedOnHand: 0, importOnHand: 1200),
+            daily: 103));
+    }
+
+    [Fact]
+    public void TypedHub_energy_on_hand_does_not_borrow_soda_stock()
+    {
+        Assert.False(TypedHub.RebalanceReady(onHand: 27, daily: 166, fridge: 400));
+        Assert.Equal(
+            ImportHub,
+            TypedHub.HomeWarehouse(
+                BusinessTypes.Gym,
+                GymHub,
+                ImportHub,
+                typedOnHand: 27,
+                daily: 166,
+                fridge: 400));
+        Assert.Equal(
+            GymHub,
+            TypedHub.HomeWarehouse(
+                BusinessTypes.Gym,
+                GymHub,
+                ImportHub,
+                typedOnHand: 28,
+                daily: 4,
+                fridge: 8));
     }
 
     [Fact]
@@ -531,6 +616,108 @@ public class TypedHubTests
             restockStops,
             new[] { new DailyUnits(Gym, Soda, 21, 12) }));
         WinRun.ClearPending();
+    }
+
+    [Fact]
+    public void Chain_gym_hub_energy_refill_then_two_day_fridge_then_restore_if_gym_hub_dry()
+    {
+        // Chain: warehouse.supplied → truck busy route stops → spawn typed hub → stamp H Industrial → fill 1-bay slot → hire LM → import hub delivers to typed hub → rebalance store routes → gym hub holds energy RefillDays → fridge holds two-day energy → drop wholesaler / energy spoke on Gym Hub → restore if gym hub energy is dry
+        // Winner: 10th Avenue energy fridge 74 with daily 134 stays on the import hub. Winner after the spoke moves: restore reads gym hub energy, not import hub energy.
+        WinRun.ClearPending();
+        Assert.True(TypedHub.Stage3Ready(warehouseSupplied: true));
+        Assert.True(TypedHub.ShouldSpawnTyped(
+            warehouseSupplied: true,
+            businessType: BusinessTypes.Gym,
+            typeHasHub: false,
+            stopsUsed: 3,
+            maxStops: 8));
+        Assert.False(TypedHub.RebalanceReady(onHand: 938, daily: 134, fridge: 74));
+        Assert.Equal(
+            ImportHub,
+            TypedHub.HomeWarehouse(
+                BusinessTypes.Gym,
+                GymHub,
+                ImportHub,
+                typedOnHand: 938,
+                daily: 134,
+                fridge: 74));
+        var stay = TypedHub.SpokeLink(
+            Gym,
+            BusinessTypes.Gym,
+            GymHub,
+            ImportHub,
+            typedOnHand: 938,
+            daily: 134,
+            item: Energy,
+            currentWarehouse: ImportHub,
+            fridge: 74);
+        Assert.Null(stay);
+
+        Assert.True(TypedHub.RebalanceReady(onHand: 938, daily: 134, fridge: 268));
+        var moved = TypedHub.SpokeLink(
+            Gym,
+            BusinessTypes.Gym,
+            GymHub,
+            ImportHub,
+            typedOnHand: 938,
+            daily: 134,
+            item: Energy,
+            currentWarehouse: ImportHub,
+            fridge: 268);
+        Assert.NotNull(moved);
+        Assert.Equal(GymHub, moved!.Warehouse);
+        Assert.Equal(Energy, moved.Item);
+
+        var routes = StoreConnect.Relocate(
+            new[] { new DeliveryStop(ImportHub, Gym, Energy, null, "") },
+            new[] { moved });
+        var energyRoute = Assert.Single(routes, stop => stop.Destination == Gym && stop.Item == Energy);
+        Assert.Equal(GymHub, energyRoute.Warehouse);
+
+        var dryGymHub = TypedHub.CoverOnHand(GymHub, GymHub, typedOnHand: 0, importOnHand: 1200);
+        Assert.Equal(0, dryGymHub);
+        Assert.True(GymDrinks.ShouldRestore(
+            onContract: false,
+            fridge: 429,
+            hubOnHand: dryGymHub,
+            daily: 103));
+        WinRun.ClearPending();
+    }
+
+    [Fact]
+    public void Chain_dry_gym_hub_energy_returns_the_spoke_to_the_import_hub()
+    {
+        // Chain: warehouse.supplied → import hub delivers to typed hub → rebalance store routes → gym hub energy falls under RefillDays → spoke returns to import hub → fridge can still refill
+        const string gym = "ba:street_fifthavenue 23";
+        Assert.True(TypedHub.Stage3Ready(warehouseSupplied: true));
+        Assert.Equal(
+            ImportHub,
+            TypedHub.HomeWarehouse(
+                BusinessTypes.Gym,
+                GymHub,
+                ImportHub,
+                typedOnHand: 100,
+                daily: 166,
+                importOnHand: 800,
+                fridge: 400));
+        var back = TypedHub.SpokeLink(
+            gym,
+            BusinessTypes.Gym,
+            GymHub,
+            ImportHub,
+            typedOnHand: 100,
+            daily: 166,
+            item: Energy,
+            currentWarehouse: GymHub,
+            importOnHand: 800,
+            fridge: 400);
+        Assert.NotNull(back);
+        Assert.Equal(ImportHub, back!.Warehouse);
+        var routes = StoreConnect.Relocate(
+            new[] { new DeliveryStop(GymHub, gym, Energy, null, "") },
+            new[] { back });
+        var energyRoute = Assert.Single(routes, stop => stop.Destination == gym && stop.Item == Energy);
+        Assert.Equal(ImportHub, energyRoute.Warehouse);
     }
 
     private static WarehouseLot Lot(

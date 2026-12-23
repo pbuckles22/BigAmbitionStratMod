@@ -20,7 +20,7 @@ Document your real gate in `AGENT_HANDOFF.md` and `TEST_PLAN.md`, then treat it 
 
 Scheme: `MAJOR.EPIC.COUNTER` plus optional `.FIX`. The counter is ships inside the epic, not the story id. Never go backwards. See [doc/VERSIONING.md](doc/VERSIONING.md).
 
-Current public tip: **1.25.16** (owned drink floors use yesterday's store units, and a peacetime write stays at or under the live ceiling). Next story: Gym Hub energy cover. Open ladder: [doc/requirements/strategy/00_northstar.md](doc/requirements/strategy/00_northstar.md). Ledger log lines in `script/statement_ledger.py` stay **1.2.2**. When an epic runs after a higher-numbered epic, the **EPIC** segment is `max(shipped_epic) + 1` (see [doc/VERSIONING.md](doc/VERSIONING.md)).
+Current public tip: **1.25.17** (gym energy spokes wait for a two-day fridge, and restore reads the home hub). Next story: Logistics Manager Full-time. Open ladder: [doc/requirements/strategy/00_northstar.md](doc/requirements/strategy/00_northstar.md). Ledger log lines in `script/statement_ledger.py` stay **1.2.2**. When an epic runs after a higher-numbered epic, the **EPIC** segment is `max(shipped_epic) + 1` (see [doc/VERSIONING.md](doc/VERSIONING.md)).
 
 This product cuts epic releases: yes, a GitHub Release on SWAT after that close is on `main`. Do not upload to a store until a product doc says it is distributable. Local `+BUILD` stays gitignored in `build_number.txt`.
 

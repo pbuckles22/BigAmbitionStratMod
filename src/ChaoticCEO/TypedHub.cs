@@ -205,9 +205,20 @@ namespace ChaoticCEO
             return IsBusy(stopsUsed, maxStops);
         }
 
-        public static bool RebalanceReady(int onHand, int daily)
+        public static bool RebalanceReady(int onHand, int daily, int fridge = -1)
         {
-            return StoreConnect.DropReady(onHand, daily);
+            return StoreConnect.DropReady(onHand, daily, fridge);
+        }
+
+        public static int CoverOnHand(string? home, string? typedHub, int typedOnHand, int importOnHand)
+        {
+            var typed = typedHub ?? "";
+            if (typed.Length > 0 && (home ?? "") == typed)
+            {
+                return typedOnHand;
+            }
+
+            return importOnHand;
         }
 
         public static string HomeWarehouse(
@@ -216,7 +227,8 @@ namespace ChaoticCEO
             string? importHub,
             int typedOnHand,
             int daily,
-            int importOnHand = -1)
+            int importOnHand = -1,
+            int fridge = -1)
         {
             var typed = typedHub ?? "";
             var hub = importHub ?? "";
@@ -225,12 +237,12 @@ namespace ChaoticCEO
                 return hub;
             }
 
-            if (RebalanceReady(typedOnHand, daily))
+            if (RebalanceReady(typedOnHand, daily, fridge))
             {
                 return typed;
             }
 
-            if (importOnHand == 0 && typedOnHand > 0)
+            if (importOnHand == 0 && typedOnHand > 0 && (fridge < 0 || fridge >= Wholesaler.CoverOpenDays * (daily > 0 ? daily : 1)))
             {
                 return typed;
             }
@@ -247,9 +259,10 @@ namespace ChaoticCEO
             int daily,
             string? item,
             string? currentWarehouse,
-            int importOnHand = -1)
+            int importOnHand = -1,
+            int fridge = -1)
         {
-            var home = HomeWarehouse(businessType, typedHub, importHub, typedOnHand, daily, importOnHand);
+            var home = HomeWarehouse(businessType, typedHub, importHub, typedOnHand, daily, importOnHand, fridge);
             var current = currentWarehouse ?? "";
             if (home.Length == 0 || home == current)
             {
