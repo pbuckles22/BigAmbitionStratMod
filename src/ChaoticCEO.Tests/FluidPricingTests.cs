@@ -780,6 +780,78 @@ public class FluidPricingTests
     }
 
     [Fact]
+    public void FluidPricing_owned_drink_floor_uses_store_units_not_sku_units()
+    {
+        var skuFloor = FluidPricing.OwnedFloor(
+            "food",
+            stage: 2,
+            unitCost: 0m,
+            dailyRent: 179m,
+            dailyWages: 0m,
+            dailyStoreUnits: 0);
+        var storeFloor = FluidPricing.OwnedFloor(
+            "food",
+            stage: 2,
+            unitCost: 0m,
+            dailyRent: 179m,
+            dailyWages: 0m,
+            dailyStoreUnits: 487);
+
+        Assert.Equal(6.56m, skuFloor);
+        Assert.True(storeFloor < 1.00m);
+        Assert.NotEqual(skuFloor, storeFloor);
+    }
+
+    [Fact]
+    public void FluidPricing_floor_recovery_caps_at_the_live_ceiling()
+    {
+        var pick = FluidPricing.Decide(
+            Soda,
+            currentPrice: 3.82m,
+            unitCost: 0m,
+            floor: 6.56m,
+            ceiling: 4.23m,
+            market: 4.03m,
+            priorUnits: 0,
+            currentUnits: 0,
+            satisfaction: 0.80m,
+            cooldownRemaining: 0,
+            trials: null);
+
+        Assert.True(pick.Price <= 4.23m);
+        Assert.NotEqual(6.56m, pick.Price);
+    }
+
+    [Fact]
+    public void Chain_store_units_then_ceiling_keeps_murray_hill_soda_off_the_rent_floor()
+    {
+        // Chain: day.rolled → store units → MinViablePrice → ceiling cap → price.set
+        var floor = FluidPricing.OwnedFloor(
+            "food",
+            stage: 2,
+            unitCost: 0m,
+            dailyRent: 179m,
+            dailyWages: 0m,
+            dailyStoreUnits: 487);
+        var pick = FluidPricing.Decide(
+            Soda,
+            currentPrice: 6.56m,
+            unitCost: 0m,
+            floor: floor,
+            ceiling: 4.23m,
+            market: 4.03m,
+            priorUnits: 0,
+            currentUnits: 0,
+            satisfaction: 0.66m,
+            cooldownRemaining: 0,
+            trials: null);
+
+        Assert.True(floor < 1.00m);
+        Assert.True(pick.Price <= 4.23m);
+        Assert.NotEqual(6.56m, pick.Price);
+    }
+
+    [Fact]
     public void FluidPricing_night_prices_every_owned_sku_after_gym_cover_holds()
     {
         var skus = new[]

@@ -181,6 +181,52 @@ namespace ChaoticCEO
             decimal utilization = 0m,
             bool primarySku = false)
         {
+            var pick = DecideCore(
+                item,
+                currentPrice,
+                unitCost,
+                floor,
+                ceiling,
+                market,
+                priorUnits,
+                currentUnits,
+                satisfaction,
+                cooldownRemaining,
+                trials,
+                competitor,
+                utilization,
+                primarySku);
+            if (ceiling > 0m && pick.Chosen && pick.Price > ceiling)
+            {
+                return new FluidPricePick(
+                    pick.Item,
+                    pick.OldPrice,
+                    ceiling,
+                    true,
+                    true,
+                    pick.Mode.Length == 0 ? ModeFloorRecovery : pick.Mode,
+                    pick.CooldownRemaining);
+            }
+
+            return pick;
+        }
+
+        private static FluidPricePick DecideCore(
+            string? item,
+            decimal currentPrice,
+            decimal unitCost,
+            decimal floor,
+            decimal ceiling,
+            decimal market,
+            int priorUnits,
+            int currentUnits,
+            decimal satisfaction,
+            int cooldownRemaining,
+            IReadOnlyList<ItemSoldPerPriceEntry>? trials,
+            decimal competitor,
+            decimal utilization,
+            bool primarySku)
+        {
             var name = item ?? "";
             if (name.Length == 0 || currentPrice <= 0m)
             {
@@ -189,7 +235,13 @@ namespace ChaoticCEO
 
             if (floor > 0m && currentPrice < floor)
             {
-                return new FluidPricePick(name, currentPrice, floor, true, true, ModeFloorRecovery, 0);
+                var write = floor;
+                if (ceiling > 0m && write > ceiling)
+                {
+                    write = ceiling;
+                }
+
+                return new FluidPricePick(name, currentPrice, write, true, write != currentPrice, ModeFloorRecovery, 0);
             }
 
             var sat = Fraction(satisfaction);
@@ -335,6 +387,22 @@ namespace ChaoticCEO
             var cap = Math.Max(1, Math.Min(building <= 0 ? registers : building, registers <= 0 ? building : registers));
             var peak = Math.Max(0, peakHourlyCustomers);
             return (decimal)peak / cap;
+        }
+
+        public static decimal OwnedFloor(
+            string? family,
+            int stage,
+            decimal unitCost,
+            decimal dailyRent,
+            decimal dailyWages,
+            int dailyStoreUnits)
+        {
+            return MinViablePrice(
+                unitCost,
+                MinMargin(family, stage),
+                dailyRent,
+                dailyWages,
+                dailyStoreUnits);
         }
 
         public static decimal MinViablePrice(

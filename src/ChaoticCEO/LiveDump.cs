@@ -3303,11 +3303,14 @@ namespace ChaoticCEO
             var peak = currentUnits < capacity ? currentUnits : capacity;
             var utilization = FluidPricing.CapacityUtilization(peak, capacity, capacity);
             var rent = Convert.ToDecimal(registration.RentPerDay, CultureInfo.InvariantCulture);
-            var floor = FluidPricing.MinViablePrice(
-                0m,
-                FluidPricing.MinMargin(family, stage),
+            var storeUnits = StoreDayUnits(registration, current.Day);
+            var floor = FluidPricing.OwnedFloor(
+                family,
+                stage,
+                unitCost: 0m,
                 dailyRent: rent,
-                dailyStoreUnits: currentUnits);
+                dailyWages: 0m,
+                dailyStoreUnits: storeUnits);
             var gymCover = item == Modes.Fee(
                 registration.businessTypeName,
                 BusinessTypeBridge.EntranceFee(registration.businessTypeName));
@@ -3552,6 +3555,52 @@ namespace ChaoticCEO
             {
                 priorUnits = currentUnits;
             }
+        }
+
+        private static int StoreDayUnits(BuildingRegistration registration, int today)
+        {
+            if (registration.orderHistory == null)
+            {
+                return 0;
+            }
+
+            var latestDay = 0;
+            foreach (var entry in registration.orderHistory)
+            {
+                if (entry == null || entry.dayNumber <= 0 || entry.dayNumber >= today)
+                {
+                    continue;
+                }
+
+                if (entry.dayNumber > latestDay)
+                {
+                    latestDay = entry.dayNumber;
+                }
+            }
+
+            if (latestDay <= 0)
+            {
+                return 0;
+            }
+
+            var units = 0;
+            foreach (var entry in registration.orderHistory)
+            {
+                if (entry == null || entry.itemSales == null || entry.dayNumber != latestDay)
+                {
+                    continue;
+                }
+
+                foreach (var sale in entry.itemSales)
+                {
+                    if (sale != null && sale.amountSold > 0)
+                    {
+                        units += sale.amountSold;
+                    }
+                }
+            }
+
+            return units;
         }
 
         private static List<ItemSoldPerPriceEntry> CoverTrials(BuildingRegistration registration, string item)
