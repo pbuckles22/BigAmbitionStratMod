@@ -413,12 +413,18 @@ def walk_log(
     importer_bound = False
     pa_ready = False
     pa_missed = False
+    lm_seated = False
+    warehouse_bound = False
+    lm_ready = False
+    lm_missed = False
     warehouse_day = 0
     warehouse_fit_day = 0
     slot_fill_day = 0
     driver_seat_day = 0
     pa_seat_day = 0
     importer_bound_day = 0
+    lm_seat_day = 0
+    warehouse_bound_day = 0
     unbound_hr: int | None = None
     unbound_day = 0
     pricing_ids: list[str] = []
@@ -560,6 +566,75 @@ def walk_log(
             steps.append(
                 WalkStep(
                     "importer_bind",
+                    "pass" if bound else "fail",
+                    day,
+                    f"employee={employee} street={street} number={number}",
+                )
+            )
+            continue
+
+        if line.startswith("lm.missed "):
+            reason = fields.get("reason", "") or ""
+            lm_missed = reason == "shift=0" or lm_missed
+            steps.append(
+                WalkStep(
+                    "lm_miss",
+                    "fail",
+                    day,
+                    f"reason={reason}",
+                )
+            )
+            continue
+
+        if line.startswith("lm.ready "):
+            lm_ready = True
+            steps.append(
+                WalkStep(
+                    "lm_ready",
+                    "pass",
+                    day,
+                    f"bound={fields.get('bound', '')}",
+                )
+            )
+            continue
+
+        if line.startswith("lm.seated "):
+            employee = fields.get("employee", "") or ""
+            shift = fields.get("shift", "") or ""
+            lm_seat_day = day or lm_seat_day
+            seated = len(employee) > 0 and shift == "1"
+            if seated:
+                lm_seated = True
+            steps.append(
+                WalkStep(
+                    "lm_seat",
+                    "pass" if seated else "fail",
+                    day,
+                    f"employee={employee} shift={shift}",
+                )
+            )
+            continue
+
+        if line.startswith("warehouse.bound "):
+            employee = fields.get("employee", "") or ""
+            street = fields.get("street", "") or ""
+            number = fields.get("number", "") or ""
+            assign = fields.get("assign", "") or ""
+            bind = fields.get("bind", "") or ""
+            warehouse_bound_day = day or warehouse_bound_day
+            bound = (
+                len(employee) > 0
+                and len(street) > 0
+                and len(number) > 0
+                and assign
+                == "UI.Smartphone.Apps.BizMan.LogisticsManagers.LogisticsManagersPlanList.ChangeLogisticsManager"
+                and bind == "Buildings.Office.Headquarters.LogisticsManagerPlan.targetAddress"
+            )
+            if bound:
+                warehouse_bound = True
+            steps.append(
+                WalkStep(
+                    "warehouse_bind",
                     "pass" if bound else "fail",
                     day,
                     f"employee={employee} street={street} number={number}",
@@ -891,6 +966,27 @@ def walk_log(
             return finish("fail", "missing_pa_bound")
         if judged.status == "pass":
             return finish("pending", "waiting_for_pa_bound")
+    want_lm = until_reason == "lm_bound"
+    if want_lm:
+        if lm_missed:
+            return finish("fail", "lm_unseated", lm_seat_day or parsed.max_day)
+        if (
+            warehouse_rented
+            and warehouse_fitted
+            and slot_filled
+            and driver_seated
+            and pa_seated
+            and importer_bound
+            and pa_ready
+            and lm_seated
+            and warehouse_bound
+            and lm_ready
+        ):
+            return finish("pass", "lm_bound", warehouse_bound_day or lm_seat_day or parsed.max_day)
+        if parsed.max_day >= until_day:
+            return finish("fail", "missing_lm_bound")
+        if judged.status == "pass":
+            return finish("pending", "waiting_for_lm_bound")
     if hr_insured_ready and office_diploma and office_profitable:
         return finish("pass", "office_profitable", office_day or insured_day or desk_day)
 

@@ -6,10 +6,14 @@ namespace ChaoticCEO
 {
     public static class LoadLog
     {
-        public const string Version = "1.25.10";
+        public const string Version = "1.25.11.2";
         public const string PinnedBuild = "3682";
         public const string ModId = "ChaoticCEO";
         public const int HistoryLimit = 200;
+
+        private static readonly object NoteGate = new object();
+        private static readonly Dictionary<string, HashSet<string>> Notes =
+            new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
 
         public static string Line(string build)
         {
@@ -64,9 +68,74 @@ namespace ChaoticCEO
 
             File.WriteAllText(current, line + Environment.NewLine);
             NamedBlock.Forget(current);
+            ForgetNotes(current);
+            PurchasingStaffBridge.ForgetCatalog();
             CeoLedger.Clear();
             DeliveryPad.Forget(current);
             return line;
+        }
+
+        public static bool NoteOnce(string? path, string? line)
+        {
+            if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(line))
+            {
+                return false;
+            }
+
+            lock (NoteGate)
+            {
+                if (!Notes.TryGetValue(path, out var seen))
+                {
+                    seen = ReadNoteSet(path);
+                    Notes[path] = seen;
+                }
+
+                if (!seen.Add(line))
+                {
+                    return false;
+                }
+            }
+
+            var directory = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            File.AppendAllText(path, line + Environment.NewLine);
+            return true;
+        }
+
+        public static void ForgetNotes(string? path)
+        {
+            if (string.IsNullOrEmpty(path))
+            {
+                return;
+            }
+
+            lock (NoteGate)
+            {
+                Notes.Remove(path);
+            }
+        }
+
+        private static HashSet<string> ReadNoteSet(string path)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            if (!File.Exists(path))
+            {
+                return seen;
+            }
+
+            foreach (var existing in File.ReadAllLines(path))
+            {
+                if (existing.Length > 0)
+                {
+                    seen.Add(existing);
+                }
+            }
+
+            return seen;
         }
 
         public static string Remember(string localAppData, string shown)

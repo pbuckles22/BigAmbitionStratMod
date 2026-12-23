@@ -348,7 +348,7 @@ public class AgencyHireTests
     [Fact]
     public void AgencyHire_two_same_seat_hires_the_same_day_write_two_lines()
     {
-        // Live 1.25.10 day 20: two Anderson drivers hired to seat=wh-driver.
+        // Live 1.25.11.2 day 20: two Anderson drivers hired to seat=wh-driver.
         // The second agency.hired line matched the first and ceo.log kept one.
         var batch = AgencyHire.Decide(
             autopilot: true,

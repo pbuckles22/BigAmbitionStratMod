@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 
 namespace ChaoticCEO
 {
@@ -157,6 +156,16 @@ namespace ChaoticCEO
             IReadOnlyList<PurchasingBind>? binds)
         {
             return NextImporter("", importers, binds) == null;
+        }
+
+        public static bool HoldSteady(bool retailReady, bool unseated)
+        {
+            return retailReady && !unseated;
+        }
+
+        public static bool CatalogDue(int day, int cachedDay)
+        {
+            return day != cachedDay;
         }
 
         public static string Ready(int day, string street, int number, int bound)
@@ -338,25 +347,7 @@ namespace ChaoticCEO
                 return line;
             }
 
-            var path = LoadLog.CeoLogPath(localAppData);
-            if (File.Exists(path))
-            {
-                foreach (var existing in File.ReadAllLines(path))
-                {
-                    if (existing == line)
-                    {
-                        return line;
-                    }
-                }
-            }
-
-            var directory = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            File.AppendAllText(path, line + Environment.NewLine);
+            LoadLog.NoteOnce(LoadLog.CeoLogPath(localAppData), line);
             return line;
         }
 

@@ -8,6 +8,17 @@ namespace ChaoticCEO
 {
     public static class PurchasingStaffBridge
     {
+        private static int LastReadyDay;
+        private static int CatalogDay = int.MinValue;
+        private static List<PurchasingImporter>? Catalog;
+
+        public static void ForgetCatalog()
+        {
+            CatalogDay = int.MinValue;
+            Catalog = null;
+            LastReadyDay = 0;
+        }
+
         public static void Advance(string? localAppData, GameInstance current, BuildingRegistration hq)
         {
             if (current == null || hq == null || string.IsNullOrEmpty(localAppData))
@@ -23,7 +34,31 @@ namespace ChaoticCEO
             var warehouseOwned = WarehouseOwned(current);
             var hrReady = HrReady(current, hq);
             var binds = Binds(current);
-            var importers = Importers();
+            var unseated = HasUnseated(current, hq);
+            if (warehouseOwned && hrReady && !unseated)
+            {
+                var readyImporters = Importers(current.Day);
+                if (PurchasingStaff.HoldSteady(
+                    PurchasingStaff.RetailReady(readyImporters, binds),
+                    unseated: false))
+                {
+                    if (LogisticsStaff.ReadyDue(current.Day, LastReadyDay))
+                    {
+                        LastReadyDay = current.Day;
+                        PurchasingStaff.Record(
+                            localAppData,
+                            PurchasingStaff.Ready(
+                                current.Day,
+                                hq.StreetName ?? "",
+                                hq.StreetNumber,
+                                BoundCount(binds)));
+                    }
+
+                    return;
+                }
+            }
+
+            var importers = Importers(current.Day);
             var family = Family(current);
             var person = Person(current, hq, Taken(binds));
             var pick = PurchasingStaff.Decide(
@@ -43,8 +78,12 @@ namespace ChaoticCEO
 
             if (pick.Step == PurchasingStep.None)
             {
-                if (warehouseOwned && hrReady && PurchasingStaff.RetailReady(importers, binds))
+                if (warehouseOwned
+                    && hrReady
+                    && PurchasingStaff.RetailReady(importers, binds)
+                    && LogisticsStaff.ReadyDue(current.Day, LastReadyDay))
                 {
+                    LastReadyDay = current.Day;
                     PurchasingStaff.Record(
                         localAppData,
                         PurchasingStaff.Ready(
@@ -273,7 +312,46 @@ namespace ChaoticCEO
             return null;
         }
 
-        private static List<PurchasingImporter> Importers()
+        private static bool HasUnseated(GameInstance current, BuildingRegistration hq)
+        {
+            if (current.EmployeeInstances == null)
+            {
+                return false;
+            }
+
+            foreach (var employee in current.EmployeeInstances)
+            {
+                if (employee == null
+                    || employee.IsCandidate
+                    || string.IsNullOrEmpty(employee.id)
+                    || !employee.HasSkill(PurchasingStaff.Skill)
+                    || !HrStaffBridge.Same(employee.assignedAddress, hq))
+                {
+                    continue;
+                }
+
+                if (!employee.IsAssignedToAnyWorkShift())
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static List<PurchasingImporter> Importers(int day)
+        {
+            if (Catalog != null && !PurchasingStaff.CatalogDue(day, CatalogDay))
+            {
+                return Catalog;
+            }
+
+            Catalog = ReadImporters();
+            CatalogDay = day;
+            return Catalog;
+        }
+
+        private static List<PurchasingImporter> ReadImporters()
         {
             var rows = new List<PurchasingImporter>();
             List<BuildingRegistration>? list = null;

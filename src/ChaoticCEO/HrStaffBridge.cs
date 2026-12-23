@@ -798,11 +798,25 @@ namespace ChaoticCEO
             return skills;
         }
 
+        private static string FixtureHq = "";
+        private static int FixtureItems = -1;
+        private static List<HrFixture>? FixtureCache;
+
         internal static List<HrFixture> Fixtures(BuildingRegistration hq)
         {
+            var hqKey = (hq.StreetName ?? "") + " " + hq.StreetNumber.ToString();
+            var itemCount = hq.itemInstances == null ? 0 : hq.itemInstances.Count;
+            if (FixtureCache != null && FixtureHq == hqKey && FixtureItems == itemCount)
+            {
+                return FixtureCache;
+            }
+
             var fixtures = new List<HrFixture>();
             if (hq.itemInstances == null)
             {
+                FixtureHq = hqKey;
+                FixtureItems = 0;
+                FixtureCache = fixtures;
                 return fixtures;
             }
 
@@ -874,6 +888,9 @@ namespace ChaoticCEO
                 fixtures.Add(new HrFixture(item.id, name, skill, workstation, assignable));
             }
 
+            FixtureHq = hqKey;
+            FixtureItems = itemCount;
+            FixtureCache = fixtures;
             return fixtures;
         }
 
@@ -1138,6 +1155,7 @@ namespace ChaoticCEO
                 }
             }
 
+            var rented = RentedByAddress(current);
             foreach (var employee in current.EmployeeInstances)
             {
                 if (employee == null || employee.IsCandidate || string.IsNullOrEmpty(employee.id))
@@ -1149,80 +1167,68 @@ namespace ChaoticCEO
                     && planIds.Contains(employee.assignedHrManagerPlanId);
                 workers.Add(new HrWorker(
                     employee.id,
-                    IsStore(current, employee.assignedAddress),
+                    IsStore(rented, employee.assignedAddress),
                     onPlan,
-                    IsHq(current, employee.assignedAddress),
-                    IsWarehouse(current, employee.assignedAddress)));
+                    IsHq(rented, employee.assignedAddress),
+                    IsWarehouse(rented, employee.assignedAddress)));
             }
 
             return workers;
         }
 
-        private static bool IsStore(GameInstance current, Address? address)
+        private static Dictionary<string, BuildingRegistration> RentedByAddress(GameInstance current)
         {
-            if (address == null || current.BuildingRegistrations == null)
+            var rented = new Dictionary<string, BuildingRegistration>(StringComparer.Ordinal);
+            if (current.BuildingRegistrations == null)
             {
-                return false;
+                return rented;
             }
 
-            foreach (var registration in current.BuildingRegistrations)
+            foreach (var building in current.BuildingRegistrations)
             {
-                if (registration == null || registration.Address != address)
+                var registration = building as BuildingRegistration;
+                if (registration == null || !registration.RentedByPlayer)
                 {
                     continue;
                 }
 
-                var type = registration.businessTypeName ?? "";
-                return registration.RentedByPlayer
-                    && type.Length > 0
-                    && type != BusinessTypes.Headquarters
-                    && type != BusinessTypes.Warehouse
-                    && type != BusinessTypes.Empty;
+                rented[AddressKey(registration.StreetName, registration.StreetNumber)] = registration;
             }
 
-            return false;
+            return rented;
         }
 
-        private static bool IsWarehouse(GameInstance current, Address? address)
+        private static string AddressKey(string? street, int number)
         {
-            if (address == null || current.BuildingRegistrations == null)
-            {
-                return false;
-            }
-
-            foreach (var registration in current.BuildingRegistrations)
-            {
-                if (registration == null || registration.Address != address)
-                {
-                    continue;
-                }
-
-                return registration.RentedByPlayer
-                    && registration.businessTypeName == BusinessTypes.Warehouse;
-            }
-
-            return false;
+            return (street ?? "") + " " + number.ToString();
         }
 
-        private static bool IsHq(GameInstance current, Address? address)
+        private static bool IsStore(Dictionary<string, BuildingRegistration> rented, Address? address)
         {
-            if (address == null || current.BuildingRegistrations == null)
+            if (address == null || !rented.TryGetValue(AddressKey(address.streetName, address.streetNumber), out var registration))
             {
                 return false;
             }
 
-            foreach (var registration in current.BuildingRegistrations)
-            {
-                if (registration == null || registration.Address != address)
-                {
-                    continue;
-                }
+            var type = registration.businessTypeName ?? "";
+            return type.Length > 0
+                && type != BusinessTypes.Headquarters
+                && type != BusinessTypes.Warehouse
+                && type != BusinessTypes.Empty;
+        }
 
-                return registration.RentedByPlayer
-                    && registration.businessTypeName == BusinessTypes.Headquarters;
-            }
+        private static bool IsWarehouse(Dictionary<string, BuildingRegistration> rented, Address? address)
+        {
+            return address != null
+                && rented.TryGetValue(AddressKey(address.streetName, address.streetNumber), out var registration)
+                && registration.businessTypeName == BusinessTypes.Warehouse;
+        }
 
-            return false;
+        private static bool IsHq(Dictionary<string, BuildingRegistration> rented, Address? address)
+        {
+            return address != null
+                && rented.TryGetValue(AddressKey(address.streetName, address.streetNumber), out var registration)
+                && registration.businessTypeName == BusinessTypes.Headquarters;
         }
 
         internal static bool Same(Address? address, BuildingRegistration hq)

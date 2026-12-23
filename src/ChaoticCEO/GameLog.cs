@@ -125,6 +125,8 @@ namespace ChaoticCEO
                 path,
                 LoadLog.Line(LoadLog.PinnedBuild) + Environment.NewLine + opened + Environment.NewLine);
             NamedBlock.Forget(path);
+            LoadLog.ForgetNotes(path);
+            PurchasingStaffBridge.ForgetCatalog();
             DeliveryPad.Forget(path);
         }
 

@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.25.10"
+VERSION = "1.25.11.2"
 
 
 def _intro() -> str:
@@ -2642,4 +2642,253 @@ def test_chain_checkpoint_load_then_purchasing_agent_seat_and_importer_bind():
     )
     assert walked.status == "pass"
     assert walked.reason == "pa_bound"
+
+
+def _lm_seated(
+    day: int = 28,
+    employee: str = "lm-1",
+) -> str:
+    return (
+        f"lm.seated version={VERSION} day={day} street=ba:street_thirdavenue "
+        f"number=12 employee={employee} shift=1 item=desk-1"
+    )
+
+
+def _warehouse_bound(
+    day: int = 28,
+    employee: str = "lm-1",
+    street: str = "ba:street_twentythirdstreet",
+    number: int = 11,
+) -> str:
+    return (
+        f"warehouse.bound version={VERSION} day={day} street={street} "
+        f"number={number} employee={employee} hq=ba:street_thirdavenue 12 "
+        f"create=UI.Smartphone.Apps.BizMan.LogisticsManagers.LogisticsManagersPlanList.AddPlan "
+        f"assign=UI.Smartphone.Apps.BizMan.LogisticsManagers.LogisticsManagersPlanList.ChangeLogisticsManager "
+        f"bind=Buildings.Office.Headquarters.LogisticsManagerPlan.targetAddress"
+    )
+
+
+def _lm_ready(day: int = 28, bound: int = 1) -> str:
+    return (
+        f"lm.ready version={VERSION} day={day} street=ba:street_thirdavenue "
+        f"number=12 bound={bound}"
+    )
+
+
+def _lm_missed(day: int = 29, employee: str = "lm-2") -> str:
+    return (
+        f"lm.missed version={VERSION} day={day} street=ba:street_thirdavenue "
+        f"number=12 employee={employee} reason=shift=0"
+    )
+
+
+def test_walk_from_checkpoint_stays_pending_until_lm_bound():
+    log = "\n".join(
+        [
+            _checkpoint_boot(),
+            _warehouse_rented(),
+            _warehouse_fitted(),
+            _slot_filled(),
+            _driver_seated(),
+            _pa_seated(),
+            _importer_bound(),
+            _pa_ready(),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="lm_bound",
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_lm_bound"
+
+
+def test_walk_from_checkpoint_does_not_pass_lm_bound_on_empty_employee():
+    log = "\n".join(
+        [
+            _checkpoint_boot(),
+            _warehouse_rented(),
+            _warehouse_fitted(),
+            _slot_filled(),
+            _driver_seated(),
+            _pa_seated(),
+            _importer_bound(),
+            _pa_ready(),
+            _lm_seated(),
+            _warehouse_bound(employee=""),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="lm_bound",
+    )
+    assert result.status != "pass"
+    assert result.reason != "lm_bound"
+
+
+def test_walk_from_checkpoint_stays_pending_after_the_first_warehouse_bind():
+    log = "\n".join(
+        [
+            _checkpoint_boot(),
+            _warehouse_rented(),
+            _warehouse_fitted(),
+            _slot_filled(),
+            _driver_seated(),
+            _pa_seated(),
+            _importer_bound(),
+            _pa_ready(),
+            _lm_seated(),
+            _warehouse_bound(),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="lm_bound",
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_lm_bound"
+
+
+def test_walk_from_checkpoint_fails_lm_bound_when_a_later_lm_misses_the_seat():
+    log = "\n".join(
+        [
+            _checkpoint_boot(),
+            _warehouse_rented(),
+            _warehouse_fitted(),
+            _slot_filled(),
+            _driver_seated(),
+            _pa_seated(),
+            _importer_bound(),
+            _pa_ready(),
+            _lm_seated(),
+            _warehouse_bound(),
+            _lm_missed(),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="lm_bound",
+    )
+    assert result.status == "fail"
+    assert result.reason == "lm_unseated"
+
+
+def test_walk_from_checkpoint_does_not_pass_lm_bound_when_assign_is_add_destination():
+    log = "\n".join(
+        [
+            _checkpoint_boot(),
+            _warehouse_rented(),
+            _warehouse_fitted(),
+            _slot_filled(),
+            _driver_seated(),
+            _pa_seated(),
+            _importer_bound(),
+            _pa_ready(),
+            _lm_seated(),
+            (
+                f"warehouse.bound version={VERSION} day=28 street=ba:street_twentythirdstreet "
+                f"number=11 employee=lm-1 hq=ba:street_thirdavenue 12 "
+                f"create=UI.Smartphone.Apps.BizMan.LogisticsManagers.LogisticsManagersPlanList.AddPlan "
+                f"assign=UI.Smartphone.Apps.BizMan.LogisticsManagers.LogisticsManagerPlanUI.AddDestination "
+                f"bind=Buildings.Office.Headquarters.LogisticsManagerPlan.targetAddress"
+            ),
+            _lm_ready(),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="lm_bound",
+    )
+    assert result.status != "pass"
+    assert result.reason != "lm_bound"
+
+
+def test_walk_from_checkpoint_passes_lm_bound_after_plan_assign():
+    log = "\n".join(
+        [
+            _checkpoint_boot(),
+            _warehouse_rented(),
+            _warehouse_fitted(),
+            _slot_filled(),
+            _driver_seated(),
+            _pa_seated(),
+            _importer_bound(),
+            _pa_ready(),
+            _lm_seated(),
+            _warehouse_bound(),
+            _lm_ready(),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="lm_bound",
+    )
+    assert result.status == "pass"
+    assert result.reason == "lm_bound"
+    text = "\n".join(result.lines)
+    assert "soak.walk status=pass reason=lm_bound" in text
+
+
+def test_chain_checkpoint_load_then_logistics_manager_seat_and_plan_assign():
+    """Chain: cp_03 load → sales → warehouse.rented → warehouse.fitted → slot.filled → driver.seated → pa.seated → importer.bound → pa.ready → lm.seated → warehouse.bound → lm.ready → reason=lm_bound."""
+    walked = walk.walk_log(
+        "\n".join(
+            [
+                _checkpoint_boot(),
+                _warehouse_rented(),
+                _warehouse_fitted(),
+                _slot_filled(),
+                _driver_seated(skill=50, vehicle="ba:vehicletype_mersaididash"),
+                _pa_seated(),
+                _importer_bound(),
+                _pa_ready(),
+                _lm_seated(),
+                _warehouse_bound(),
+                _lm_ready(),
+            ]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="lm_bound",
+    )
+    assert walked.status == "pass"
+    assert walked.reason == "lm_bound"
+
+
+def test_chain_checkpoint_load_does_not_pass_lm_bound_before_pa_ready():
+    """Chain: cp_03 load → sales → warehouse.rented → warehouse.fitted → slot.filled → driver.seated → pa.seated → importer.bound → lm.seated → warehouse.bound → lm.ready stays pending until pa.ready."""
+    walked = walk.walk_log(
+        "\n".join(
+            [
+                _checkpoint_boot(),
+                _warehouse_rented(),
+                _warehouse_fitted(),
+                _slot_filled(),
+                _driver_seated(skill=50, vehicle="ba:vehicletype_mersaididash"),
+                _pa_seated(),
+                _importer_bound(),
+                _lm_seated(),
+                _warehouse_bound(),
+                _lm_ready(),
+            ]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="lm_bound",
+    )
+    assert walked.status == "pending"
+    assert walked.reason == "waiting_for_lm_bound"
 

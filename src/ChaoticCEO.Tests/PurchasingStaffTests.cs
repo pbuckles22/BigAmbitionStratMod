@@ -43,6 +43,17 @@ public class PurchasingStaffTests
     }
 
     [Fact]
+    public void HoldSteady_skips_the_catalog_after_retail_importers_are_bound()
+    {
+        Assert.True(PurchasingStaff.HoldSteady(retailReady: true, unseated: false));
+        Assert.False(PurchasingStaff.HoldSteady(retailReady: true, unseated: true));
+        Assert.False(PurchasingStaff.HoldSteady(retailReady: false, unseated: false));
+        Assert.True(PurchasingStaff.CatalogDue(21, cachedDay: 0));
+        Assert.False(PurchasingStaff.CatalogDue(21, cachedDay: 21));
+        Assert.True(PurchasingStaff.CatalogDue(22, cachedDay: 21));
+    }
+
+    [Fact]
     public void Decide_holds_until_the_warehouse_hq_and_hr_are_ready()
     {
         var person = Candidate();
@@ -428,6 +439,9 @@ public class PurchasingStaffTests
                 new PurchasingBind(Pier, 3, "pa-3"),
                 new PurchasingBind(Pier, 4, "pa-4"),
             }));
+        Assert.True(PurchasingStaff.HoldSteady(retailReady: true, unseated: false));
+        Assert.False(PurchasingStaff.HoldSteady(retailReady: true, unseated: true));
+        Assert.False(PurchasingStaff.CatalogDue(25, cachedDay: 25));
         Assert.Contains("pa.ready", PurchasingStaff.Ready(25, HqStreet, HqNumber, 4));
         WinRun.ClearPending();
     }

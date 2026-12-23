@@ -289,15 +289,9 @@ namespace ChaoticCEO
                 return;
             }
 
-            // The lines name AddPlan and AssignEmployee. This pause does not call them.
-            watch.Tick(
-                localAppData,
-                current,
-                current.Day,
-                GameApi.Live(),
-                PricingPlan(current),
-                Seats(current),
-                Hired(current));
+            // Story 10.5f.2. Live plan create and assign. Destinations stay 10.5f.4.
+            _ = watch;
+            LogisticsStaffBridge.AssignLive(localAppData, current);
         }
 
         private static bool PricingPlan(GameInstance current)
@@ -1544,6 +1538,7 @@ namespace ChaoticCEO
                     HeadhunterStaffBridge.Advance(localAppData, current, registration);
                     HrStaffBridge.GrowDesks(localAppData, current, registration);
                     PurchasingStaffBridge.Advance(localAppData, current, registration);
+                    LogisticsStaffBridge.Advance(localAppData, current, registration);
                     HrPlanWriteBridge.Apply(localAppData, current, registration);
                     InsuranceBridge.Advance(localAppData, current);
                 }
