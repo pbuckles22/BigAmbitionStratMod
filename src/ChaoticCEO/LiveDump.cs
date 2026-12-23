@@ -201,7 +201,7 @@ namespace ChaoticCEO
             var pallets = WarehouseFitBridge.CountPallets(warehouse);
             var fitted = WarehouseFit.Fitted(size, pallets);
             var cash = ToMoney(current.Money);
-            var reserve = Money.Reserve(Operating(current));
+            var reserve = Money.Reserve(Operating(current), RestockBridge.PendingDue(current));
             VehicleTierBridge.Hire(localAppData, warehouse, fitted);
             VehicleTierBridge.Upgrade(localAppData, current, warehouse, cash, reserve);
             cash = ToMoney(current.Money);
@@ -400,7 +400,7 @@ namespace ChaoticCEO
             var demanded = Restock.WithBurn(arranged.Homes, plans, sales, ordered);
             // Truck loads are not read yet. Overflow only trips on ordered-and-short until that read exists.
             var overflow = Restock.Overflow(demanded, null);
-            // The lines name the drain, overflow, and order. This pause does not call the game.
+            RestockBridge.Live(localAppData, current, overflow.Homes);
             var displays = DisplayStock.Morning(current.Day, WholesalerBridge.SellingLines());
             watch.Tick(
                 localAppData,
@@ -492,7 +492,7 @@ namespace ChaoticCEO
 
             var ownedHealth = OwnedStoreHealth(current);
             var cash = ToMoney(current.Money);
-            var reserve = Money.Reserve(Operating(current));
+            var reserve = Money.Reserve(Operating(current), RestockBridge.PendingDue(current));
             var basicHrDone = CourseBridge.HasDiploma("basic-hr");
             var stage2 = HqGate.StageTwoReady(ownedHealth, basicHrDone, cash, reserve);
             var hqCourseDone = CourseBridge.HasDiploma("headquarters");
@@ -616,7 +616,7 @@ namespace ChaoticCEO
             }
 
             var cash = ToMoney(current.Money);
-            var reserve = Money.Reserve(Operating(current));
+            var reserve = Money.Reserve(Operating(current), RestockBridge.PendingDue(current));
             var lots = WarehouseLots(current);
             var pick = WarehouseRent.Pick(lots, cash, reserve);
             if (!pick.Chosen)
@@ -665,7 +665,7 @@ namespace ChaoticCEO
             }
 
             var cash = ToMoney(current.Money);
-            var reserve = Money.Reserve(Operating(current));
+            var reserve = Money.Reserve(Operating(current), RestockBridge.PendingDue(current));
             if (!WarehouseFitBridge.Live(warehouse, cash, reserve, out pallets, out var reason))
             {
                 return WarehouseFit.Miss(localAppData, current.Day, reason);
@@ -834,7 +834,7 @@ namespace ChaoticCEO
                 cash,
                 cost,
                 GameApi.Live(),
-                pendingImports: 0m,
+                pendingImports: RestockBridge.PendingDue(current),
                 higherRoiQueued: HigherRoiQueued(current, cash, cost));
             if (!pick.Repaid || !BankLoanBridge.Repay(pick))
             {
@@ -2875,7 +2875,7 @@ namespace ChaoticCEO
             }
 
             var cash = ToMoney(current.Money);
-            var reserve = Money.Reserve(Operating(current));
+            var reserve = Money.Reserve(Operating(current), RestockBridge.PendingDue(current));
             foreach (var building in current.BuildingRegistrations)
             {
                 var registration = building as BuildingRegistration;
@@ -4560,12 +4560,17 @@ namespace ChaoticCEO
             BuildingRegistration building,
             Dictionary<string, int>? shelves)
         {
-            if (building == null || building.businessTypeName != GameIds.BusinessWarehouse)
+            if (building == null)
             {
                 return;
             }
 
-            if (string.IsNullOrEmpty(building.BusinessName) || string.IsNullOrEmpty(building.StreetName))
+            var key = Restock.DumpWarehouse(
+                building.businessTypeName,
+                building.BusinessName,
+                building.StreetName,
+                building.StreetNumber);
+            if (string.IsNullOrEmpty(key))
             {
                 return;
             }
@@ -4587,12 +4592,12 @@ namespace ChaoticCEO
                 var count = RouteDump.PlacedShelves(placed);
                 if (count > 0)
                 {
-                    shelves[building.BusinessName] = count;
+                    shelves[key] = count;
                 }
             }
 
             rows.AddRange(RouteDump.CountHolds(
-                building.BusinessName,
+                key,
                 building.StreetName,
                 building.StreetNumber,
                 placed,
@@ -4712,7 +4717,7 @@ namespace ChaoticCEO
                 : UnitRoiPick.Proven();
             var fullCapexNeed = 0m;
             var pendingForLoan = WinRun.PendingOpen;
-            var reserveForLoan = Money.Reserve(cost);
+            var reserveForLoan = Money.Reserve(cost, RestockBridge.PendingDue(current));
             if (roi.Unlock && pendingForLoan.Length > 0 && ownedCount > 0)
             {
                 var scored = Where.ScoreLaterStore(sites, ownedLots, cash, reserveForLoan, pendingForLoan, loanRoom);
@@ -4732,7 +4737,7 @@ namespace ChaoticCEO
                 bestPaybackRate: payback.Rate,
                 fullCapexNeed: fullCapexNeed,
                 ownedStores: ownedCount,
-                pendingImports: 0m,
+                pendingImports: RestockBridge.PendingDue(current),
                 higherRoiQueued: HigherRoiQueued(current, cash, cost, pendingForLoan, fullCapexNeed, ownedCount));
             var run = Run.Decide(LiveRunFacts(current, localAppData, health));
             var cargos = ReadGarageCargo(current);
@@ -4757,7 +4762,7 @@ namespace ChaoticCEO
             }
 
             var pendingOpen = WinRun.PendingOpen;
-            var reserve = Money.Reserve(cost);
+            var reserve = Money.Reserve(cost, RestockBridge.PendingDue(current));
             if (!string.IsNullOrEmpty(localAppData)
                 && roi.Unlock
                 && health != null
@@ -4855,7 +4860,7 @@ namespace ChaoticCEO
                 current,
                 StoreBusinessType(),
                 FullCapex.WagesForNextStore(ReadCost(current).Wages, ownedCount));
-            var reserve = Money.Reserve(cost);
+            var reserve = Money.Reserve(cost, RestockBridge.PendingDue(current));
             var scored = Where.ScoreLaterStore(
                 sites,
                 ownedLots,

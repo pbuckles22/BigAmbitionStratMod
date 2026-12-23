@@ -33,6 +33,8 @@ namespace ChaoticCEO
     {
         public const int ReserveDays = 7;
 
+        public const int ImportDueHours = 48;
+
         public const decimal DaySpend = 0.25m;
 
         public const decimal LoanCover = BankLoan.LoanCover;
@@ -46,19 +48,32 @@ namespace ChaoticCEO
             return profit > 0m ? profit : 0m;
         }
 
-        public static decimal Reserve(decimal dailyCost)
+        public static decimal Reserve(decimal dailyCost, decimal pendingImports = 0m)
         {
-            if (dailyCost <= 0m)
+            var days = dailyCost > 0m ? dailyCost * ReserveDays : 0m;
+            var imports = pendingImports > 0m ? pendingImports : 0m;
+            return days + imports;
+        }
+
+        public static decimal DueWithin48Hours(int currentDay, int nextDeliveryDay, decimal invoice)
+        {
+            if (invoice <= 0m || currentDay <= 0 || nextDeliveryDay <= 0)
             {
                 return 0m;
             }
 
-            return dailyCost * ReserveDays;
+            var gap = nextDeliveryDay - currentDay;
+            if (gap < 0 || gap > 2)
+            {
+                return 0m;
+            }
+
+            return invoice;
         }
 
         public static decimal SpendRoom(decimal cash, decimal dailyCost, bool fullCapexSpend = false)
         {
-            var above = cash - Reserve(dailyCost);
+            var above = cash - Reserve(dailyCost, pendingImports: 0m);
             if (above <= 0m)
             {
                 return 0m;
@@ -69,8 +84,7 @@ namespace ChaoticCEO
 
         public static decimal Available(decimal cash, decimal dailyCost, decimal pendingImports = 0m)
         {
-            var imports = pendingImports > 0m ? pendingImports : 0m;
-            return cash - Reserve(dailyCost) - imports;
+            return cash - Reserve(dailyCost, pendingImports);
         }
 
         public static bool LumpSumReady(
@@ -131,7 +145,7 @@ namespace ChaoticCEO
                 return MoneyPick.None();
             }
 
-            var available = cash - Reserve(dailyCost);
+            var available = Available(cash, dailyCost, pendingImports);
             var target = ownedStores >= 1 && fullCapexNeed > 0m ? fullCapexNeed : Stage1StoreNeed;
             if (available >= target)
             {

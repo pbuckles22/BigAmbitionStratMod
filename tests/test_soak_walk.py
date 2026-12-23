@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.25.11.2"
+VERSION = "1.25.12.1"
 
 
 def _intro() -> str:
@@ -2866,6 +2866,126 @@ def test_chain_checkpoint_load_then_logistics_manager_seat_and_plan_assign():
     )
     assert walked.status == "pass"
     assert walked.reason == "lm_bound"
+
+
+def _import_delivered(
+    day: int = 22,
+    warehouse: str = "23rd Street 11",
+    amount: int = 50,
+) -> str:
+    return (
+        f"import.delivered version={VERSION} day={day} warehouse={warehouse} "
+        f"amount={amount} call=Entities.ImportPartnership.DoDeliveries"
+    )
+
+
+def test_walk_from_checkpoint_stays_pending_until_import_delivered():
+    log = "\n".join(
+        [
+            _checkpoint_boot(),
+            _warehouse_rented(),
+            _warehouse_fitted(),
+            _slot_filled(),
+            _driver_seated(),
+            _pa_seated(),
+            _importer_bound(),
+            _pa_ready(),
+            _lm_seated(),
+            _warehouse_bound(),
+            _lm_ready(),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="import_delivered",
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_import_delivered"
+
+
+def test_walk_from_checkpoint_passes_import_delivered_after_monday_stock():
+    log = "\n".join(
+        [
+            _checkpoint_boot(),
+            _warehouse_rented(),
+            _warehouse_fitted(),
+            _slot_filled(),
+            _driver_seated(),
+            _pa_seated(),
+            _importer_bound(),
+            _pa_ready(),
+            _lm_seated(),
+            _warehouse_bound(),
+            _lm_ready(),
+            _import_delivered(),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="import_delivered",
+    )
+    assert result.status == "pass"
+    assert result.reason == "import_delivered"
+    text = "\n".join(result.lines)
+    assert "soak.walk status=pass reason=import_delivered" in text
+
+
+def test_chain_checkpoint_load_then_restock_then_import_delivered():
+    """Chain: cp_03 load → sales → warehouse.rented → warehouse.fitted → slot.filled → driver.seated → pa.seated → importer.bound → pa.ready → lm.seated → warehouse.bound → lm.ready → import.delivered → reason=import_delivered."""
+    walked = walk.walk_log(
+        "\n".join(
+            [
+                _checkpoint_boot(),
+                _warehouse_rented(),
+                _warehouse_fitted(),
+                _slot_filled(),
+                _driver_seated(skill=50, vehicle="ba:vehicletype_mersaididash"),
+                _pa_seated(),
+                _importer_bound(),
+                _pa_ready(),
+                _lm_seated(),
+                _warehouse_bound(),
+                _lm_ready(),
+                _import_delivered(),
+            ]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="import_delivered",
+    )
+    assert walked.status == "pass"
+    assert walked.reason == "import_delivered"
+
+
+def test_walk_from_checkpoint_does_not_pass_import_delivered_on_zero_amount():
+    log = "\n".join(
+        [
+            _checkpoint_boot(),
+            _warehouse_rented(),
+            _warehouse_fitted(),
+            _slot_filled(),
+            _driver_seated(),
+            _pa_seated(),
+            _importer_bound(),
+            _pa_ready(),
+            _lm_seated(),
+            _warehouse_bound(),
+            _lm_ready(),
+            _import_delivered(amount=0),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="import_delivered",
+    )
+    assert result.status != "pass"
+    assert result.reason != "import_delivered"
 
 
 def test_chain_checkpoint_load_does_not_pass_lm_bound_before_pa_ready():

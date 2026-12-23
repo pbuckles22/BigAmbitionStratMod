@@ -1514,7 +1514,7 @@ namespace ChaoticCEO.Tests
         [Fact]
         public void Grow_places_an_assignable_computer_not_a_bare_desk()
         {
-            // Harvest 1.25.11.2 day 25: hq.desk kept buying ba:itemname_officedesk1
+            // Harvest 1.25.12.1 day 25: hq.desk kept buying ba:itemname_officedesk1
             // while free stayed 0, and the third Purchasing Agent logged shift=0.
             Assert.Equal("ba:itemname_officedesk1", HrStaff.GrowDesk);
             Assert.Equal("ba:itemname_officechair2", HrStaff.GrowChair);

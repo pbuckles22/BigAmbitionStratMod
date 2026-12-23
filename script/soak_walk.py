@@ -417,6 +417,8 @@ def walk_log(
     warehouse_bound = False
     lm_ready = False
     lm_missed = False
+    import_delivered = False
+    restock_held = False
     warehouse_day = 0
     warehouse_fit_day = 0
     slot_fill_day = 0
@@ -425,6 +427,7 @@ def walk_log(
     importer_bound_day = 0
     lm_seat_day = 0
     warehouse_bound_day = 0
+    import_delivered_day = 0
     unbound_hr: int | None = None
     unbound_day = 0
     pricing_ids: list[str] = []
@@ -611,6 +614,39 @@ def walk_log(
                     "pass" if seated else "fail",
                     day,
                     f"employee={employee} shift={shift}",
+                )
+            )
+            continue
+
+        if line.startswith("restock.held "):
+            restock_held = True
+            steps.append(
+                WalkStep(
+                    "restock_held",
+                    "fail",
+                    day,
+                    f"reason={fields.get('reason', '')}",
+                )
+            )
+            continue
+
+        if line.startswith("import.delivered "):
+            warehouse = fields.get("warehouse", "") or ""
+            amount_raw = fields.get("amount", "") or ""
+            try:
+                amount = int(float(amount_raw))
+            except (TypeError, ValueError):
+                amount = 0
+            delivered = len(warehouse) > 0 and amount > 0
+            if delivered:
+                import_delivered = True
+                import_delivered_day = day or import_delivered_day
+            steps.append(
+                WalkStep(
+                    "import_delivered",
+                    "pass" if delivered else "fail",
+                    day,
+                    f"warehouse={warehouse} amount={amount}",
                 )
             )
             continue
@@ -966,6 +1002,26 @@ def walk_log(
             return finish("fail", "missing_pa_bound")
         if judged.status == "pass":
             return finish("pending", "waiting_for_pa_bound")
+    want_import = until_reason == "import_delivered"
+    if want_import:
+        if (
+            warehouse_rented
+            and warehouse_fitted
+            and slot_filled
+            and driver_seated
+            and pa_seated
+            and importer_bound
+            and pa_ready
+            and lm_seated
+            and warehouse_bound
+            and lm_ready
+            and import_delivered
+        ):
+            return finish("pass", "import_delivered", import_delivered_day or parsed.max_day)
+        if parsed.max_day >= until_day:
+            return finish("fail", "missing_import_delivered")
+        if judged.status == "pass":
+            return finish("pending", "waiting_for_import_delivered")
     want_lm = until_reason == "lm_bound"
     if want_lm:
         if lm_missed:

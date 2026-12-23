@@ -19,7 +19,7 @@ public class RestockTests
         var levels = new[]
         {
             new WarehouseLevel("W1", "food", onHand: 10, daily: 4, ordered: false),
-            new WarehouseLevel("W2", "food", onHand: 28, daily: 4, ordered: false),
+            new WarehouseLevel("W2", "food", onHand: 33, daily: 4, ordered: false),
             new WarehouseLevel("W3", "food", onHand: 1, daily: 4, ordered: true),
         };
 
@@ -28,7 +28,7 @@ public class RestockTests
         var ordered = Assert.Single(orders);
         Assert.Equal("W1", ordered.Warehouse);
         Assert.Equal("food", ordered.Family);
-        Assert.Equal(18, ordered.Amount);
+        Assert.Equal(23, ordered.Amount);
         Assert.Equal(
             "UI.Smartphone.Apps.BizMan.PurchasingAgent.PurchasingAgentProductCellView.ChangeAssignedWarehouse",
             ordered.Assign);
@@ -50,7 +50,7 @@ public class RestockTests
 
         var ordered = Assert.Single(orders);
         Assert.Equal("W1", ordered.Warehouse);
-        Assert.Equal(28, ordered.Amount);
+        Assert.Equal(33, ordered.Amount);
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public class RestockTests
         var ordered = Assert.Single(Restock.Order(
             GameApi.Live(),
             new[] { new WarehouseLevel("W12", "specialty", onHand: 0, daily: burn, ordered: false) }));
-        Assert.Equal(42, ordered.Amount);
+        Assert.Equal(50, ordered.Amount);
         Assert.Empty(Restock.Order(
             GameApi.Live(),
             new[] { new WarehouseLevel("W12", "specialty", onHand: 0, daily: none, ordered: false) }));
@@ -207,7 +207,7 @@ public class RestockTests
         Assert.Equal(6, burned.Single(level => level.Warehouse == "W12").Daily);
         var ordered = Restock.Order(GameApi.Live(), burned);
         Assert.Equal(new[] { "W12" }, ordered.Select(order => order.Warehouse).ToArray());
-        Assert.Equal(42, Assert.Single(ordered).Amount);
+        Assert.Equal(50, Assert.Single(ordered).Amount);
     }
 
     [Fact]
@@ -334,7 +334,7 @@ public class RestockTests
         var line = Assert.Single(written);
         Assert.Equal(
             "restock.ordered version=" + LoadLog.Version
-                + " day=1016 warehouse=W12 family=food amount=28 assign=" + ran.Api.Call("purchasing plan")
+                + " day=1016 warehouse=W12 family=food amount=33 assign=" + ran.Api.Call("purchasing plan")
                 + " start=" + ran.Api.Call("importer order"),
             line);
         Assert.Empty(again);
@@ -424,10 +424,10 @@ public class RestockTests
                 "warehouse.overflow version=" + LoadLog.Version
                     + " day=1016 family=food home=W1 second=W13 reason=short",
                 "restock.ordered version=" + LoadLog.Version
-                    + " day=1016 warehouse=W12 family=durables amount=42 assign=" + ran.Api.Call("purchasing plan")
+                    + " day=1016 warehouse=W12 family=durables amount=50 assign=" + ran.Api.Call("purchasing plan")
                     + " start=" + ran.Api.Call("importer order"),
                 "restock.ordered version=" + LoadLog.Version
-                    + " day=1016 warehouse=W13 family=food amount=28 assign=" + ran.Api.Call("purchasing plan")
+                    + " day=1016 warehouse=W13 family=food amount=33 assign=" + ran.Api.Call("purchasing plan")
                     + " start=" + ran.Api.Call("importer order"),
             },
             written);

@@ -21,6 +21,16 @@ public class MoneyDecideTests
     }
 
     [Fact]
+    public void Money_available_keeps_pending_imports_inside_reserve_once()
+    {
+        var pending = Money.DueWithin48Hours(currentDay: 21, nextDeliveryDay: 22, invoice: 200m);
+        Assert.Equal(200m, pending);
+        Assert.Equal(270m, Money.Reserve(10m, pending));
+        Assert.Equal(4_930m, Money.Available(5_200m, 10m, pending));
+        Assert.Equal(4_930m, 5_200m - Money.Reserve(10m, pending));
+    }
+
+    [Fact]
     public void Money_spend_room_is_day_spend_of_cash_above_reserve()
     {
         Assert.Equal(25m, Money.SpendRoom(cash: 170m, dailyCost: 10m));

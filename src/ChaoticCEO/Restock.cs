@@ -104,6 +104,19 @@ namespace ChaoticCEO
         public IReadOnlyList<WarehouseOverflow> Claims { get; }
     }
 
+    public sealed class RestockLock
+    {
+        public RestockLock(bool allowed, string reason)
+        {
+            Allowed = allowed;
+            Reason = reason ?? "";
+        }
+
+        public bool Allowed { get; }
+
+        public string Reason { get; }
+    }
+
     public sealed class RestockOrder
     {
         public RestockOrder(string warehouse, string family, int amount, string assign, string start)
@@ -128,7 +141,71 @@ namespace ChaoticCEO
 
     public static class Restock
     {
+        public const decimal PrimeDays = 8.25m;
+
+        public const int PalletBoxes = 60;
+
         private static readonly string[] Families = { "food", "durables", "specialty", "service" };
+
+        public static int Cover(int daily)
+        {
+            if (daily <= 0)
+            {
+                return 0;
+            }
+
+            return (int)Math.Ceiling((double)(PrimeDays * daily));
+        }
+
+        public static string DumpWarehouse(
+            string? businessType,
+            string? businessName,
+            string? street,
+            int number)
+        {
+            if (businessType != GameIds.BusinessWarehouse || string.IsNullOrEmpty(street))
+            {
+                return "";
+            }
+
+            return WarehouseFill.Key(businessName, street, number);
+        }
+
+        public static int PalletsNeeded(int amount, int boxSize = PalletBoxes)
+        {
+            if (amount <= 0)
+            {
+                return 0;
+            }
+
+            var size = boxSize > 0 ? boxSize : PalletBoxes;
+            return (amount + size - 1) / size;
+        }
+
+        public static RestockLock MondayLock(decimal cash, decimal invoice, int freePallets, int neededPallets)
+        {
+            if (invoice > 0m && cash < invoice)
+            {
+                return new RestockLock(false, "cash");
+            }
+
+            if (neededPallets > 0 && freePallets < neededPallets)
+            {
+                return new RestockLock(false, "pallets");
+            }
+
+            return new RestockLock(true, "");
+        }
+
+        public static bool CanStart(RestockLock? gate)
+        {
+            return gate != null && gate.Allowed;
+        }
+
+        public static bool Delivered(int onHandBefore, int onHandAfter, int ordered)
+        {
+            return ordered > 0 && onHandAfter >= onHandBefore + ordered;
+        }
 
         public static WarehouseArrangement Arrange(
             IReadOnlyList<WarehouseHold>? holds,
@@ -414,6 +491,7 @@ namespace ChaoticCEO
             IReadOnlyList<DailyUnits>? sales,
             IReadOnlyCollection<string>? ordered)
         {
+            homes = SeatEmptyHomes(homes, stops, sales);
             var primary = new Dictionary<string, string>();
             if (homes != null)
             {
@@ -477,6 +555,65 @@ namespace ChaoticCEO
             return rows;
         }
 
+        private static IReadOnlyList<WarehouseLevel>? SeatEmptyHomes(
+            IReadOnlyList<WarehouseLevel>? homes,
+            IReadOnlyList<DeliveryStop>? stops,
+            IReadOnlyList<DailyUnits>? sales)
+        {
+            if (homes == null)
+            {
+                return homes;
+            }
+
+            var rows = new List<WarehouseLevel>();
+            foreach (var level in homes)
+            {
+                if (level == null)
+                {
+                    continue;
+                }
+
+                if (level.Family.Length > 0 || level.Shelves <= 0)
+                {
+                    rows.Add(level);
+                    continue;
+                }
+
+                var family = FamilyFromSales(level.Warehouse, stops, sales);
+                rows.Add(new WarehouseLevel(
+                    level.Warehouse,
+                    family,
+                    level.OnHand,
+                    level.Daily,
+                    level.Ordered,
+                    level.Mixed,
+                    level.Shelves));
+            }
+
+            return rows;
+        }
+
+        private static string FamilyFromSales(
+            string home,
+            IReadOnlyList<DeliveryStop>? stops,
+            IReadOnlyList<DailyUnits>? sales)
+        {
+            var best = "";
+            var bestBurn = 0;
+            foreach (var family in Families)
+            {
+                var burn = FamilyBurn(family, home, stops, sales);
+                if (burn > bestBurn
+                    || (burn == bestBurn && burn > 0 && FamilyRank(family) < FamilyRank(best)))
+                {
+                    best = family;
+                    bestBurn = burn;
+                }
+            }
+
+            return bestBurn > 0 ? best : "";
+        }
+
         private static int OnHandOf(IReadOnlyList<WarehouseLevel> homes, string warehouse)
         {
             foreach (var level in homes)
@@ -512,7 +649,7 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                var cover = Supply.RefillDays * level.Daily;
+                var cover = Cover(level.Daily);
                 if (level.OnHand >= cover)
                 {
                     continue;
@@ -566,6 +703,23 @@ namespace ChaoticCEO
             return "restock.summary version=" + LoadLog.Version
                 + " day=" + day.ToString(CultureInfo.InvariantCulture)
                 + " ordered=" + ordered.ToString(CultureInfo.InvariantCulture);
+        }
+
+        public static string HeldLine(int day, string warehouse, string reason)
+        {
+            return "restock.held version=" + LoadLog.Version
+                + " day=" + day.ToString(CultureInfo.InvariantCulture)
+                + " warehouse=" + (warehouse ?? "")
+                + " reason=" + (reason ?? "");
+        }
+
+        public static string DeliveredLine(int day, string warehouse, int amount)
+        {
+            return "import.delivered version=" + LoadLog.Version
+                + " day=" + day.ToString(CultureInfo.InvariantCulture)
+                + " warehouse=" + (warehouse ?? "")
+                + " amount=" + amount.ToString(CultureInfo.InvariantCulture)
+                + " call=Entities.ImportPartnership.DoDeliveries";
         }
 
         private sealed class Bin
