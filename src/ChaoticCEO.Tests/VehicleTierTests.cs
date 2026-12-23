@@ -150,6 +150,23 @@ public class VehicleTierTests
         Assert.False(VehicleTier.ShouldUpgrade(VehicleTier.Freight, 100f));
         Assert.False(VehicleTier.ShouldUpgrade(VehicleTier.Freight, 50f));
         Assert.False(VehicleTier.ShouldUpgrade("", 95f));
+        Assert.Equal(76f, VehicleTier.OrderSkill(freeDriverSkill: 0f, seatedDriverSkill: 76f));
+        Assert.Equal(50f, VehicleTier.OrderSkill(freeDriverSkill: 50f, seatedDriverSkill: 76f));
+        Assert.Equal(VehicleTier.Courier, VehicleTier.Pick(VehicleTier.OrderSkill(0f, 76f)));
+        Assert.True(VehicleTier.ShouldOrder(
+            warehouseFitted: true,
+            slotFilled: false,
+            pending: false,
+            cash: 237_010.4m,
+            reserve: 3_500m,
+            driverSkill: VehicleTier.OrderSkill(0f, 76f)));
+        Assert.False(VehicleTier.ShouldOrder(
+            warehouseFitted: true,
+            slotFilled: false,
+            pending: false,
+            cash: 237_010.4m,
+            reserve: 3_500m,
+            driverSkill: VehicleTier.OrderSkill(0f, 0f)));
         Assert.Equal(77_500m, WarehouseFill.Cost(VehicleTier.CourierPrice, WarehouseFill.DeliveryFee));
         Assert.True(VehicleTier.ShouldOrder(
             warehouseFitted: true,
@@ -448,6 +465,29 @@ public class VehicleTierTests
             12_125m);
         Assert.Contains("vehicle.repaired", repaired);
         Assert.Contains("pay=" + VehicleTier.RepairPayCall, repaired);
+        WinRun.ClearPending();
+    }
+
+    [Fact]
+    public void Chain_upgrade_sells_dash_then_empty_slot_reorders_from_seated_skill()
+    {
+        // Chain: gym cap → office diploma → warehouse catalog → retail trigger → cp_03 saved → top bar ready → 2-bay I1/I3 pick → rent → warehouse owned → apply Industrial pallet blueprint → verify pallet slots → empty garage slot → hire driver → driver skill → vehicle tier → order truck → assign slot → seat driver → train 100% → upgrade T1 → empty slot refill from seated driver
+        // Winner after the Dash is sold: the seated skill-76 driver still orders a Vord Courier.
+        WinRun.ClearPending();
+        Assert.True(WarehouseFit.Fitted("I1", 42));
+        Assert.Equal(VehicleTier.Dash, VehicleTier.Pick(50f));
+        Assert.True(VehicleTier.ShouldUpgrade(VehicleTier.Dash, 76f));
+        Assert.Equal(VehicleTier.Courier, VehicleTier.Pick(76f));
+        var refillSkill = VehicleTier.OrderSkill(freeDriverSkill: 0f, seatedDriverSkill: 76f);
+        Assert.Equal(76f, refillSkill);
+        Assert.True(VehicleTier.ShouldOrder(
+            warehouseFitted: true,
+            slotFilled: false,
+            pending: false,
+            cash: 237_010.4m,
+            reserve: 3_500m,
+            driverSkill: refillSkill));
+        Assert.Equal(VehicleTier.Courier, VehicleTier.Pick(refillSkill));
         WinRun.ClearPending();
     }
 

@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.25.13"
+VERSION = "1.25.15.5"
 
 
 def _intro() -> str:
@@ -3235,4 +3235,524 @@ def test_harvest_live_1_25_13_day20_tick_over_2500():
     )
     assert result.status == "fail"
     assert result.reason == "alarm_tick"
+
+
+def _hub_rented(day: int = 31, size: str = "H1", bays: int = 1) -> str:
+    return (
+        f"warehouse.rented version={VERSION} day={day} street=ba:street_fifthavenue "
+        f"number=8 size={size} bays={bays} call=Helpers.BuildingHelper.RentBuilding"
+    )
+
+
+def _hub_fitted(day: int = 31, size: str = "H1", pallets: int = 24) -> str:
+    return (
+        f"warehouse.fitted version={VERSION} day={day} street=ba:street_fifthavenue "
+        f"number=8 size={size} design=Industrial pallets={pallets} "
+        f"call=BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet"
+    )
+
+
+def _hub_connected(day: int = 32) -> str:
+    return _store_connected(
+        day=day,
+        store="ba:street_thirdstreet 54",
+        warehouse="ba:street_fifthavenue 8",
+        item="ba:itemname_sodacan",
+    )
+
+
+def _health_ok(day: int) -> str:
+    return (
+        f"health.check version={VERSION} day={day} emptySlots=0 drinkDry=0 "
+        f"salesZero=0 marketingMiss=0 status=pass reason=ok"
+    )
+
+
+def _hub_held() -> list[str]:
+    return [
+        _hub_rented(),
+        _hub_fitted(),
+        _hub_connected(),
+        _audit(33, 0),
+        _health_ok(33),
+        _audit(34, 0),
+        _health_ok(34),
+        _audit(35, 0),
+        _health_ok(35),
+    ]
+
+
+def _supplied_ladder() -> list[str]:
+    return [
+        _checkpoint_boot(),
+        _warehouse_rented(),
+        _warehouse_fitted(),
+        _slot_filled(),
+        _driver_seated(),
+        _pa_seated(),
+        _importer_bound(),
+        _pa_ready(),
+        _lm_seated(),
+        _warehouse_bound(),
+        _lm_ready(),
+        _import_delivered(),
+        _store_connected(),
+        _warehouse_supplied(),
+    ]
+
+
+def test_walk_from_checkpoint_stays_pending_until_hub_typed():
+    result = walk.walk_log(
+        "\n".join(_supplied_ladder()),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="hub_typed",
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_hub_typed"
+
+
+def test_walk_from_checkpoint_passes_hub_typed_after_gym_hub_connect():
+    log = "\n".join(_supplied_ladder() + _hub_held())
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="hub_typed",
+    )
+    assert result.status == "pass"
+    assert result.reason == "hub_typed"
+    text = "\n".join(result.lines)
+    assert "soak.walk status=pass reason=hub_typed" in text
+
+
+def test_walk_from_checkpoint_does_not_fail_h_series_after_the_two_bay_import_hub():
+    log = "\n".join(_supplied_ladder() + [_hub_rented(), _hub_fitted()])
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="hub_typed",
+    )
+    assert result.reason != "warehouse_h_series"
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_hub_typed"
+
+
+def test_chain_checkpoint_load_then_wh_supplied_then_hub_typed():
+    """Chain: cp_03 load → sales → warehouse.rented → warehouse.fitted → slot.filled → driver.seated → pa.seated → importer.bound → pa.ready → lm.seated → warehouse.bound → lm.ready → import.delivered → store.connected → warehouse.supplied → hub.rented H1 → hub.fitted → store.connected typed hub → health.check hold 3 days → reason=hub_typed."""
+    walked = walk.walk_log(
+        "\n".join(_supplied_ladder() + _hub_held()),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="hub_typed",
+    )
+    assert walked.status == "pass"
+    assert walked.reason == "hub_typed"
+
+
+def test_walk_from_checkpoint_does_not_pass_hub_typed_before_wh_supplied():
+    log = "\n".join(
+        [
+            _checkpoint_boot(),
+            _warehouse_rented(),
+            _warehouse_fitted(),
+            _hub_rented(),
+            _hub_fitted(),
+            _hub_connected(),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="hub_typed",
+    )
+    assert result.status != "pass"
+    assert result.reason != "hub_typed"
+
+
+def test_harvest_live_1_25_14_day33_empty_slots_after_upgrade():
+    """Live 1.25.14 cp_03 day 33: vehicle.upgraded sold both Dashes, then emptySlots=2.
+
+    Winner: alarm_empty_slots. hub_typed on day 32 is not a pass after the import trucks vanish.
+    """
+    log = "\n".join(
+        _supplied_ladder()
+        + [
+            _hub_rented(),
+            _hub_fitted(),
+            _hub_connected(),
+            f"vehicle.upgraded version={VERSION} day=33 warehouse=ba:street_twentythirdstreet 11 "
+            f"slot=1 from=ba:vehicletype_mersaididash to=ba:vehicletype_deliverytruck skill=76 "
+            f"sell=Helpers.VehicleHelper.Delete order=Buildings.ContractVehicleForSale.Order",
+            f"audit.summary version={VERSION} day=33 unconnected=0 emptySlots=2 dry=1 "
+            f"mixed=0 unstaffed=0 missingPlans=1 cashBelowReserve=0 pinMismatch=0 "
+            f"bareLeases=0 unboundHr=0 healed=0",
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="hub_typed",
+    )
+    assert result.status == "fail"
+    assert result.reason == "alarm_empty_slots"
+
+
+def _hub_fill_after_empty() -> list[str]:
+    return [
+        _hub_rented(day=30),
+        (
+            f"health.check version={VERSION} day=30 emptySlots=1 drinkDry=0 "
+            f"salesZero=0 marketingMiss=0 status=fail reason=empty_slots"
+        ),
+        _hub_fitted(day=31),
+        (
+            f"health.check version={VERSION} day=32 emptySlots=1 drinkDry=0 "
+            f"salesZero=0 marketingMiss=0 status=fail reason=empty_slots"
+        ),
+        _hub_connected(day=32),
+        (
+            f"slot.filled version={VERSION} day=32 warehouse=Gym Hub 8 12th Street, Lower Manhattan "
+            f"slot=1 order=Buildings.ContractVehicleForSale.Order "
+            f"assign=Entities.VehicleSlot.AssignVehicle driver=gym-hub-driver"
+        ),
+        _health_ok(32),
+        _audit(33, 0),
+        _health_ok(33),
+        _audit(34, 0),
+        _health_ok(34),
+    ]
+
+
+def test_harvest_live_1_25_15_2_watch_stays_pending_while_hub_awaits_driver():
+    """Live 1.25.15.2 Barbara McPeak cp_03: H1 rented day 30, emptySlots=1 until the driver is due.
+
+    Winner while the hub is still waiting to fill: waiting_for_hub_typed, not alarm_empty_slots.
+    routes.written day=36 is the delivery day and is not the soak clock.
+    """
+    log = "\n".join(
+        _supplied_ladder()
+        + [
+            _hub_rented(day=30),
+            (
+                f"health.check version={VERSION} day=30 emptySlots=1 drinkDry=0 "
+                f"salesZero=0 marketingMiss=0 status=fail reason=empty_slots"
+            ),
+            _hub_fitted(day=31),
+            (
+                f"routes.written version={VERSION} routes=11 warehouses=0 "
+                f"warehouse=ba:street_firststreet 37 destination=ba:street_thirdstreet 60 "
+                f"item=ba:itemname_sodacan day=36"
+            ),
+            f"day.rolled version={VERSION} day=31",
+            (
+                f"health.check version={VERSION} day=31 emptySlots=1 drinkDry=0 "
+                f"salesZero=0 marketingMiss=0 status=fail reason=empty_slots"
+            ),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="hub_typed",
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_hub_typed"
+
+
+def test_harvest_live_1_25_15_1_hub_fill_clears_empty_slots():
+    """Live 1.25.15.1 Barbara McPeak cp_03: H1 rent left emptySlots=1 until the driver seated.
+
+    Winner after slot.filled and health.check emptySlots=0: hub_typed, not alarm_empty_slots.
+    """
+    result = walk.walk_log(
+        "\n".join(_supplied_ladder() + _hub_fill_after_empty()),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="hub_typed",
+    )
+    assert result.status == "pass"
+    assert result.reason == "hub_typed"
+
+
+def test_walk_from_checkpoint_still_alarms_when_hub_slot_stays_empty():
+    log = "\n".join(
+        _supplied_ladder()
+        + [
+            _hub_rented(day=30),
+            (
+                f"health.check version={VERSION} day=30 emptySlots=1 drinkDry=0 "
+                f"salesZero=0 marketingMiss=0 status=fail reason=empty_slots"
+            ),
+            _hub_fitted(day=31),
+            _hub_connected(day=32),
+            _audit(33, 0),
+            (
+                f"health.check version={VERSION} day=33 emptySlots=1 drinkDry=0 "
+                f"salesZero=0 marketingMiss=0 status=fail reason=empty_slots"
+            ),
+            _audit(34, 0),
+            (
+                f"health.check version={VERSION} day=34 emptySlots=1 drinkDry=0 "
+                f"salesZero=0 marketingMiss=0 status=fail reason=empty_slots"
+            ),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="hub_typed",
+    )
+    assert result.status == "fail"
+    assert result.reason == "alarm_empty_slots"
+
+
+def test_chain_checkpoint_hub_empty_then_filled_then_hub_typed():
+    """Chain: cp_03 load → sales → warehouse.rented → warehouse.fitted → slot.filled → driver.seated → pa.seated → importer.bound → pa.ready → lm.seated → warehouse.bound → lm.ready → import.delivered → store.connected → warehouse.supplied → hub.rented H1 → health.check emptySlots=1 → hub.fitted → slot.filled typed hub → health.check emptySlots=0 → hold 3 days → reason=hub_typed."""
+    walked = walk.walk_log(
+        "\n".join(_supplied_ladder() + _hub_fill_after_empty()),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="hub_typed",
+    )
+    assert walked.status == "pass"
+    assert walked.reason == "hub_typed"
+
+
+def test_harvest_live_1_25_15_2_day36_drink_dry_after_partial_wholesaler_drop():
+    """Live 1.25.15.2 Barbara McPeak cp_03: 10th Ave energy fridge 74 vs daily 134, then 60 3rd soda after=0.
+
+    Winner: alarm_drink_dry. Hub fill clearing emptySlots does not clear a dry fridge after supply.
+    """
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_fill_after_empty()
+        + [
+            (
+                f"health.check version={VERSION} day=30 emptySlots=1 drinkDry=1 "
+                f"salesZero=0 marketingMiss=0 status=fail reason=empty_slots"
+            ),
+            (
+                f"goods.missed version={VERSION} day=36 street=ba:street_thirdstreet number=60 "
+                f"item=ba:itemname_sodacan need=210 before=0 after=0 delta=0"
+            ),
+            (
+                f"health.check version={VERSION} day=36 emptySlots=0 drinkDry=1 "
+                f"salesZero=0 marketingMiss=0 status=fail reason=drink_dry"
+            ),
+            _health_ok(37),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="hub_typed",
+    )
+    assert result.status == "fail"
+    assert result.reason == "alarm_drink_dry"
+
+
+def test_walk_goods_missed_with_stock_left_is_not_drink_dry():
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_fill_after_empty()
+        + [
+            (
+                f"goods.missed version={VERSION} day=32 street=ba:street_fifthavenue number=23 "
+                f"item=ba:itemname_energydrink need=31 before=209 after=189 delta=-20"
+            ),
+            _health_ok(32),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="hub_typed",
+    )
+    assert result.status == "pass"
+    assert result.reason == "hub_typed"
+
+
+def test_harvest_live_1_25_15_3_day36_energy_dry_after_one_day_fridge_drop():
+    """Live 1.25.15.3 Barbara McPeak cp_03: 60 3rd energy fridge 126 vs daily 80 dropped, then after=0.
+
+    Winner: alarm_drink_dry. A one-day fridge is not enough cover for the hub handover.
+    """
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_fill_after_empty()
+        + [
+            (
+                f"store.connected version={VERSION} day=30 store=ba:street_thirdstreet 60 "
+                f"warehouse=Import Hub 12 5th Street, Murray Hill item=ba:itemname_energydrink "
+                f"add=UI.Smartphone.Apps.BizMan.LogisticsManagers.LogisticsManagerPlanUI.AddDestination "
+                f"drop=Entities.DeliveryContract.Remove target=644"
+            ),
+            (
+                f"goods.missed version={VERSION} day=36 street=ba:street_thirdstreet number=60 "
+                f"item=ba:itemname_energydrink need=348 before=48 after=0 delta=-48"
+            ),
+            (
+                f"health.check version={VERSION} day=36 emptySlots=0 drinkDry=1 "
+                f"salesZero=0 marketingMiss=0 status=fail reason=drink_dry"
+            ),
+            _health_ok(36),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="hub_typed",
+    )
+    assert result.status == "fail"
+    assert result.reason == "alarm_drink_dry"
+
+
+def test_harvest_live_1_25_15_1_day36_drink_dry_after_soda_rebalance():
+    """Live 1.25.15.1 Barbara McPeak cp_03 day 36: soda moved to Gym Hub, then drinkDry=1.
+
+    Winner: alarm_drink_dry. A later health.check pass does not clear a dry fridge after supply.
+    """
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_fill_after_empty()
+        + [
+            (
+                f"health.check version={VERSION} day=36 emptySlots=0 drinkDry=1 "
+                f"salesZero=0 marketingMiss=0 status=fail reason=drink_dry"
+            ),
+            _health_ok(36),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="hub_typed",
+    )
+    assert result.status == "fail"
+    assert result.reason == "alarm_drink_dry"
+
+
+def _cp02_office_remint_log() -> str:
+    return "\n".join(
+        [
+            f"mod.loaded version={VERSION} build=3682",
+            f"TIMELINE_FORK version={VERSION} fromDay=43 toDay=15",
+            (
+                f"spend.store version={VERSION} day=15 street=ba:street_fifthavenue "
+                f"number=23 kind=service sales=12962.78 goods=0 wages=0 rent=179 marketing=0 "
+                f"theft=0 license=0 ongoing=179 profit=12722 check=12722 gap=0"
+            ),
+            (
+                f"store.named version={VERSION} day=15 street=ba:street_thirdstreet "
+                f"number=60 name=Gym_60_3rd_Street,_Garment_District"
+            ),
+            (
+                f"store.named version={VERSION} day=15 street=ba:street_fifthavenue "
+                f"number=23 name=Gym_23_5th_Avenue,_Murray_Hill"
+            ),
+            (
+                f"store.named version={VERSION} day=15 street=ba:street_secondstreet "
+                f"number=40 name=Headquarters_40_2nd_Street,_Garment_District"
+            ),
+            (
+                f"store.named version={VERSION} day=15 street=ba:street_tenthavenue "
+                f"number=2 name=Gym_2_10th_Avenue,_Industry_City"
+            ),
+            (
+                f"hr.kept version={VERSION} day=15 street=ba:street_secondstreet "
+                f"number=40 employee=hr-kept item=desk"
+            ),
+            (
+                f"insurance.on version={VERSION} day=15 tier=silver backups=1 cap=20 "
+                f"call=Entities.HealthInsurancePlanOffer.AcceptOffer"
+            ),
+            (
+                f"survival.paid version={VERSION} day=15 happiness=100 sleep=true food=true "
+                f"foodCall=ItemHelper.TryToConsume sleepCall=BedController.PerformActivity "
+                f"happinessCall=Helpers.HappinessHelper.AddModifier"
+            ),
+            f"autopilot.day version={VERSION} day=16 ran=true",
+            (
+                f"hr.hired version={VERSION} day=16 street=ba:street_secondstreet "
+                f"number=40 employee=hr-new skill=48 max=20 "
+                f"call=Helpers.EmployeeHelper.HireCandidate"
+            ),
+            (
+                f"headhunter.hired version={VERSION} day=17 street=ba:street_secondstreet "
+                f"number=40 employee=hh-one skill=50 max=0 "
+                f"call=Helpers.EmployeeHelper.HireCandidate"
+            ),
+            (
+                f"desk.met version={VERSION} day=17 employee=hh-one "
+                f"demand=ba:jobdemand_hasphone item=ba:itemname_classicphone desk=phone"
+            ),
+            (
+                f"layout.loaded version={VERSION} day=17 street=ba:street_fourthavenue "
+                f"number=53 type=ba:businesstype_lawfirm layout=LawFirm "
+                f"open=8-17 neighborhood=ba:neighborhood_lowermanhattan "
+                f"call=BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet"
+            ),
+            (
+                f"store.named version={VERSION} day=17 street=ba:street_fourthavenue "
+                f"number=53 name=Law_Firm_53_4th_Avenue,_Lower_Manhattan"
+            ),
+            (
+                f"store.health version={VERSION} place=ba:street_fourthavenue 53 "
+                f"g1=true g2=true g3=true g4=true g5=true ready=true "
+                f"customers=18 revenue=2466 profits=1351.95"
+            ),
+            (
+                f"headhunter.bound version={VERSION} day=23 street=ba:street_secondstreet "
+                f"number=40 employee=hh-one plans=plan replace=true dealbreakers=0"
+            ),
+            (
+                f"audit.summary version={VERSION} day=23 unconnected=0 emptySlots=0 dry=0 "
+                f"mixed=0 unstaffed=0 missingPlans=0 cashBelowReserve=0 pinMismatch=0 "
+                f"bareLeases=0 unboundHr=0 healed=0"
+            ),
+            f"day.rolled version={VERSION} day=23",
+        ]
+    )
+
+
+def test_harvest_live_1_25_15_1_cp02_hr_after_named_hq_is_not_hr_before_hq():
+    """Live 1.25.15.1 Barbara McPeak cp_02 day 15: HQ already named, then hr.hired day 16.
+
+    Winner: already-rented HQ. The Day-1 hr_before_hq fail stays for a new game.
+    """
+    result = walk.walk_log(
+        _cp02_office_remint_log(),
+        expect_version=VERSION,
+        from_checkpoint="cp_02_stage1_cap",
+        until_reason="office_profitable",
+    )
+    assert result.reason != "hr_before_hq"
+    assert result.status == "pass"
+    assert result.reason == "office_profitable"
+
+
+def test_chain_cp02_named_hq_then_hr_then_office_profitable():
+    """Chain: cp_02 load → named gyms and HQ → HR hire → law firm g5 → office_profitable."""
+    result = walk.walk_log(
+        _cp02_office_remint_log(),
+        expect_version=VERSION,
+        from_checkpoint="cp_02_stage1_cap",
+        until_reason="office_profitable",
+    )
+    assert result.status == "pass"
+    assert result.reason == "office_profitable"
+    names = [step.name for step in result.steps if step.status == "pass"]
+    assert "hq" in names
+    assert "hr1" in names
+    assert "office" in names
 

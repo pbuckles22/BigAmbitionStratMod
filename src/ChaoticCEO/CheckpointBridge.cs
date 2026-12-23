@@ -168,6 +168,17 @@ namespace ChaoticCEO
                 return;
             }
 
+            if (FileAlreadyOnDisk(current, plan.Name))
+            {
+                CheckpointWrite.RecordSkipped(localAppData, plan.Name, "already_saved");
+                if (run != null)
+                {
+                    run.MarkSaved(plan.Name);
+                }
+
+                return;
+            }
+
             var original = current.SaveGameName;
             var started = Stopwatch.StartNew();
             var saveReturned = false;
@@ -213,12 +224,17 @@ namespace ChaoticCEO
 
         private static void SeedLoaded(CheckpointRun run, CheckpointWorld world)
         {
-            if (run == null || world == null || !CheckpointPolicy.IsSafeName(world.CurrentSaveGameName))
+            if (run == null || world == null)
             {
                 return;
             }
 
-            run.MarkSaved(world.CurrentSaveGameName);
+            var current = world.CurrentSaveGameName;
+            if (CheckpointPolicy.IsSafeName(current))
+            {
+                run.MarkSaved(current);
+            }
+
             var existing = world.ExistingCheckpoints;
             if (existing == null)
             {
@@ -241,6 +257,25 @@ namespace ChaoticCEO
             }
 
             return _run;
+        }
+
+        private static bool FileAlreadyOnDisk(GameInstance current, string name)
+        {
+            if (current == null || string.IsNullOrEmpty(current.characterId))
+            {
+                return false;
+            }
+
+            try
+            {
+                return CheckpointFiles.Exists(
+                    SaveGamePathHelper.GetCharacterFolderPath(current.characterId),
+                    name);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
         }
 
         private static void PauseForManual(string localAppData, int day, string name)

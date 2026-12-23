@@ -23,7 +23,7 @@ public class WarehouseFitTests
             warehouseOwned: true,
             size: "I3",
             palletCount: 0));
-        Assert.False(WarehouseFit.ShouldFit(
+        Assert.True(WarehouseFit.ShouldFit(
             warehouseOwned: true,
             size: "H1",
             palletCount: 0));
@@ -50,7 +50,7 @@ public class WarehouseFitTests
     {
         Assert.Equal(42, WarehouseFit.PalletFloor("I1"));
         Assert.Equal(39, WarehouseFit.PalletFloor("I3"));
-        Assert.Equal(0, WarehouseFit.PalletFloor("H1"));
+        Assert.Equal(24, WarehouseFit.PalletFloor("H1"));
         Assert.Equal(0, WarehouseFit.PalletFloor("I2"));
         Assert.Equal(0, WarehouseFit.PalletFloor(""));
         Assert.False(WarehouseFit.Fitted("I1", 41));

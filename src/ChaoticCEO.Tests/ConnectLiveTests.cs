@@ -53,6 +53,10 @@ public class ConnectLiveTests
         Assert.False(StoreConnect.DropReady(onHand: 8, daily: 4));
         Assert.False(StoreConnect.DropReady(onHand: 27, daily: 4));
         Assert.True(StoreConnect.DropReady(onHand: 28, daily: 4));
+        Assert.False(StoreConnect.DropReady(onHand: 28, daily: 4, fridge: 3));
+        Assert.False(StoreConnect.DropReady(onHand: 28, daily: 4, fridge: 4));
+        Assert.True(StoreConnect.DropReady(onHand: 28, daily: 4, fridge: 8));
+        Assert.False(StoreConnect.DropReady(onHand: 28, daily: 0, fridge: 8));
 
         var links = StoreConnect.Connect(api, stops, holds, needs, sales);
 
@@ -85,6 +89,30 @@ public class ConnectLiveTests
         Assert.Equal(Gift, dropped.Item);
         Assert.Equal(StoreConnect.SmartTarget(4), dropped.Target);
         Assert.Equal("Entities.DeliveryContract.Remove", dropped.Drop);
+        var thin = StoreConnect.Connect(
+            api,
+            stops,
+            holds,
+            needs,
+            sales,
+            fridges: new[] { new StoreFridge(GiftShop, Gift, 3) });
+        Assert.Equal("", Assert.Single(thin).Drop);
+        var oneDay = StoreConnect.Connect(
+            api,
+            stops,
+            holds,
+            needs,
+            sales,
+            fridges: new[] { new StoreFridge(GiftShop, Gift, 4) });
+        Assert.Equal("", Assert.Single(oneDay).Drop);
+        var noHistory = StoreConnect.Connect(
+            api,
+            stops,
+            holds,
+            needs,
+            sales: null,
+            fridges: new[] { new StoreFridge(GiftShop, Gift, 8) });
+        Assert.Equal("", Assert.Single(noHistory).Drop);
         Assert.Equal(
             "UI.Smartphone.Apps.BizMan.LogisticsManagers.LogisticsManagerPlanUI.AddDestination",
             dropped.Add);
@@ -498,6 +526,119 @@ public class ConnectLiveTests
             new OwnedLot("ba:street_broadway", 22, "ba:neighborhood_lowermanhattan", BusinessTypes.Gym, true, 30),
             new OwnedLot("ba:street_fifthavenue", 8, "ba:neighborhood_hellskitchen", BusinessTypes.Gym, true, 30),
         };
+    }
+
+    [Fact]
+    public void Connect_moving_soda_keeps_energy_on_the_import_hub()
+    {
+        const string energy = "ba:itemname_energydrink";
+        const string soda = "ba:itemname_sodacan";
+        const string gym = "ba:street_fifthavenue 23";
+        const string importHub = "Import Hub 12 5th Street, Murray Hill";
+        const string gymHub = "Gym Hub 8 12th Street, Lower Manhattan";
+        var stops = new[]
+        {
+            new DeliveryStop(importHub, gym, energy, null, ""),
+            new DeliveryStop(importHub, gym, soda, null, ""),
+        };
+        var moved = new StoreLink(
+            gym,
+            gymHub,
+            soda,
+            "UI.Smartphone.Apps.BizMan.LogisticsManagers.LogisticsManagerPlanUI.AddDestination",
+            "",
+            StoreConnect.SmartTarget(4));
+
+        var routes = StoreConnect.Relocate(stops, new[] { moved });
+
+        Assert.Contains(
+            routes,
+            stop => stop.Destination == gym && stop.Warehouse == importHub && stop.Item == energy);
+        Assert.Contains(
+            routes,
+            stop => stop.Destination == gym && stop.Warehouse == gymHub && stop.Item == soda);
+        Assert.DoesNotContain(
+            routes,
+            stop => stop.Destination == gym && stop.Warehouse == importHub && stop.Item == soda);
+    }
+
+    [Fact]
+    public void Chain_typed_hub_soda_move_keeps_the_energy_route()
+    {
+        // Chain: warehouse.supplied → gym hub holds soda RefillDays → rebalance soda → import hub still delivers energy → gym fridge stays stocked.
+        const string energy = "ba:itemname_energydrink";
+        const string soda = "ba:itemname_sodacan";
+        const string gym = "ba:street_fifthavenue 23";
+        const string importHub = "Import Hub 12 5th Street, Murray Hill";
+        const string gymHub = "Gym Hub 8 12th Street, Lower Manhattan";
+        Assert.True(TypedHub.Stage3Ready(warehouseSupplied: true));
+        Assert.Equal(
+            gymHub,
+            TypedHub.HomeWarehouse(BusinessTypes.Gym, gymHub, importHub, typedOnHand: 28, daily: 4));
+        var moved = TypedHub.SpokeLink(
+            gym,
+            BusinessTypes.Gym,
+            gymHub,
+            importHub,
+            typedOnHand: 28,
+            daily: 4,
+            item: soda,
+            currentWarehouse: importHub);
+        Assert.NotNull(moved);
+
+        var routes = StoreConnect.Relocate(
+            new[]
+            {
+                new DeliveryStop(importHub, gym, energy, null, ""),
+                new DeliveryStop(importHub, gym, soda, null, ""),
+            },
+            new[] { moved! });
+
+        Assert.Contains(
+            routes,
+            stop => stop.Destination == gym && stop.Warehouse == importHub && stop.Item == energy && stop.Day == null);
+        Assert.DoesNotContain(
+            routes,
+            stop => stop.Destination == gym && stop.Item == energy && stop.Warehouse == gymHub);
+        var sodaRoute = Assert.Single(routes, stop => stop.Destination == gym && stop.Item == soda);
+        Assert.Equal(gymHub, sodaRoute.Warehouse);
+    }
+
+    [Fact]
+    public void Chain_empty_import_hub_keeps_the_gym_spoke_on_the_typed_hub()
+    {
+        // Chain: warehouse.supplied → gym hub holds some soda → import hub soda is 0 → spoke stays on gym hub → fridge can still refill.
+        const string soda = "ba:itemname_sodacan";
+        const string gym = "ba:street_thirdstreet 60";
+        const string importHub = "Import Hub 12 5th Street, Murray Hill";
+        const string gymHub = "Gym Hub 8 12th Street, Lower Manhattan";
+        Assert.True(TypedHub.Stage3Ready(warehouseSupplied: true));
+        Assert.Equal(
+            gymHub,
+            TypedHub.HomeWarehouse(
+                BusinessTypes.Gym,
+                gymHub,
+                importHub,
+                typedOnHand: 8,
+                daily: 4,
+                importOnHand: 0));
+        var moved = TypedHub.SpokeLink(
+            gym,
+            BusinessTypes.Gym,
+            gymHub,
+            importHub,
+            typedOnHand: 8,
+            daily: 4,
+            item: soda,
+            currentWarehouse: importHub,
+            importOnHand: 0);
+        Assert.NotNull(moved);
+        var routes = StoreConnect.Relocate(
+            new[] { new DeliveryStop(importHub, gym, soda, null, "") },
+            new[] { moved! });
+        var sodaRoute = Assert.Single(routes, stop => stop.Destination == gym && stop.Item == soda);
+        Assert.Equal(gymHub, sodaRoute.Warehouse);
+        Assert.True(StoreConnect.DropReady(onHand: 28, daily: 4, fridge: 8));
     }
 
     private static SiteCandidate OfficeLot(

@@ -32,8 +32,8 @@ When a developer or soak script needs to validate an individual Phase C, D, or E
 2. **Never overwrite manual saves:**
    All checkpoint filenames use a reserved prefix: `cp_<slot>_<slug>` (for example `cp_02_stage1_cap`).
    If `SaveGameName` already equals a non-checkpoint name, the bridge never overwrites that file.
-3. **Once-per-run idempotency:**
-   Track triggered milestone IDs in memory per `(characterId, runStartDay)` so each checkpoint writes **once** when its gate first flips true.
+3. **Write-once files, not in-place saves:**
+   The first mint writes that `cp_*` `.hsg`. If the file already exists in the character folder, day-end skips `already_saved` and does not call `Save()` on that name. In-memory once-per-run tracking is not enough: Continue, Recover, a manual save name, and a later new game on the same character must also leave the existing file untouched. Remint only after that dirty file is removed.
 4. **Thread and crash isolation:**
    Wrap `Save()` in `try/catch` emitting `crash.caught where=checkpoint-save` on failure. Never abort the daily loop if a checkpoint write fails.
 5. **Graceful fallback ("Stop, Save Here" mode):**

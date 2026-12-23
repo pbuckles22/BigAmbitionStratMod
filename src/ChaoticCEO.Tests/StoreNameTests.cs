@@ -5,7 +5,7 @@ namespace ChaoticCEO.Tests;
 public class StoreNameTests
 {
     [Fact]
-    public void A_gift_shop_in_hells_kitchen_ends_with_the_neighborhood_initials()
+    public void A_gift_shop_in_hells_kitchen_uses_the_street_and_neighborhood()
     {
         var name = Starter.BusinessName(
             "ba:businesstype_giftshop",
@@ -13,8 +13,8 @@ public class StoreNameTests
             "ba:street_ninthavenue",
             15);
 
-        Assert.Equal("Starter Gift 9AV15 HK", name);
-        Assert.EndsWith(" HK", name);
+        Assert.Equal("Gift Shop 15 9th Avenue, Hell's Kitchen", name);
+        Assert.EndsWith(", Hell's Kitchen", name);
     }
 
     [Fact]
@@ -31,13 +31,13 @@ public class StoreNameTests
             "ba:street_ninthavenue",
             15);
 
-        Assert.Equal("Starter Gym 7AV15 GD", seventh);
-        Assert.Equal("Starter Gym 9AV15 GD", ninth);
+        Assert.Equal("Gym 15 7th Avenue, Garment District", seventh);
+        Assert.Equal("Gym 15 9th Avenue, Garment District", ninth);
         Assert.NotEqual(seventh, ninth);
     }
 
     [Fact]
-    public void A_blank_neighborhood_keeps_the_address_and_no_initials()
+    public void A_blank_neighborhood_keeps_the_address_and_no_neighborhood()
     {
         var name = Starter.BusinessName(
             "ba:businesstype_giftshop",
@@ -45,11 +45,11 @@ public class StoreNameTests
             "ba:street_ninthavenue",
             15);
 
-        Assert.Equal("Starter Gift 9AV15", name);
+        Assert.Equal("Gift Shop 15 9th Avenue", name);
     }
 
     [Fact]
-    public void A_zero_number_drops_the_address_and_keeps_the_initials()
+    public void A_zero_number_drops_the_address_and_keeps_the_neighborhood()
     {
         var name = Starter.BusinessName(
             "ba:businesstype_florist",
@@ -57,7 +57,19 @@ public class StoreNameTests
             "ba:street_thirdstreet",
             0);
 
-        Assert.Equal("Starter Florist M", name);
+        Assert.Equal("Florist, Midtown", name);
+    }
+
+    [Fact]
+    public void Broadway_keeps_the_street_word_instead_of_the_number_alone()
+    {
+        var name = Starter.BusinessName(
+            "ba:businesstype_gym",
+            "ba:neighborhood_lowermanhattan",
+            "ba:street_broadwaystreet",
+            19);
+
+        Assert.Equal("Gym 19 Broadway, Lower Manhattan", name);
     }
 
     [Fact]
@@ -65,6 +77,43 @@ public class StoreNameTests
     {
         Assert.Equal("", Starter.BusinessName("ba:businesstype_empty", "Midtown", "ba:street_thirdstreet", 4));
         Assert.Equal("", Starter.BusinessName("", "Midtown", "ba:street_thirdstreet", 4));
+    }
+
+    [Fact]
+    public void Warehouse_and_typed_hub_names_are_readable()
+    {
+        Assert.Equal(
+            "Import Hub 11 23rd Street, Industry City",
+            Starter.ImportHubName(
+                "ba:neighborhood_industrycity",
+                "ba:street_twentythirdstreet",
+                11));
+        Assert.Equal(
+            "Gym Hub 8 12th Street, Lower Manhattan",
+            TypedHub.HubName(
+                BusinessTypes.Gym,
+                "ba:neighborhood_lowermanhattan",
+                "ba:street_twelfthstreet",
+                8));
+        Assert.Equal(
+            "Headquarters 48 1st Street, Garment District",
+            Starter.BusinessName(
+                BusinessTypes.Headquarters,
+                "ba:neighborhood_garmentdistrict",
+                "ba:street_firststreet",
+                48));
+    }
+
+    [Fact]
+    public void NeedsRename_rewrites_generic_and_raw_ids_and_leaves_a_custom_name()
+    {
+        var wanted = "Gym 19 Broadway, Lower Manhattan";
+        Assert.True(Starter.NeedsRename("Starter Gym 19 LM", wanted));
+        Assert.True(Starter.NeedsRename("Headquarters 1ST48 GD", "Headquarters 48 1st Street, Garment District"));
+        Assert.True(Starter.NeedsRename("ba:businesstype_gym", "Gym Hub 8 12th Street, Lower Manhattan"));
+        Assert.True(Starter.NeedsRename("", wanted));
+        Assert.False(Starter.NeedsRename(wanted, wanted));
+        Assert.False(Starter.NeedsRename("Peter's Gym", wanted));
     }
 
     [Theory]
@@ -106,7 +155,7 @@ public class StoreNameTests
         Assert.Equal("ba:street_ninthavenue", rented.Street);
         Assert.Equal(15, rented.Number);
         Assert.Equal("ba:businesstype_giftshop", pick.BusinessType);
-        Assert.Equal("Starter Gift 9AV15 HK", name);
+        Assert.Equal("Gift Shop 15 9th Avenue, Hell's Kitchen", name);
         Assert.NotEqual(pick.Name, name);
     }
 
@@ -118,11 +167,11 @@ public class StoreNameTests
         {
             Assert.Equal("", Starter.RecordName(root, 1, "ba:street_seventhavenue", 30, ""));
 
-            var first = Starter.RecordName(root, 1, "ba:street_seventhavenue", 30, "Starter Gym 7AV30 TH");
-            var second = Starter.RecordName(root, 1, "ba:street_seventhavenue", 30, "Starter Gym 7AV30 TH");
+            var first = Starter.RecordName(root, 1, "ba:street_seventhavenue", 30, "Gym 30 7th Avenue, The Hamptons");
+            var second = Starter.RecordName(root, 1, "ba:street_seventhavenue", 30, "Gym 30 7th Avenue, The Hamptons");
 
             Assert.Contains("store.named version=" + LoadLog.Version, first);
-            Assert.Contains("day=1 street=ba:street_seventhavenue number=30 name=Starter_Gym_7AV30_TH", first);
+            Assert.Contains("day=1 street=ba:street_seventhavenue number=30 name=Gym_30_7th_Avenue,_The_Hamptons", first);
             Assert.Equal(first, second);
             Assert.Single(File.ReadAllLines(LoadLog.CeoLogPath(root)));
         }
@@ -164,9 +213,9 @@ public class StoreNameTests
             Assert.Equal("ba:street_seventhavenue", rented.Street);
             Assert.Equal(30, rented.Number);
             Assert.Equal("ba:businesstype_gym", pick.BusinessType);
-            Assert.Equal("Starter Gym 7AV30 TH", name);
+            Assert.Equal("Gym 30 7th Avenue, The Hamptons", name);
             Assert.Contains("store.named version=" + LoadLog.Version, logged);
-            Assert.Contains("name=Starter_Gym_7AV30_TH", logged);
+            Assert.Contains("name=Gym_30_7th_Avenue,_The_Hamptons", logged);
             Assert.Equal(logged, repeat);
             Assert.Single(File.ReadAllLines(LoadLog.CeoLogPath(root)));
         }
@@ -177,5 +226,35 @@ public class StoreNameTests
                 Directory.Delete(root, recursive: true);
             }
         }
+    }
+
+    [Fact]
+    public void Chain_readable_name_then_typed_hub_owns_the_gym_hub()
+    {
+        // Chain: open rent → catalog pick → business name → store.named → typed hub name
+        var pick = Starter.Choose(Starter.Catalog(), alreadyOpen: false, GameApi.Live());
+        var store = Starter.BusinessName(
+            pick.BusinessType,
+            "ba:neighborhood_lowermanhattan",
+            "ba:street_broadwaystreet",
+            19);
+        var hub = TypedHub.HubName(
+            pick.BusinessType,
+            "ba:neighborhood_lowermanhattan",
+            "ba:street_twelfthstreet",
+            8);
+
+        Assert.Equal("ba:businesstype_gym", pick.BusinessType);
+        Assert.Equal("Gym 19 Broadway, Lower Manhattan", store);
+        Assert.Equal("Gym Hub 8 12th Street, Lower Manhattan", hub);
+        Assert.True(TypedHub.OwnsHub(hub, BusinessTypes.Gym));
+        Assert.True(TypedHub.OwnsHub(BusinessTypes.Gym, BusinessTypes.Gym));
+        Assert.False(TypedHub.OwnsHub(hub, BusinessTypes.FastFoodRestaurant));
+        Assert.Equal(
+            "Import Hub 11 23rd Street, Industry City",
+            Starter.ImportHubName(
+                "ba:neighborhood_industrycity",
+                "ba:street_twentythirdstreet",
+                11));
     }
 }

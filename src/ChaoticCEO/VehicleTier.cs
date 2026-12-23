@@ -59,6 +59,16 @@ namespace ChaoticCEO
             return "";
         }
 
+        public static float OrderSkill(float freeDriverSkill, float seatedDriverSkill)
+        {
+            if (freeDriverSkill > 0f)
+            {
+                return freeDriverSkill;
+            }
+
+            return seatedDriverSkill > 0f ? seatedDriverSkill : 0f;
+        }
+
         public static int Required(string? vehicleType)
         {
             if (vehicleType == Freight)

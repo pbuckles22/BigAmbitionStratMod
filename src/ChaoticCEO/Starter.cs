@@ -290,34 +290,139 @@ namespace ChaoticCEO
         }
 
         /// <summary>
-        /// Store name the game must not repeat: base name, then the address (when known), then the neighborhood initials.
+        /// Readable BizMan name: role, street address, then neighborhood.
+        /// Example: Gym 19 Broadway, Lower Manhattan.
         /// </summary>
         public static string BusinessName(string? businessType, string? neighborhood, string? street, int number)
         {
-            var baseName = StoreName(businessType ?? "");
+            return PlaceName(StoreName(businessType ?? ""), neighborhood, street, number);
+        }
+
+        public static string ImportHubName(string? neighborhood, string? street, int number)
+        {
+            return PlaceName("Import Hub", neighborhood, street, number);
+        }
+
+        public static string PlaceName(string? role, string? neighborhood, string? street, int number)
+        {
+            var baseName = (role ?? "").Trim();
             if (baseName.Length == 0)
             {
                 return "";
             }
 
-            var place = PlaceToken(street, number);
-            var initials = Initials(neighborhood);
-            if (place.Length == 0 && initials.Length == 0)
+            var place = DisplayPlace(street, number);
+            var hood = DisplayNeighborhood(neighborhood);
+            if (place.Length == 0 && hood.Length == 0)
             {
                 return baseName;
             }
 
             if (place.Length == 0)
             {
-                return baseName + " " + initials;
+                return baseName + ", " + hood;
             }
 
-            if (initials.Length == 0)
+            if (hood.Length == 0)
             {
                 return baseName + " " + place;
             }
 
-            return baseName + " " + place + " " + initials;
+            return baseName + " " + place + ", " + hood;
+        }
+
+        public static bool NeedsRename(string? current, string? wanted)
+        {
+            var next = wanted ?? "";
+            if (next.Length == 0)
+            {
+                return false;
+            }
+
+            var name = current ?? "";
+            if (name == next)
+            {
+                return false;
+            }
+
+            if (name.Length == 0)
+            {
+                return true;
+            }
+
+            if (name.StartsWith("Starter ", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            if (name.StartsWith("ba:", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            if (name.StartsWith("Headquarters ", StringComparison.Ordinal)
+                && (name.Contains("ST") || name.Contains("AV") || name.Contains("BL")))
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        public static string DisplayPlace(string? street, int number)
+        {
+            var road = DisplayStreet(street);
+            if (number <= 0)
+            {
+                return "";
+            }
+
+            if (road.Length == 0)
+            {
+                return number.ToString(CultureInfo.InvariantCulture);
+            }
+
+            return number.ToString(CultureInfo.InvariantCulture) + " " + road;
+        }
+
+        public static string DisplayStreet(string? street)
+        {
+            var id = (street ?? "").Trim().ToLowerInvariant();
+            const string streetPrefix = "ba:street_";
+            if (id.StartsWith(streetPrefix, StringComparison.Ordinal))
+            {
+                id = id.Substring(streetPrefix.Length);
+            }
+
+            if (id.Length == 0)
+            {
+                return "";
+            }
+
+            var kind = "";
+            if (id.EndsWith("avenue", StringComparison.Ordinal))
+            {
+                kind = "Avenue";
+                id = id.Substring(0, id.Length - "avenue".Length);
+            }
+            else if (id.EndsWith("street", StringComparison.Ordinal))
+            {
+                kind = "Street";
+                id = id.Substring(0, id.Length - "street".Length);
+            }
+            else if (id.EndsWith("boulevard", StringComparison.Ordinal))
+            {
+                kind = "Boulevard";
+                id = id.Substring(0, id.Length - "boulevard".Length);
+            }
+
+            var ordinal = StreetOrdinal(id);
+            if (ordinal.Length > 0 && kind.Length > 0)
+            {
+                return ordinal + " " + kind;
+            }
+
+            return TitleWords(id.Replace('_', ' '));
         }
 
         public static string Initials(string? neighborhood)
@@ -408,61 +513,93 @@ namespace ChaoticCEO
             return text;
         }
 
-        private static string PlaceToken(string? street, int number)
+        private static string StreetOrdinal(string word)
         {
-            if (number <= 0)
+            var n = StreetNumber(word);
+            if (n <= 0)
             {
                 return "";
             }
 
-            var id = (street ?? "").Trim().ToLowerInvariant();
-            const string streetPrefix = "ba:street_";
-            if (id.StartsWith(streetPrefix, StringComparison.Ordinal))
+            var teen = n % 100;
+            if (teen >= 11 && teen <= 13)
             {
-                id = id.Substring(streetPrefix.Length);
+                return n.ToString(CultureInfo.InvariantCulture) + "th";
             }
 
-            var kind = "";
-            if (id.EndsWith("avenue", StringComparison.Ordinal))
+            switch (n % 10)
             {
-                kind = "AV";
-                id = id.Substring(0, id.Length - "avenue".Length);
+                case 1:
+                    return n.ToString(CultureInfo.InvariantCulture) + "st";
+                case 2:
+                    return n.ToString(CultureInfo.InvariantCulture) + "nd";
+                case 3:
+                    return n.ToString(CultureInfo.InvariantCulture) + "rd";
+                default:
+                    return n.ToString(CultureInfo.InvariantCulture) + "th";
             }
-            else if (id.EndsWith("street", StringComparison.Ordinal))
-            {
-                kind = "ST";
-                id = id.Substring(0, id.Length - "street".Length);
-            }
-            else if (id.EndsWith("boulevard", StringComparison.Ordinal))
-            {
-                kind = "BL";
-                id = id.Substring(0, id.Length - "boulevard".Length);
-            }
-
-            var digit = Ordinal(id);
-            if (digit.Length == 0 || kind.Length == 0)
-            {
-                return number.ToString(CultureInfo.InvariantCulture);
-            }
-
-            return digit + kind + number.ToString(CultureInfo.InvariantCulture);
         }
 
-        private static string Ordinal(string street)
+        private static int StreetNumber(string word)
         {
-            if (street.StartsWith("twelfth", StringComparison.Ordinal)) return "12";
-            if (street.StartsWith("eleventh", StringComparison.Ordinal)) return "11";
-            if (street.StartsWith("tenth", StringComparison.Ordinal)) return "10";
-            if (street.StartsWith("ninth", StringComparison.Ordinal)) return "9";
-            if (street.StartsWith("eighth", StringComparison.Ordinal)) return "8";
-            if (street.StartsWith("seventh", StringComparison.Ordinal)) return "7";
-            if (street.StartsWith("sixth", StringComparison.Ordinal)) return "6";
-            if (street.StartsWith("fifth", StringComparison.Ordinal)) return "5";
-            if (street.StartsWith("fourth", StringComparison.Ordinal)) return "4";
-            if (street.StartsWith("third", StringComparison.Ordinal)) return "3";
-            if (street.StartsWith("second", StringComparison.Ordinal)) return "2";
-            if (street.StartsWith("first", StringComparison.Ordinal)) return "1";
-            return "";
+            if (word == "first") return 1;
+            if (word == "second") return 2;
+            if (word == "third") return 3;
+            if (word == "fourth") return 4;
+            if (word == "fifth") return 5;
+            if (word == "sixth") return 6;
+            if (word == "seventh") return 7;
+            if (word == "eighth") return 8;
+            if (word == "ninth") return 9;
+            if (word == "tenth") return 10;
+            if (word == "eleventh") return 11;
+            if (word == "twelfth") return 12;
+            if (word == "thirteenth") return 13;
+            if (word == "fourteenth") return 14;
+            if (word == "fifteenth") return 15;
+            if (word == "sixteenth") return 16;
+            if (word == "seventeenth") return 17;
+            if (word == "eighteenth") return 18;
+            if (word == "nineteenth") return 19;
+            if (word == "twentieth") return 20;
+            if (word.StartsWith("twenty", StringComparison.Ordinal))
+            {
+                return 20 + StreetNumber(word.Substring("twenty".Length));
+            }
+
+            if (word.StartsWith("thirty", StringComparison.Ordinal))
+            {
+                return 30 + StreetNumber(word.Substring("thirty".Length));
+            }
+
+            if (word.StartsWith("forty", StringComparison.Ordinal))
+            {
+                return 40 + StreetNumber(word.Substring("forty".Length));
+            }
+
+            if (word.StartsWith("fifty", StringComparison.Ordinal))
+            {
+                return 50 + StreetNumber(word.Substring("fifty".Length));
+            }
+
+            return 0;
+        }
+
+        private static string TitleWords(string text)
+        {
+            var parts = (text ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0)
+            {
+                return "";
+            }
+
+            for (var i = 0; i < parts.Length; i++)
+            {
+                var part = parts[i];
+                parts[i] = char.ToUpperInvariant(part[0]) + part.Substring(1);
+            }
+
+            return string.Join(" ", parts);
         }
 
         private static bool StageOneType(string businessType)
@@ -481,42 +618,42 @@ namespace ChaoticCEO
         {
             if (businessType == BusinessTypes.GiftShop)
             {
-                return "Starter Gift";
+                return "Gift Shop";
             }
 
             if (businessType == BusinessTypes.Florist)
             {
-                return "Starter Florist";
+                return "Florist";
             }
 
             if (businessType == BusinessTypes.FastFoodRestaurant)
             {
-                return "Starter Kabob";
+                return "Fast Food";
             }
 
             if (businessType == BusinessTypes.Hairdresser)
             {
-                return "Starter Hair";
+                return "Hairdresser";
             }
 
             if (businessType == BusinessTypes.LawFirm)
             {
-                return "Starter Law";
+                return "Law Firm";
             }
 
             if (businessType == BusinessTypes.WebDevelopmentAgency)
             {
-                return "Starter Web";
+                return "Web Agency";
             }
 
             if (businessType == BusinessTypes.GraphicsDesignAgency)
             {
-                return "Starter Graphics";
+                return "Graphics Agency";
             }
 
             if (businessType == BusinessTypes.Gym)
             {
-                return "Starter Gym";
+                return "Gym";
             }
 
             if (businessType == BusinessTypes.Headquarters)

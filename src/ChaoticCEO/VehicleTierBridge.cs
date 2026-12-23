@@ -69,7 +69,39 @@ namespace ChaoticCEO
         public static float NextDriverSkill(Warehouse? warehouse)
         {
             var driver = NextDriver(warehouse, "");
-            return driver == null ? 0f : driver.GetSkillValue(VehicleTier.DriverSkill);
+            var free = driver == null ? 0f : driver.GetSkillValue(VehicleTier.DriverSkill);
+            return VehicleTier.OrderSkill(free, SeatedSkill(warehouse));
+        }
+
+        private static float SeatedSkill(Warehouse? warehouse)
+        {
+            var best = 0f;
+            if (warehouse?.vehicleSlots == null)
+            {
+                return best;
+            }
+
+            foreach (var slot in warehouse.vehicleSlots)
+            {
+                if (slot == null || string.IsNullOrEmpty(slot.employeeDriverId))
+                {
+                    continue;
+                }
+
+                var driver = EmployeeHelper.GetEmployeeById(slot.employeeDriverId, showError: false);
+                if (driver == null)
+                {
+                    continue;
+                }
+
+                var skill = driver.GetSkillValue(VehicleTier.DriverSkill);
+                if (skill > best)
+                {
+                    best = skill;
+                }
+            }
+
+            return best;
         }
 
         public static string NextVehicleType(Warehouse? warehouse)

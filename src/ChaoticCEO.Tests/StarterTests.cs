@@ -22,7 +22,7 @@ public class StarterTests
         Assert.True(chosen.Loaded);
         Assert.Equal("ba:businesstype_giftshop", chosen.BusinessType);
         Assert.Equal("GiftShopWholesalers", chosen.Layout);
-        Assert.Equal("Starter Gift", chosen.Name);
+        Assert.Equal("Gift Shop", chosen.Name);
         Assert.Equal(8, chosen.OpenFrom);
         Assert.Equal(16, chosen.OpenTo);
         Assert.Equal("BusinessLayoutSets.BusinessLayoutSetHelper.LoadBusinessLayoutSet", chosen.Call);
@@ -67,7 +67,7 @@ public class StarterTests
 
         Assert.Equal("ba:businesstype_fastfoodrestaurant", tie.BusinessType);
         Assert.Equal("FastFoodKabob", tie.Layout);
-        Assert.Equal("Starter Kabob", tie.Name);
+        Assert.Equal("Fast Food", tie.Name);
         Assert.Equal(8, tie.OpenFrom);
         Assert.Equal(16, tie.OpenTo);
         Assert.Equal(api.Call("clone"), tie.Call);
@@ -137,7 +137,7 @@ public class StarterTests
         Assert.True(chosen.Loaded);
         Assert.Equal("ba:businesstype_gym", chosen.BusinessType);
         Assert.Equal("GymWholesalers", chosen.Layout);
-        Assert.Equal("Starter Gym", chosen.Name);
+        Assert.Equal("Gym", chosen.Name);
         Assert.Equal(0, chosen.OpenFrom);
         Assert.Equal(24, chosen.OpenTo);
         Assert.False(Modes.SignsContract(chosen.BusinessType));
@@ -368,13 +368,13 @@ public class StarterTests
             "BA:NEIGHBORHOOD_garmentdistrict",
             "ba:street_seventhavenue",
             15);
-        Assert.Equal("Starter Gift 7AV15 GD", name);
+        Assert.Equal("Gift Shop 15 7th Avenue, Garment District", name);
         var hq = Starter.BusinessName(
             BusinessTypes.Headquarters,
             "BA:NEIGHBORHOOD_garmentdistrict",
             "ba:street_secondstreet",
             31);
-        Assert.Equal("Headquarters 2ST31 GD", hq);
+        Assert.Equal("Headquarters 31 2nd Street, Garment District", hq);
 
         var priors = new[] { StoreHealth.Healthy("ba:street_seventhavenue 15") };
         var pick = FitOut.Decide(

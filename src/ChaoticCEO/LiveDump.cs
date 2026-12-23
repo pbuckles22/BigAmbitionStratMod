@@ -191,12 +191,23 @@ namespace ChaoticCEO
 
         private static bool TryFillOwnedWarehouse(string localAppData, GameInstance current)
         {
-            var warehouse = FindOwnedWarehouse(current) as Warehouse;
-            if (warehouse == null)
+            var filledAny = false;
+            foreach (var warehouse in OwnedWarehouses(current))
             {
-                return false;
+                if (FillOneWarehouse(localAppData, current, warehouse))
+                {
+                    filledAny = true;
+                }
             }
 
+            return filledAny;
+        }
+
+        private static bool FillOneWarehouse(
+            string localAppData,
+            GameInstance current,
+            Warehouse warehouse)
+        {
             var size = WarehouseFitBridge.SizeOf(warehouse);
             var pallets = WarehouseFitBridge.CountPallets(warehouse);
             var fitted = WarehouseFit.Fitted(size, pallets);
@@ -268,8 +279,11 @@ namespace ChaoticCEO
             var holds = Holds(current);
             var plans = Plans(current);
             // Story 10.5f.4. Live AddDestination, Smart Delivery targets, and RefillDays wholesaler drop.
-            var links = StoreConnect.Connect(GameApi.Live(), plans, holds, needs, sales, profits);
+            var fridges = ReadFridges(current);
+            var links = StoreConnect.Connect(GameApi.Live(), plans, holds, needs, sales, profits, fridges);
+            links = RebalanceTypedHubs(current, links, holds, sales, plans);
             ConnectBridge.Live(localAppData, current, links);
+            RestoreGymDrinks(localAppData, current, holds, sales);
             watch.Tick(
                 localAppData,
                 current,
@@ -279,7 +293,8 @@ namespace ChaoticCEO
                 holds,
                 needs,
                 sales,
-                profits);
+                profits,
+                links);
         }
 
         public static void AssignPlans(PlanWatch watch, string localAppData)
@@ -401,6 +416,7 @@ namespace ChaoticCEO
             var shelves = new Dictionary<string, int>();
             var holds = Holds(current, shelves);
             var plans = Plans(current);
+            KeepImportRestock(current, ref holds, shelves, ref plans);
             var ordered = OrderedWarehouses(current, holds);
             var arranged = Restock.Arrange(holds, shelves);
             var demanded = Restock.WithBurn(arranged.Homes, plans, sales, ordered);
@@ -600,7 +616,9 @@ namespace ChaoticCEO
             var warehouseOwned = WarehouseOwned(current);
             if (!WarehouseRent.NeedHealthScan(warehouseOwned))
             {
-                return TryFitOwnedWarehouse(localAppData, current);
+                var ownedFit = TryFitOwnedWarehouse(localAppData, current);
+                var hubs = TryAdvanceTypedHubs(localAppData, current);
+                return hubs ?? ownedFit;
             }
 
             var ownedLots = OwnedLots(current);
@@ -640,6 +658,7 @@ namespace ChaoticCEO
             if (reg != null)
             {
                 reg.businessTypeName = BusinessTypes.Warehouse;
+                ApplyWantedName(localAppData, current.Day, reg);
             }
 
             var rented = WarehouseRent.Record(
@@ -655,12 +674,24 @@ namespace ChaoticCEO
 
         private static string? TryFitOwnedWarehouse(string localAppData, GameInstance current)
         {
-            var warehouse = FindOwnedWarehouse(current);
-            if (warehouse == null)
+            string? last = null;
+            foreach (var warehouse in OwnedWarehouses(current))
             {
-                return null;
+                var fitted = FitOneWarehouse(localAppData, current, warehouse);
+                if (fitted != null)
+                {
+                    last = fitted;
+                }
             }
 
+            return last;
+        }
+
+        private static string? FitOneWarehouse(
+            string localAppData,
+            GameInstance current,
+            BuildingRegistration warehouse)
+        {
             var size = WarehouseFitBridge.SizeOf(warehouse);
             var pallets = WarehouseFitBridge.CountPallets(warehouse);
             var needsPad = WarehouseFitBridge.NeedsPad(warehouse);
@@ -685,6 +716,79 @@ namespace ChaoticCEO
                 size,
                 WarehouseFit.Design,
                 pallets);
+        }
+
+        private static string? TryAdvanceTypedHubs(string localAppData, GameInstance current)
+        {
+            if (!TypedHub.Stage3Ready(HasSuppliedStores(current)))
+            {
+                return null;
+            }
+
+            var importHub = FindOwnedWarehouse(current);
+            if (importHub == null)
+            {
+                return null;
+            }
+
+            var cash = ToMoney(current.Money);
+            var reserve = Money.Reserve(Operating(current), RestockBridge.PendingDue(current));
+            var lots = WarehouseLots(current);
+            foreach (var type in OwnedGoodsTypes(current))
+            {
+                var typed = FindTypedHub(current, type);
+                var typeHasHub = typed != null;
+                var stopsUsed = typeHasHub ? CountPlanStops(current, typed!) : CountOwnedType(current, type);
+                var maxStops = TypedHub.MaxStops(TypedHub.FreightBaseStops, 100f);
+                if (!TypedHub.ShouldSpawnTyped(
+                    warehouseSupplied: true,
+                    type,
+                    typeHasHub,
+                    stopsUsed,
+                    maxStops))
+                {
+                    continue;
+                }
+
+                var pick = TypedHub.PickTyped(lots, cash, reserve);
+                if (!pick.Chosen)
+                {
+                    return TypedHub.Miss(localAppData, current.Day, pick.Reason);
+                }
+
+                var rent = new BuildingRent(pick.Street, pick.Number, true, "BuildingHelper.RentBuilding");
+                if (!RentBridge.Live(rent))
+                {
+                    return TypedHub.Miss(localAppData, current.Day, "rent");
+                }
+
+                var reg = FindRented(current, pick.Street, pick.Number);
+                if (reg != null)
+                {
+                    reg.businessTypeName = BusinessTypes.Warehouse;
+                    reg.BusinessName = TypedHub.HubName(
+                        type,
+                        reg.Neighborhood,
+                        reg.StreetName,
+                        reg.StreetNumber);
+                    Starter.RecordName(
+                        localAppData,
+                        current.Day,
+                        reg.StreetName,
+                        reg.StreetNumber,
+                        reg.BusinessName);
+                }
+
+                return TypedHub.Record(
+                    localAppData,
+                    current.Day,
+                    pick.Street,
+                    pick.Number,
+                    pick.Size,
+                    pick.Bays);
+            }
+
+            return null;
         }
 
         private static bool ExecutePlaybook(string localAppData, PlaybookStep step, string call)
@@ -964,6 +1068,7 @@ namespace ChaoticCEO
             var shelves = new Dictionary<string, int>();
             var holds = Holds(current, shelves);
             var plans = Plans(current);
+            KeepImportRestock(current, ref holds, shelves, ref plans);
             var ordered = OrderedWarehouses(current, holds);
             var arranged = Restock.Arrange(holds, shelves);
             var demanded = Restock.WithBurn(arranged.Homes, plans, sales, ordered);
@@ -1507,6 +1612,90 @@ namespace ChaoticCEO
             }
         }
 
+        public static void NightCheck(string localAppData)
+        {
+            if (string.IsNullOrEmpty(localAppData) || !InCity())
+            {
+                return;
+            }
+
+            var current = SaveGameManager.Current;
+            if (current?.BuildingRegistrations == null)
+            {
+                return;
+            }
+
+            var emptySlots = 0;
+            foreach (var warehouse in OwnedWarehouses(current))
+            {
+                if (warehouse?.vehicleSlots == null)
+                {
+                    continue;
+                }
+
+                emptySlots += warehouse.vehicleSlots.Count - WarehouseFillBridge.CountFilled(warehouse);
+            }
+
+            var drinkDry = 0;
+            var salesZero = 0;
+            foreach (var building in current.BuildingRegistrations)
+            {
+                if (building == null
+                    || !building.RentedByPlayer
+                    || building.businessTypeName != BusinessTypes.Gym)
+                {
+                    continue;
+                }
+
+                var cargo = FixtureCargo(building);
+                cargo.TryGetValue(GymDrinks.EnergyDrink, out var energy);
+                cargo.TryGetValue(GymDrinks.Soda, out var soda);
+                if (energy <= 0 || soda <= 0)
+                {
+                    drinkDry++;
+                }
+
+                var sales = OrderDaySales(building, current.Day - 1);
+                if (current.Day > 2 && sales.Revenue <= 0m)
+                {
+                    salesZero++;
+                }
+            }
+
+            NightHealth.Record(localAppData, current.Day, emptySlots, drinkDry, salesZero, 0);
+        }
+
+        public static void RenameBuildings(string localAppData)
+        {
+            if (string.IsNullOrEmpty(localAppData) || !InCity())
+            {
+                return;
+            }
+
+            var current = SaveGameManager.Current;
+            if (current?.BuildingRegistrations == null)
+            {
+                return;
+            }
+
+            foreach (var registration in current.BuildingRegistrations)
+            {
+                if (registration == null || !registration.RentedByPlayer)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    ApplyWantedName(localAppData, current.Day, registration);
+                }
+                catch (System.Exception ex)
+                {
+                    CrashTrace.Seen(ex, "LiveDump.RenameBuildings", registration.StreetName ?? "");
+                }
+            }
+        }
+
         public static void TryHr(string localAppData)
         {
             // A fitted headquarters is the hire gate. The rent budget was already spent to open it.
@@ -1514,6 +1703,8 @@ namespace ChaoticCEO
             {
                 return;
             }
+
+            RenameBuildings(localAppData);
 
             if (!HqGate.MayAdvance(Autopilot.Enabled, Autopilot.StallPaused, Autopilot.DryRun))
             {
@@ -2918,6 +3109,116 @@ namespace ChaoticCEO
                 Wholesaler.Record(localAppData, signed, current.Day);
                 GymDrinks.Record(localAppData, signed, current.Day);
                 SeedDrinkPrices(localAppData, current, registration);
+            }
+
+            RestoreGymDrinks(localAppData, current, Holds(current), null);
+        }
+
+        private static List<StoreFridge> ReadFridges(GameInstance current)
+        {
+            var rows = new List<StoreFridge>();
+            if (current.BuildingRegistrations == null)
+            {
+                return rows;
+            }
+
+            foreach (var building in current.BuildingRegistrations)
+            {
+                var registration = building as BuildingRegistration;
+                if (registration == null
+                    || !registration.RentedByPlayer
+                    || (registration.businessTypeName ?? "") != BusinessTypes.Gym)
+                {
+                    continue;
+                }
+
+                var place = Place(registration);
+                var cargo = FixtureCargo(registration);
+                foreach (var item in GymDrinks.Stock())
+                {
+                    cargo.TryGetValue(item, out var onHand);
+                    rows.Add(new StoreFridge(place, item, onHand));
+                }
+            }
+
+            return rows;
+        }
+
+        private static void RestoreGymDrinks(
+            string localAppData,
+            GameInstance current,
+            IReadOnlyList<WarehouseHold> holds,
+            IReadOnlyList<DailyUnits>? sales)
+        {
+            if (current.BuildingRegistrations == null)
+            {
+                return;
+            }
+
+            var cash = ToMoney(current.Money);
+            var reserve = Money.Reserve(Operating(current), RestockBridge.PendingDue(current));
+            if (cash <= reserve + GymDrinks.CashBuffer)
+            {
+                return;
+            }
+
+            var importHub = FindOwnedWarehouse(current);
+            var hubKey = importHub == null ? "" : WarehouseKey(importHub);
+            foreach (var building in current.BuildingRegistrations)
+            {
+                var registration = building as BuildingRegistration;
+                if (registration == null
+                    || !registration.RentedByPlayer
+                    || (registration.businessTypeName ?? "") != BusinessTypes.Gym
+                    || !StoreOpsBridge.HasItems(registration))
+                {
+                    continue;
+                }
+
+                var street = registration.StreetName ?? "";
+                var number = registration.StreetNumber;
+                var place = Place(registration);
+                var cargo = FixtureCargo(registration);
+                var missing = false;
+                foreach (var item in GymDrinks.Stock())
+                {
+                    cargo.TryGetValue(item, out var fridge);
+                    var daily = sales == null ? 1 : DailyBurn(sales, place, item);
+                    var hubOnHand = importHub == null
+                        ? 0
+                        : HoldAmount(holds, hubKey, importHub, item);
+                    if (GymDrinks.ShouldRestore(
+                        WholesalerBridge.HasItem(street, number, item),
+                        fridge,
+                        hubOnHand,
+                        daily))
+                    {
+                        missing = true;
+                        break;
+                    }
+                }
+
+                if (!missing)
+                {
+                    continue;
+                }
+
+                var rented = new BuildingRent(street, number, true, "");
+                var chosen = Starter.Choose(Starter.Catalog(), alreadyOpen: false, GameApi.Live(), BusinessTypes.Gym);
+                var signed = Wholesaler.Sign(rented, chosen, GymDrinks.Offers(), alreadySigned: false, GameApi.Live());
+                if (!signed.Signed)
+                {
+                    continue;
+                }
+
+                if (!WholesalerBridge.Live(signed, BusinessTypes.Gym))
+                {
+                    Wholesaler.Miss(localAppData, signed, current.Day);
+                    continue;
+                }
+
+                Wholesaler.Record(localAppData, signed, current.Day);
+                GymDrinks.Record(localAppData, signed, current.Day);
             }
         }
 
@@ -4337,7 +4638,7 @@ namespace ChaoticCEO
             {
                 foreach (var plan in current.logisticsManagerPlans)
                 {
-                    AddPlan(routes, plan);
+                    AddPlan(current, routes, plan);
                 }
             }
 
@@ -4369,7 +4670,10 @@ namespace ChaoticCEO
             }
         }
 
-        private static void AddPlan(List<DeliveryStop> routes, Buildings.Office.Headquarters.LogisticsManagerPlan plan)
+        private static void AddPlan(
+            GameInstance current,
+            List<DeliveryStop> routes,
+            Buildings.Office.Headquarters.LogisticsManagerPlan plan)
         {
             if (plan == null || plan.destinations == null)
             {
@@ -4377,6 +4681,19 @@ namespace ChaoticCEO
             }
 
             var warehouse = Place(plan.targetAddress);
+            var home = FindRented(current, plan.targetAddress?.streetName ?? "", plan.targetAddress?.streetNumber ?? 0);
+            if (home != null)
+            {
+                var key = Restock.DumpWarehouse(
+                    home.businessTypeName,
+                    home.BusinessName,
+                    home.StreetName,
+                    home.StreetNumber);
+                if (key.Length > 0)
+                {
+                    warehouse = key;
+                }
+            }
             foreach (var destination in plan.destinations)
             {
                 if (destination == null || destination.stockTargets == null)
@@ -6042,9 +6359,91 @@ namespace ChaoticCEO
 
         private static BuildingRegistration? FindOwnedWarehouse(GameInstance current)
         {
+            BuildingRegistration? fallback = null;
+            foreach (var warehouse in OwnedWarehouses(current))
+            {
+                var size = WarehouseFitBridge.SizeOf(warehouse);
+                var bays = WarehouseRent.FallbackBays(size);
+                if (TypedHub.IsImportSize(size, bays))
+                {
+                    return warehouse;
+                }
+
+                if (fallback == null)
+                {
+                    fallback = warehouse;
+                }
+            }
+
+            return fallback;
+        }
+
+        private static List<Warehouse> OwnedWarehouses(GameInstance current)
+        {
+            var rows = new List<Warehouse>();
             if (current.BuildingRegistrations == null)
             {
-                return null;
+                return rows;
+            }
+
+            foreach (var building in current.BuildingRegistrations)
+            {
+                var warehouse = building as Warehouse;
+                if (warehouse != null
+                    && warehouse.RentedByPlayer
+                    && warehouse.businessTypeName == BusinessTypes.Warehouse)
+                {
+                    rows.Add(warehouse);
+                }
+            }
+
+            return rows;
+        }
+
+        private static bool HasSuppliedStores(GameInstance current)
+        {
+            foreach (var stop in Plans(current))
+            {
+                if (stop != null && stop.Day == null && stop.Destination.Length > 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static List<string> OwnedGoodsTypes(GameInstance current)
+        {
+            var types = new List<string>();
+            if (current.BuildingRegistrations == null)
+            {
+                return types;
+            }
+
+            foreach (var building in current.BuildingRegistrations)
+            {
+                var registration = building as BuildingRegistration;
+                if (registration == null
+                    || !registration.RentedByPlayer
+                    || !TypedHub.NeedsGoodsHub(registration.businessTypeName)
+                    || types.Contains(registration.businessTypeName))
+                {
+                    continue;
+                }
+
+                types.Add(registration.businessTypeName);
+            }
+
+            return types;
+        }
+
+        private static int CountOwnedType(GameInstance current, string type)
+        {
+            var count = 0;
+            if (current.BuildingRegistrations == null)
+            {
+                return count;
             }
 
             foreach (var building in current.BuildingRegistrations)
@@ -6052,13 +6451,407 @@ namespace ChaoticCEO
                 var registration = building as BuildingRegistration;
                 if (registration != null
                     && registration.RentedByPlayer
-                    && registration.businessTypeName == BusinessTypes.Warehouse)
+                    && registration.businessTypeName == type)
                 {
-                    return registration;
+                    count++;
                 }
             }
 
-            return null;
+            return count;
+        }
+
+        private static void ApplyWantedName(string localAppData, int day, BuildingRegistration registration)
+        {
+            var wanted = WantedName(registration);
+            if (!Starter.NeedsRename(registration.BusinessName, wanted))
+            {
+                return;
+            }
+
+            registration.BusinessName = wanted;
+            Starter.RecordName(
+                localAppData,
+                day,
+                registration.StreetName,
+                registration.StreetNumber,
+                wanted);
+            SaveGameManager.MarkChange();
+        }
+
+        private static string WantedName(BuildingRegistration registration)
+        {
+            if (registration.businessTypeName == BusinessTypes.Warehouse)
+            {
+                var size = WarehouseFitBridge.SizeOf(registration);
+                var bays = WarehouseRent.FallbackBays(size);
+                if (TypedHub.IsTypedSize(size, bays))
+                {
+                    var type = TypedHub.TypeFromHubName(registration.BusinessName);
+                    if (type.Length == 0)
+                    {
+                        return registration.BusinessName ?? "";
+                    }
+
+                    return TypedHub.HubName(
+                        type,
+                        registration.Neighborhood,
+                        registration.StreetName,
+                        registration.StreetNumber);
+                }
+
+                return Starter.ImportHubName(
+                    registration.Neighborhood,
+                    registration.StreetName,
+                    registration.StreetNumber);
+            }
+
+            return Starter.BusinessName(
+                registration.businessTypeName,
+                registration.Neighborhood,
+                registration.StreetName,
+                registration.StreetNumber);
+        }
+
+        private static Warehouse? FindTypedHub(GameInstance current, string type)
+        {
+            Warehouse? unnamed = null;
+            foreach (var warehouse in OwnedWarehouses(current))
+            {
+                var size = WarehouseFitBridge.SizeOf(warehouse);
+                var bays = WarehouseRent.FallbackBays(size);
+                if (!TypedHub.IsTypedSize(size, bays) || !TypedHub.OwnsHub(warehouse.BusinessName, type))
+                {
+                    continue;
+                }
+
+                if (!string.IsNullOrEmpty(warehouse.BusinessName))
+                {
+                    return warehouse;
+                }
+
+                if (unnamed == null)
+                {
+                    unnamed = warehouse;
+                }
+            }
+
+            return unnamed;
+        }
+
+        private static int CountPlanStops(GameInstance current, BuildingRegistration warehouse)
+        {
+            var key = Restock.DumpWarehouse(
+                warehouse.businessTypeName,
+                warehouse.BusinessName,
+                warehouse.StreetName,
+                warehouse.StreetNumber);
+            var place = (warehouse.StreetName ?? "") + " " + warehouse.StreetNumber.ToString(CultureInfo.InvariantCulture);
+            var stops = new HashSet<string>();
+            foreach (var stop in Plans(current))
+            {
+                if (stop == null || stop.Day != null || stop.Destination.Length == 0)
+                {
+                    continue;
+                }
+
+                if (stop.Warehouse == key || stop.Warehouse == place)
+                {
+                    stops.Add(stop.Destination);
+                }
+            }
+
+            return stops.Count;
+        }
+
+        private static IReadOnlyList<StoreLink> RebalanceTypedHubs(
+            GameInstance current,
+            IReadOnlyList<StoreLink> links,
+            IReadOnlyList<WarehouseHold> holds,
+            IReadOnlyList<DailyUnits> sales,
+            IReadOnlyList<DeliveryStop> plans)
+        {
+            var importHub = FindOwnedWarehouse(current);
+            if (importHub == null)
+            {
+                return links ?? Array.Empty<StoreLink>();
+            }
+
+            var importKey = WarehouseKey(importHub);
+            var rows = new List<StoreLink>();
+            if (links != null)
+            {
+                foreach (var link in links)
+                {
+                    if (link == null)
+                    {
+                        continue;
+                    }
+
+                    var type = StoreType(current, link.Store);
+                    var typed = FindTypedHub(current, type);
+                    if (typed == null)
+                    {
+                        rows.Add(link);
+                        continue;
+                    }
+
+                    var typedKey = WarehouseKey(typed);
+                    var daily = DailyBurn(sales, link.Store, link.Item);
+                    var onHand = HoldAmount(holds, typedKey, typed, link.Item);
+                    var importOnHand = HoldAmount(holds, importKey, importHub, link.Item);
+                    var home = TypedHub.HomeWarehouse(type, typedKey, importKey, onHand, daily, importOnHand);
+                    rows.Add(new StoreLink(link.Store, home, link.Item, link.Add, link.Drop, link.Target));
+                }
+            }
+
+            if (plans != null)
+            {
+                foreach (var stop in plans)
+                {
+                    if (stop == null || stop.Day != null || stop.Destination.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    var type = StoreType(current, stop.Destination);
+                    var typed = FindTypedHub(current, type);
+                    if (typed == null)
+                    {
+                        continue;
+                    }
+
+                    var typedKey = WarehouseKey(typed);
+                    var daily = DailyBurn(sales, stop.Destination, stop.Item);
+                    var onHand = HoldAmount(holds, typedKey, typed, stop.Item);
+                    var importOnHand = HoldAmount(holds, importKey, importHub, stop.Item);
+                    var moved = TypedHub.SpokeLink(
+                        stop.Destination,
+                        type,
+                        typedKey,
+                        importKey,
+                        onHand,
+                        daily,
+                        stop.Item,
+                        stop.Warehouse,
+                        importOnHand);
+                    if (moved != null)
+                    {
+                        rows.Add(moved);
+                    }
+                }
+            }
+
+            foreach (var type in OwnedGoodsTypes(current))
+            {
+                var typed = FindTypedHub(current, type);
+                if (typed == null)
+                {
+                    continue;
+                }
+
+                var typedPlace = Place(typed);
+                foreach (var hold in holds)
+                {
+                    if (hold == null || hold.Amount <= 0 || hold.Item.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    if (hold.Warehouse != importKey
+                        && (hold.Street != importHub.StreetName || hold.Number != importHub.StreetNumber))
+                    {
+                        continue;
+                    }
+
+                    var daily = TypeBurn(current, sales, type, hold.Item);
+                    rows.Add(TypedHub.FeedLink(typedPlace, importKey, hold.Item, daily));
+                }
+            }
+
+            return rows;
+        }
+
+        private static string WarehouseKey(BuildingRegistration warehouse)
+        {
+            return Restock.DumpWarehouse(
+                warehouse.businessTypeName,
+                warehouse.BusinessName,
+                warehouse.StreetName,
+                warehouse.StreetNumber);
+        }
+
+        private static string Place(BuildingRegistration building)
+        {
+            return (building.StreetName ?? "") + " "
+                + building.StreetNumber.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static int TypeBurn(
+            GameInstance current,
+            IReadOnlyList<DailyUnits> sales,
+            string type,
+            string item)
+        {
+            var burn = 0;
+            if (current.BuildingRegistrations == null || sales == null)
+            {
+                return burn;
+            }
+
+            foreach (var building in current.BuildingRegistrations)
+            {
+                var registration = building as BuildingRegistration;
+                if (registration == null
+                    || !registration.RentedByPlayer
+                    || registration.businessTypeName != type)
+                {
+                    continue;
+                }
+
+                burn += DailyBurn(sales, Place(registration), item);
+            }
+
+            return burn;
+        }
+
+        private static void KeepImportRestock(
+            GameInstance current,
+            ref List<WarehouseHold> holds,
+            Dictionary<string, int> shelves,
+            ref List<DeliveryStop> plans)
+        {
+            var importHub = FindOwnedWarehouse(current);
+            if (importHub == null)
+            {
+                return;
+            }
+
+            var size = WarehouseFitBridge.SizeOf(importHub);
+            if (!TypedHub.RestockHome(size, WarehouseRent.FallbackBays(size)))
+            {
+                return;
+            }
+
+            var importKey = WarehouseKey(importHub);
+            var importPlace = Place(importHub);
+            holds = new List<WarehouseHold>(TypedHub.ImportHolds(holds, importKey.Length > 0 ? importKey : importPlace));
+            if (importKey != importPlace)
+            {
+                foreach (var hold in TypedHub.ImportHolds(Holds(current), importPlace))
+                {
+                    holds.Add(hold);
+                }
+            }
+
+            var keep = new HashSet<string>();
+            if (importKey.Length > 0)
+            {
+                keep.Add(importKey);
+            }
+
+            keep.Add(importPlace);
+            var drop = new List<string>();
+            foreach (var pair in shelves)
+            {
+                if (!keep.Contains(pair.Key))
+                {
+                    drop.Add(pair.Key);
+                }
+            }
+
+            foreach (var key in drop)
+            {
+                shelves.Remove(key);
+            }
+
+            var typed = new List<string>();
+            foreach (var warehouse in OwnedWarehouses(current))
+            {
+                var hubSize = WarehouseFitBridge.SizeOf(warehouse);
+                if (!TypedHub.IsTypedSize(hubSize, WarehouseRent.FallbackBays(hubSize)))
+                {
+                    continue;
+                }
+
+                typed.Add(WarehouseKey(warehouse));
+                typed.Add(Place(warehouse));
+            }
+
+            plans = new List<DeliveryStop>(TypedHub.RestockStops(plans, importKey.Length > 0 ? importKey : importPlace, typed));
+        }
+
+        private static string StoreType(GameInstance current, string store)
+        {
+            if (current.BuildingRegistrations == null || string.IsNullOrEmpty(store))
+            {
+                return "";
+            }
+
+            foreach (var building in current.BuildingRegistrations)
+            {
+                var registration = building as BuildingRegistration;
+                if (registration == null)
+                {
+                    continue;
+                }
+
+                var place = (registration.StreetName ?? "") + " "
+                    + registration.StreetNumber.ToString(CultureInfo.InvariantCulture);
+                if (place == store)
+                {
+                    return registration.businessTypeName ?? "";
+                }
+            }
+
+            return "";
+        }
+
+        private static int DailyBurn(IReadOnlyList<DailyUnits> sales, string store, string item)
+        {
+            var burn = 0;
+            if (sales == null)
+            {
+                return burn;
+            }
+
+            foreach (var day in sales)
+            {
+                if (day != null && day.Store == store && day.Item == item && day.Units > burn)
+                {
+                    burn = day.Units;
+                }
+            }
+
+            return burn;
+        }
+
+        private static int HoldAmount(
+            IReadOnlyList<WarehouseHold> holds,
+            string typedKey,
+            BuildingRegistration typed,
+            string item)
+        {
+            var total = 0;
+            if (holds == null)
+            {
+                return total;
+            }
+
+            foreach (var hold in holds)
+            {
+                if (hold == null || hold.Item != item)
+                {
+                    continue;
+                }
+
+                if (hold.Warehouse == typedKey
+                    || (hold.Street == typed.StreetName && hold.Number == typed.StreetNumber))
+                {
+                    total += hold.Amount;
+                }
+            }
+
+            return total;
         }
 
         private static bool LawFirmReady(GameInstance current, IReadOnlyList<StoreHealth> ownedHealth)

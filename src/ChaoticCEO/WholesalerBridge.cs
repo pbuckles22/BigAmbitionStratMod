@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -62,7 +63,7 @@ namespace ChaoticCEO
                     if (existing.businessAddress.streetName == pick.Street
                         && existing.businessAddress.streetNumber == pick.Number)
                     {
-                        return true;
+                        return EnsureItems(existing, businessType);
                     }
                 }
 
@@ -89,6 +90,42 @@ namespace ChaoticCEO
                 CrashTrace.Seen(ex, "WholesalerBridge.Live.1", "");
                 return false;
             }
+        }
+
+        public static bool HasItem(string street, int number, string item)
+        {
+            var current = SaveGameManager.Current;
+            if (current?.DeliveryContracts == null
+                || street.Length == 0
+                || number <= 0
+                || string.IsNullOrEmpty(item))
+            {
+                return false;
+            }
+
+            foreach (var contract in current.DeliveryContracts)
+            {
+                if (contract?.businessAddress == null || contract.items == null)
+                {
+                    continue;
+                }
+
+                if (contract.businessAddress.streetName != street
+                    || contract.businessAddress.streetNumber != number)
+                {
+                    continue;
+                }
+
+                foreach (var row in contract.items)
+                {
+                    if (row != null && row.itemName == item)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         public static bool HasContract(string street, int number)
@@ -178,6 +215,7 @@ namespace ChaoticCEO
             var rackCap = 0;
             CoverPlan? replacement = null;
             var replacementRose = false;
+            var stockShort = false;
             var stocks = new List<ShelfStock>();
             var shelves = Shelves(building);
             foreach (var item in contract.items)
@@ -197,6 +235,16 @@ namespace ChaoticCEO
                     onHand,
                     sellingCap,
                     Wholesaler.RetailStands(item.itemName));
+                var twoDays = (int)Math.Ceiling((double)(plan.Average * Wholesaler.CoverOpenDays));
+                if (twoDays < 1)
+                {
+                    twoDays = 1;
+                }
+
+                if (onHand < twoDays)
+                {
+                    stockShort = true;
+                }
                 var gap = Wholesaler.ShortLine(
                     contract.businessAddress.streetName
                         + " "
@@ -286,7 +334,7 @@ namespace ChaoticCEO
             }
 
             if (replacement != null
-                && TimeAdvance.MoveDelivery(true, TimeAdvanceBridge.Skipping()))
+                && TimeAdvance.MoveDelivery(true, TimeAdvanceBridge.Skipping(), stockShort))
             {
                 var street = contract.businessAddress.streetName ?? "";
                 var number = contract.businessAddress.streetNumber;
@@ -1399,6 +1447,53 @@ namespace ChaoticCEO
             }
 
             File.AppendAllText(path, line + System.Environment.NewLine);
+        }
+
+        private static bool EnsureItems(DeliveryContract contract, string businessType)
+        {
+            if (contract.items == null)
+            {
+                contract.items = new List<DeliveryContractItem>();
+            }
+
+            if (!DeliveryHelper.CanModifyContract(contract.nextDeliveryDay))
+            {
+                return true;
+            }
+
+            var changed = false;
+            foreach (var name in Catalog(businessType))
+            {
+                var have = false;
+                foreach (var row in contract.items)
+                {
+                    if (row != null && row.itemName == name)
+                    {
+                        have = true;
+                        break;
+                    }
+                }
+
+                if (have)
+                {
+                    continue;
+                }
+
+                var opening = Wholesaler.Cover(name, currentDay: 1, nextDeliveryDay: 2, days: null);
+                contract.items.Add(new DeliveryContractItem
+                {
+                    itemName = name,
+                    amount = opening.Need > 0 ? opening.Need : 1,
+                });
+                changed = true;
+            }
+
+            if (changed)
+            {
+                SaveGameManager.MarkChange();
+            }
+
+            return true;
         }
 
         private static List<DeliveryContractItem> Items(string businessType)

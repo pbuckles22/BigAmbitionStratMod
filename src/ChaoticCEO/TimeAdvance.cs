@@ -112,9 +112,9 @@ namespace ChaoticCEO
             return now + BusinessInterval;
         }
 
-        public static bool MoveDelivery(bool replace, bool skipping)
+        public static bool MoveDelivery(bool replace, bool skipping, bool stockShort = false)
         {
-            return replace && !LeaveSkipAlone(skipping, clockHostile: true);
+            return replace && (!LeaveSkipAlone(skipping, clockHostile: true) || stockShort);
         }
 
         public static bool EscStops(bool escapeDown, bool skipping)

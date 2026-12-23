@@ -93,6 +93,7 @@ namespace ChaoticCEO
                 return;
             }
 
+            MoveFromOtherPlans(current, plan, street, number, link.Item);
             var destination = Destination(plan, street, number);
             if (destination == null)
             {
@@ -213,6 +214,65 @@ namespace ChaoticCEO
                         : Place(right.deliveryTargetAddress);
                     return ProfitOf(profits, rightStore).CompareTo(ProfitOf(profits, leftStore));
                 });
+            }
+        }
+
+        private static void MoveFromOtherPlans(
+            GameInstance current,
+            LogisticsManagerPlan home,
+            string street,
+            int number,
+            string item)
+        {
+            if (current.logisticsManagerPlans == null)
+            {
+                return;
+            }
+
+            foreach (var plan in current.logisticsManagerPlans)
+            {
+                if (plan == null || ReferenceEquals(plan, home) || plan.destinations == null)
+                {
+                    continue;
+                }
+
+                for (var index = plan.destinations.Count - 1; index >= 0; index--)
+                {
+                    var destination = plan.destinations[index];
+                    if (destination?.deliveryTargetAddress == null)
+                    {
+                        continue;
+                    }
+
+                    if (destination.deliveryTargetAddress.streetName != street
+                        || destination.deliveryTargetAddress.streetNumber != number)
+                    {
+                        continue;
+                    }
+
+                    DropPlanItem(destination, item);
+                    if (destination.stockTargets == null || destination.stockTargets.Count == 0)
+                    {
+                        plan.destinations.RemoveAt(index);
+                    }
+                }
+            }
+        }
+
+        private static void DropPlanItem(LogisticsManagerPlanDestination destination, string item)
+        {
+            if (destination.stockTargets == null || string.IsNullOrEmpty(item))
+            {
+                return;
+            }
+
+            for (var index = destination.stockTargets.Count - 1; index >= 0; index--)
+            {
+                var row = destination.stockTargets[index];
+                if (row != null && row.itemName == item)
+                {
+                    destination.stockTargets.RemoveAt(index);
+                }
             }
         }
 

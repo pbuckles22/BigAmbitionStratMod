@@ -233,8 +233,7 @@ namespace ChaoticCEO
         public static bool NameIfBlank(string? localAppData, int day, BuildingRegistration registration)
         {
             if (registration == null
-                || registration.businessTypeName != BusinessTypes.Headquarters
-                || !string.IsNullOrEmpty(registration.BusinessName))
+                || registration.businessTypeName != BusinessTypes.Headquarters)
             {
                 return false;
             }
@@ -244,7 +243,7 @@ namespace ChaoticCEO
                 registration.Neighborhood,
                 registration.StreetName,
                 registration.StreetNumber);
-            if (name.Length == 0)
+            if (name.Length == 0 || !Starter.NeedsRename(registration.BusinessName, name))
             {
                 return false;
             }

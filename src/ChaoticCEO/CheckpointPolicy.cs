@@ -117,6 +117,16 @@ namespace ChaoticCEO
             return false;
         }
 
+        public static bool IsRecoverName(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+            {
+                return false;
+            }
+
+            return name.StartsWith("Recover", StringComparison.Ordinal);
+        }
+
         public static CheckpointMode ResolveMode(bool checkpointsOn, bool soakHarness, bool pauseForManualSave)
         {
             if (!checkpointsOn && !soakHarness)

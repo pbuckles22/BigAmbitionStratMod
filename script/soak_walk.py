@@ -126,6 +126,14 @@ def scan_alarms(body: str, strict_nocheats: bool = False) -> tuple[str, list[str
     selling_no_mkt = False
     wrong_stop = False
     g5_hold = False
+    empty_slots = False
+    drink_dry = False
+    health_fail = False
+    supplied = False
+    hub_rent_day = 0
+    hub_filled = False
+    clock_day = 0
+    empty_count = 0
     warns: list[str] = []
 
     gyms: set[str] = set()
@@ -152,6 +160,8 @@ def scan_alarms(body: str, strict_nocheats: bool = False) -> tuple[str, list[str
         day = _day(fields)
         if day:
             last_day = day
+        if day and not line.startswith("routes.written "):
+            clock_day = day
         place = _place(fields, line)
 
         if line.startswith("crash.caught "):
@@ -213,6 +223,34 @@ def scan_alarms(body: str, strict_nocheats: bool = False) -> tuple[str, list[str
             span = int(_num(fields, "to") - _num(fields, "from"))
             if span > 49:
                 overtime = True
+
+        if line.startswith("warehouse.supplied "):
+            supplied = True
+        if supplied and line.startswith("warehouse.rented "):
+            size = (fields.get("size", "") or "").upper()
+            if size.startswith("H"):
+                hub_rent_day = day or hub_rent_day
+        if hub_rent_day and line.startswith("slot.filled "):
+            hub_filled = True
+        if supplied and line.startswith("audit.summary ") and _num(fields, "emptySlots") > 0:
+            empty_slots = True
+            empty_count = int(_num(fields, "emptySlots"))
+        if supplied and line.startswith("health.check "):
+            empty_count = int(_num(fields, "emptySlots"))
+            empty_slots = (
+                fields.get("reason") == "empty_slots" or empty_count > 0
+            )
+            if fields.get("reason") == "drink_dry" or _num(fields, "drinkDry") > 0:
+                drink_dry = True
+            if fields.get("status") == "fail" and fields.get("reason") != "empty_slots":
+                health_fail = True
+            elif fields.get("status") == "pass":
+                health_fail = False
+        if supplied and line.startswith("goods.missed ") and (
+            "energydrink" in (fields.get("item", "") or "")
+            or "sodacan" in (fields.get("item", "") or "")
+        ) and _num(fields, "after") <= 0:
+            drink_dry = True
 
         if line.startswith("spend.store "):
             sales = _num(fields, "sales")
@@ -307,6 +345,18 @@ def scan_alarms(body: str, strict_nocheats: bool = False) -> tuple[str, list[str
         (selling_no_mkt, "alarm_selling_no_mkt"),
         (wrong_stop, "alarm_wrong_store_stop"),
         (g5_hold, "alarm_g5_hold"),
+        (
+            empty_slots
+            and not (
+                hub_rent_day
+                and not hub_filled
+                and empty_count <= 1
+                and clock_day < hub_rent_day + 3
+            ),
+            "alarm_empty_slots",
+        ),
+        (drink_dry, "alarm_drink_dry"),
+        (health_fail, "alarm_health"),
     )
     for hit, reason in ordered:
         if hit:
@@ -421,6 +471,10 @@ def walk_log(
     store_connected = False
     store_dropped = False
     warehouse_supplied = False
+    hub_typed_rented = False
+    hub_typed_fitted = False
+    hub_typed_connected = False
+    hub_typed_day = 0
     restock_held = False
     warehouse_day = 0
     warehouse_fit_day = 0
@@ -456,14 +510,18 @@ def walk_log(
             except (TypeError, ValueError):
                 bays = 0
             warehouse_day = day or warehouse_day
-            if size.startswith("H") or bays < 2:
+            typed_hub = size.startswith("H") or bays < 2
+            if typed_hub and not warehouse_rented:
                 warehouse_h_series = True
+            elif typed_hub and warehouse_rented:
+                hub_typed_rented = True
+                hub_typed_day = day or hub_typed_day
             else:
                 warehouse_rented = True
             steps.append(
                 WalkStep(
                     "warehouse",
-                    "fail" if (size.startswith("H") or bays < 2) else "pass",
+                    "fail" if (typed_hub and not warehouse_rented) else "pass",
                     day,
                     f"size={size} bays={bays}",
                 )
@@ -478,12 +536,23 @@ def walk_log(
                 pallets = int(float(pallets_raw))
             except (TypeError, ValueError):
                 pallets = 0
-            floor = 42 if size == "I1" else 39 if size == "I3" else 0
+            floor = (
+                42 if size == "I1"
+                else 39 if size == "I3"
+                else 24 if size == "H1"
+                else 32 if size == "H2"
+                else 40 if size == "H3"
+                else 56 if size == "P1"
+                else 60 if size == "Q1"
+                else 0
+            )
             warehouse_fit_day = day or warehouse_fit_day
             short = floor <= 0 or pallets < floor or design != "Industrial"
-            if short:
+            if short and not (size.startswith("H") and warehouse_fitted):
                 warehouse_short_pallets = True
-            else:
+            elif not short and size.startswith("H"):
+                hub_typed_fitted = True
+            elif not short:
                 warehouse_fitted = True
             steps.append(
                 WalkStep(
@@ -643,6 +712,8 @@ def walk_log(
             if connected:
                 store_connected = True
                 store_connected_day = day or store_connected_day
+            if connected and hub_typed_rented:
+                hub_typed_connected = True
             if connected and "DeliveryContract.Remove" in drop:
                 store_dropped = True
             steps.append(
@@ -746,6 +817,35 @@ def walk_log(
             )
             continue
 
+        if from_checkpoint and line.startswith("store.named "):
+            street = fields.get("street", "")
+            number = fields.get("number", "")
+            named = fields.get("name", "") or ""
+            if named.startswith("Headquarters") and not hq_day:
+                hq_day = day
+                steps.append(
+                    WalkStep(
+                        "hq",
+                        "pass",
+                        day,
+                        f"street={street} number={number}",
+                    )
+                )
+                continue
+            if named.startswith("Gym_"):
+                step = WalkStep(
+                    "store",
+                    "pass",
+                    day,
+                    f"street={street} number={number}",
+                )
+                steps.append(step)
+                stores_after_start.append(step)
+                continue
+            if named.startswith("Law_Firm"):
+                office_diploma = True
+                continue
+
         if line.startswith("layout.loaded "):
             street = fields.get("street", "")
             number = fields.get("number", "")
@@ -754,6 +854,8 @@ def walk_log(
                 place = f"{street} {number}".strip()
                 if place:
                     law_places.add(place)
+                if from_checkpoint:
+                    office_diploma = True
                 if not office_day:
                     office_day = day
                 steps.append(
@@ -1071,6 +1173,33 @@ def walk_log(
             return finish("fail", "missing_wh_supplied")
         if judged.status == "pass":
             return finish("pending", "waiting_for_wh_supplied")
+    want_hub = until_reason == "hub_typed"
+    if want_hub:
+        if (
+            warehouse_rented
+            and warehouse_fitted
+            and slot_filled
+            and driver_seated
+            and pa_seated
+            and importer_bound
+            and pa_ready
+            and lm_seated
+            and warehouse_bound
+            and lm_ready
+            and import_delivered
+            and store_connected
+            and store_dropped
+            and warehouse_supplied
+            and hub_typed_rented
+            and hub_typed_fitted
+            and hub_typed_connected
+            and parsed.max_day >= (hub_typed_day or warehouse_supplied_day) + 3
+        ):
+            return finish("pass", "hub_typed", parsed.max_day)
+        if parsed.max_day >= until_day:
+            return finish("fail", "missing_hub_typed")
+        if judged.status == "pass":
+            return finish("pending", "waiting_for_hub_typed")
     want_import = until_reason == "import_delivered"
     if want_import:
         if (

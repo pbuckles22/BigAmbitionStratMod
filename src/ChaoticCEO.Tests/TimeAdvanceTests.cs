@@ -1206,6 +1206,8 @@ public class TimeAdvanceTests
         Assert.False(TimeAdvance.MoveDelivery(replace: true, skipping: true));
         Assert.True(TimeAdvance.MoveDelivery(replace: true, skipping: false));
         Assert.False(TimeAdvance.MoveDelivery(replace: false, skipping: false));
+        Assert.True(TimeAdvance.MoveDelivery(replace: true, skipping: true, stockShort: true));
+        Assert.False(TimeAdvance.MoveDelivery(replace: true, skipping: true, stockShort: false));
         Assert.True(TimeAdvance.EscStops(escapeDown: true, skipping: true));
         Assert.False(TimeAdvance.EscStops(escapeDown: true, skipping: false));
         Assert.False(TimeAdvance.EscStops(escapeDown: false, skipping: true));

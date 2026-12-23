@@ -393,7 +393,8 @@ namespace ChaoticCEO
 
             var daysUntilTruck = gap > 0 ? gap : 1;
             var requiredBeforeTruck = CeilUnits(average * daysUntilTruck * CoverMultiplier);
-            var runsOut = !guess && gap > 1 && stock < requiredBeforeTruck;
+            var twoDays = CeilUnits(average * CoverOpenDays);
+            var runsOut = gap > 1 && (stock < requiredBeforeTruck || stock < twoDays);
             int window;
             int next;
             bool replace;

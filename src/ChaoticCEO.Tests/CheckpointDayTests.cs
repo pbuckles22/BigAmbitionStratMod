@@ -134,6 +134,9 @@ public class CheckpointDayTests
         Assert.Equal(
             new[] { CheckpointPolicy.Cp01, CheckpointPolicy.Cp03 },
             names);
+        Assert.True(CheckpointFiles.Exists(dir.Path, CheckpointPolicy.Cp03));
+        Assert.False(CheckpointFiles.Exists(dir.Path, CheckpointPolicy.Cp02));
+        Assert.False(CheckpointFiles.Exists(dir.Path, "Friday Night"));
     }
 
     [Fact]
@@ -191,8 +194,9 @@ public class CheckpointDayTests
     }
 
     [Fact]
-    public void CheckpointDay_new_game_still_writes_when_old_cp_files_exist()
+    public void CheckpointDay_existing_cp_file_is_never_rewritten_in_place()
     {
+        // Live dirtying: a later Continue/new-game day-end must not replace an existing cp_*.hsg.
         using var dir = new TempLog();
         CheckpointBridge.Reset();
         WriteCheckpointsOn(dir.Path);
@@ -204,8 +208,58 @@ public class CheckpointDayTests
 
         var plans = CheckpointBridge.TryDayEnd(dir.Path, day: 8, world);
         Assert.Single(plans);
+        Assert.False(plans[0].Write);
+        Assert.Equal("already_saved", plans[0].Reason);
+        Assert.Contains("reason=already_saved", ReadLog(dir.Path));
+        Assert.DoesNotContain("checkpoint.saved ", ReadLog(dir.Path));
+    }
+
+    [Fact]
+    public void CheckpointDay_new_game_writes_when_no_cp_file_exists()
+    {
+        using var dir = new TempLog();
+        CheckpointBridge.Reset();
+        WriteCheckpointsOn(dir.Path);
+        var world = World(
+            gym1Ready: true,
+            gym1ReadyOpenDays: 3,
+            currentSaveGameName: "Friday Night");
+
+        var plans = CheckpointBridge.TryDayEnd(dir.Path, day: 8, world);
+        Assert.Single(plans);
         Assert.True(plans[0].Write);
         Assert.Equal("write", plans[0].Reason);
+    }
+
+    [Fact]
+    public void CheckpointDay_recover_midnight_skips_rewrite_when_cp_files_exist()
+    {
+        // Live 1.25.15: Jeri Lacy cp_02 and cp_03 rewritten to day 39 after a Recover load.
+        using var dir = new TempLog();
+        CheckpointBridge.Reset();
+        WriteCheckpointsOn(dir.Path);
+        var world = World(
+            gym1Ready: true,
+            gym1ReadyOpenDays: 3,
+            gymCount: 3,
+            allGymsReady: true,
+            bareLots: 0,
+            hqStaffed: true,
+            lawFirmReady: true,
+            currentSaveGameName: "Recover Midnight",
+            existingCheckpoints: new[]
+            {
+                CheckpointPolicy.Cp01,
+                CheckpointPolicy.Cp02,
+                CheckpointPolicy.Cp03,
+            });
+
+        var plans = CheckpointBridge.TryDayEnd(dir.Path, day: 39, world);
+        Assert.Equal(3, plans.Count);
+        Assert.All(plans, plan => Assert.False(plan.Write));
+        Assert.All(plans, plan => Assert.Equal("already_saved", plan.Reason));
+        Assert.Contains("reason=already_saved", ReadLog(dir.Path));
+        Assert.DoesNotContain("checkpoint.saved ", ReadLog(dir.Path));
     }
 
     [Fact]
@@ -267,6 +321,122 @@ public class CheckpointDayTests
         Assert.True(CheckpointBridge.OfficeCheckpointReady(CheckpointPolicy.Cp03));
         Assert.True(WarehouseRent.AfterOfficeCheckpoint(
             CheckpointBridge.OfficeCheckpointReady(CheckpointPolicy.Cp03)));
+    }
+
+    [Fact]
+    public void Chain_recover_midnight_existing_files_then_already_saved()
+    {
+        // Chain: WinRun day end → milestone true → CheckpointBridge → Recover Midnight load → existing cp_*.hsg → already_saved
+        // Winner when the loaded save is Recover Midnight and those files already exist: already_saved.
+        using var saves = new TempLog();
+        using var dir = new TempLog();
+        CheckpointBridge.Reset();
+        WriteCheckpointsOn(dir.Path);
+        File.WriteAllText(Path.Combine(saves.Path, "cp_01_gym1_ready.hsg"), "save");
+        File.WriteAllText(Path.Combine(saves.Path, "cp_02_stage1_cap.hsg"), "save");
+        File.WriteAllText(Path.Combine(saves.Path, "cp_03_hq_office.hsg"), "save");
+        Autopilot.Enabled = true;
+        Autopilot.DryRun = false;
+        Win.ClearApproved();
+
+        var existing = CheckpointFiles.NamesIn(saves.Path);
+        Assert.Equal(
+            new[] { CheckpointPolicy.Cp01, CheckpointPolicy.Cp02, CheckpointPolicy.Cp03 },
+            existing);
+        var world = World(
+            gym1Ready: true,
+            gym1ReadyOpenDays: 3,
+            gymCount: 3,
+            allGymsReady: true,
+            bareLots: 0,
+            hqStaffed: true,
+            lawFirmReady: true,
+            cash: 3680.6m,
+            currentSaveGameName: "Recover Midnight",
+            existingCheckpoints: existing);
+        Assert.True(CheckpointGate.Open(CheckpointPolicy.Cp03, world));
+
+        var day = WinRun.Day(
+            dir.Path,
+            39,
+            netWorth: 40_000m,
+            GameApi.Live(),
+            ClearWorld(),
+            LiveGuard(),
+            heal => HealFate.Done,
+            PlaybookStep.None(),
+            Needs.Hold(),
+            TopBar.Line(39, 40_000m, 40_000m, 0m, 1, true, 1),
+            Health.Section(null, null),
+            checkpoints: world);
+
+        Assert.True(day.Loop.Ran);
+        Assert.Equal(3, day.Checkpoints.Count);
+        Assert.All(day.Checkpoints, plan => Assert.False(plan.Write));
+        Assert.All(day.Checkpoints, plan => Assert.Equal("already_saved", plan.Reason));
+        var write = CheckpointWrite.Apply(day.Checkpoints[2], GameApi.Live());
+        Assert.False(write.Join);
+        Assert.False(write.Save);
+        Assert.Contains("reason=already_saved", ReadLog(dir.Path));
+        Assert.DoesNotContain("checkpoint.saved ", ReadLog(dir.Path));
+    }
+
+    [Fact]
+    public void Chain_manual_continue_existing_files_then_already_saved()
+    {
+        // Chain: WinRun day end → milestone true → CheckpointBridge → Friday Night continue → existing cp_*.hsg → already_saved
+        // Winner when the loaded save is a manual name and those files already exist: already_saved.
+        using var saves = new TempLog();
+        using var dir = new TempLog();
+        CheckpointBridge.Reset();
+        WriteCheckpointsOn(dir.Path);
+        File.WriteAllText(Path.Combine(saves.Path, "cp_01_gym1_ready.hsg"), "save");
+        File.WriteAllText(Path.Combine(saves.Path, "cp_02_stage1_cap.hsg"), "save");
+        File.WriteAllText(Path.Combine(saves.Path, "cp_03_hq_office.hsg"), "save");
+        Autopilot.Enabled = true;
+        Autopilot.DryRun = false;
+        Win.ClearApproved();
+
+        var existing = CheckpointFiles.NamesIn(saves.Path);
+        Assert.Equal(
+            new[] { CheckpointPolicy.Cp01, CheckpointPolicy.Cp02, CheckpointPolicy.Cp03 },
+            existing);
+        var world = World(
+            gym1Ready: true,
+            gym1ReadyOpenDays: 3,
+            gymCount: 3,
+            allGymsReady: true,
+            bareLots: 0,
+            hqStaffed: true,
+            lawFirmReady: true,
+            cash: 3680.6m,
+            currentSaveGameName: "Friday Night",
+            existingCheckpoints: existing);
+        Assert.True(CheckpointGate.Open(CheckpointPolicy.Cp03, world));
+
+        var day = WinRun.Day(
+            dir.Path,
+            39,
+            netWorth: 40_000m,
+            GameApi.Live(),
+            ClearWorld(),
+            LiveGuard(),
+            heal => HealFate.Done,
+            PlaybookStep.None(),
+            Needs.Hold(),
+            TopBar.Line(39, 40_000m, 40_000m, 0m, 1, true, 1),
+            Health.Section(null, null),
+            checkpoints: world);
+
+        Assert.True(day.Loop.Ran);
+        Assert.Equal(3, day.Checkpoints.Count);
+        Assert.All(day.Checkpoints, plan => Assert.False(plan.Write));
+        Assert.All(day.Checkpoints, plan => Assert.Equal("already_saved", plan.Reason));
+        var write = CheckpointWrite.Apply(day.Checkpoints[2], GameApi.Live());
+        Assert.False(write.Join);
+        Assert.False(write.Save);
+        Assert.Contains("reason=already_saved", ReadLog(dir.Path));
+        Assert.DoesNotContain("checkpoint.saved ", ReadLog(dir.Path));
     }
 
     [Fact]

@@ -26,6 +26,11 @@ public class CheckpointPolicyTests
         Assert.False(CheckpointPolicy.IsSafeName("My Manual Save"));
         Assert.False(CheckpointPolicy.IsSafeName("cp_01"));
         Assert.False(CheckpointPolicy.IsSafeName("Recover Midnight"));
+        Assert.True(CheckpointPolicy.IsRecoverName("Recover Midnight"));
+        Assert.True(CheckpointPolicy.IsRecoverName("Recover #0"));
+        Assert.True(CheckpointPolicy.IsRecoverName("Recover #1"));
+        Assert.False(CheckpointPolicy.IsRecoverName("cp_03_hq_office"));
+        Assert.False(CheckpointPolicy.IsRecoverName("Friday Night"));
     }
 
     [Fact]

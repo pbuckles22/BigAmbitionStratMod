@@ -7,6 +7,7 @@ namespace ChaoticCEO
 {
     // 10.5e.3. One-shot vanilla Industrial pallet stamp after the first warehouse rent.
     // I1 Industrial places 42 pallet shelves. I3 Industrial places 39. No local blueprints.
+    // 10.5f.5. Typed H hubs and Stage 3 P/Q import sizes use the same Industrial floors.
     public static class WarehouseFit
     {
         public const string Design = "Industrial";
@@ -25,6 +26,16 @@ namespace ChaoticCEO
 
         public const int I3Pallets = 39;
 
+        public const int H1Pallets = 24;
+
+        public const int H2Pallets = 32;
+
+        public const int H3Pallets = 40;
+
+        public const int P1Pallets = 56;
+
+        public const int Q1Pallets = 60;
+
         public static int PalletFloor(string? size)
         {
             var code = (size ?? "").Trim().ToUpperInvariant();
@@ -36,6 +47,31 @@ namespace ChaoticCEO
             if (code == "I3")
             {
                 return I3Pallets;
+            }
+
+            if (code == "H1")
+            {
+                return H1Pallets;
+            }
+
+            if (code == "H2")
+            {
+                return H2Pallets;
+            }
+
+            if (code == "H3")
+            {
+                return H3Pallets;
+            }
+
+            if (code == "P1")
+            {
+                return P1Pallets;
+            }
+
+            if (code == "Q1")
+            {
+                return Q1Pallets;
             }
 
             return 0;

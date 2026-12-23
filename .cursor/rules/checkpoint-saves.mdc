@@ -1,0 +1,16 @@
+---
+description: Checkpoint files are write-once snapshots; never overwrite a cp_* save in place
+alwaysApply: true
+---
+
+# Checkpoint saves are write-once files
+
+A named `cp_*` save is a real snapshot of that milestone. The first mint writes that file. Every later day-end, Continue, Recover, checkpoint load, or new game on the same character **skips** `already_saved` when that `.hsg` already exists.
+
+Never overwrite a `cp_*` file in place with a later city. Do not remint `cp_03_hq_office` on top of the office handoff after warehouses, hubs, or later days exist.
+
+Mint the next unused slot only when that later gate first flips. `cp_04_wh_retail` waits until the warehouse, importer, and retail flagship are all ready.
+
+To remint a dirty slot, remove that character's dirty `cp_*` file first, then mint a new file. Do not Save over the old name.
+
+Load asks still name who and the save: `Load Game → Barbara McPeak → cp_03_hq_office`. Spec: [checkpoint_autosave_spec.md](../../doc/requirements/checkpoint_autosave_spec.md).

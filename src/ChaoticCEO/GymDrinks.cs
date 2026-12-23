@@ -38,6 +38,21 @@ namespace ChaoticCEO
             return cash > reserve + CashBuffer;
         }
 
+        public static bool ShouldRestore(bool onContract, int fridge, int hubOnHand, int daily)
+        {
+            if (onContract)
+            {
+                return false;
+            }
+
+            if (fridge <= 0)
+            {
+                return true;
+            }
+
+            return !StoreConnect.DropReady(hubOnHand, daily, fridge);
+        }
+
         public static string Record(string localAppData, WholesalerPick? pick, int day)
         {
             if (pick == null || !pick.Signed)

@@ -21,6 +21,31 @@ public class GymDrinksTests
         Assert.False(GymDrinks.Decide(gymFitted: true, cash: Reserve + 2499.99m, reserve: Reserve, alreadySigned: false));
         Assert.False(GymDrinks.Decide(gymFitted: false, cash: 20_000m, reserve: Reserve, alreadySigned: false));
         Assert.False(GymDrinks.Decide(gymFitted: true, cash: 20_000m, reserve: Reserve, alreadySigned: true));
+        Assert.True(GymDrinks.ShouldRestore(
+            onContract: false,
+            fridge: 0,
+            hubOnHand: 400,
+            daily: 80));
+        Assert.True(GymDrinks.ShouldRestore(
+            onContract: false,
+            fridge: 40,
+            hubOnHand: 8,
+            daily: 4));
+        Assert.False(GymDrinks.ShouldRestore(
+            onContract: true,
+            fridge: 0,
+            hubOnHand: 0,
+            daily: 80));
+        Assert.True(GymDrinks.ShouldRestore(
+            onContract: false,
+            fridge: 128,
+            hubOnHand: 644,
+            daily: 80));
+        Assert.False(GymDrinks.ShouldRestore(
+            onContract: false,
+            fridge: 160,
+            hubOnHand: 644,
+            daily: 80));
         Assert.Equal("food", Advisor.CargoFamily(Energy));
         Assert.Equal("food", Advisor.CargoFamily(Soda));
         Assert.True(Wholesaler.Covers(GymDrinks.Stock(), Wholesaler.Catalog(Gym)));
@@ -124,6 +149,47 @@ public class GymDrinksTests
         Assert.False(pick.Chosen);
         Assert.Equal("", pick.Step);
         Assert.False(FitOut.CashierNeeded(Gym));
+    }
+
+    [Fact]
+    public void Chain_typed_hub_open_then_thin_fridge_keeps_wholesaler_then_missing_sku_restored()
+    {
+        // Chain: gym cap → office diploma → warehouse catalog → retail trigger → cp_03 saved → top bar ready → 2-bay I1/I3 pick → rent → warehouse owned → apply Industrial pallet blueprint → verify pallet slots → empty garage slot → hire driver → driver skill → vehicle tier → order truck → assign slot → seat driver → train 100% → upgrade T1 → morning repair → warehouse family → grow assignable HQ computer → seat PA → bind Importer → hire LM → seat LM → AssignPlans live → hold steady → unnamed warehouse dump → empty pallet family from drink burn → 8.25d order → drink SKU pick → cash/pallet lock → import delivered → pallet unit holds → hub stocked → add destination → drop wholesaler → zero stockout → warehouse supplied → truck busy route stops → spawn typed hub → stamp H Industrial → fill 1-bay slot → hire LM → import hub delivers to typed hub → thin fridge keeps wholesaler → missing drink SKU restored → fridge stays stocked
+        // Winner: 10th Avenue energy 74 with daily 134 keeps the wholesaler. Winner after soda-only contract and dry energy: restore energydrink.
+        WinRun.ClearPending();
+        Assert.True(TypedHub.Stage3Ready(warehouseSupplied: true));
+        Assert.False(StoreConnect.DropReady(onHand: 938, daily: 134, fridge: 74));
+        Assert.False(StoreConnect.DropReady(onHand: 938, daily: 134, fridge: 134));
+        Assert.True(StoreConnect.DropReady(onHand: 938, daily: 134, fridge: 268));
+        var gym = "ba:street_tenthavenue 2";
+        var stops = new[] { Contract("ba:street_firststreet 37", gym, Energy) };
+        var holds = new[] { new WarehouseHold("Import Hub", "ba:street_fifthstreet", 12, Energy, 938) };
+        var needs = new[] { new GoodsNeed(gym, Energy) };
+        var sales = new[] { new DailyUnits(gym, Energy, 30, 134) };
+        var thin = StoreConnect.Connect(
+            GameApi.Live(),
+            stops,
+            holds,
+            needs,
+            sales,
+            fridges: new[] { new StoreFridge(gym, Energy, 74) });
+        Assert.Equal("", Assert.Single(thin).Drop);
+        Assert.True(GymDrinks.ShouldRestore(
+            onContract: false,
+            fridge: 0,
+            hubOnHand: 0,
+            daily: 80));
+        Assert.True(GymDrinks.Decide(
+            gymFitted: true,
+            cash: Money.Reserve(100m) + GymDrinks.CashBuffer + 1m,
+            reserve: Money.Reserve(100m),
+            alreadySigned: false));
+        WinRun.ClearPending();
+    }
+
+    private static DeliveryStop Contract(string warehouse, string store, string item)
+    {
+        return new DeliveryStop(warehouse, store, item, 1016, "");
     }
 
     private sealed class TempLog : IDisposable

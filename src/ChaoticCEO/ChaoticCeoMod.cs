@@ -223,6 +223,7 @@ namespace ChaoticCEO
 
                     BizGuard("TryOps", pulse, () => LiveDump.TryOps(_ops, _localAppData));
                     BizGuard("TryAgency", pulse, () => LiveDump.TryAgency(_localAppData));
+                    BizGuard("RenameBuildings", pulse, () => LiveDump.RenameBuildings(_localAppData));
                     BizGuard("TryHr", pulse, () => LiveDump.TryHr(_localAppData));
                     BizGuard("ResetSearch", pulse, AgencyHireBridge.ResetSearch);
                     BizGuard("TryCapacity", pulse, () => LiveDump.TryCapacity(_capacity, _localAppData));
@@ -245,6 +246,7 @@ namespace ChaoticCEO
                     BizGuard("TryDeliveryPad", pulse, () => LiveDump.TryDeliveryPad(_localAppData));
                     BizGuard("TryTax", pulse, () => LiveDump.TryTax(_taxes, _localAppData));
                     BizGuard("TryMarketing", pulse, () => LiveDump.TryMarketing(_marketing, _time, _localAppData));
+                    BizGuard("NightCheck", pulse, () => LiveDump.NightCheck(_localAppData));
                     BizGuard("TryTakeover", pulse, () => LiveDump.TryTakeover(_marketing, _takeovers, _localAppData));
                     BizGuard("BareOpen", pulse, () => LiveDump.WatchBare(_localAppData));
                     // Once per day during school hours (6..19), retry fit-out so bare stores
@@ -266,6 +268,7 @@ namespace ChaoticCEO
                             BizGuard("ConnectStores", pulse, () => LiveDump.ConnectStores(_stores, _localAppData));
                             BizGuard("AssignPlans", pulse, () => LiveDump.AssignPlans(_plans, _localAppData));
                             BizGuard("Restock", pulse, () => LiveDump.RestockWarehouses(_restock, _localAppData));
+                            BizGuard("NightCheck", pulse, () => LiveDump.NightCheck(_localAppData));
                             // Fit-out once per day roll — never per frame (scene scans stall the clock).
                             BizGuard("TryFitOut", pulse, () => LiveDump.TryFitOut(_localAppData));
                             BizGuard("TryInsurance", pulse, () => LiveDump.TryInsurance(_localAppData));

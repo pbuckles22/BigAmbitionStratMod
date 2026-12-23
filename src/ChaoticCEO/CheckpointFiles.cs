@@ -40,5 +40,22 @@ namespace ChaoticCEO
 
             return found;
         }
+
+        public static bool Exists(string? folder, string? name)
+        {
+            if (string.IsNullOrEmpty(folder) || string.IsNullOrEmpty(name) || !CheckpointPolicy.IsSafeName(name))
+            {
+                return false;
+            }
+
+            try
+            {
+                return File.Exists(Path.Combine(folder, name + ".hsg"));
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
     }
 }

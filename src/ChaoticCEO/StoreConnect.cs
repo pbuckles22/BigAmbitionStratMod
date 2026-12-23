@@ -18,6 +18,22 @@ namespace ChaoticCEO
         public decimal Profit { get; }
     }
 
+    public sealed class StoreFridge
+    {
+        public StoreFridge(string store, string item, int onHand)
+        {
+            Store = store ?? "";
+            Item = item ?? "";
+            OnHand = onHand;
+        }
+
+        public string Store { get; }
+
+        public string Item { get; }
+
+        public int OnHand { get; }
+    }
+
     public sealed class StoreLink
     {
         public StoreLink(string store, string warehouse, string item, string add, string drop, int target = 0)
@@ -61,9 +77,22 @@ namespace ChaoticCEO
             return (int)Math.Ceiling((double)(SmartDays * SmartBuffer * daily));
         }
 
-        public static bool DropReady(int onHand, int daily)
+        public static bool DropReady(int onHand, int daily, int fridge = -1)
         {
             var burn = daily > 0 ? daily : 1;
+            if (fridge >= 0)
+            {
+                if (daily <= 0)
+                {
+                    return false;
+                }
+
+                if (fridge < Wholesaler.CoverOpenDays * burn)
+                {
+                    return false;
+                }
+            }
+
             return onHand >= Supply.RefillDays * burn;
         }
 
@@ -104,7 +133,8 @@ namespace ChaoticCEO
             IReadOnlyList<WarehouseHold>? holds,
             IReadOnlyList<GoodsNeed>? needs,
             IReadOnlyList<DailyUnits>? sales,
-            IReadOnlyList<StoreProfit>? profits = null)
+            IReadOnlyList<StoreProfit>? profits = null,
+            IReadOnlyList<StoreFridge>? fridges = null)
         {
             var add = api == null ? "" : api.Call("delivery");
             var drop = api == null ? "" : api.Call("wholesaler contract drop");
@@ -127,12 +157,13 @@ namespace ChaoticCEO
                 var daily = Daily(gap.Store, gap.Item, history);
                 var onHand = OnHand(stock, gap.Warehouse, gap.Item);
                 var dated = Dated(routes, gap.Store, gap.Item);
+                var fridge = Fridge(fridges, gap.Store, gap.Item);
                 links.Add(new StoreLink(
                     gap.Store,
                     gap.Warehouse,
                     gap.Item,
                     add,
-                    dated && DropReady(onHand, daily) ? drop : "",
+                    dated && DropReady(onHand, daily, fridge) ? drop : "",
                     SmartTarget(daily > 0 ? daily : 1)));
             }
 
@@ -228,6 +259,39 @@ namespace ChaoticCEO
             return next;
         }
 
+        public static IReadOnlyList<DeliveryStop> Relocate(
+            IReadOnlyList<DeliveryStop>? stops,
+            IReadOnlyList<StoreLink>? links)
+        {
+            var next = new List<DeliveryStop>(Apply(stops, links));
+            var actions = links ?? Array.Empty<StoreLink>();
+            foreach (var link in actions)
+            {
+                if (link == null || link.Store.Length == 0 || link.Item.Length == 0 || link.Warehouse.Length == 0)
+                {
+                    continue;
+                }
+
+                for (var index = next.Count - 1; index >= 0; index--)
+                {
+                    var stop = next[index];
+                    if (stop == null || stop.Day != null)
+                    {
+                        continue;
+                    }
+
+                    if (stop.Destination == link.Store
+                        && stop.Item == link.Item
+                        && stop.Warehouse != link.Warehouse)
+                    {
+                        next.RemoveAt(index);
+                    }
+                }
+            }
+
+            return next;
+        }
+
         public static string Line(int day, StoreLink link)
         {
             return "store.connected version=" + LoadLog.Version
@@ -291,6 +355,24 @@ namespace ChaoticCEO
             return amount;
         }
 
+        private static int Fridge(IReadOnlyList<StoreFridge>? fridges, string store, string item)
+        {
+            if (fridges == null)
+            {
+                return -1;
+            }
+
+            foreach (var row in fridges)
+            {
+                if (row != null && row.Store == store && row.Item == item)
+                {
+                    return row.OnHand;
+                }
+            }
+
+            return -1;
+        }
+
         private static decimal ProfitOf(IReadOnlyList<StoreProfit>? profits, string store)
         {
             if (profits == null)
@@ -350,6 +432,11 @@ namespace ChaoticCEO
         private readonly HashSet<string> _logged = new HashSet<string>();
         private bool _supplied;
 
+        public bool Supplied
+        {
+            get { return _supplied; }
+        }
+
         public IReadOnlyList<string> Tick(
             string localAppData,
             object? save,
@@ -359,7 +446,8 @@ namespace ChaoticCEO
             IReadOnlyList<WarehouseHold>? holds,
             IReadOnlyList<GoodsNeed>? needs,
             IReadOnlyList<DailyUnits>? sales,
-            IReadOnlyList<StoreProfit>? profits = null)
+            IReadOnlyList<StoreProfit>? profits = null,
+            IReadOnlyList<StoreLink>? ready = null)
         {
             if (save == null)
             {
@@ -373,7 +461,7 @@ namespace ChaoticCEO
                 _supplied = false;
             }
 
-            var links = StoreConnect.Connect(api, stops, holds, needs, sales, profits);
+            var links = ready ?? StoreConnect.Connect(api, stops, holds, needs, sales, profits);
             if (links.Count > 0)
             {
                 RouteDump.WriteRoutes(localAppData, StoreConnect.Apply(stops, links));

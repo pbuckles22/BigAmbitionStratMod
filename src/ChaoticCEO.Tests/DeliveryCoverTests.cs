@@ -8,6 +8,59 @@ public class DeliveryCoverTests
     private const string PaperBag = "ba:itemname_paperbag";
 
     [Fact]
+    public void Cover_guess_pulls_from_stock_when_history_is_missing()
+    {
+        var empty = Wholesaler.Cover(
+            Umbrella,
+            currentDay: 1,
+            nextDeliveryDay: 4,
+            days: null,
+            onHand: 0);
+        var thin = Wholesaler.Cover(
+            Umbrella,
+            currentDay: 1,
+            nextDeliveryDay: 4,
+            days: null,
+            onHand: 40);
+        var stocked = Wholesaler.Cover(
+            Umbrella,
+            currentDay: 1,
+            nextDeliveryDay: 4,
+            days: null,
+            onHand: 120);
+
+        Assert.True(empty.Guess);
+        Assert.Equal(25m, empty.Average);
+        Assert.Equal(2, Wholesaler.CoverOpenDays);
+        Assert.True(empty.Replace);
+        Assert.Equal(2, empty.NextDay);
+        Assert.True(thin.Replace);
+        Assert.Equal(2, thin.NextDay);
+        Assert.False(stocked.Replace);
+        Assert.Equal(4, stocked.NextDay);
+    }
+
+    [Fact]
+    public void Chain_no_history_then_stock_level_pull_then_two_day_buffer()
+    {
+        // Chain: no open days → opening guess → stock below two days → pull truck → wholesaler supply → playbook
+        var plan = Wholesaler.Cover(
+            Umbrella,
+            currentDay: 1,
+            nextDeliveryDay: 4,
+            days: null,
+            onHand: 0);
+        var supply = Supply.Decide(1, "ba:street_seventhavenue 15", Umbrella, null, null);
+        var step = Playbook.Decide(null, null, null, null, supply, null, null, null, null, null, null, null);
+
+        Assert.True(plan.Guess);
+        Assert.True(plan.Replace);
+        Assert.Equal(2, plan.NextDay);
+        Assert.Equal(50, plan.Target);
+        Assert.Equal("wholesaler", step.Detail);
+    }
+
+    [Fact]
     public void Cover_first_drop_is_twice_the_opening_guess()
     {
         var gift = Wholesaler.Cover(Umbrella, currentDay: 1, nextDeliveryDay: 2, days: null);
