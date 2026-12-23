@@ -418,6 +418,9 @@ def walk_log(
     lm_ready = False
     lm_missed = False
     import_delivered = False
+    store_connected = False
+    store_dropped = False
+    warehouse_supplied = False
     restock_held = False
     warehouse_day = 0
     warehouse_fit_day = 0
@@ -428,6 +431,8 @@ def walk_log(
     lm_seat_day = 0
     warehouse_bound_day = 0
     import_delivered_day = 0
+    store_connected_day = 0
+    warehouse_supplied_day = 0
     unbound_hr: int | None = None
     unbound_day = 0
     pricing_ids: list[str] = []
@@ -626,6 +631,47 @@ def walk_log(
                     "fail",
                     day,
                     f"reason={fields.get('reason', '')}",
+                )
+            )
+            continue
+
+        if line.startswith("store.connected "):
+            add = fields.get("add", "") or ""
+            store = fields.get("store", "") or ""
+            drop = fields.get("drop", "") or ""
+            connected = len(store) > 0 and "AddDestination" in add
+            if connected:
+                store_connected = True
+                store_connected_day = day or store_connected_day
+            if connected and "DeliveryContract.Remove" in drop:
+                store_dropped = True
+            steps.append(
+                WalkStep(
+                    "store_connected",
+                    "pass" if connected else "fail",
+                    day,
+                    f"store={store} add={add} drop={drop}",
+                )
+            )
+            continue
+
+        if line.startswith("warehouse.supplied "):
+            warehouse = fields.get("warehouse", "") or ""
+            stores_raw = fields.get("stores", "") or ""
+            try:
+                stores = int(float(stores_raw))
+            except (TypeError, ValueError):
+                stores = 0
+            supplied = len(warehouse) > 0 and stores > 0
+            if supplied:
+                warehouse_supplied = True
+                warehouse_supplied_day = day or warehouse_supplied_day
+            steps.append(
+                WalkStep(
+                    "warehouse_supplied",
+                    "pass" if supplied else "fail",
+                    day,
+                    f"warehouse={warehouse} stores={stores}",
                 )
             )
             continue
@@ -1002,6 +1048,29 @@ def walk_log(
             return finish("fail", "missing_pa_bound")
         if judged.status == "pass":
             return finish("pending", "waiting_for_pa_bound")
+    want_supplied = until_reason == "wh_supplied"
+    if want_supplied:
+        if (
+            warehouse_rented
+            and warehouse_fitted
+            and slot_filled
+            and driver_seated
+            and pa_seated
+            and importer_bound
+            and pa_ready
+            and lm_seated
+            and warehouse_bound
+            and lm_ready
+            and import_delivered
+            and store_connected
+            and store_dropped
+            and warehouse_supplied
+        ):
+            return finish("pass", "wh_supplied", warehouse_supplied_day or store_connected_day or parsed.max_day)
+        if parsed.max_day >= until_day:
+            return finish("fail", "missing_wh_supplied")
+        if judged.status == "pass":
+            return finish("pending", "waiting_for_wh_supplied")
     want_import = until_reason == "import_delivered"
     if want_import:
         if (

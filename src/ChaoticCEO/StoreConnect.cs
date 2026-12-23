@@ -5,15 +5,29 @@ using System.IO;
 
 namespace ChaoticCEO
 {
+    public sealed class StoreProfit
+    {
+        public StoreProfit(string store, decimal profit)
+        {
+            Store = store ?? "";
+            Profit = profit;
+        }
+
+        public string Store { get; }
+
+        public decimal Profit { get; }
+    }
+
     public sealed class StoreLink
     {
-        public StoreLink(string store, string warehouse, string item, string add, string drop)
+        public StoreLink(string store, string warehouse, string item, string add, string drop, int target = 0)
         {
             Store = store ?? "";
             Warehouse = warehouse ?? "";
             Item = item ?? "";
             Add = add ?? "";
             Drop = drop ?? "";
+            Target = target;
         }
 
         public string Store { get; }
@@ -25,16 +39,72 @@ namespace ChaoticCEO
         public string Add { get; }
 
         public string Drop { get; }
+
+        public int Target { get; }
     }
 
     public static class StoreConnect
     {
+        public const decimal SmartDays = 7m;
+
+        public const decimal SmartBuffer = 1.15m;
+
+        public const bool WritesLive = true;
+
+        public static int SmartTarget(int daily)
+        {
+            if (daily <= 0)
+            {
+                return 0;
+            }
+
+            return (int)Math.Ceiling((double)(SmartDays * SmartBuffer * daily));
+        }
+
+        public static bool DropReady(int onHand, int daily)
+        {
+            var burn = daily > 0 ? daily : 1;
+            return onHand >= Supply.RefillDays * burn;
+        }
+
+        public static bool RouteReady(int maxDestinations)
+        {
+            return maxDestinations > 0;
+        }
+
+        public static bool Supplied(SupplyList? list, string store, string item)
+        {
+            if (list == null || string.IsNullOrEmpty(store) || string.IsNullOrEmpty(item))
+            {
+                return false;
+            }
+
+            foreach (var name in list.Wholesaler)
+            {
+                if (name == store)
+                {
+                    return false;
+                }
+            }
+
+            foreach (var gap in list.Unsupplied)
+            {
+                if (gap != null && gap.Store == store && gap.Item == item)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         public static IReadOnlyList<StoreLink> Connect(
             ApiNote? api,
             IReadOnlyList<DeliveryStop>? stops,
             IReadOnlyList<WarehouseHold>? holds,
             IReadOnlyList<GoodsNeed>? needs,
-            IReadOnlyList<DailyUnits>? sales)
+            IReadOnlyList<DailyUnits>? sales,
+            IReadOnlyList<StoreProfit>? profits = null)
         {
             var add = api == null ? "" : api.Call("delivery");
             var drop = api == null ? "" : api.Call("wholesaler contract drop");
@@ -45,6 +115,8 @@ namespace ChaoticCEO
             }
 
             var routes = stops ?? Array.Empty<DeliveryStop>();
+            var stock = holds ?? Array.Empty<WarehouseHold>();
+            var history = sales ?? Array.Empty<DailyUnits>();
             foreach (var gap in Supply.List(routes, holds, needs, sales).Unsupplied)
             {
                 if (gap == null || gap.Reason != "noplan" || gap.Warehouse.Length == 0)
@@ -52,15 +124,61 @@ namespace ChaoticCEO
                     continue;
                 }
 
+                var daily = Daily(gap.Store, gap.Item, history);
+                var onHand = OnHand(stock, gap.Warehouse, gap.Item);
+                var dated = Dated(routes, gap.Store, gap.Item);
                 links.Add(new StoreLink(
                     gap.Store,
                     gap.Warehouse,
                     gap.Item,
                     add,
-                    Dated(routes, gap.Store, gap.Item) ? drop : ""));
+                    dated && DropReady(onHand, daily) ? drop : "",
+                    SmartTarget(daily > 0 ? daily : 1)));
             }
 
-            return links;
+            return Rank(links, profits);
+        }
+
+        public static IReadOnlyList<StoreLink> Rank(
+            IReadOnlyList<StoreLink>? links,
+            IReadOnlyList<StoreProfit>? profits)
+        {
+            var rows = new List<StoreLink>();
+            if (links != null)
+            {
+                foreach (var link in links)
+                {
+                    if (link != null)
+                    {
+                        rows.Add(link);
+                    }
+                }
+            }
+
+            var indexed = new List<(StoreLink Link, int Index)>();
+            for (var index = 0; index < rows.Count; index++)
+            {
+                indexed.Add((rows[index], index));
+            }
+
+            indexed.Sort((left, right) =>
+            {
+                var byProfit = ProfitOf(profits, right.Link.Store).CompareTo(ProfitOf(profits, left.Link.Store));
+                if (byProfit != 0)
+                {
+                    return byProfit;
+                }
+
+                return left.Index.CompareTo(right.Index);
+            });
+
+            var ranked = new List<StoreLink>();
+            foreach (var row in indexed)
+            {
+                ranked.Add(row.Link);
+            }
+
+            return ranked;
         }
 
         public static IReadOnlyList<DeliveryStop> Apply(
@@ -118,7 +236,77 @@ namespace ChaoticCEO
                 + " warehouse=" + link.Warehouse
                 + " item=" + link.Item
                 + " add=" + link.Add
-                + " drop=" + link.Drop;
+                + " drop=" + link.Drop
+                + " target=" + link.Target.ToString(CultureInfo.InvariantCulture);
+        }
+
+        public static string SuppliedLine(int day, string warehouse, int stores)
+        {
+            return "warehouse.supplied version=" + LoadLog.Version
+                + " day=" + day.ToString(CultureInfo.InvariantCulture)
+                + " warehouse=" + (warehouse ?? "")
+                + " stores=" + stores.ToString(CultureInfo.InvariantCulture)
+                + " call=UI.Smartphone.Apps.BizMan.LogisticsManagers.LogisticsManagerPlanUI.AddDestination";
+        }
+
+        private static int Daily(string store, string item, IReadOnlyList<DailyUnits> days)
+        {
+            var burn = 0;
+            var latest = int.MinValue;
+            foreach (var day in days)
+            {
+                if (day == null || day.Store != store || day.Item != item || !day.Open || day.Units <= 0)
+                {
+                    continue;
+                }
+
+                if (day.Day >= latest)
+                {
+                    latest = day.Day;
+                    burn = day.Units;
+                }
+            }
+
+            return burn;
+        }
+
+        private static int OnHand(IReadOnlyList<WarehouseHold> holds, string warehouse, string item)
+        {
+            var amount = 0;
+            foreach (var hold in holds)
+            {
+                if (hold == null || hold.Item != item)
+                {
+                    continue;
+                }
+
+                if (hold.Warehouse == warehouse
+                    || (hold.Street.Length > 0
+                        && warehouse == hold.Street + " " + hold.Number.ToString(CultureInfo.InvariantCulture)))
+                {
+                    amount += hold.Amount;
+                }
+            }
+
+            return amount;
+        }
+
+        private static decimal ProfitOf(IReadOnlyList<StoreProfit>? profits, string store)
+        {
+            if (profits == null)
+            {
+                return 0m;
+            }
+
+            foreach (var row in profits)
+            {
+                if (row != null && row.Store == store)
+                {
+                    return row.Profit;
+                }
+            }
+
+            return 0m;
         }
 
         private static bool Dated(IReadOnlyList<DeliveryStop> stops, string store, string item)
@@ -159,6 +347,8 @@ namespace ChaoticCEO
     public sealed class ConnectWatch
     {
         private object? _seen;
+        private readonly HashSet<string> _logged = new HashSet<string>();
+        private bool _supplied;
 
         public IReadOnlyList<string> Tick(
             string localAppData,
@@ -168,29 +358,55 @@ namespace ChaoticCEO
             IReadOnlyList<DeliveryStop>? stops,
             IReadOnlyList<WarehouseHold>? holds,
             IReadOnlyList<GoodsNeed>? needs,
-            IReadOnlyList<DailyUnits>? sales)
+            IReadOnlyList<DailyUnits>? sales,
+            IReadOnlyList<StoreProfit>? profits = null)
         {
             if (save == null)
             {
                 return Array.Empty<string>();
             }
 
-            var links = StoreConnect.Connect(api, stops, holds, needs, sales);
+            if (!ReferenceEquals(_seen, save))
+            {
+                _seen = save;
+                _logged.Clear();
+                _supplied = false;
+            }
+
+            var links = StoreConnect.Connect(api, stops, holds, needs, sales, profits);
             if (links.Count > 0)
             {
                 RouteDump.WriteRoutes(localAppData, StoreConnect.Apply(stops, links));
             }
 
-            if (ReferenceEquals(_seen, save))
-            {
-                return Array.Empty<string>();
-            }
-
-            _seen = save;
             var lines = new List<string>();
+            var stores = new HashSet<string>();
+            var warehouse = "";
             foreach (var link in links)
             {
+                var key = link.Store + "\n" + link.Item + "\n" + link.Drop;
+                if (!_logged.Add(key))
+                {
+                    continue;
+                }
+
                 lines.Add(StoreConnect.Line(day, link));
+                if (link.Drop.Length == 0)
+                {
+                    continue;
+                }
+
+                stores.Add(link.Store);
+                if (warehouse.Length == 0)
+                {
+                    warehouse = link.Warehouse;
+                }
+            }
+
+            if (!_supplied && stores.Count > 0)
+            {
+                _supplied = true;
+                lines.Add(StoreConnect.SuppliedLine(day, warehouse, stores.Count));
             }
 
             if (lines.Count == 0)

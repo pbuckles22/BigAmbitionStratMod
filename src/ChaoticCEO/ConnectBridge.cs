@@ -1,0 +1,417 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using BigAmbitions.Items;
+using Buildings;
+using Buildings.Office.Headquarters;
+using Entities;
+using Streets;
+
+namespace ChaoticCEO
+{
+    // Story 10.5f.4. Live destination writes for ConnectStores. AddDestination on the plan screen
+    // only appends an empty row; this bridge writes deliveryTargetAddress and stockTargets the way
+    // the destination UI does after that append, then drops a wholesaler item with DeliveryContract.Remove.
+    public static class ConnectBridge
+    {
+        public static IReadOnlyList<StoreProfit> Profits(GameInstance? current)
+        {
+            var rows = new List<StoreProfit>();
+            if (current?.BuildingRegistrations == null)
+            {
+                return rows;
+            }
+
+            foreach (var building in current.BuildingRegistrations)
+            {
+                if (building == null
+                    || !building.RentedByPlayer
+                    || string.IsNullOrEmpty(building.StreetName)
+                    || building.StreetNumber <= 0)
+                {
+                    continue;
+                }
+
+                rows.Add(new StoreProfit(Place(building), LastProfit(building)));
+            }
+
+            return rows;
+        }
+
+        public static void Live(
+            string? localAppData,
+            GameInstance current,
+            IReadOnlyList<StoreLink>? links)
+        {
+            if (current == null || string.IsNullOrEmpty(localAppData) || links == null || links.Count == 0)
+            {
+                return;
+            }
+
+            if (!StoreConnect.WritesLive || !WarehouseBound(current))
+            {
+                return;
+            }
+
+            try
+            {
+                foreach (var link in links)
+                {
+                    if (link == null || link.Add.Length == 0 || link.Warehouse.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    Apply(current, link);
+                }
+
+                RankPlans(current);
+                SaveGameManager.MarkChange();
+            }
+            catch (Exception ex)
+            {
+                CrashTrace.Seen(ex, "ConnectBridge.Live.1", "");
+            }
+        }
+
+        private static void Apply(GameInstance current, StoreLink link)
+        {
+            var plan = PlanFor(current, link.Warehouse);
+            if (plan == null)
+            {
+                return;
+            }
+
+            Split(link.Store, out var street, out var number);
+            if (street.Length == 0 || number <= 0)
+            {
+                return;
+            }
+
+            if (!StoreConnect.RouteReady(plan.MaxDestinations))
+            {
+                return;
+            }
+
+            var destination = Destination(plan, street, number);
+            if (destination == null)
+            {
+                if (plan.destinations == null)
+                {
+                    plan.destinations = new List<LogisticsManagerPlanDestination>();
+                }
+
+                if (plan.destinations.Count >= plan.MaxDestinations)
+                {
+                    return;
+                }
+
+                destination = new LogisticsManagerPlanDestination
+                {
+                    isUiCollapsed = false,
+                    deliveryTargetAddress = new Address(street, number),
+                    stockTargets = new List<ItemAmountTarget>(),
+                };
+                plan.destinations.Add(destination);
+            }
+
+            WriteTarget(destination, link.Item, link.Target);
+            if (link.Drop.Length > 0)
+            {
+                DropItem(current, street, number, link.Item);
+            }
+        }
+
+        private static void WriteTarget(LogisticsManagerPlanDestination destination, string item, int target)
+        {
+            if (destination.stockTargets == null)
+            {
+                destination.stockTargets = new List<ItemAmountTarget>();
+            }
+
+            var amount = target > 0 ? target : 1;
+            foreach (var row in destination.stockTargets)
+            {
+                if (row != null && row.itemName == item)
+                {
+                    row.targetAmount = amount;
+                    return;
+                }
+            }
+
+            destination.stockTargets.Add(new ItemAmountTarget(item, amount));
+        }
+
+        private static void DropItem(GameInstance current, string street, int number, string item)
+        {
+            if (current.DeliveryContracts == null)
+            {
+                return;
+            }
+
+            var finished = new List<DeliveryContract>();
+            foreach (var contract in current.DeliveryContracts)
+            {
+                if (contract == null
+                    || contract.items == null
+                    || contract.businessAddress == null
+                    || contract.businessAddress.streetName != street
+                    || contract.businessAddress.streetNumber != number
+                    || !DeliveryHelper.CanModifyContract(contract.nextDeliveryDay))
+                {
+                    continue;
+                }
+
+                var leaving = new List<DeliveryContractItem>();
+                foreach (var row in contract.items)
+                {
+                    if (row != null && row.itemName == item)
+                    {
+                        leaving.Add(row);
+                    }
+                }
+
+                foreach (var row in leaving)
+                {
+                    contract.items.Remove(row);
+                }
+
+                if (contract.items.Count == 0)
+                {
+                    finished.Add(contract);
+                }
+            }
+
+            foreach (var contract in finished)
+            {
+                contract.Remove();
+            }
+        }
+
+        private static void RankPlans(GameInstance current)
+        {
+            if (current.logisticsManagerPlans == null)
+            {
+                return;
+            }
+
+            var profits = Profits(current);
+            foreach (var plan in current.logisticsManagerPlans)
+            {
+                if (plan?.destinations == null || plan.destinations.Count < 2)
+                {
+                    continue;
+                }
+
+                plan.destinations.Sort((left, right) =>
+                {
+                    var leftStore = left?.deliveryTargetAddress == null
+                        ? ""
+                        : Place(left.deliveryTargetAddress);
+                    var rightStore = right?.deliveryTargetAddress == null
+                        ? ""
+                        : Place(right.deliveryTargetAddress);
+                    return ProfitOf(profits, rightStore).CompareTo(ProfitOf(profits, leftStore));
+                });
+            }
+        }
+
+        private static LogisticsManagerPlanDestination? Destination(
+            LogisticsManagerPlan plan,
+            string street,
+            int number)
+        {
+            if (plan.destinations == null)
+            {
+                return null;
+            }
+
+            foreach (var destination in plan.destinations)
+            {
+                if (destination?.deliveryTargetAddress == null)
+                {
+                    continue;
+                }
+
+                if (destination.deliveryTargetAddress.streetName == street
+                    && destination.deliveryTargetAddress.streetNumber == number)
+                {
+                    return destination;
+                }
+            }
+
+            return null;
+        }
+
+        private static LogisticsManagerPlan? PlanFor(GameInstance current, string warehouse)
+        {
+            if (current.logisticsManagerPlans == null || current.BuildingRegistrations == null)
+            {
+                return null;
+            }
+
+            foreach (var plan in current.logisticsManagerPlans)
+            {
+                if (plan == null
+                    || plan.isFactory
+                    || plan.targetAddress == null
+                    || string.IsNullOrEmpty(plan.assignedEmployeeId))
+                {
+                    continue;
+                }
+
+                var building = FindWarehouse(current, plan.targetAddress);
+                if (building == null)
+                {
+                    continue;
+                }
+
+                var key = Restock.DumpWarehouse(
+                    building.businessTypeName,
+                    building.BusinessName,
+                    building.StreetName,
+                    building.StreetNumber);
+                if (key == warehouse || Place(building) == warehouse)
+                {
+                    return plan;
+                }
+            }
+
+            return null;
+        }
+
+        private static BuildingRegistration? FindWarehouse(GameInstance current, Address address)
+        {
+            if (current.BuildingRegistrations == null || address == null)
+            {
+                return null;
+            }
+
+            foreach (var building in current.BuildingRegistrations)
+            {
+                if (building == null
+                    || building.StreetName != address.streetName
+                    || building.StreetNumber != address.streetNumber)
+                {
+                    continue;
+                }
+
+                return building;
+            }
+
+            return null;
+        }
+
+        private static bool WarehouseBound(GameInstance current)
+        {
+            if (current.logisticsManagerPlans == null)
+            {
+                return false;
+            }
+
+            foreach (var plan in current.logisticsManagerPlans)
+            {
+                if (plan == null || plan.isFactory || plan.targetAddress == null)
+                {
+                    continue;
+                }
+
+                if (!string.IsNullOrEmpty(plan.assignedEmployeeId)
+                    && !string.IsNullOrEmpty(plan.targetAddress.streetName)
+                    && plan.targetAddress.streetNumber > 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static decimal LastProfit(BuildingRegistration building)
+        {
+            if (building.orderHistory == null)
+            {
+                return 0m;
+            }
+
+            OrderHistoryEntry? latest = null;
+            foreach (var entry in building.orderHistory)
+            {
+                if (entry == null)
+                {
+                    continue;
+                }
+
+                if (latest == null || entry.dayNumber > latest.dayNumber)
+                {
+                    latest = entry;
+                }
+            }
+
+            if (latest?.itemSales == null)
+            {
+                return 0m;
+            }
+
+            decimal profit = 0m;
+            foreach (var sale in latest.itemSales)
+            {
+                if (sale == null)
+                {
+                    continue;
+                }
+
+                profit += (decimal)(sale.totalPrice - sale.totalWholesalePrice);
+            }
+
+            return profit;
+        }
+
+        private static decimal ProfitOf(IReadOnlyList<StoreProfit> profits, string store)
+        {
+            foreach (var row in profits)
+            {
+                if (row != null && row.Store == store)
+                {
+                    return row.Profit;
+                }
+            }
+
+            return 0m;
+        }
+
+        private static string Place(BuildingRegistration building)
+        {
+            return (building.StreetName ?? "") + " " + building.StreetNumber.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static string Place(Address address)
+        {
+            return (address.streetName ?? "") + " " + address.streetNumber.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static void Split(string destination, out string street, out int number)
+        {
+            street = destination ?? "";
+            number = 0;
+            var split = street.LastIndexOf(' ');
+            if (split <= 0)
+            {
+                return;
+            }
+
+            if (!int.TryParse(
+                    street.Substring(split + 1),
+                    NumberStyles.Integer,
+                    CultureInfo.InvariantCulture,
+                    out var parsed)
+                || parsed <= 0)
+            {
+                return;
+            }
+
+            number = parsed;
+            street = street.Substring(0, split);
+        }
+    }
+}

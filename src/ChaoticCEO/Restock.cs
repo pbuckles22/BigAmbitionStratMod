@@ -627,6 +627,83 @@ namespace ChaoticCEO
             return 0;
         }
 
+        public static IReadOnlyList<string> StoreSkus(string family, IReadOnlyList<DailyUnits>? sales)
+        {
+            var rows = new List<string>();
+            if (string.IsNullOrEmpty(family) || sales == null)
+            {
+                return rows;
+            }
+
+            foreach (var sale in sales)
+            {
+                if (sale == null || !sale.Open || sale.Units <= 0 || string.IsNullOrEmpty(sale.Item))
+                {
+                    continue;
+                }
+
+                if (Advisor.CargoFamily(sale.Item) != family || rows.Contains(sale.Item))
+                {
+                    continue;
+                }
+
+                rows.Add(sale.Item);
+            }
+
+            return rows;
+        }
+
+        public static IReadOnlyList<string> SoldOnCatalog(
+            IReadOnlyList<string>? sold,
+            IReadOnlyList<string>? catalog)
+        {
+            var rows = new List<string>();
+            if (sold == null || catalog == null)
+            {
+                return rows;
+            }
+
+            foreach (var item in sold)
+            {
+                if (string.IsNullOrEmpty(item) || rows.Contains(item))
+                {
+                    continue;
+                }
+
+                foreach (var offer in catalog)
+                {
+                    if (offer == item)
+                    {
+                        rows.Add(item);
+                        break;
+                    }
+                }
+            }
+
+            return rows;
+        }
+
+        public static int SkuDaily(string item, IReadOnlyList<DailyUnits>? sales)
+        {
+            var total = 0;
+            if (string.IsNullOrEmpty(item) || sales == null)
+            {
+                return 0;
+            }
+
+            foreach (var sale in sales)
+            {
+                if (sale == null || !sale.Open || sale.Units <= 0 || sale.Item != item)
+                {
+                    continue;
+                }
+
+                total += sale.Units;
+            }
+
+            return total;
+        }
+
         public static IReadOnlyList<RestockOrder> Order(ApiNote? api, IReadOnlyList<WarehouseLevel>? levels)
         {
             var assign = api == null ? "" : api.Call("purchasing plan");

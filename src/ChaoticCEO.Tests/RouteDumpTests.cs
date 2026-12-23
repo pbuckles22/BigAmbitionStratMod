@@ -39,7 +39,7 @@ public class RouteDumpTests
             """.Replace("\r\n", "\n") + "\n",
             holdsCsv);
         Assert.Equal(
-            "routes.written version=1.25.12.1 routes=1 warehouses=1 warehouse=ba:street_fourthstreet 46 destination=ba:street_firstavenue 38 item=ba:itemname_sodacan day=1016",
+            "routes.written version=1.25.13 routes=1 warehouses=1 warehouse=ba:street_fourthstreet 46 destination=ba:street_firstavenue 38 item=ba:itemname_sodacan day=1016",
             line);
         Assert.Equal(line, File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")).TrimEnd('\r', '\n'));
     }
@@ -69,7 +69,7 @@ public class RouteDumpTests
 
         var csv = File.ReadAllText(RouteDump.RoutesPath(dir.Path));
         Assert.Equal(
-            "routes.written version=1.25.12.1 routes=2 warehouses=0 warehouse=ba:street_fourthstreet 46 destination=ba:street_firstavenue 38 item=ba:itemname_sodacan day=1016",
+            "routes.written version=1.25.13 routes=2 warehouses=0 warehouse=ba:street_fourthstreet 46 destination=ba:street_firstavenue 38 item=ba:itemname_sodacan day=1016",
             line);
         Assert.Contains("ba:itemname_cheapgift", csv);
         Assert.Contains("ba:vehicle_van", csv);
@@ -90,7 +90,7 @@ public class RouteDumpTests
             "warehouse,street,number,item,amount\n",
             File.ReadAllText(RouteDump.WarehousesPath(dir.Path)).Replace("\r\n", "\n"));
         Assert.Equal(
-            "routes.written version=1.25.12.1 routes=0 warehouses=0 warehouse= destination= item= day=",
+            "routes.written version=1.25.13 routes=0 warehouses=0 warehouse= destination= item= day=",
             line);
     }
 
@@ -127,6 +127,35 @@ public class RouteDumpTests
             "ba:itemname_ceilinglampwarehouse",
             "ba:itemname_palletshelf",
         }));
+    }
+
+    [Fact]
+    public void Harvest_live_1_25_13_warehouse_holds_sum_pallet_units_not_box_rows()
+    {
+        var holds = RouteDump.CountHolds(
+            "ba:street_twentythirdstreet 11",
+            "ba:street_twentythirdstreet",
+            11,
+            new[] { "ba:itemname_palletshelf" },
+            new[]
+            {
+                new CargoAmount("ba:itemname_burger", 465),
+                new CargoAmount("ba:itemname_burger", 465),
+                new CargoAmount("ba:itemname_burger", 465),
+                new CargoAmount("ba:itemname_burger", 465),
+                new CargoAmount("ba:itemname_burger", 465),
+                new CargoAmount("ba:itemname_burger", 465),
+                new CargoAmount("ba:itemname_burger", 465),
+                new CargoAmount("ba:itemname_burger", 465),
+                new CargoAmount("ba:itemname_burger", 465),
+                new CargoAmount("ba:itemname_burger", 465),
+                new CargoAmount("ba:itemname_burger", 465),
+            });
+
+        var burger = Assert.Single(holds);
+        Assert.Equal("ba:itemname_burger", burger.Item);
+        Assert.Equal(5115, burger.Amount);
+        Assert.NotEqual(11, burger.Amount);
     }
 
     private sealed class TempDump : IDisposable

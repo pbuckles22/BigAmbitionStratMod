@@ -189,6 +189,7 @@ namespace ChaoticCEO
             }
 
             _nextBusinessTime = TimeAdvance.BusinessNext(now);
+            string? rolled = null;
             using (PerfProbe.Measure(TimingPhase.BizTick))
             {
                 PerfProbe.BeginBizTick();
@@ -256,7 +257,6 @@ namespace ChaoticCEO
                         BizGuard("TryFitOutDaytime", pulse, () => LiveDump.TryFitOut(_localAppData));
                     }
 
-                    string? rolled = null;
                     BizGuard("Roll", pulse, () => rolled = LiveDump.Roll(_days, _localAppData));
                     if (rolled != null)
                     {
@@ -276,25 +276,27 @@ namespace ChaoticCEO
                                 BizGuard("RunAutopilot", pulse, () => LiveDump.RunAutopilot(_localAppData));
                             }
                         }
-
-                        var completed = day > 1 ? day - 1 : day;
-                        PerfProbe.EndBizTick();
-                        BizGuard(
-                            "PerfSummary",
-                            pulse,
-                            () =>
-                            {
-                                LiveDump.RecordPerf(_localAppData, PerfProbe.FlushBizTickLine(completed));
-                                LiveDump.RecordPerf(_localAppData, PerfProbe.FlushDaySummary(completed));
-                                LiveDump.RecordPerf(_localAppData, PerfProbe.FlushRollLine(completed));
-                            });
-                        BizGuard("Telemetry", pulse, () => LiveDump.WriteTelemetry(_localAppData));
                     }
                 }
                 finally
                 {
                     PerfProbe.EndBizTick();
                 }
+            }
+
+            if (rolled != null)
+            {
+                var completed = day > 1 ? day - 1 : day;
+                BizGuard(
+                    "PerfSummary",
+                    pulse,
+                    () =>
+                    {
+                        LiveDump.RecordPerf(_localAppData, PerfProbe.FlushBizTickLine(completed));
+                        LiveDump.RecordPerf(_localAppData, PerfProbe.FlushDaySummary(completed));
+                        LiveDump.RecordPerf(_localAppData, PerfProbe.FlushRollLine(completed));
+                    });
+                BizGuard("Telemetry", pulse, () => LiveDump.WriteTelemetry(_localAppData));
             }
         }
 

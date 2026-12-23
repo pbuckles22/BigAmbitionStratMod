@@ -97,6 +97,45 @@ namespace ChaoticCEO
             return rows;
         }
 
+        public static IReadOnlyList<WarehouseHold> CountHolds(
+            string warehouse,
+            string street,
+            int number,
+            IReadOnlyList<string> placedItems,
+            IReadOnlyList<CargoAmount> cargo)
+        {
+            var counts = new Dictionary<string, int>();
+            var order = new List<string>();
+            if (cargo != null)
+            {
+                foreach (var box in cargo)
+                {
+                    if (box == null || string.IsNullOrEmpty(box.Item) || box.Amount <= 0)
+                    {
+                        continue;
+                    }
+
+                    if (!counts.ContainsKey(box.Item))
+                    {
+                        order.Add(box.Item);
+                        counts[box.Item] = 0;
+                    }
+
+                    counts[box.Item] += box.Amount;
+                }
+            }
+
+            _ = placedItems;
+
+            var rows = new List<WarehouseHold>();
+            foreach (var item in order)
+            {
+                rows.Add(new WarehouseHold(warehouse, street, number, item, counts[item]));
+            }
+
+            return rows;
+        }
+
         public static int PlacedShelves(IReadOnlyList<string>? placed)
         {
             var count = 0;

@@ -189,6 +189,35 @@ public class RestockLiveTests
     }
 
     [Fact]
+    public void Harvest_live_1_25_13_food_restock_orders_gym_drink_skus_not_burger()
+    {
+        var sales = new[]
+        {
+            new DailyUnits("ba:street_twentyfirststreet 15", "ba:itemname_energydrink", 22, 6),
+            new DailyUnits("ba:street_twentyfirststreet 15", "ba:itemname_sodacan", 22, 4),
+            new DailyUnits("ba:street_broadwaystreet 19", "ba:itemname_energydrink", 22, 5),
+        };
+        var catalog = new[]
+        {
+            "ba:itemname_burger",
+            "ba:itemname_energydrink",
+            "ba:itemname_sodacan",
+            "ba:itemname_apple",
+        };
+
+        var sold = Restock.StoreSkus("food", sales);
+        Assert.Equal(new[] { "ba:itemname_energydrink", "ba:itemname_sodacan" }, sold);
+        Assert.DoesNotContain("ba:itemname_burger", sold);
+
+        var picked = Restock.SoldOnCatalog(sold, catalog);
+        Assert.Equal(new[] { "ba:itemname_energydrink", "ba:itemname_sodacan" }, picked);
+        Assert.NotEqual("ba:itemname_burger", picked[0]);
+        Assert.Equal(11, Restock.SkuDaily("ba:itemname_energydrink", sales));
+        Assert.Equal(4, Restock.SkuDaily("ba:itemname_sodacan", sales));
+        Assert.Equal(0, Restock.SkuDaily("ba:itemname_burger", sales));
+    }
+
+    [Fact]
     public void Chain_lm_bound_then_burn_then_8_25_order_then_cash_pallet_lock_then_import_delivered()
     {
         // Chain: gym cap → office diploma → warehouse catalog → retail trigger → cp_03 saved → top bar ready → 2-bay I1/I3 pick → rent → warehouse owned → apply Industrial pallet blueprint → verify pallet slots → empty garage slot → hire driver → driver skill → vehicle tier → order truck → assign slot → seat driver → train 100% → upgrade T1 → morning repair → warehouse family → grow assignable HQ computer → seat PA → bind Importer → hire LM → seat LM → AssignPlans live → hold steady → burn → 8.25d order → cash/pallet lock → import delivered

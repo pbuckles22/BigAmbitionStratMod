@@ -428,6 +428,56 @@ public class PerfProbeTests
         Assert.Equal("", PerfProbe.FlushBizTickLine(21));
     }
 
+    [Fact]
+    public void PerfProbe_flush_after_the_biztick_measure_closes_keeps_the_roll_on_that_day()
+    {
+        PerfProbe.Reset();
+        using (PerfProbe.Measure(TimingPhase.BizTick))
+        {
+            PerfProbe.BeginBizTick();
+            Thread.Sleep(5);
+            PerfProbe.EndBizTick();
+        }
+
+        var day20 = PerfProbe.FlushDaySummary(20);
+        var day21 = PerfProbe.FlushDaySummary(21);
+
+        Assert.Contains("bizN=1", day20);
+        Assert.DoesNotContain("bizN=0", day20);
+        Assert.Contains("bizN=0", day21);
+        Assert.Contains("bizMs=0", day21);
+    }
+
+    [Fact]
+    public void Chain_midnight_roll_measure_closes_then_flush_keeps_biztick_on_that_day()
+    {
+        // Chain: skipping → LeaveSkipAlone → IntroScan settle → PerfSummary flush → perf.biztick names the slow call → midnight measure closes → flush keeps BizTick on that day
+        var skipping = true;
+        Assert.True(TimeAdvance.LeaveSkipAlone(skipping, clockHostile: true));
+        Assert.False(TimeAdvance.LeaveSkipAlone(skipping, clockHostile: false));
+        Assert.True(IntroScan.ShouldSettle(customizerPresent: false, startedAlready: true));
+        PerfProbe.Reset();
+        PerfProbe.NoteSkip(skipActive: true, unscaledDeltaSec: 2f);
+        using (PerfProbe.Measure(TimingPhase.BizTick))
+        {
+            PerfProbe.BeginBizTick();
+            using (PerfProbe.MeasureBizCall("Roll"))
+            {
+                Thread.Sleep(5);
+            }
+
+            PerfProbe.EndBizTick();
+        }
+
+        var biz = PerfProbe.FlushBizTickLine(20);
+        var day20 = PerfProbe.FlushDaySummary(20);
+        var day21 = PerfProbe.FlushDaySummary(21);
+
+        Assert.Contains("top=Roll", biz);
+        Assert.Contains("bizN=1", day20);
+        Assert.Contains("bizN=0", day21);
+    }
+
     private static string Ms(long ticks)
     {
         var ms = (float)(ticks * (1000.0 / Stopwatch.Frequency));

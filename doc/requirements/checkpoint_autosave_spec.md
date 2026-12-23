@@ -8,7 +8,7 @@
 
 Running a full Day-1-to-late-game soak to test a Factory or Rival War change wastes hours of calendar time. Using the Build 3682 write path recorded on **10.5-cp.1**, ChaoticCEO will write named **milestone checkpoint saves** (`.hsg`) once **10.5-cp.2** ships, as an unattended run crosses each major phase boundary.
 
-When a developer or soak script needs to validate an individual Phase C, D, or E mini-win, it **must** load the nearest checkpoint save instead of replaying Days 1–60, whenever that save exists. A full Day-1 soak is reserved for phase closes and final release verification (**10.7d.2**).
+When a developer or soak script needs to validate an individual Phase C, D, or E mini-win, it **must** load the nearest checkpoint save instead of replaying Days 1–60, whenever that save exists. Each named save writes once. A later load skips `already_saved` and does not rewrite that file. Mint the next named save only when its later gate first flips, so the next mini-win can start closer to the new work. A full Day-1 soak is reserved for phase closes and final release verification (**10.7d.2**).
 
 ## 2. Save API — verify on this repo before any bridge
 

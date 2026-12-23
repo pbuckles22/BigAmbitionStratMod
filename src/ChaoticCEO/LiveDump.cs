@@ -264,16 +264,22 @@ namespace ChaoticCEO
             var needs = new List<GoodsNeed>();
             var sales = new List<DailyUnits>();
             ReadStores(current, needs, sales);
-            // The lines name AddDestination and Remove. This pause does not call them.
+            var profits = ConnectBridge.Profits(current);
+            var holds = Holds(current);
+            var plans = Plans(current);
+            // Story 10.5f.4. Live AddDestination, Smart Delivery targets, and RefillDays wholesaler drop.
+            var links = StoreConnect.Connect(GameApi.Live(), plans, holds, needs, sales, profits);
+            ConnectBridge.Live(localAppData, current, links);
             watch.Tick(
                 localAppData,
                 current,
                 current.Day,
                 GameApi.Live(),
-                Plans(current),
-                Holds(current),
+                plans,
+                holds,
                 needs,
-                sales);
+                sales,
+                profits);
         }
 
         public static void AssignPlans(PlanWatch watch, string localAppData)
@@ -289,7 +295,7 @@ namespace ChaoticCEO
                 return;
             }
 
-            // Story 10.5f.2. Live plan create and assign. Destinations stay 10.5f.4.
+            // Story 10.5f.2. Live plan create and assign. Destinations write on ConnectStores.
             _ = watch;
             LogisticsStaffBridge.AssignLive(localAppData, current);
         }
@@ -400,7 +406,7 @@ namespace ChaoticCEO
             var demanded = Restock.WithBurn(arranged.Homes, plans, sales, ordered);
             // Truck loads are not read yet. Overflow only trips on ordered-and-short until that read exists.
             var overflow = Restock.Overflow(demanded, null);
-            RestockBridge.Live(localAppData, current, overflow.Homes);
+            RestockBridge.Live(localAppData, current, overflow.Homes, sales);
             var displays = DisplayStock.Morning(current.Day, WholesalerBridge.SellingLines());
             watch.Tick(
                 localAppData,
@@ -4581,7 +4587,7 @@ namespace ChaoticCEO
             }
 
             var placed = new List<string>();
-            var cargo = new List<string>();
+            var cargo = new List<CargoAmount>();
             foreach (var item in building.itemInstances.Values)
             {
                 CollectCargo(item, placed, cargo);
@@ -4604,7 +4610,7 @@ namespace ChaoticCEO
                 cargo));
         }
 
-        private static void CollectCargo(ItemInstance item, List<string> placed, List<string> cargo)
+        private static void CollectCargo(ItemInstance item, List<string> placed, List<CargoAmount> cargo)
         {
             if (item == null)
             {
@@ -4628,7 +4634,7 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                cargo.Add(box.itemName);
+                cargo.Add(new CargoAmount(box.itemName, box.amount));
                 if (box.nestedCargoInstances == null)
                 {
                     continue;
@@ -4641,7 +4647,7 @@ namespace ChaoticCEO
                         continue;
                     }
 
-                    cargo.Add(nested.itemName);
+                    cargo.Add(new CargoAmount(nested.itemName, nested.amount));
                 }
             }
         }

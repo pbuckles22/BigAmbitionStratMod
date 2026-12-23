@@ -52,7 +52,7 @@ public class StoreTests
             Contract(Wholesaler, Fifth, Gift),
             Contract(Wholesaler, Fifth, Flower),
         };
-        var holds = new[] { Hold("W2", "ba:street_gift", 2, Gift, 8) };
+        var holds = new[] { Hold("W2", "ba:street_gift", 2, Gift, 28) };
         var needs = new[]
         {
             new GoodsNeed(Fifth, Gift),
@@ -159,7 +159,8 @@ public class StoreTests
                 + " day=1016 store=" + Salon
                 + " warehouse=W11 item=" + Hair
                 + " add=" + ran.Api.Call("delivery")
-                + " drop=",
+                + " drop="
+                + " target=" + StoreConnect.SmartTarget(4),
             connected);
         var dropped = Assert.Single(written, line => line.Contains(" item=" + Gift + " "));
         Assert.Equal(
@@ -167,7 +168,8 @@ public class StoreTests
                 + " day=1016 store=" + Fifth
                 + " warehouse=W2 item=" + Gift
                 + " add=" + ran.Api.Call("delivery")
-                + " drop=" + ran.Api.Call("wholesaler contract drop"),
+                + " drop=" + ran.Api.Call("wholesaler contract drop")
+                + " target=" + StoreConnect.SmartTarget(4),
             dropped);
         Assert.DoesNotContain(written, line => line.Contains(" store=" + Planned + " "));
         Assert.DoesNotContain(written, line => line.Contains(" item=" + Flower + " "));
@@ -206,7 +208,7 @@ public class StoreTests
         Assert.Equal(1016, flower.Day);
         Assert.DoesNotContain(list.Unsupplied, gap => gap.Store == Salon && gap.Reason == "noplan");
         Assert.Equal(new[] { Fifth }, list.Wholesaler);
-        Assert.Equal("short", Assert.Single(list.Unsupplied, gap => gap.Item == Gift).Reason);
+        Assert.DoesNotContain(list.Unsupplied, gap => gap.Item == Gift);
         var log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
         Assert.Single(log, line => line.StartsWith("store.connected ") && line.Contains(" item=" + Gift + " "));
     }
@@ -239,7 +241,7 @@ public class StoreTests
             {
                 Hold("W11", "ba:street_twelfthstreet", 1, Hair, 40),
                 Hold("W1", "ba:street_fourthstreet", 46, Soda, 45),
-                Hold("W2", "ba:street_gift", 2, Gift, 8),
+                Hold("W2", "ba:street_gift", 2, Gift, 28),
             },
             new[]
             {

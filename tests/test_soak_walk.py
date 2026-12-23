@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.25.12.1"
+VERSION = "1.25.13"
 
 
 def _intro() -> str:
@@ -3011,4 +3011,228 @@ def test_chain_checkpoint_load_does_not_pass_lm_bound_before_pa_ready():
     )
     assert walked.status == "pending"
     assert walked.reason == "waiting_for_lm_bound"
+
+
+def _store_connected(
+    day: int = 30,
+    store: str = "ba:street_fifthavenue 36",
+    warehouse: str = "23rd Street 11",
+    item: str = "ba:itemname_cheapgift",
+    drop: str = "Entities.DeliveryContract.Remove",
+    target: int = 33,
+) -> str:
+    return (
+        f"store.connected version={VERSION} day={day} store={store} "
+        f"warehouse={warehouse} item={item} "
+        f"add=UI.Smartphone.Apps.BizMan.LogisticsManagers.LogisticsManagerPlanUI.AddDestination "
+        f"drop={drop} target={target}"
+    )
+
+
+def _warehouse_supplied(
+    day: int = 30,
+    warehouse: str = "23rd Street 11",
+    stores: int = 1,
+) -> str:
+    return (
+        f"warehouse.supplied version={VERSION} day={day} warehouse={warehouse} "
+        f"stores={stores} call=UI.Smartphone.Apps.BizMan.LogisticsManagers.LogisticsManagerPlanUI.AddDestination"
+    )
+
+
+def test_walk_from_checkpoint_stays_pending_until_wh_supplied():
+    log = "\n".join(
+        [
+            _checkpoint_boot(),
+            _warehouse_rented(),
+            _warehouse_fitted(),
+            _slot_filled(),
+            _driver_seated(),
+            _pa_seated(),
+            _importer_bound(),
+            _pa_ready(),
+            _lm_seated(),
+            _warehouse_bound(),
+            _lm_ready(),
+            _import_delivered(),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_supplied",
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_wh_supplied"
+
+
+def test_walk_from_checkpoint_passes_wh_supplied_after_live_connect():
+    log = "\n".join(
+        [
+            _checkpoint_boot(),
+            _warehouse_rented(),
+            _warehouse_fitted(),
+            _slot_filled(),
+            _driver_seated(),
+            _pa_seated(),
+            _importer_bound(),
+            _pa_ready(),
+            _lm_seated(),
+            _warehouse_bound(),
+            _lm_ready(),
+            _import_delivered(),
+            _store_connected(),
+            _warehouse_supplied(),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_supplied",
+    )
+    assert result.status == "pass"
+    assert result.reason == "wh_supplied"
+    text = "\n".join(result.lines)
+    assert "soak.walk status=pass reason=wh_supplied" in text
+
+
+def test_chain_checkpoint_load_then_import_delivered_then_wh_supplied():
+    """Chain: cp_03 load → sales → warehouse.rented → warehouse.fitted → slot.filled → driver.seated → pa.seated → importer.bound → pa.ready → lm.seated → warehouse.bound → lm.ready → import.delivered → store.connected → warehouse.supplied → reason=wh_supplied."""
+    walked = walk.walk_log(
+        "\n".join(
+            [
+                _checkpoint_boot(),
+                _warehouse_rented(),
+                _warehouse_fitted(),
+                _slot_filled(),
+                _driver_seated(skill=50, vehicle="ba:vehicletype_mersaididash"),
+                _pa_seated(),
+                _importer_bound(),
+                _pa_ready(),
+                _lm_seated(),
+                _warehouse_bound(),
+                _lm_ready(),
+                _import_delivered(),
+                _store_connected(),
+                _warehouse_supplied(),
+            ]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_supplied",
+    )
+    assert walked.status == "pass"
+    assert walked.reason == "wh_supplied"
+
+
+def test_walk_from_checkpoint_does_not_pass_wh_supplied_until_the_wholesaler_drops():
+    log = "\n".join(
+        [
+            _checkpoint_boot(),
+            _warehouse_rented(),
+            _warehouse_fitted(),
+            _slot_filled(),
+            _driver_seated(),
+            _pa_seated(),
+            _importer_bound(),
+            _pa_ready(),
+            _lm_seated(),
+            _warehouse_bound(),
+            _lm_ready(),
+            _import_delivered(),
+            _store_connected(drop=""),
+            _warehouse_supplied(),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_supplied",
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_wh_supplied"
+
+
+def test_walk_from_checkpoint_does_not_pass_wh_supplied_on_zero_stores():
+    log = "\n".join(
+        [
+            _checkpoint_boot(),
+            _warehouse_rented(),
+            _warehouse_fitted(),
+            _slot_filled(),
+            _driver_seated(),
+            _pa_seated(),
+            _importer_bound(),
+            _pa_ready(),
+            _lm_seated(),
+            _warehouse_bound(),
+            _lm_ready(),
+            _import_delivered(),
+            _store_connected(),
+            _warehouse_supplied(stores=0),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_supplied",
+    )
+    assert result.status != "pass"
+    assert result.reason != "wh_supplied"
+
+
+def test_chain_checkpoint_load_does_not_pass_wh_supplied_before_import_delivered():
+    """Chain: cp_03 load → sales → warehouse.rented → warehouse.fitted → slot.filled → driver.seated → pa.seated → importer.bound → pa.ready → lm.seated → warehouse.bound → lm.ready → store.connected stays pending until import.delivered."""
+    walked = walk.walk_log(
+        "\n".join(
+            [
+                _checkpoint_boot(),
+                _warehouse_rented(),
+                _warehouse_fitted(),
+                _slot_filled(),
+                _driver_seated(),
+                _pa_seated(),
+                _importer_bound(),
+                _pa_ready(),
+                _lm_seated(),
+                _warehouse_bound(),
+                _lm_ready(),
+                _store_connected(),
+                _warehouse_supplied(),
+            ]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_supplied",
+    )
+    assert walked.status == "pending"
+    assert walked.reason == "waiting_for_wh_supplied"
+
+
+def test_harvest_live_1_25_13_day20_tick_over_2500():
+    """Live 1.25.13 cp_03 day 20: BizTick topMaxMs=2711.34 scanN=2.
+
+    Winner: alarm_tick. Sales already passed; the tick fail locked the walk before wh_supplied.
+    perf.biztick named Roll at 639.4 ms with worst tick total 1404.45 ms.
+    """
+    log = "\n".join(
+        [
+            _checkpoint_boot(),
+            _warehouse_rented(),
+            _warehouse_fitted(),
+            _perf(20, "BizTick", 2711.34, 2),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_supplied",
+    )
+    assert result.status == "fail"
+    assert result.reason == "alarm_tick"
 

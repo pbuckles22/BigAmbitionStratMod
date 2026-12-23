@@ -44,7 +44,8 @@ namespace ChaoticCEO
         public static void Live(
             string? localAppData,
             GameInstance current,
-            IReadOnlyList<WarehouseLevel>? levels)
+            IReadOnlyList<WarehouseLevel>? levels,
+            IReadOnlyList<DailyUnits>? sales = null)
         {
             if (current == null || string.IsNullOrEmpty(localAppData) || levels == null)
             {
@@ -62,7 +63,7 @@ namespace ChaoticCEO
                 var orders = Restock.Order(GameApi.Live(), levels);
                 if (orders.Count == 0)
                 {
-                    RefreshActive(current, levels);
+                    RefreshActive(current, levels, sales);
                     return;
                 }
 
@@ -74,7 +75,7 @@ namespace ChaoticCEO
                         continue;
                     }
 
-                    Place(localAppData, current, order, DailyOf(levels, order.Warehouse), cash);
+                    Place(localAppData, current, order, DailyOf(levels, order.Warehouse), cash, sales);
                 }
             }
             catch (Exception ex)
@@ -88,7 +89,8 @@ namespace ChaoticCEO
             GameInstance current,
             RestockOrder order,
             int daily,
-            decimal cash)
+            decimal cash,
+            IReadOnlyList<DailyUnits>? sales)
         {
             var warehouse = FindWarehouse(current, order.Warehouse);
             if (warehouse == null)
@@ -97,7 +99,8 @@ namespace ChaoticCEO
                 return;
             }
 
-            var partnership = FindPartnership(current, order.Family);
+            var sold = Restock.StoreSkus(order.Family, sales);
+            var partnership = FindPartnership(current, order.Family, sold);
             if (partnership == null)
             {
                 Record(localAppData, Restock.HeldLine(current.Day, order.Warehouse, "importer"));
@@ -110,37 +113,31 @@ namespace ChaoticCEO
             }
 
             partnership.AddMissingImportProducts();
-            var product = PickProduct(partnership, order.Family);
-            if (product == null)
+            var previousTarget = partnership.isTarget;
+            var previousRepeat = partnership.isRepeatingOrder;
+            var snapshot = Snapshot(partnership);
+            var assigned = AssignSold(partnership, warehouse, order.Family, sales, daily, order.Amount);
+            if (assigned.Count == 0)
             {
                 Record(localAppData, Restock.HeldLine(current.Day, order.Warehouse, "sku"));
                 return;
             }
 
-            var previousAmount = product.amount;
-            var previousWarehouse = product.assignedWarehouse;
-            var previousTarget = partnership.isTarget;
-            var previousRepeat = partnership.isRepeatingOrder;
-            var cover = Restock.Cover(daily);
-            if (cover <= 0)
-            {
-                cover = order.Amount;
-            }
-
-            product.amount = cover;
-            product.assignedWarehouse = warehouse.Address;
             partnership.isTarget = true;
             partnership.isRepeatingOrder = true;
 
             var invoice = (decimal)partnership.NextDeliveryTotal;
-            var boxSize = BoxSize(product.itemName);
-            var needed = Restock.PalletsNeeded(order.Amount, boxSize);
+            var needed = 0;
+            foreach (var product in assigned)
+            {
+                needed += Restock.PalletsNeeded(product.amount, BoxSize(product.itemName));
+            }
+
             var free = FreePallets(warehouse);
             var gate = Restock.MondayLock(cash, invoice, free, needed);
             if (!Restock.CanStart(gate))
             {
-                product.amount = previousAmount;
-                product.assignedWarehouse = previousWarehouse;
+                Restore(partnership, snapshot);
                 partnership.isTarget = previousTarget;
                 partnership.isRepeatingOrder = previousRepeat;
                 Record(localAppData, Restock.HeldLine(current.Day, order.Warehouse, gate.Reason));
@@ -159,7 +156,10 @@ namespace ChaoticCEO
             }
         }
 
-        private static void RefreshActive(GameInstance current, IReadOnlyList<WarehouseLevel> levels)
+        private static void RefreshActive(
+            GameInstance current,
+            IReadOnlyList<WarehouseLevel> levels,
+            IReadOnlyList<DailyUnits>? sales)
         {
             foreach (var level in levels)
             {
@@ -169,7 +169,8 @@ namespace ChaoticCEO
                 }
 
                 var warehouse = FindWarehouse(current, level.Warehouse);
-                var partnership = FindPartnership(current, level.Family);
+                var sold = Restock.StoreSkus(level.Family, sales);
+                var partnership = FindPartnership(current, level.Family, sold);
                 if (warehouse == null || partnership == null || !partnership.isActive)
                 {
                     continue;
@@ -181,14 +182,18 @@ namespace ChaoticCEO
                 }
 
                 partnership.AddMissingImportProducts();
-                var product = PickProduct(partnership, level.Family);
-                if (product == null)
+                var assigned = AssignSold(
+                    partnership,
+                    warehouse,
+                    level.Family,
+                    sales,
+                    level.Daily,
+                    Restock.Cover(level.Daily));
+                if (assigned.Count == 0)
                 {
                     continue;
                 }
 
-                product.amount = Restock.Cover(level.Daily);
-                product.assignedWarehouse = warehouse.Address;
                 partnership.isTarget = true;
                 partnership.isRepeatingOrder = true;
                 SaveGameManager.MarkChange();
@@ -290,7 +295,10 @@ namespace ChaoticCEO
             return null;
         }
 
-        private static ImportPartnership? FindPartnership(GameInstance current, string family)
+        private static ImportPartnership? FindPartnership(
+            GameInstance current,
+            string family,
+            IReadOnlyList<string>? sold = null)
         {
             if (current.importPartnerships == null)
             {
@@ -306,7 +314,14 @@ namespace ChaoticCEO
                 }
 
                 partnership.AddMissingImportProducts();
-                if (PickProduct(partnership, family) != null)
+                if (sold != null && sold.Count > 0)
+                {
+                    if (Restock.SoldOnCatalog(sold, Catalog(partnership)).Count > 0)
+                    {
+                        return partnership;
+                    }
+                }
+                else if (PickProduct(partnership, family) != null)
                 {
                     return partnership;
                 }
@@ -318,6 +333,126 @@ namespace ChaoticCEO
             }
 
             return fallback;
+        }
+
+        private static List<string> Catalog(ImportPartnership partnership)
+        {
+            var rows = new List<string>();
+            if (partnership.products == null)
+            {
+                return rows;
+            }
+
+            foreach (var product in partnership.products)
+            {
+                if (product == null || string.IsNullOrEmpty(product.itemName) || rows.Contains(product.itemName))
+                {
+                    continue;
+                }
+
+                rows.Add(product.itemName);
+            }
+
+            return rows;
+        }
+
+        private static List<ImportProduct> AssignSold(
+            ImportPartnership partnership,
+            BuildingRegistration warehouse,
+            string family,
+            IReadOnlyList<DailyUnits>? sales,
+            int daily,
+            int fallbackAmount)
+        {
+            var assigned = new List<ImportProduct>();
+            var sold = Restock.StoreSkus(family, sales);
+            var picked = Restock.SoldOnCatalog(sold, Catalog(partnership));
+            if (picked.Count == 0)
+            {
+                var product = PickProduct(partnership, family);
+                if (product == null)
+                {
+                    return assigned;
+                }
+
+                var cover = Restock.Cover(daily);
+                product.amount = cover > 0 ? cover : fallbackAmount;
+                product.assignedWarehouse = warehouse.Address;
+                assigned.Add(product);
+                return assigned;
+            }
+
+            foreach (var product in partnership.products)
+            {
+                if (product == null || string.IsNullOrEmpty(product.itemName))
+                {
+                    continue;
+                }
+
+                var wanted = false;
+                foreach (var item in picked)
+                {
+                    if (item == product.itemName)
+                    {
+                        wanted = true;
+                        break;
+                    }
+                }
+
+                if (!wanted)
+                {
+                    if (product.assignedWarehouse != null
+                        && product.assignedWarehouse.streetName == warehouse.StreetName
+                        && product.assignedWarehouse.streetNumber == warehouse.StreetNumber)
+                    {
+                        product.amount = 0;
+                    }
+
+                    continue;
+                }
+
+                var skuDaily = Restock.SkuDaily(product.itemName, sales);
+                var cover = Restock.Cover(skuDaily);
+                product.amount = cover > 0 ? cover : fallbackAmount;
+                product.assignedWarehouse = warehouse.Address;
+                assigned.Add(product);
+            }
+
+            return assigned;
+        }
+
+        private static List<(ImportProduct Product, int Amount, Address? Warehouse)> Snapshot(
+            ImportPartnership partnership)
+        {
+            var rows = new List<(ImportProduct Product, int Amount, Address? Warehouse)>();
+            if (partnership.products == null)
+            {
+                return rows;
+            }
+
+            foreach (var product in partnership.products)
+            {
+                if (product == null)
+                {
+                    continue;
+                }
+
+                rows.Add((product, product.amount, product.assignedWarehouse));
+            }
+
+            return rows;
+        }
+
+        private static void Restore(
+            ImportPartnership partnership,
+            List<(ImportProduct Product, int Amount, Address? Warehouse)> snapshot)
+        {
+            _ = partnership;
+            foreach (var row in snapshot)
+            {
+                row.Product.amount = row.Amount;
+                row.Product.assignedWarehouse = row.Warehouse;
+            }
         }
 
         private static ImportProduct? PickProduct(ImportPartnership partnership, string family)
