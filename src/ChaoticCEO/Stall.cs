@@ -48,6 +48,11 @@ namespace ChaoticCEO
                 return "layout";
             }
 
+            if (health.HeldClosed)
+            {
+                return "";
+            }
+
             if (health.Ready)
             {
                 return "";

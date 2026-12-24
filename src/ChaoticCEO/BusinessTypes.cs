@@ -27,6 +27,7 @@ namespace ChaoticCEO
         public const string FruitAndVegetableStore = "ba:businesstype_fruitandvegetablestore";
         public const string LiquorStore = "ba:businesstype_liquorstore";
         public const string ClothingStore = "ba:businesstype_clothingstore";
+        public const string JewelryStore = "ba:businesstype_jewelrystore";
         public const string ElectronicsStore = "ba:businesstype_electronicsstore";
         public const string FurnitureStore = "ba:businesstype_furniturestore";
         public const string CarDealership = "ba:businesstype_cardealership";

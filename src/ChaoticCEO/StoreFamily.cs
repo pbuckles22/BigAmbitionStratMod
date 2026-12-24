@@ -21,6 +21,7 @@ namespace ChaoticCEO
             { BusinessTypes.FruitAndVegetableStore, "food" },
             { BusinessTypes.LiquorStore, "food" },
             { BusinessTypes.ClothingStore, "durables" },
+            { BusinessTypes.JewelryStore, "durables" },
             { BusinessTypes.ElectronicsStore, "durables" },
             { BusinessTypes.FurnitureStore, "durables" },
             { BusinessTypes.CarDealership, "durables" },

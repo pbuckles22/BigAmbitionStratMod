@@ -128,6 +128,7 @@ namespace ChaoticCEO
                 ["checkpoint join"] = "SaveGameManager.JoinSaveGameThreads",
                 ["checkpoint save"] = "SaveGameManager.Save",
                 ["warehouse blueprint"] = "InteriorInstallationFirmHelper.GetInteriorDesignLayout+BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet",
+                ["retail blueprint"] = "InteriorInstallationFirmHelper.GetInteriorDesignLayout+BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet",
             };
             return new ApiNote(
                 LoadLog.PinnedBuild,

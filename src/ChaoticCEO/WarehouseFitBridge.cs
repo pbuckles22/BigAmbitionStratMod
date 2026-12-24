@@ -173,6 +173,52 @@ namespace ChaoticCEO
             return WarehouseRent.SizeCode(sizeId, version);
         }
 
+        public static decimal IndustrialPrice(string? size)
+        {
+            try
+            {
+                var code = (size ?? "").Trim().ToUpperInvariant();
+                if (code.Length < 2)
+                {
+                    return 0m;
+                }
+
+                var letter = code.Substring(0, 1).ToLowerInvariant();
+                if (!int.TryParse(code.Substring(1), out var version) || version <= 0)
+                {
+                    return 0m;
+                }
+
+                var sizeInfo = new BuildingSizeInfo("ba:buildingsize_" + letter, version);
+                var names = InteriorInstallationFirmHelper.GetInteriorDesignsNamesForBuilding(
+                    "ba:buildingtype_warehouse",
+                    sizeInfo,
+                    BusinessTypes.Warehouse);
+                var design = WarehouseFit.PickDesign(names);
+                if (design.Length == 0)
+                {
+                    return 0m;
+                }
+
+                var set = InteriorInstallationFirmHelper.GetInteriorDesignLayout(
+                    design,
+                    "ba:buildingtype_warehouse",
+                    sizeInfo,
+                    BusinessTypes.Warehouse);
+                if (set?.Items == null)
+                {
+                    return 0m;
+                }
+
+                return (decimal)set.GetValuation();
+            }
+            catch (Exception ex)
+            {
+                CrashTrace.Seen(ex, "WarehouseFitBridge.IndustrialPrice.1", size ?? "");
+                return 0m;
+            }
+        }
+
         private static int CountLayoutPallets(BusinessLayoutSet set)
         {
             var names = new List<string>();

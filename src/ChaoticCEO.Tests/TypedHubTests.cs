@@ -124,6 +124,59 @@ public class TypedHubTests
     }
 
     [Fact]
+    public void TypedHub_holds_rent_when_cash_covers_the_lot_but_not_stamp_and_truck()
+    {
+        // Harvest: 1.25.19 cp_03 day 40. Flagship left cash 87511 reserve 71147.
+        // Clothing hub 9th Street 13 rented, then warehouse.fit.missed reason=cash.
+        var lot = Lot("ba:street_ninthstreet", 13, "ba:neighborhood_lowermanhattan", "H1", 1, 300m, 6_000m);
+        var hold = TypedHub.PickTyped(
+            new[] { lot },
+            cash: 87_511.78m,
+            reserve: 71_147.5498m,
+            stampDue: 50_000m,
+            truckDue: WarehouseFill.Cost(VehicleTier.DashPrice, WarehouseFill.DeliveryFee));
+        Assert.False(hold.Chosen);
+        Assert.Equal("cash", hold.Reason);
+
+        var ready = TypedHub.PickTyped(
+            new[] { lot },
+            cash: 236_279.8m,
+            reserve: 41_068.5544m,
+            stampDue: 50_000m,
+            truckDue: WarehouseFill.Cost(VehicleTier.DashPrice, WarehouseFill.DeliveryFee));
+        Assert.True(ready.Chosen);
+        Assert.Equal("H1", ready.Size);
+        Assert.Equal("ba:street_ninthstreet", ready.Street);
+        Assert.Equal(13, ready.Number);
+    }
+
+    [Fact]
+    public void Chain_flagship_cash_then_typed_hub_holds_until_stamp_and_truck()
+    {
+        // Chain: warehouse.supplied → spawn typed hub → stamp H Industrial → fill 1-bay slot → pick M1 75-cap → rent clothing flagship → stamp Competitive → clothing type needs hub → hold hub rent until Industrial stamp and Dash truck
+        // Winner: day-40 cash 87511 after the flagship covers the H1 lot and still holds.
+        WinRun.ClearPending();
+        Assert.True(TypedHub.Stage3Ready(warehouseSupplied: true));
+        Assert.True(RetailFlagship.Ready(hubTyped: true));
+        Assert.True(TypedHub.NeedsGoodsHub(BusinessTypes.ClothingStore));
+        Assert.True(TypedHub.ShouldSpawnTyped(
+            warehouseSupplied: true,
+            businessType: BusinessTypes.ClothingStore,
+            typeHasHub: false,
+            stopsUsed: 1,
+            maxStops: 8));
+        var held = TypedHub.PickTyped(
+            new[] { Lot("ba:street_ninthstreet", 13, "ba:neighborhood_lowermanhattan", "H1", 1, 300m, 6_000m) },
+            cash: 87_511.78m,
+            reserve: 71_147.5498m,
+            stampDue: 50_000m,
+            truckDue: WarehouseFill.Cost(VehicleTier.DashPrice, WarehouseFill.DeliveryFee));
+        Assert.False(held.Chosen);
+        Assert.Equal("cash", held.Reason);
+        WinRun.ClearPending();
+    }
+
+    [Fact]
     public void TypedHub_import_pick_prefers_industry_city_p1_then_q1()
     {
         var i1 = Lot("ba:street_sixthavenue", 12, "ba:neighborhood_garmentdistrict", "I1", 2, 700m, 14_000m);

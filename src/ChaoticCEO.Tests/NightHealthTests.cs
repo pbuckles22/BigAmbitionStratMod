@@ -20,6 +20,22 @@ public class NightHealthTests
     }
 
     [Fact]
+    public void NightHealth_pending_upgrade_delivery_is_not_an_empty_slot()
+    {
+        // Harvest: 1.25.19 cp_03 day 37. Import Hub slot 1 sold the Dash, then
+        // health.check emptySlots=1 before the Courier delivery landed.
+        Assert.Equal(1, NightHealth.OpenSlots(slots: 2, filled: 1, pending: 0));
+        Assert.Equal(0, NightHealth.OpenSlots(slots: 2, filled: 1, pending: 1));
+        Assert.Equal(0, NightHealth.OpenSlots(slots: 1, filled: 0, pending: 1));
+        Assert.Equal(1, NightHealth.OpenSlots(slots: 1, filled: 0, pending: 0));
+        Assert.Equal("pass", NightHealth.Status(
+            NightHealth.OpenSlots(slots: 2, filled: 1, pending: 1),
+            drinkDry: 0,
+            salesZero: 0,
+            marketingMiss: 0));
+    }
+
+    [Fact]
     public void NightHealth_writes_health_check_once_per_day_line()
     {
         var root = Path.Combine(Path.GetTempPath(), "ChaoticCEO-NightHealth-" + Guid.NewGuid().ToString("N"));
@@ -50,6 +66,9 @@ public class NightHealthTests
         Assert.True(VehicleTier.ShouldOrder(true, false, false, 237_010.4m, 3_500m, refill));
         Assert.Equal("pass", NightHealth.Status(emptySlots: 0, drinkDry: 0, salesZero: 0, marketingMiss: 0));
         Assert.Equal("fail", NightHealth.Status(emptySlots: 2, drinkDry: 0, salesZero: 0, marketingMiss: 0));
+        var pending = NightHealth.OpenSlots(slots: 2, filled: 1, pending: 1);
+        Assert.Equal(0, pending);
+        Assert.Equal("pass", NightHealth.Status(pending, 0, 0, 0));
         var line = NightHealth.Line(36, 0, 0, 0, 0);
         Assert.Contains("status=pass reason=ok", line);
     }

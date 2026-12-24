@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.25.18"
+VERSION = "1.25.19"
 
 
 def _intro() -> str:
@@ -3755,4 +3755,538 @@ def test_chain_cp02_named_hq_then_hr_then_office_profitable():
     assert "hq" in names
     assert "hr1" in names
     assert "office" in names
+
+
+def _retail_rented(
+    day: int = 36,
+    size: str = "M1",
+    neighborhood: str = "ba:neighborhood_lowermanhattan",
+) -> str:
+    return (
+        f"retail.rented version={VERSION} day={day} street=ba:street_broadway "
+        f"number=22 size={size} neighborhood={neighborhood} "
+        f"type=ba:businesstype_clothingstore call=Helpers.BuildingHelper.RentBuilding"
+    )
+
+
+def _retail_fitted(
+    day: int = 36,
+    size: str = "M1",
+    design: str = "Competitive",
+    storage: int = 12,
+    interior: int = 100,
+) -> str:
+    return (
+        f"retail.fitted version={VERSION} day={day} street=ba:street_broadway "
+        f"number=22 size={size} design={design} storage={storage} interior={interior} "
+        f"call=BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet"
+    )
+
+
+def test_harvest_live_1_25_19_upgrade_empty_slot_then_flagship_still_passes():
+    """Harvest: 1.25.19 cp_03 day 37. vehicle.upgraded left emptySlots=1, then retail.fitted.
+
+    Winner after the later health.check emptySlots=0: retail_flagship, not alarm_empty_slots.
+    routes.written day=43 is the delivery day and is not the soak clock.
+    """
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            (
+                f"vehicle.upgraded version={VERSION} day=37 warehouse=Import Hub 12 5th Street, Murray Hill "
+                f"slot=1 from=ba:vehicletype_mersaididash to=ba:vehicletype_deliverytruck skill=76 "
+                f"sell=Helpers.VehicleHelper.Delete order=Buildings.ContractVehicleForSale.Order"
+            ),
+            (
+                f"health.check version={VERSION} day=37 emptySlots=1 drinkDry=0 "
+                f"salesZero=0 marketingMiss=0 status=fail reason=empty_slots"
+            ),
+            (
+                f"routes.written version={VERSION} routes=12 warehouses=2 "
+                f"warehouse=ba:street_firststreet 37 destination=ba:street_tenthavenue 2 "
+                f"item=ba:itemname_energydrink day=43"
+            ),
+            _retail_rented(day=37),
+            _retail_fitted(day=37),
+            _health_ok(37),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+    )
+    assert result.status == "pass"
+    assert result.reason == "retail_flagship"
+    assert result.reason != "alarm_empty_slots"
+
+
+def test_chain_upgrade_pending_slot_then_m1_flagship():
+    """Chain: hub_typed → vehicle.upgraded → health.check emptySlots=0 → retail.rented M1 → retail.fitted Competitive storage=12 interior=100 → reason=retail_flagship."""
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            (
+                f"vehicle.upgraded version={VERSION} day=37 warehouse=Import Hub 12 5th Street, Murray Hill "
+                f"slot=1 from=ba:vehicletype_mersaididash to=ba:vehicletype_deliverytruck skill=76 "
+                f"sell=Helpers.VehicleHelper.Delete order=Buildings.ContractVehicleForSale.Order"
+            ),
+            _health_ok(37),
+            _retail_rented(day=37),
+            _retail_fitted(day=37),
+        ]
+    )
+    walked = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+    )
+    assert walked.status == "pass"
+    assert walked.reason == "retail_flagship"
+
+
+def test_walk_from_checkpoint_stays_pending_until_retail_flagship():
+    result = walk.walk_log(
+        "\n".join(_supplied_ladder() + _hub_held()),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_retail_flagship"
+
+
+def test_walk_from_checkpoint_passes_retail_flagship_after_m1_stamp():
+    log = "\n".join(_supplied_ladder() + _hub_held() + [_retail_rented(), _retail_fitted()])
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+    )
+    assert result.status == "pass"
+    assert result.reason == "retail_flagship"
+    text = "\n".join(result.lines)
+    assert "soak.walk status=pass reason=retail_flagship" in text
+
+
+def test_walk_from_checkpoint_does_not_pass_retail_flagship_before_hub_typed():
+    log = "\n".join(_supplied_ladder() + [_retail_rented(), _retail_fitted()])
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+    )
+    assert result.reason != "retail_flagship"
+    assert result.status == "pending"
+
+
+def test_walk_retail_flagship_rejects_short_interior_or_storage():
+    short_interior = walk.walk_log(
+        "\n".join(
+            _supplied_ladder()
+            + _hub_held()
+            + [_retail_rented(), _retail_fitted(interior=83)]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+    )
+    assert short_interior.reason != "retail_flagship"
+    short_storage = walk.walk_log(
+        "\n".join(
+            _supplied_ladder()
+            + _hub_held()
+            + [_retail_rented(), _retail_fitted(storage=8)]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+    )
+    assert short_storage.reason != "retail_flagship"
+    small_lot = walk.walk_log(
+        "\n".join(
+            _supplied_ladder()
+            + _hub_held()
+            + [_retail_rented(size="C1"), _retail_fitted(size="C1")]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+    )
+    assert small_lot.reason != "retail_flagship"
+
+
+def test_chain_checkpoint_load_then_hub_typed_then_retail_flagship():
+    """Chain: cp_03 load → sales → warehouse.rented → warehouse.fitted → slot.filled → driver.seated → pa.seated → importer.bound → pa.ready → lm.seated → warehouse.bound → lm.ready → import.delivered → store.connected → warehouse.supplied → hub.rented H1 → hub.fitted → store.connected typed hub → health.check hold 3 days → retail.rented M1 → retail.fitted Competitive storage=12 interior=100 → reason=retail_flagship."""
+    walked = walk.walk_log(
+        "\n".join(_supplied_ladder() + _hub_held() + [_retail_rented(), _retail_fitted()]),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+    )
+    assert walked.status == "pass"
+    assert walked.reason == "retail_flagship"
+
+
+def test_harvest_live_1_25_19_flagship_rent_then_stamp_cash_miss():
+    """Harvest: 1.25.19 cp_03 day 31 retail.rented 5th Avenue 57, then retail.missed reason=cash.
+
+    Winner: retail_stamp_cash. Empty hub slots later are the downstream alarm, not the first defect.
+    """
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            _retail_rented(day=31),
+            f"retail.missed version={VERSION} day=31 reason=cash",
+            f"layout.missed version={VERSION} day=31 street=ba:street_fifthavenue "
+            f"number=57 type=ba:businesstype_clothingstore layout= "
+            f"call=BusinessLayoutSets.BusinessLayoutSetHelper.LoadBusinessLayoutSet",
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+    )
+    assert result.status == "fail"
+    assert result.reason == "retail_stamp_cash"
+
+
+def test_harvest_live_1_25_19_closed_flagship_layout_missed_inside_load():
+    """Harvest: 1.25.19 day 31–38 layout.missed kept naming LoadBusinessLayoutSet on the closed flagship."""
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            _retail_rented(day=31),
+            _retail_fitted(day=31),
+            f"layout.missed version={VERSION} day=32 street=ba:street_fifthavenue "
+            f"number=57 type=ba:businesstype_clothingstore layout= "
+            f"call=BusinessLayoutSets.BusinessLayoutSetHelper.LoadBusinessLayoutSet",
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+    )
+    assert result.status == "fail"
+    assert result.reason == "retail_inside_load"
+
+
+def test_harvest_live_1_25_19_stamp_paid_then_finish_cash_miss():
+    """Harvest: 1.25.19 day 31 11th Street 21 stamp paid 121540, then retail.missed reason=cash.
+
+    Winner: retail_stamp_cash. Interior finish never wrote retail.fitted.
+    """
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            (
+                f"retail.rented version={VERSION} day=31 street=ba:street_eleventhstreet "
+                f"number=21 size=M1 neighborhood=ba:neighborhood_lowermanhattan "
+                f"type=ba:businesstype_clothingstore call=Helpers.BuildingHelper.RentBuilding"
+            ),
+            f"spend.move version={VERSION} day=31 type=ba:transaction_itempurchase "
+            f"cats= street=ba:street_eleventhstreet number=21 kind=retail amount=-121540",
+            f"retail.missed version={VERSION} day=31 reason=cash",
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+    )
+    assert result.status == "fail"
+    assert result.reason == "retail_stamp_cash"
+    assert result.reason != "retail_flagship"
+
+
+def _routes_forecast(day: int = 43) -> str:
+    return (
+        f"routes.written version={VERSION} routes=12 warehouses=2 "
+        f"warehouse=ba:street_firststreet 37 destination=ba:street_thirdstreet 60 "
+        f"item=ba:itemname_energydrink day={day}"
+    )
+
+
+def _first_hub_filled_and_held() -> list[str]:
+    return _hub_fill_after_empty() + [
+        _audit(35, 0),
+        _health_ok(35),
+    ]
+
+
+def test_harvest_live_1_25_19_routes_forecast_day_does_not_fail_missing_flagship():
+    """Harvest: 1.25.19 cp_03 day 37. routes.written day=43 is a delivery forecast.
+
+    Winner: waiting_for_retail_flagship, not missing_retail_flagship.
+    Calendar day is 37; the flagship is still on a cash hold.
+    """
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            _routes_forecast(43),
+            f"day.rolled version={VERSION} day=37",
+            f"retail.missed version={VERSION} day=37 reason=cash",
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_retail_flagship"
+    assert result.reason != "missing_retail_flagship"
+
+
+def test_walk_retail_flagship_stays_pending_on_until_day_until_stamp():
+    pending = walk.walk_log(
+        "\n".join(
+            _supplied_ladder()
+            + _hub_held()
+            + [f"needs.read version={VERSION} day=40 energy=97 hunger=90 happiness=100"]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+    )
+    assert pending.status == "pending"
+    assert pending.reason == "waiting_for_retail_flagship"
+    stamped = walk.walk_log(
+        "\n".join(
+            _supplied_ladder()
+            + _hub_held()
+            + [
+                f"needs.read version={VERSION} day=40 energy=97 hunger=90 happiness=100",
+                _retail_rented(day=40),
+                _retail_fitted(day=40),
+            ]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+    )
+    assert stamped.status == "pass"
+    assert stamped.reason == "retail_flagship"
+
+
+def test_walk_retail_flagship_fails_after_until_day_rolls():
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            f"needs.read version={VERSION} day=40 energy=97 hunger=90 happiness=100",
+            f"day.rolled version={VERSION} day=40",
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+    )
+    assert result.status == "fail"
+    assert result.reason == "missing_retail_flagship"
+
+
+def test_harvest_live_1_25_19_second_hub_empty_slot_keeps_fill_grace():
+    """Harvest: 1.25.19 cp_03 day 43. Clothingstore Hub rented after the Gym Hub filled.
+
+    Winner while the second hub is still waiting to fill: waiting_for_retail_flagship,
+    not alarm_empty_slots.
+    """
+    log = "\n".join(
+        _supplied_ladder()
+        + _first_hub_filled_and_held()
+        + [
+            (
+                f"warehouse.rented version={VERSION} day=43 street=ba:street_twelfthstreet "
+                f"number=3 size=H1 bays=1 call=Helpers.BuildingHelper.RentBuilding"
+            ),
+            (
+                f"health.check version={VERSION} day=43 emptySlots=1 drinkDry=0 "
+                f"salesZero=0 marketingMiss=0 status=fail reason=empty_slots"
+            ),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+        until_day=50,
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_retail_flagship"
+    assert result.reason != "alarm_empty_slots"
+
+
+def test_walk_second_hub_empty_slot_alarms_after_fill_grace():
+    log = "\n".join(
+        _supplied_ladder()
+        + _first_hub_filled_and_held()
+        + [
+            (
+                f"warehouse.rented version={VERSION} day=43 street=ba:street_twelfthstreet "
+                f"number=3 size=H1 bays=1 call=Helpers.BuildingHelper.RentBuilding"
+            ),
+            (
+                f"health.check version={VERSION} day=43 emptySlots=1 drinkDry=0 "
+                f"salesZero=0 marketingMiss=0 status=fail reason=empty_slots"
+            ),
+            (
+                f"health.check version={VERSION} day=46 emptySlots=1 drinkDry=0 "
+                f"salesZero=0 marketingMiss=0 status=fail reason=empty_slots"
+            ),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+        until_day=50,
+    )
+    assert result.status == "fail"
+    assert result.reason == "alarm_empty_slots"
+
+
+def test_chain_forecast_day_then_cash_hold_stays_pending_for_flagship():
+    """Chain: cp_03 load → sales → warehouse.rented → warehouse.fitted → slot.filled → driver.seated → pa.seated → importer.bound → pa.ready → lm.seated → warehouse.bound → lm.ready → import.delivered → store.connected → warehouse.supplied → hub.rented H1 → hub.fitted → store.connected typed hub → health.check hold 3 days → routes.written forecast day=43 → day.rolled day=37 → retail.missed cash → waiting_for_retail_flagship."""
+    walked = walk.walk_log(
+        "\n".join(
+            _supplied_ladder()
+            + _hub_held()
+            + [
+                _routes_forecast(43),
+                f"day.rolled version={VERSION} day=37",
+                f"retail.missed version={VERSION} day=37 reason=cash",
+            ]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+    )
+    assert walked.status == "pending"
+    assert walked.reason == "waiting_for_retail_flagship"
+    assert walked.reason != "missing_retail_flagship"
+
+
+def test_chain_until_day_then_m1_stamp_passes_retail_flagship():
+    """Chain: cp_03 load → sales → warehouse.rented → warehouse.fitted → slot.filled → driver.seated → pa.seated → importer.bound → pa.ready → lm.seated → warehouse.bound → lm.ready → import.delivered → store.connected → warehouse.supplied → hub.rented H1 → hub.fitted → store.connected typed hub → health.check hold 3 days → needs.read day=40 → retail.rented M1 → retail.fitted Competitive storage=12 interior=100 → reason=retail_flagship."""
+    pending = walk.walk_log(
+        "\n".join(
+            _supplied_ladder()
+            + _hub_held()
+            + [f"needs.read version={VERSION} day=40 energy=97 hunger=90 happiness=100"]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+    )
+    assert pending.status == "pending"
+    walked = walk.walk_log(
+        "\n".join(
+            _supplied_ladder()
+            + _hub_held()
+            + [
+                f"needs.read version={VERSION} day=40 energy=97 hunger=90 happiness=100",
+                _retail_rented(day=40),
+                _retail_fitted(day=40),
+            ]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+    )
+    assert walked.status == "pass"
+    assert walked.reason == "retail_flagship"
+
+
+def test_chain_first_hub_filled_then_second_hub_empty_slot_keeps_grace():
+    """Chain: cp_03 load → sales → warehouse.rented → warehouse.fitted → slot.filled → driver.seated → pa.seated → importer.bound → pa.ready → lm.seated → warehouse.bound → lm.ready → import.delivered → store.connected → warehouse.supplied → hub.rented H1 → slot.filled typed hub → health.check emptySlots=0 → second hub.rented H1 → health.check emptySlots=1 → waiting_for_retail_flagship."""
+    walked = walk.walk_log(
+        "\n".join(
+            _supplied_ladder()
+            + _first_hub_filled_and_held()
+            + [
+                (
+                    f"warehouse.rented version={VERSION} day=43 street=ba:street_twelfthstreet "
+                    f"number=3 size=H1 bays=1 call=Helpers.BuildingHelper.RentBuilding"
+                ),
+                (
+                    f"health.check version={VERSION} day=43 emptySlots=1 drinkDry=0 "
+                    f"salesZero=0 marketingMiss=0 status=fail reason=empty_slots"
+                ),
+            ]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+        until_day=50,
+    )
+    assert walked.status == "pending"
+    assert walked.reason == "waiting_for_retail_flagship"
+    assert walked.reason != "alarm_empty_slots"
+
+
+def test_walk_hub_typed_hold_ignores_routes_forecast_day():
+    """routes.written day=36 is the delivery day and is not the soak clock.
+
+    Winner while calendar day is still 31: waiting_for_hub_typed, not hub_typed.
+    """
+    log = "\n".join(
+        _supplied_ladder()
+        + [
+            _hub_rented(day=30),
+            _hub_fitted(day=31),
+            _hub_connected(day=32),
+            _health_ok(32),
+            _routes_forecast(36),
+            f"day.rolled version={VERSION} day=32",
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="hub_typed",
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_hub_typed"
+    assert result.reason != "hub_typed"
+
+
+def test_chain_until_day_roll_without_stamp_fails_missing_flagship():
+    """Chain: cp_03 load → sales → warehouse.rented → warehouse.fitted → slot.filled → driver.seated → pa.seated → importer.bound → pa.ready → lm.seated → warehouse.bound → lm.ready → import.delivered → store.connected → warehouse.supplied → hub.rented H1 → hub.fitted → store.connected typed hub → health.check hold 3 days → needs.read day=40 → day.rolled day=40 → missing_retail_flagship."""
+    walked = walk.walk_log(
+        "\n".join(
+            _supplied_ladder()
+            + _hub_held()
+            + [
+                f"needs.read version={VERSION} day=40 energy=97 hunger=90 happiness=100",
+                f"day.rolled version={VERSION} day=40",
+            ]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+    )
+    assert walked.status == "fail"
+    assert walked.reason == "missing_retail_flagship"
 

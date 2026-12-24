@@ -35,7 +35,7 @@ namespace ChaoticCEO
                 AssignReady(current, warehouse);
                 filledSlots = CountFilled(warehouse);
 
-                var pending = Pending(current, warehouse);
+                var pending = CountPending(current, warehouse);
                 var vehicleType = VehicleTierBridge.NextVehicleType(warehouse);
                 var truckPrice = TruckPrice(vehicleType);
                 var deliveryFee = DeliveryFee();
@@ -215,10 +215,13 @@ namespace ChaoticCEO
             return null;
         }
 
-        private static int Pending(GameInstance current, Warehouse warehouse)
+        public static int CountPending(GameInstance current, Warehouse warehouse)
         {
             var pending = 0;
-            if (current.vehicleDeliveryContracts == null || warehouse.Address == null)
+            if (current == null
+                || warehouse == null
+                || current.vehicleDeliveryContracts == null
+                || warehouse.Address == null)
             {
                 return pending;
             }

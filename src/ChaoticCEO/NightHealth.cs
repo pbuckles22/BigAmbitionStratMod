@@ -10,6 +10,12 @@ namespace ChaoticCEO
     {
         public const int HoldDays = 3;
 
+        public static int OpenSlots(int slots, int filled, int pending)
+        {
+            var open = slots - filled - pending;
+            return open < 0 ? 0 : open;
+        }
+
         public static string Status(int emptySlots, int drinkDry, int salesZero, int marketingMiss)
         {
             if (emptySlots > 0 || drinkDry > 0 || salesZero > 0 || marketingMiss > 0)

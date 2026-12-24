@@ -363,9 +363,11 @@ namespace ChaoticCEO
         public static WarehouseRentPick PickTyped(
             IReadOnlyList<WarehouseLot>? lots,
             decimal cash,
-            decimal reserve)
+            decimal reserve,
+            decimal stampDue = 0m,
+            decimal truckDue = 0m)
         {
-            return Pick(lots, cash, reserve, typed: true);
+            return Pick(lots, cash, reserve, typed: true, stampDue, truckDue);
         }
 
         public static WarehouseRentPick PickImport(
@@ -373,7 +375,7 @@ namespace ChaoticCEO
             decimal cash,
             decimal reserve)
         {
-            return Pick(lots, cash, reserve, typed: false);
+            return Pick(lots, cash, reserve, typed: false, 0m, 0m);
         }
 
         public static string Line(int day, string street, int number, string size, int bays)
@@ -401,13 +403,25 @@ namespace ChaoticCEO
             IReadOnlyList<WarehouseLot>? lots,
             decimal cash,
             decimal reserve,
-            bool typed)
+            bool typed,
+            decimal stampDue,
+            decimal truckDue)
         {
             if (lots == null || lots.Count == 0)
             {
                 return WarehouseRentPick.None("no-lot");
             }
 
+            var fitDue = 0m;
+            if (typed && (stampDue > 0m || truckDue > 0m))
+            {
+                if (stampDue <= 0m)
+                {
+                    return WarehouseRentPick.None("no-layout");
+                }
+
+                fitDue = stampDue + (truckDue > 0m ? truckDue : 0m);
+            }
             var headroom = cash - reserve;
             WarehouseLot? best = null;
             var sawLot = false;
@@ -432,7 +446,7 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                if (lot.Cost > headroom)
+                if (lot.Cost + fitDue > headroom)
                 {
                     sawCashHold = true;
                     continue;

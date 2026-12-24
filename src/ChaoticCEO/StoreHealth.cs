@@ -163,7 +163,8 @@ namespace ChaoticCEO
             int customers = 0,
             decimal revenue = 0m,
             IReadOnlyList<decimal>? recentOpenDayProfits = null,
-            bool untyped = false)
+            bool untyped = false,
+            bool heldClosed = false)
         {
             Open = open;
             Stocked = stocked;
@@ -175,6 +176,7 @@ namespace ChaoticCEO
             Revenue = revenue;
             RecentOpenDayProfits = recentOpenDayProfits ?? Array.Empty<decimal>();
             Untyped = untyped;
+            HeldClosed = heldClosed;
         }
 
         public bool Open { get; }
@@ -196,6 +198,8 @@ namespace ChaoticCEO
         public IReadOnlyList<decimal> RecentOpenDayProfits { get; }
 
         public bool Untyped { get; }
+
+        public bool HeldClosed { get; }
 
         public bool Ready => Open && Stocked && Staffed && Selling && Profitable;
 
@@ -280,7 +284,8 @@ namespace ChaoticCEO
                 facts.Place,
                 facts.DailyCustomers,
                 facts.DailyRevenue,
-                facts.RecentOpenDayProfits);
+                facts.RecentOpenDayProfits,
+                heldClosed: RetailFlagship.HoldClosed(facts.BusinessType, facts.TemporarilyClosed));
         }
 
         private static bool NeedsStation(StoreFacts facts)

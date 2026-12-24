@@ -6,11 +6,11 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>ChaoticCEO</RootNamespace>
     <AssemblyName>ChaoticCEO</AssemblyName>
-    <Version>1.25.18</Version>
-    <AssemblyVersion>1.25.18.0</AssemblyVersion>
-    <FileVersion>1.25.18.0</FileVersion>
+    <Version>1.25.19</Version>
+    <AssemblyVersion>1.25.19.0</AssemblyVersion>
+    <FileVersion>1.25.19.0</FileVersion>
     <!-- PublicVersion may include .FIX; NuGet Version/AssemblyVersion stay four-part. -->
-    <PublicVersion>1.25.18</PublicVersion>
+    <PublicVersion>1.25.19</PublicVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <GameManaged Condition="'$(GameManaged)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Big Ambitions\Big Ambitions_Data\Managed</GameManaged>
   </PropertyGroup>
@@ -42,6 +42,10 @@
     </Reference>
     <Reference Include="BigAmbitions.Items">
       <HintPath>$(GameManaged)\BigAmbitions.Items.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="BigAmbitions.InteriorDesigner">
+      <HintPath>$(GameManaged)\BigAmbitions.InteriorDesigner.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="BigAmbitions.Characters">

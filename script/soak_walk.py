@@ -230,6 +230,7 @@ def scan_alarms(body: str, strict_nocheats: bool = False) -> tuple[str, list[str
             size = (fields.get("size", "") or "").upper()
             if size.startswith("H"):
                 hub_rent_day = day or hub_rent_day
+                hub_filled = False
         if hub_rent_day and line.startswith("slot.filled "):
             hub_filled = True
         if supplied and line.startswith("audit.summary ") and _num(fields, "emptySlots") > 0:
@@ -475,6 +476,12 @@ def walk_log(
     hub_typed_fitted = False
     hub_typed_connected = False
     hub_typed_day = 0
+    retail_rented = False
+    retail_fitted = False
+    retail_short = False
+    retail_stamp_cash = False
+    retail_inside_load = False
+    retail_day = 0
     restock_held = False
     warehouse_day = 0
     warehouse_fit_day = 0
@@ -494,6 +501,8 @@ def walk_log(
     pricing_before_hr = False
     duplicate_district = False
     stuck = False
+    clock_day = 0
+    finished_day = 0
 
     for raw in (body or "").splitlines():
         line = raw.strip()
@@ -501,6 +510,10 @@ def walk_log(
             continue
         fields = _fields(line)
         day = _day(fields)
+        if day and not line.startswith("routes.written ") and day > clock_day:
+            clock_day = day
+        if line.startswith("day.rolled ") and day:
+            finished_day = day
 
         if line.startswith("warehouse.rented "):
             size = (fields.get("size", "") or "").upper()
@@ -524,6 +537,68 @@ def walk_log(
                     "fail" if (typed_hub and not warehouse_rented) else "pass",
                     day,
                     f"size={size} bays={bays}",
+                )
+            )
+            continue
+
+        if line.startswith("retail.rented "):
+            size = (fields.get("size", "") or "").upper()
+            store_type = fields.get("type", "") or ""
+            retail_day = day or retail_day
+            if size == "M1" and store_type == "ba:businesstype_clothingstore":
+                retail_rented = True
+            else:
+                retail_short = True
+            steps.append(
+                WalkStep(
+                    "retail",
+                    "fail" if size != "M1" else "pass",
+                    day,
+                    f"size={size} type={store_type}",
+                )
+            )
+            continue
+
+        if line.startswith("retail.missed "):
+            if retail_rented and not retail_fitted and (fields.get("reason", "") or "") == "cash":
+                retail_stamp_cash = True
+            continue
+
+        if line.startswith("layout.missed "):
+            store_type = fields.get("type", "") or ""
+            call = fields.get("call", "") or ""
+            if (
+                store_type == "ba:businesstype_clothingstore"
+                and "LoadBusinessLayoutSet" in call
+            ):
+                retail_inside_load = True
+            continue
+
+        if line.startswith("retail.fitted "):
+            size = (fields.get("size", "") or "").upper()
+            design = fields.get("design", "") or ""
+            storage_raw = fields.get("storage", "")
+            interior_raw = fields.get("interior", "")
+            try:
+                storage = int(float(storage_raw))
+            except (TypeError, ValueError):
+                storage = 0
+            try:
+                interior = int(float(interior_raw))
+            except (TypeError, ValueError):
+                interior = 0
+            retail_day = day or retail_day
+            short = size != "M1" or design != "Competitive" or storage < 12 or interior < 100
+            if short:
+                retail_short = True
+            else:
+                retail_fitted = True
+            steps.append(
+                WalkStep(
+                    "retail_fit",
+                    "fail" if short else "pass",
+                    day,
+                    f"size={size} design={design} storage={storage} interior={interior}",
                 )
             )
             continue
@@ -1038,26 +1113,30 @@ def walk_log(
         steps.insert(insert_at, sales_step)
 
     lines = [_step_line(step) for step in steps] + tick_warns
+    soak_day = clock_day or parsed.max_day
+
+    def _past_until() -> bool:
+        return soak_day > until_day or finished_day >= until_day
 
     def finish(status: str, reason: str, day: int | None = None) -> WalkResult:
         result = WalkResult(
             status,
             reason,
-            day if day is not None else parsed.max_day,
+            day if day is not None else soak_day,
             judged.max_sales,
             version,
             steps,
             lines + [format_walk(
-                WalkResult(status, reason, day if day is not None else parsed.max_day, judged.max_sales, version)
+                WalkResult(status, reason, day if day is not None else soak_day, judged.max_sales, version)
             )],
         )
         return result
 
     if warehouse_h_series:
-        return finish("fail", "warehouse_h_series", warehouse_day or parsed.max_day)
+        return finish("fail", "warehouse_h_series", warehouse_day or soak_day)
 
     if warehouse_short_pallets:
-        return finish("fail", "warehouse_pallets", warehouse_fit_day or parsed.max_day)
+        return finish("fail", "warehouse_pallets", warehouse_fit_day or soak_day)
 
     if alarm_reason:
         return finish("fail", alarm_reason)
@@ -1080,7 +1159,7 @@ def walk_log(
         return finish("fail", "hr_before_hq", hr_steps[0].day)
 
     if pricing_before_hr:
-        pricing_day = next((step.day for step in steps if step.name == "pricing"), parsed.max_day)
+        pricing_day = next((step.day for step in steps if step.name == "pricing"), soak_day)
         return finish("fail", "pricing_before_hr", pricing_day)
 
     if duplicate_district:
@@ -1096,46 +1175,46 @@ def walk_log(
         and unbound_day >= hunt_day
     )
     if hunt_ready and desk_unmet:
-        return finish("fail", "desk_unmet", desk_day or parsed.max_day)
+        return finish("fail", "desk_unmet", desk_day or soak_day)
 
-    desk_ready = hunt_ready and (desk_met or (not desk_asked and parsed.max_day >= until_day))
+    desk_ready = hunt_ready and (desk_met or (not desk_asked and _past_until()))
     hr_insured_ready = hunt_ready and desk_ready and insured and survived
     want_warehouse = until_reason == "warehouse_rented"
     if want_warehouse:
         if warehouse_rented:
-            return finish("pass", "warehouse_rented", warehouse_day or parsed.max_day)
-        if parsed.max_day >= until_day:
+            return finish("pass", "warehouse_rented", warehouse_day or soak_day)
+        if _past_until():
             return finish("fail", "missing_warehouse_rented")
         if judged.status == "pass":
             return finish("pending", "waiting_for_warehouse_rented")
     want_fitted = until_reason == "warehouse_fitted"
     if want_fitted:
         if warehouse_rented and warehouse_fitted:
-            return finish("pass", "warehouse_fitted", warehouse_fit_day or parsed.max_day)
-        if parsed.max_day >= until_day:
+            return finish("pass", "warehouse_fitted", warehouse_fit_day or soak_day)
+        if _past_until():
             return finish("fail", "missing_warehouse_fitted")
         if judged.status == "pass":
             return finish("pending", "waiting_for_warehouse_fitted")
     want_ready = until_reason == "wh_ready"
     if want_ready:
         if warehouse_rented and warehouse_fitted and slot_filled:
-            return finish("pass", "wh_ready", slot_fill_day or parsed.max_day)
-        if parsed.max_day >= until_day:
+            return finish("pass", "wh_ready", slot_fill_day or soak_day)
+        if _past_until():
             return finish("fail", "missing_wh_ready")
         if judged.status == "pass":
             return finish("pending", "waiting_for_wh_ready")
     want_driven = until_reason == "wh_driven"
     if want_driven:
         if warehouse_rented and warehouse_fitted and slot_filled and driver_seated:
-            return finish("pass", "wh_driven", driver_seat_day or slot_fill_day or parsed.max_day)
-        if parsed.max_day >= until_day:
+            return finish("pass", "wh_driven", driver_seat_day or slot_fill_day or soak_day)
+        if _past_until():
             return finish("fail", "missing_wh_driven")
         if judged.status == "pass":
             return finish("pending", "waiting_for_wh_driven")
     want_pa = until_reason == "pa_bound"
     if want_pa:
         if pa_missed:
-            return finish("fail", "pa_unseated", pa_seat_day or parsed.max_day)
+            return finish("fail", "pa_unseated", pa_seat_day or soak_day)
         if (
             warehouse_rented
             and warehouse_fitted
@@ -1145,8 +1224,8 @@ def walk_log(
             and importer_bound
             and pa_ready
         ):
-            return finish("pass", "pa_bound", importer_bound_day or pa_seat_day or parsed.max_day)
-        if parsed.max_day >= until_day:
+            return finish("pass", "pa_bound", importer_bound_day or pa_seat_day or soak_day)
+        if _past_until():
             return finish("fail", "missing_pa_bound")
         if judged.status == "pass":
             return finish("pending", "waiting_for_pa_bound")
@@ -1168,8 +1247,8 @@ def walk_log(
             and store_dropped
             and warehouse_supplied
         ):
-            return finish("pass", "wh_supplied", warehouse_supplied_day or store_connected_day or parsed.max_day)
-        if parsed.max_day >= until_day:
+            return finish("pass", "wh_supplied", warehouse_supplied_day or store_connected_day or soak_day)
+        if _past_until():
             return finish("fail", "missing_wh_supplied")
         if judged.status == "pass":
             return finish("pending", "waiting_for_wh_supplied")
@@ -1193,13 +1272,47 @@ def walk_log(
             and hub_typed_rented
             and hub_typed_fitted
             and hub_typed_connected
-            and parsed.max_day >= (hub_typed_day or warehouse_supplied_day) + 3
+            and soak_day >= (hub_typed_day or warehouse_supplied_day) + 3
         ):
-            return finish("pass", "hub_typed", parsed.max_day)
-        if parsed.max_day >= until_day:
+            return finish("pass", "hub_typed", soak_day)
+        if _past_until():
             return finish("fail", "missing_hub_typed")
         if judged.status == "pass":
             return finish("pending", "waiting_for_hub_typed")
+    want_retail = until_reason == "retail_flagship"
+    if want_retail:
+        hub_ready = (
+            warehouse_rented
+            and warehouse_fitted
+            and slot_filled
+            and driver_seated
+            and pa_seated
+            and importer_bound
+            and pa_ready
+            and lm_seated
+            and warehouse_bound
+            and lm_ready
+            and import_delivered
+            and store_connected
+            and store_dropped
+            and warehouse_supplied
+            and hub_typed_rented
+            and hub_typed_fitted
+            and hub_typed_connected
+            and soak_day >= (hub_typed_day or warehouse_supplied_day) + 3
+        )
+        if retail_short:
+            return finish("fail", "retail_short", retail_day or soak_day)
+        if retail_stamp_cash:
+            return finish("fail", "retail_stamp_cash", retail_day or soak_day)
+        if retail_inside_load:
+            return finish("fail", "retail_inside_load", retail_day or soak_day)
+        if hub_ready and retail_rented and retail_fitted:
+            return finish("pass", "retail_flagship", retail_day or soak_day)
+        if _past_until():
+            return finish("fail", "missing_retail_flagship")
+        if judged.status == "pass":
+            return finish("pending", "waiting_for_retail_flagship")
     want_import = until_reason == "import_delivered"
     if want_import:
         if (
@@ -1215,15 +1328,15 @@ def walk_log(
             and lm_ready
             and import_delivered
         ):
-            return finish("pass", "import_delivered", import_delivered_day or parsed.max_day)
-        if parsed.max_day >= until_day:
+            return finish("pass", "import_delivered", import_delivered_day or soak_day)
+        if _past_until():
             return finish("fail", "missing_import_delivered")
         if judged.status == "pass":
             return finish("pending", "waiting_for_import_delivered")
     want_lm = until_reason == "lm_bound"
     if want_lm:
         if lm_missed:
-            return finish("fail", "lm_unseated", lm_seat_day or parsed.max_day)
+            return finish("fail", "lm_unseated", lm_seat_day or soak_day)
         if (
             warehouse_rented
             and warehouse_fitted
@@ -1236,15 +1349,15 @@ def walk_log(
             and warehouse_bound
             and lm_ready
         ):
-            return finish("pass", "lm_bound", warehouse_bound_day or lm_seat_day or parsed.max_day)
-        if parsed.max_day >= until_day:
+            return finish("pass", "lm_bound", warehouse_bound_day or lm_seat_day or soak_day)
+        if _past_until():
             return finish("fail", "missing_lm_bound")
         if judged.status == "pass":
             return finish("pending", "waiting_for_lm_bound")
     if hr_insured_ready and office_diploma and office_profitable:
         return finish("pass", "office_profitable", office_day or insured_day or desk_day)
 
-    if parsed.max_day >= until_day:
+    if _past_until():
         if not stores_after_start:
             return finish("fail", "missing_store")
         if not hq_day:
@@ -1263,7 +1376,7 @@ def walk_log(
             return finish("fail", "missing_hr_insured")
         if not office_diploma or not office_profitable:
             return finish("fail", "missing_office_profitable")
-        return finish("pass", "office_profitable", parsed.max_day)
+        return finish("pass", "office_profitable", soak_day)
 
     if not stores_after_start:
         return finish("pending", "waiting_for_store")
