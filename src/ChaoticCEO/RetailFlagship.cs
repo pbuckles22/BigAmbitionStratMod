@@ -5,6 +5,40 @@ using System.IO;
 
 namespace ChaoticCEO
 {
+    public sealed class PriceMemo
+    {
+        private decimal _value;
+
+        private bool _have;
+
+        public int Loads { get; private set; }
+
+        public decimal Read(System.Func<decimal> load)
+        {
+            if (_have && _value > 0m)
+            {
+                return _value;
+            }
+
+            Loads++;
+            var live = load == null ? 0m : load();
+            if (live > 0m)
+            {
+                _value = live;
+                _have = true;
+            }
+
+            return live;
+        }
+
+        public void Reset()
+        {
+            _value = 0m;
+            _have = false;
+            Loads = 0;
+        }
+    }
+
     public sealed class RetailLot
     {
         public RetailLot(

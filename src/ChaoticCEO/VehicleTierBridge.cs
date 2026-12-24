@@ -216,8 +216,21 @@ namespace ChaoticCEO
 
                 var next = VehicleTier.Pick(skill);
                 var price = PriceOf(next);
+                var upgradeDue = WarehouseFill.Cost(price, WarehouseFillBridge.DeliveryFee());
+                if (!CapitalQueueBridge.Allow(
+                    current,
+                    cash,
+                    reserve,
+                    upgradeDue,
+                    CapitalQueue.Upgrade))
+                {
+                    CapitalQueueBridge.NoteHold(localAppData, current, cash, reserve);
+                    index++;
+                    continue;
+                }
+
                 if (!WarehouseFill.Afford(
-                    WarehouseFill.Cost(price, WarehouseFillBridge.DeliveryFee()),
+                    upgradeDue,
                     cash,
                     reserve))
                 {

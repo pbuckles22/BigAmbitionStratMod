@@ -755,6 +755,18 @@ namespace ChaoticCEO
                 var truckDue = WarehouseFill.Cost(
                     VehicleTier.DashPrice,
                     WarehouseFillBridge.DeliveryFee());
+                var hubDue = stampDue + truckDue;
+                if (!CapitalQueueBridge.Allow(
+                    current,
+                    cash,
+                    reserve,
+                    hubDue,
+                    CapitalQueue.Bottleneck))
+                {
+                    CapitalQueueBridge.NoteHold(localAppData, current, cash, reserve);
+                    return TypedHub.Miss(localAppData, current.Day, "cash");
+                }
+
                 var pick = TypedHub.PickTyped(lots, cash, reserve, stampDue, truckDue);
                 if (pick.Chosen)
                 {
@@ -885,6 +897,7 @@ namespace ChaoticCEO
                 var reserve = Money.Reserve(Operating(current), RestockBridge.PendingDue(current));
                 if (!RetailFlagshipBridge.Live(store, cash, reserve, out storage, out interior, out var reason))
                 {
+                    CapitalQueueBridge.NoteHold(localAppData, current, cash, reserve);
                     return RetailFlagship.Miss(localAppData, current.Day, reason);
                 }
 

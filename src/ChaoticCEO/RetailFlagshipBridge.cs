@@ -13,6 +13,16 @@ namespace ChaoticCEO
 {
     public static class RetailFlagshipBridge
     {
+        private static readonly PriceMemo StampMemo = new PriceMemo();
+
+        private static readonly PriceMemo FinishMemo = new PriceMemo();
+
+        public static void Reset()
+        {
+            StampMemo.Reset();
+            FinishMemo.Reset();
+        }
+
         public static bool Live(
             BuildingRegistration store,
             decimal cash,
@@ -99,6 +109,16 @@ namespace ChaoticCEO
 
         public static decimal CompetitivePrice()
         {
+            return StampMemo.Read(LoadCompetitivePrice);
+        }
+
+        public static decimal FinishPrice()
+        {
+            return FinishMemo.Read(LoadFinishPrice);
+        }
+
+        private static decimal LoadCompetitivePrice()
+        {
             try
             {
                 var sizeInfo = new BuildingSizeInfo("ba:buildingsize_m", 1);
@@ -131,7 +151,7 @@ namespace ChaoticCEO
             }
         }
 
-        public static decimal FinishPrice()
+        private static decimal LoadFinishPrice()
         {
             try
             {

@@ -25,7 +25,7 @@ Gemini dropzone dumps under `doc/gemini/` are **not** canon. The 2026-12-16 audi
 
 | File | Domain | Implements via |
 | --- | --- | --- |
-| [01_cash_first_and_finance.md](01_cash_first_and_finance.md) | Capital velocity, gym pricing, drinks, 15→30→75 caps, marketing knapsack + ROI, loans, tax shield | **10.5-cash.1–.11**, **10.5-cash.1a–.1d**, **10.5-cash.13**, **10.5-cash.16–.19**; tax detail also **14.11** |
+| [01_cash_first_and_finance.md](01_cash_first_and_finance.md) | Capital velocity, gym pricing, drinks, 15→30→75 caps, marketing knapsack + ROI, loans, CapitalQueue T1–T3, tax shield | **10.5-cash.1–.11**, **10.5-cash.1a–.1d**, **10.5-cash.13**, **10.5-cash.16–.19**, **10.5-capex.1–.2**; tax detail also **14.11** |
 | [02_hours_shifts_and_hr.md](02_hours_shifts_and_hr.md) | Static `SchedulePolicy` templates (4 archetypes + gym unstaffed/staffed), Monday freeze, cleaner decoupling, employee-needs monitor, HR occupancy | **10.5-cash.3–.5**, **10.5b / 10.5b.1**, **10.5-hq-scale**, **10.5-desk-demand**, **14.10** |
 | [03_expansion_squatting_rivals.md](03_expansion_squatting_rivals.md) | 7-district matrix, joint payback scorer, lease squat, cinema + 4-rival kill order | **10.5-cash.8–.9**, **10.5-cash.18**, **10.5d-office-leap**, **10.7a–d** |
 | [04_logistics_and_factories.md](04_logistics_and_factories.md) | Stage 1–4 supply, two-tier hubs, Freight Truck, Monday 08:00 lock, factory order | **10.5e.1–.5**, **10.5f.1–.5**, **10.6** |
@@ -42,7 +42,7 @@ Gemini dropzone dumps under `doc/gemini/` are **not** canon. The 2026-12-16 audi
 | Contested | Soft caps 3 / 7 | ContestedPeaceCap = 2 trading stores |
 | Hours | Open every hour with demand > 0 (0–24), 8h blocks; gym 05:00–24:00 | Static type+stage templates; gym unstaffed 24/7 then staffed 14h 06:00–20:00; 1×6h cleaner; Monday freeze |
 | Marketing | Day-1 Small Billboard regardless | Staffed + capacity + Cost < 0.50 × gain; cheapest 97%+ mix |
-| Loans | Chunk + partial surplus repay | Full-CAPEX lump; 100% lump-sum payoff only |
+| Loans | Chunk + partial surplus repay | Stage 1 Full-CAPEX lump; Stage 2–3 Tier 1–3 notes under cumulative LoanCover; 100% lump-sum payoff only |
 | Warehouses | One hub per broad family | Stage 2 I1; Stage 3–4 import hub + distribution hub per business type |
 | Rival buyouts | Buy bleeding stores | Never buy bleeders; 1¢ snacks + pre-war cinema or 40-day trap |
 | Peacetime prices | Hire district Pricing Manager (**10.5c**) to own peacetime | `FluidPricing` at `day.rolled`; live acceptable ceiling; step-back + 5-day cooldown; **UseNativePricingManager = false** |

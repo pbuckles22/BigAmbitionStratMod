@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.25.19"
+VERSION = "1.25.20.1"
 
 
 def _intro() -> str:
@@ -3932,6 +3932,29 @@ def test_chain_checkpoint_load_then_hub_typed_then_retail_flagship():
     )
     assert walked.status == "pass"
     assert walked.reason == "retail_flagship"
+
+
+def test_harvest_live_1_25_20_day36_tick_over_2500():
+    """Harvest: 1.25.20 cp_03 day 36 BizTick topMaxMs=2610.54 scanN=2.
+
+    Winner: alarm_tick. Sales already passed; the tick fail locked the walk before retail_flagship.
+    perf.biztick named Roll at 997.12 ms with worst tick total 2610.48 ms.
+    """
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            _perf(36, "BizTick", 2610.54, 2),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+    )
+    assert result.status == "fail"
+    assert result.reason == "alarm_tick"
 
 
 def test_harvest_live_1_25_19_flagship_rent_then_stamp_cash_miss():
