@@ -191,6 +191,11 @@ namespace ChaoticCEO
 
         public const decimal PromotionLift = 0.75m;
 
+        public static bool DoorOpen(bool open, bool scheduledOpen)
+        {
+            return open && scheduledOpen;
+        }
+
         public static string Gate(bool open, bool staffed)
         {
             // 10.5-cash.6. Doctrine 01: G1 then G3. A closed door wins over an empty shift.
@@ -850,6 +855,7 @@ namespace ChaoticCEO
             }
 
             _stoppedPlaces.Add(place);
+            _startedPlaces.Remove(place);
             _stopped = save;
         }
 
@@ -876,7 +882,10 @@ namespace ChaoticCEO
                 _heldSave = save;
             }
 
-            _heldKeys.Add(HoldKey(place, reason));
+            var heldPlace = place ?? "";
+            var prefix = heldPlace + "|";
+            _heldKeys.RemoveWhere(key => key.StartsWith(prefix, StringComparison.Ordinal));
+            _heldKeys.Add(HoldKey(heldPlace, reason));
         }
 
         private static string HoldKey(string place, string reason)

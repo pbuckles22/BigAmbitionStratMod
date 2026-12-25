@@ -619,7 +619,9 @@ namespace ChaoticCEO
                 var ownedFit = TryFitOwnedWarehouse(localAppData, current);
                 var hubs = TryAdvanceTypedHubs(localAppData, current);
                 var flagship = TryAdvanceRetailFlagship(localAppData, current);
-                return flagship ?? hubs ?? ownedFit;
+                var security = TryAdvanceRetailSecurity(localAppData, current);
+                var registers = TryAdvanceRegisterScale(localAppData, current);
+                return registers ?? security ?? flagship ?? hubs ?? ownedFit;
             }
 
             var ownedLots = OwnedLots(current);
@@ -878,6 +880,50 @@ namespace ChaoticCEO
                 RetailFlagship.Type);
             var stamp = FitOwnedFlagships(localAppData, current);
             return stamp ?? rented;
+        }
+
+        private static string? TryAdvanceRetailSecurity(string localAppData, GameInstance current)
+        {
+            return RetailSecurityBridge.Live(localAppData, current, ReadStage(current));
+        }
+
+        private static string? TryAdvanceRegisterScale(string localAppData, GameInstance current)
+        {
+            return RegisterScaleBridge.Live(localAppData, current, ReadStage(current));
+        }
+
+        private static int ReadStage(GameInstance current)
+        {
+            var wealth = Helpers.PlayerHelper.GetPersonalWealth();
+            var cash = ToMoney(wealth.cash);
+            var needs = new List<GoodsNeed>();
+            var sales = new List<DailyUnits>();
+            ReadStores(current, needs, sales);
+            var stage = Stage.Read(current.Day, cash, needs, Plans(current), Holds(current), Garage(current));
+            if (stage < Stage.Scale && OwnedWarehouses(current).Count > 0)
+            {
+                return Stage.Scale;
+            }
+
+            return stage;
+        }
+
+        public static void DumpOwnedHealth(string localAppData)
+        {
+            if (string.IsNullOrEmpty(localAppData) || !InCity())
+            {
+                return;
+            }
+
+            var current = SaveGameManager.Current;
+            if (current == null)
+            {
+                return;
+            }
+
+            StoreHealth.ResetIfNewSave(current);
+            var ownedHealth = OwnedStoreHealth(current);
+            StoreHealth.RecordMany(localAppData, ownedHealth);
         }
 
         private static string? FitOwnedFlagships(string localAppData, GameInstance current)
@@ -3311,7 +3357,7 @@ namespace ChaoticCEO
                     MarketingBridge.FactsLive(
                         street,
                         number,
-                        row.Open,
+                        Marketing.DoorOpen(row.Open, row.ScheduledOpen),
                         row.Staffed,
                         MarketingBridge.HasCampaign(street, number),
                         row.Customers,

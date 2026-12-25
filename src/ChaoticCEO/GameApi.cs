@@ -129,6 +129,8 @@ namespace ChaoticCEO
                 ["checkpoint save"] = "SaveGameManager.Save",
                 ["warehouse blueprint"] = "InteriorInstallationFirmHelper.GetInteriorDesignLayout+BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet",
                 ["retail blueprint"] = "InteriorInstallationFirmHelper.GetInteriorDesignLayout+BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet",
+                ["retail security"] = "ItemHelper.InitializeNewInstance+BuildingRegistration.AddItemInstanceToBuilding+ScheduleDay.AddWorkShift",
+                ["register scale"] = "ItemHelper.InitializeNewInstance+BuildingRegistration.AddItemInstanceToBuilding+Helpers.EmployeeHelper.HireCandidate",
             };
             return new ApiNote(
                 LoadLog.PinnedBuild,

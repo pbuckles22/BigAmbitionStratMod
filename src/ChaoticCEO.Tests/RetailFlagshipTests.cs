@@ -147,7 +147,7 @@ public class RetailFlagshipTests
     [Fact]
     public void RetailFlagship_closed_m1_is_not_a_g1_stall()
     {
-        // Harvest: 1.25.20.1 cp_03 day 43. Closed 5th Avenue 57 wrote
+        // Harvest: 1.25.21 cp_03 day 43. Closed 5th Avenue 57 wrote
         // autopilot.paused reason=stuck gate=g1. Guards stay 10.5-rb.2.
         Assert.True(RetailFlagship.HoldClosed(
             type: BusinessTypes.ClothingStore,
@@ -224,7 +224,7 @@ public class RetailFlagshipTests
     [Fact]
     public void RetailFlagship_holds_rent_when_cash_covers_the_lot_but_not_the_competitive_stamp()
     {
-        // Harvest: 1.25.20.1 cp_03 day 31. 5th Avenue 57 rented, then retail.missed reason=cash.
+        // Harvest: 1.25.21 cp_03 day 31. 5th Avenue 57 rented, then retail.missed reason=cash.
         // Day-30 cash 236368.5; gym-hub Industrial stamp ran first. Lot cost alone still cleared.
         var hold = RetailFlagship.Pick(
             new[]
@@ -270,7 +270,7 @@ public class RetailFlagshipTests
     [Fact]
     public void RetailFlagship_holds_rent_when_cash_covers_the_stamp_but_not_interior_finish()
     {
-        // Harvest: 1.25.20.1 cp_03 day 31. 11th Street 21 rented, stamp paid 121540, then retail.missed reason=cash.
+        // Harvest: 1.25.21 cp_03 day 31. 11th Street 21 rented, stamp paid 121540, then retail.missed reason=cash.
         // Finish never paid ba:transaction_interiordesigner. Day-31 cash 43449 after stamp sat under reserve 44601.
         var hold = RetailFlagship.Pick(
             new[]
@@ -303,7 +303,7 @@ public class RetailFlagshipTests
     [Fact]
     public void RetailFlagship_skips_starter_fitout_on_the_closed_m1_clothing_store()
     {
-        // Harvest: 1.25.20.1 day 31–38 layout.missed LoadBusinessLayoutSet on closed 5th Avenue 57.
+        // Harvest: 1.25.21 day 31–38 layout.missed LoadBusinessLayoutSet on closed 5th Avenue 57.
         Assert.True(RetailFlagship.SkipStarterFitOut(
             BusinessTypes.ClothingStore,
             "M1",

@@ -457,6 +457,30 @@ public class StoreHealthTests
     }
 
     [Fact]
+    public void StoreHealth_line_marks_g1_false_when_todays_schedule_is_closed()
+    {
+        // Harvest: 1.25.20 cp_03 day 27. Law Firm Saturday health stayed g1=true
+        // while marketing.held reason=g1, and Walk-Soak failed alarm_selling_no_mkt.
+        var closedToday = StoreHealth.Assess(Facts(scheduledOpen: false, customers: 45, revenue: 6165m));
+        var line = StoreHealth.Line(closedToday);
+
+        Assert.True(closedToday.Open);
+        Assert.False(closedToday.ScheduledOpen);
+        Assert.Contains("g1=false", line);
+        Assert.Contains("g3=true", line);
+    }
+
+    [Fact]
+    public void StoreHealth_dump_is_due_once_on_each_new_day()
+    {
+        // Harvest: 1.25.20 cp_03 day 27. Saturday marketing.held landed before
+        // that morning's store.health, so Walk-Soak used Friday g1=true.
+        Assert.True(StoreHealth.DumpDue(day: 27, lastDumpDay: 26));
+        Assert.False(StoreHealth.DumpDue(day: 27, lastDumpDay: 27));
+        Assert.False(StoreHealth.DumpDue(day: 0, lastDumpDay: 0));
+    }
+
+    [Fact]
     public void StoreHealth_open_scheduled_day_with_no_sales_still_fails_selling()
     {
         // Lock: the schedule relief only applies on a closed day. An open day with no sales still fails g4.
@@ -475,6 +499,7 @@ public class StoreHealthTests
         Assert.True(closedHealth.Selling);
         Assert.False(StoreHeal.Decide(closedHealth).Chosen);
         Assert.True(StoreHealthGate.ExpansionAllowed(new[] { closedHealth }));
+        Assert.Contains("g1=false", StoreHealth.Line(closedHealth));
 
         var openDay = StoreHealth.ScheduledOpenToday(bare: false, todayIsOpen: true);
         var openHealth = StoreHealth.Assess(Facts(scheduledOpen: openDay, customers: 0, revenue: 0m));

@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.25.20.1"
+VERSION = "1.25.21"
 
 
 def _intro() -> str:
@@ -3490,14 +3490,14 @@ def test_walk_from_checkpoint_still_alarms_when_hub_slot_stays_empty():
             ),
             _hub_fitted(day=31),
             _hub_connected(day=32),
-            _audit(33, 0),
+            _audit(35, 0),
             (
-                f"health.check version={VERSION} day=33 emptySlots=1 drinkDry=0 "
+                f"health.check version={VERSION} day=35 emptySlots=1 drinkDry=0 "
                 f"salesZero=0 marketingMiss=0 status=fail reason=empty_slots"
             ),
-            _audit(34, 0),
+            _audit(36, 0),
             (
-                f"health.check version={VERSION} day=34 emptySlots=1 drinkDry=0 "
+                f"health.check version={VERSION} day=36 emptySlots=1 drinkDry=0 "
                 f"salesZero=0 marketingMiss=0 status=fail reason=empty_slots"
             ),
         ]
@@ -3780,6 +3780,20 @@ def _retail_fitted(
         f"retail.fitted version={VERSION} day={day} street=ba:street_broadway "
         f"number=22 size={size} design={design} storage={storage} interior={interior} "
         f"call=BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet"
+    )
+
+
+def _retail_guarded(
+    day: int = 37,
+    guards: int = 2,
+    shifts: int = 2,
+    skill: int = 100,
+    store_type: str = "ba:businesstype_clothingstore",
+) -> str:
+    return (
+        f"retail.guarded version={VERSION} day={day} street=ba:street_broadway "
+        f"number=22 type={store_type} guards={guards} shifts={shifts} skill={skill} "
+        f"lockers=2 call=Controllers.SecurityGuardLockerController.AssignEmployee"
     )
 
 
@@ -4173,7 +4187,7 @@ def test_walk_second_hub_empty_slot_alarms_after_fill_grace():
                 f"salesZero=0 marketingMiss=0 status=fail reason=empty_slots"
             ),
             (
-                f"health.check version={VERSION} day=46 emptySlots=1 drinkDry=0 "
+                f"health.check version={VERSION} day=49 emptySlots=1 drinkDry=0 "
                 f"salesZero=0 marketingMiss=0 status=fail reason=empty_slots"
             ),
         ]
@@ -4312,4 +4326,519 @@ def test_chain_until_day_roll_without_stamp_fails_missing_flagship():
     )
     assert walked.status == "fail"
     assert walked.reason == "missing_retail_flagship"
+
+
+def test_walk_retail_guarded_holds_on_one_untrained_shift():
+    """Harvest: 1.25.20 day 39 retail.guarded guards=1 shifts=1 skill=45 is not cover."""
+    result = walk.walk_log(
+        "\n".join(
+            _supplied_ladder()
+            + _hub_held()
+            + [_retail_rented(), _retail_fitted(), _retail_guarded(guards=1, shifts=1, skill=45)]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_guarded",
+    )
+    assert result.reason != "retail_guarded"
+    assert result.status == "pending"
+
+
+def test_walk_from_checkpoint_stays_pending_until_retail_guarded():
+    result = walk.walk_log(
+        "\n".join(_supplied_ladder() + _hub_held() + [_retail_rented(), _retail_fitted()]),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_guarded",
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_retail_guarded"
+
+
+def test_walk_retail_guarded_rejects_gift_shop_or_low_skill():
+    gift = walk.walk_log(
+        "\n".join(
+            _supplied_ladder()
+            + _hub_held()
+            + [
+                _retail_rented(),
+                _retail_fitted(),
+                _retail_guarded(store_type="ba:businesstype_giftshop"),
+            ]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_guarded",
+    )
+    assert gift.reason != "retail_guarded"
+    low = walk.walk_log(
+        "\n".join(
+            _supplied_ladder()
+            + _hub_held()
+            + [_retail_rented(), _retail_fitted(), _retail_guarded(skill=40)]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_guarded",
+    )
+    assert low.reason != "retail_guarded"
+    assert low.status == "pending"
+
+
+def test_chain_checkpoint_load_then_retail_flagship_then_retail_guarded():
+    """Chain: cp_03 load → sales → warehouse.rented → warehouse.fitted → slot.filled → driver.seated → pa.seated → importer.bound → pa.ready → lm.seated → warehouse.bound → lm.ready → import.delivered → store.connected → warehouse.supplied → hub.rented H1 → hub.fitted → store.connected typed hub → health.check hold 3 days → retail.rented M1 → retail.fitted Competitive storage=12 interior=100 → pending M1 stamp earmark → retail.guarded guards=2 shifts=2 skill=100 → reason=retail_guarded."""
+    walked = walk.walk_log(
+        "\n".join(
+            _supplied_ladder()
+            + _hub_held()
+            + [_retail_rented(), _retail_fitted(), _retail_guarded()]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_guarded",
+    )
+    assert walked.status == "pass"
+    assert walked.reason == "retail_guarded"
+
+
+def test_harvest_weekend_second_hub_empty_slot_keeps_five_day_grace():
+    """Second H-series hub rents Friday. Anderson is closed Saturday and Sunday.
+
+    Winner while emptySlots=1 for four days after a Friday rent: waiting_for_retail_flagship,
+    not alarm_empty_slots. Day 46 is Friday. Grace holds through day 50.
+    """
+    log = "\n".join(
+        _supplied_ladder()
+        + _first_hub_filled_and_held()
+        + [
+            (
+                f"warehouse.rented version={VERSION} day=46 street=ba:street_twelfthstreet "
+                f"number=3 size=H1 bays=1 call=Helpers.BuildingHelper.RentBuilding"
+            ),
+            (
+                f"health.check version={VERSION} day=46 emptySlots=1 drinkDry=0 "
+                f"salesZero=0 marketingMiss=0 status=fail reason=empty_slots"
+            ),
+            (
+                f"health.check version={VERSION} day=50 emptySlots=1 drinkDry=0 "
+                f"salesZero=0 marketingMiss=0 status=fail reason=empty_slots"
+            ),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+        until_day=55,
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_retail_flagship"
+    assert result.reason != "alarm_empty_slots"
+
+
+def test_walk_weekend_second_hub_empty_slot_alarms_after_five_day_grace():
+    log = "\n".join(
+        _supplied_ladder()
+        + _first_hub_filled_and_held()
+        + [
+            (
+                f"warehouse.rented version={VERSION} day=46 street=ba:street_twelfthstreet "
+                f"number=3 size=H1 bays=1 call=Helpers.BuildingHelper.RentBuilding"
+            ),
+            (
+                f"health.check version={VERSION} day=46 emptySlots=1 drinkDry=0 "
+                f"salesZero=0 marketingMiss=0 status=fail reason=empty_slots"
+            ),
+            (
+                f"health.check version={VERSION} day=52 emptySlots=1 drinkDry=0 "
+                f"salesZero=0 marketingMiss=0 status=fail reason=empty_slots"
+            ),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+        until_day=55,
+    )
+    assert result.status == "fail"
+    assert result.reason == "alarm_empty_slots"
+
+
+def test_harvest_live_1_25_21_law_firm_g1_hold_then_weekday_sales_alarms():
+    """Harvest: 1.25.21 cp_03 day 30. Law Firm held cover on day 23, Saturday
+    marketing.held reason=g1, then Tuesday spend.store sales=8631 marketing=0
+    with last hold still g1.
+
+    Winner: alarm_selling_no_mkt. g1 is not a MarketingHolds reason.
+    """
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            (
+                f"marketing.held version={VERSION} day=23 street=ba:street_fourthavenue "
+                f"number=53 reason=cover"
+            ),
+            (
+                f"store.health version={VERSION} place=ba:street_fourthavenue 53 "
+                f"g1=true g2=true g3=true g4=true g5=true ready=true "
+                f"customers=45 revenue=6165 profits=2009.481|2945.935|3846.382"
+            ),
+            (
+                f"spend.store version={VERSION} day=26 street=ba:street_fourthavenue "
+                f"number=53 kind=cost sales=6165 goods=0 wages=1983.618 rent=335 "
+                f"marketing=0 theft=0 license=0 ongoing=2318.618 profit=3846.382 "
+                f"check=3846.382 gap=0"
+            ),
+            (
+                f"store.health version={VERSION} place=ba:street_fourthavenue 53 "
+                f"g1=false g2=true g3=true g4=true g5=true ready=true "
+                f"customers=45 revenue=6165 profits=2009.481|2945.935|3846.382"
+            ),
+            (
+                f"marketing.held version={VERSION} day=27 street=ba:street_fourthavenue "
+                f"number=53 reason=g1"
+            ),
+            (
+                f"spend.store version={VERSION} day=27 street=ba:street_fourthavenue "
+                f"number=53 kind=cost sales=0 goods=0 wages=0 rent=335 marketing=0 "
+                f"theft=0 license=0 ongoing=335 profit=-335 check=-335 gap=0"
+            ),
+            (
+                f"store.health version={VERSION} place=ba:street_fourthavenue 53 "
+                f"g1=true g2=true g3=true g4=true g5=true ready=true "
+                f"customers=63 revenue=8631 profits=2945.935|3846.382|5897.597"
+            ),
+            (
+                f"spend.store version={VERSION} day=29 street=ba:street_fourthavenue "
+                f"number=53 kind=cost sales=8631 goods=0 wages=2398.403 rent=335 "
+                f"marketing=0 theft=0 license=0 ongoing=2733.403 profit=5897.597 "
+                f"check=5897.597 gap=0"
+            ),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_guarded",
+    )
+    assert result.status == "fail"
+    assert result.reason == "alarm_selling_no_mkt"
+
+
+def test_walk_law_firm_cover_hold_after_weekend_g1_does_not_alarm():
+    """After Saturday g1, a Tuesday cover hold is a MarketingHolds reason.
+
+    Winner: waiting_for_retail_guarded, not alarm_selling_no_mkt.
+    """
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            (
+                f"marketing.held version={VERSION} day=23 street=ba:street_fourthavenue "
+                f"number=53 reason=cover"
+            ),
+            (
+                f"marketing.held version={VERSION} day=27 street=ba:street_fourthavenue "
+                f"number=53 reason=g1"
+            ),
+            (
+                f"store.health version={VERSION} place=ba:street_fourthavenue 53 "
+                f"g1=true g2=true g3=true g4=true g5=true ready=true "
+                f"customers=63 revenue=8631 profits=2945.935|3846.382|5897.597"
+            ),
+            (
+                f"marketing.held version={VERSION} day=30 street=ba:street_fourthavenue "
+                f"number=53 reason=cover"
+            ),
+            (
+                f"spend.store version={VERSION} day=29 street=ba:street_fourthavenue "
+                f"number=53 kind=cost sales=8631 goods=0 wages=2398.403 rent=335 "
+                f"marketing=0 theft=0 license=0 ongoing=2733.403 profit=5897.597 "
+                f"check=5897.597 gap=0"
+            ),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_guarded",
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_retail_guarded"
+    assert result.reason != "alarm_selling_no_mkt"
+
+
+def test_chain_law_firm_weekend_g1_then_cover_hold_stays_pending_for_guards():
+    """Chain: cp_03 load → sales → warehouse.rented → warehouse.fitted → slot.filled → driver.seated → pa.seated → importer.bound → pa.ready → lm.seated → warehouse.bound → lm.ready → import.delivered → store.connected → warehouse.supplied → hub.rented H1 → hub.fitted → store.connected typed hub → health.check hold 3 days → Law Firm cover hold → Saturday g1 hold → Tuesday cover hold → weekday sales marketing=0 → waiting_for_retail_guarded."""
+    walked = walk.walk_log(
+        "\n".join(
+            _supplied_ladder()
+            + _hub_held()
+            + [
+                (
+                    f"marketing.held version={VERSION} day=23 street=ba:street_fourthavenue "
+                    f"number=53 reason=cover"
+                ),
+                (
+                    f"marketing.held version={VERSION} day=27 street=ba:street_fourthavenue "
+                    f"number=53 reason=g1"
+                ),
+                (
+                    f"store.health version={VERSION} place=ba:street_fourthavenue 53 "
+                    f"g1=true g2=true g3=true g4=true g5=true ready=true "
+                    f"customers=63 revenue=8631 profits=2945.935|3846.382|5897.597"
+                ),
+                (
+                    f"marketing.held version={VERSION} day=30 street=ba:street_fourthavenue "
+                    f"number=53 reason=cover"
+                ),
+                (
+                    f"spend.store version={VERSION} day=29 street=ba:street_fourthavenue "
+                    f"number=53 kind=cost sales=8631 goods=0 wages=2398.403 rent=335 "
+                    f"marketing=0 theft=0 license=0 ongoing=2733.403 profit=5897.597 "
+                    f"check=5897.597 gap=0"
+                ),
+            ]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_guarded",
+    )
+    assert walked.status == "pending"
+    assert walked.reason == "waiting_for_retail_guarded"
+    assert walked.reason != "alarm_selling_no_mkt"
+
+
+def test_chain_friday_second_hub_empty_slot_keeps_weekend_fill_grace():
+    """Chain: cp_03 load → sales → warehouse.rented → warehouse.fitted → slot.filled → driver.seated → pa.seated → importer.bound → pa.ready → lm.seated → warehouse.bound → lm.ready → import.delivered → store.connected → warehouse.supplied → hub.rented H1 → slot.filled typed hub → health.check emptySlots=0 → Friday second hub.rented H1 → health.check emptySlots=1 for four weekend days → waiting_for_retail_flagship."""
+    walked = walk.walk_log(
+        "\n".join(
+            _supplied_ladder()
+            + _first_hub_filled_and_held()
+            + [
+                (
+                    f"warehouse.rented version={VERSION} day=46 street=ba:street_twelfthstreet "
+                    f"number=3 size=H1 bays=1 call=Helpers.BuildingHelper.RentBuilding"
+                ),
+                (
+                    f"health.check version={VERSION} day=46 emptySlots=1 drinkDry=0 "
+                    f"salesZero=0 marketingMiss=0 status=fail reason=empty_slots"
+                ),
+                (
+                    f"health.check version={VERSION} day=50 emptySlots=1 drinkDry=0 "
+                    f"salesZero=0 marketingMiss=0 status=fail reason=empty_slots"
+                ),
+            ]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_flagship",
+        until_day=55,
+    )
+    assert walked.status == "pending"
+    assert walked.reason == "waiting_for_retail_flagship"
+    assert walked.reason != "alarm_empty_slots"
+
+
+def test_harvest_live_1_25_21_saturday_hub_fill_on_day_five_stays_pending():
+    """Harvest: 1.25.21 cp_03 day 46. Clothing hub rented Saturday day 41,
+    emptySlots=1 through day 45, then day 46 opened while yesterday's empty
+    slot was still the last health.check.
+
+    Winner: waiting_for_retail_guarded, not alarm_empty_slots. Fill landed
+    later that same day.
+    """
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            _retail_rented(day=38),
+            _retail_fitted(day=38),
+            (
+                f"warehouse.rented version={VERSION} day=41 street=ba:street_ninthstreet "
+                f"number=13 size=H1 bays=1 call=Helpers.BuildingHelper.RentBuilding"
+            ),
+            (
+                f"health.check version={VERSION} day=41 emptySlots=1 drinkDry=0 "
+                f"salesZero=0 marketingMiss=0 status=fail reason=empty_slots"
+            ),
+            (
+                f"health.check version={VERSION} day=45 emptySlots=1 drinkDry=0 "
+                f"salesZero=0 marketingMiss=0 status=fail reason=empty_slots"
+            ),
+            f"needs.read version={VERSION} day=46 energy=86.45 hunger=93.89 happiness=100",
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_guarded",
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_retail_guarded"
+    assert result.reason != "alarm_empty_slots"
+
+
+def test_chain_saturday_hub_empty_then_day_five_open_stays_pending_for_guards():
+    """Chain: cp_03 load → sales → warehouse.rented → warehouse.fitted → slot.filled → driver.seated → pa.seated → importer.bound → pa.ready → lm.seated → warehouse.bound → lm.ready → import.delivered → store.connected → warehouse.supplied → hub.rented H1 → hub.fitted → store.connected typed hub → health.check hold 3 days → retail.rented M1 → retail.fitted Competitive storage=12 interior=100 → Saturday second hub.rented H1 → health.check emptySlots=1 through day 45 → day 46 open → waiting_for_retail_guarded."""
+    walked = walk.walk_log(
+        "\n".join(
+            _supplied_ladder()
+            + _hub_held()
+            + [
+                _retail_rented(day=38),
+                _retail_fitted(day=38),
+                (
+                    f"warehouse.rented version={VERSION} day=41 street=ba:street_ninthstreet "
+                    f"number=13 size=H1 bays=1 call=Helpers.BuildingHelper.RentBuilding"
+                ),
+                (
+                    f"health.check version={VERSION} day=45 emptySlots=1 drinkDry=0 "
+                    f"salesZero=0 marketingMiss=0 status=fail reason=empty_slots"
+                ),
+                f"needs.read version={VERSION} day=46 energy=86.45 hunger=93.89 happiness=100",
+            ]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_guarded",
+    )
+    assert walked.status == "pending"
+    assert walked.reason == "waiting_for_retail_guarded"
+    assert walked.reason != "alarm_empty_slots"
+
+
+def test_harvest_live_1_25_21_law_firm_saturday_stop_then_weekday_sales_alarms():
+    """Harvest: 1.25.21 cp_03 day 52. Law Firm campaign started day 44, Saturday
+    day 48 marketing.stopped, then Monday spend.store sales=26852 marketing=0.
+
+    Winner: alarm_selling_no_mkt. After the stop the store is not in started
+    and the last hold is gone.
+    """
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            _retail_rented(day=38),
+            _retail_fitted(day=38),
+            (
+                f"marketing.started version={VERSION} day=44 street=ba:street_fourthavenue "
+                f"number=53 type=SmallBillboard+MediumBillboard dailyCost=3000 "
+                f"call=Dialogs.MarketingAgencyDialog.OnMarketingSettingsSet"
+            ),
+            (
+                f"store.health version={VERSION} place=ba:street_fourthavenue 53 "
+                f"g1=false g2=true g3=true g4=true g5=true ready=true "
+                f"customers=180 revenue=24660 profits=11789.3|12648.93|13395.88"
+            ),
+            (
+                f"marketing.stopped version={VERSION} day=48 street=ba:street_fourthavenue "
+                f"number=53 call=UI.Smartphone.Apps.BizMan.BizManMarketing.CancelAllCampaignsFromAgency"
+            ),
+            (
+                f"store.health version={VERSION} place=ba:street_fourthavenue 53 "
+                f"g1=true g2=true g3=true g4=true g5=true ready=true "
+                f"customers=196 revenue=26852 profits=14155.15|10915.47|17863.71"
+            ),
+            (
+                f"spend.store version={VERSION} day=51 street=ba:street_fourthavenue "
+                f"number=53 kind=cost sales=26852 goods=0 wages=8728.922 rent=335 "
+                f"marketing=0 theft=0 license=0 ongoing=9063.922 profit=17788.08 "
+                f"check=17788.078 gap=0.002"
+            ),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_guarded",
+    )
+    assert result.status == "fail"
+    assert result.reason == "alarm_selling_no_mkt"
+
+
+def test_harvest_live_1_25_21_checkpoint_n40_mean_13_00_fails_walk_slow_clock():
+    """Harvest: 1.25.21 cp_03 Walk failed slow_clock day 64 sales=36442.
+
+    Winner: slow_clock. Post-load n=40 mean=13.0015 prints 13.00 and still
+    fails mean > 13.0 while waiting for retail_guarded.
+    """
+    samples_in = [
+        12.66, 10.14, 13.02, 12.95, 12.76, 12.68, 12.95, 12.68, 10.1, 12.51,
+        12.84, 12.78, 12.87, 10.2, 15.66, 10.35, 13.66, 13.04, 13.28, 12.91,
+        15.88, 12.68, 12.98, 12.55, 12.62, 13.22, 12.83, 12.66, 12.87, 13.34,
+        16.06, 12.36, 13.13, 13.38, 16.01, 12.71, 13.52, 16.04, 12.44, 12.74,
+    ]
+    rows = [
+        _checkpoint_boot(day=23),
+        (
+            f"spend.store version={VERSION} day=23 street=ba:street_fifthavenue "
+            f"number=23 kind=service sales=12510.34 goods=0 wages=0 rent=0 marketing=0 "
+            f"theft=0 license=0 ongoing=0 profit=11041.8 check=11041.8 gap=0"
+        ),
+        f"time.advanced version={VERSION} day=23 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+        "perf.summary day=23 skipActive=16.32 skipHeld=94.56 toggles=1 hitches=439 top=FastTick topMaxMs=1689.4",
+        _warehouse_rented(day=23),
+        _warehouse_fitted(day=23),
+        _retail_rented(day=38),
+        _retail_fitted(day=38),
+    ]
+    for offset, skip in enumerate(samples_in):
+        rows.append(
+            f"perf.summary day={24 + offset} skipActive={skip} skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1759.17"
+        )
+    result = walk.walk_log(
+        "\n".join(rows),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_guarded",
+    )
+    assert result.status == "fail"
+    assert result.reason == "slow_clock"
+
+
+def test_chain_checkpoint_retail_fit_then_wall_slow_clock_before_guards():
+    """Chain: cp_03 load → sales → warehouse.rented → warehouse.fitted → retail.rented M1 → retail.fitted Competitive storage=12 interior=100 → post-load wall mean over 13 → slow_clock."""
+    samples_in = [
+        12.66, 10.14, 13.02, 12.95, 12.76, 12.68, 12.95, 12.68, 10.1, 12.51,
+        12.84, 12.78, 12.87, 10.2, 15.66, 10.35, 13.66, 13.04, 13.28, 12.91,
+        15.88, 12.68, 12.98, 12.55, 12.62, 13.22, 12.83, 12.66, 12.87, 13.34,
+        16.06, 12.36, 13.13, 13.38, 16.01, 12.71, 13.52, 16.04, 12.44, 12.74,
+    ]
+    rows = [
+        _checkpoint_boot(day=23),
+        (
+            f"spend.store version={VERSION} day=23 street=ba:street_fifthavenue "
+            f"number=23 kind=service sales=12510.34 goods=0 wages=0 rent=0 marketing=0 "
+            f"theft=0 license=0 ongoing=0 profit=11041.8 check=11041.8 gap=0"
+        ),
+        f"time.advanced version={VERSION} day=23 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+        "perf.summary day=23 skipActive=16.32 skipHeld=94.56 toggles=1 hitches=439 top=FastTick topMaxMs=1689.4",
+        _warehouse_rented(day=23),
+        _warehouse_fitted(day=23),
+        _retail_rented(day=38),
+        _retail_fitted(day=38),
+    ]
+    for offset, skip in enumerate(samples_in):
+        rows.append(
+            f"perf.summary day={24 + offset} skipActive={skip} skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1759.17"
+        )
+    result = walk.walk_log(
+        "\n".join(rows),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_guarded",
+    )
+    assert result.status == "fail"
+    assert result.reason == "slow_clock"
+    assert result.reason != "waiting_for_retail_guarded"
 

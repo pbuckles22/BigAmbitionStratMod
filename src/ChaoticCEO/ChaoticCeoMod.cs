@@ -49,6 +49,7 @@ namespace ChaoticCEO
         private int _daytimeFitOutDay;
         private int _daytimeHqDay;
         private int _daytimeWarehouseDay;
+        private int _healthDumpDay;
         private float _lastUnscaled;
         private float _lastF6At = -1f;
 
@@ -246,6 +247,12 @@ namespace ChaoticCEO
                     BizGuard("TryFacility", pulse, () => LiveDump.TryFacility(_facilities, _localAppData));
                     BizGuard("TryDeliveryPad", pulse, () => LiveDump.TryDeliveryPad(_localAppData));
                     BizGuard("TryTax", pulse, () => LiveDump.TryTax(_taxes, _localAppData));
+                    if (StoreHealth.DumpDue(day, _healthDumpDay))
+                    {
+                        _healthDumpDay = day;
+                        BizGuard("DumpOwnedHealth", pulse, () => LiveDump.DumpOwnedHealth(_localAppData));
+                    }
+
                     BizGuard("TryMarketing", pulse, () => LiveDump.TryMarketing(_marketing, _time, _localAppData));
                     BizGuard("NightCheck", pulse, () => LiveDump.NightCheck(_localAppData));
                     BizGuard("TryTakeover", pulse, () => LiveDump.TryTakeover(_marketing, _takeovers, _localAppData));

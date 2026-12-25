@@ -164,6 +164,13 @@ namespace ChaoticCEO
                 return 50f;
             }
 
+            // retail.guarded waits for skill 100. Floor 50 so HR trains in
+            // 25 days instead of up to 40 against the day-80 ceiling.
+            if (skill == "ba:skill_securityguard")
+            {
+                return 50f;
+            }
+
             return 20f;
         }
 

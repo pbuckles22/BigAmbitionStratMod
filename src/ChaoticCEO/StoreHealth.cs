@@ -164,7 +164,8 @@ namespace ChaoticCEO
             decimal revenue = 0m,
             IReadOnlyList<decimal>? recentOpenDayProfits = null,
             bool untyped = false,
-            bool heldClosed = false)
+            bool heldClosed = false,
+            bool scheduledOpen = true)
         {
             Open = open;
             Stocked = stocked;
@@ -177,6 +178,7 @@ namespace ChaoticCEO
             RecentOpenDayProfits = recentOpenDayProfits ?? Array.Empty<decimal>();
             Untyped = untyped;
             HeldClosed = heldClosed;
+            ScheduledOpen = scheduledOpen;
         }
 
         public bool Open { get; }
@@ -201,6 +203,8 @@ namespace ChaoticCEO
 
         public bool HeldClosed { get; }
 
+        public bool ScheduledOpen { get; }
+
         public bool Ready => Open && Stocked && Staffed && Selling && Profitable;
 
         public static StoreHealth Healthy(string place = "")
@@ -216,6 +220,12 @@ namespace ChaoticCEO
         public static bool ScheduledOpenToday(bool bare, bool? todayIsOpen)
         {
             return !bare && todayIsOpen == true;
+        }
+
+        // Morning health must land before marketing. A new day dumps once.
+        public static bool DumpDue(int day, int lastDumpDay)
+        {
+            return day > 0 && day != lastDumpDay;
         }
 
         // 10.5-cash.5a. Unstaffed gym (no cashier, no station seats) is G3 on cleaner + satisfaction.
@@ -264,7 +274,8 @@ namespace ChaoticCEO
                     facts.DailyCustomers,
                     facts.DailyRevenue,
                     facts.RecentOpenDayProfits,
-                    untyped: true);
+                    untyped: true,
+                    scheduledOpen: false);
             }
 
             var open = !facts.TemporarilyClosed;
@@ -285,7 +296,8 @@ namespace ChaoticCEO
                 facts.DailyCustomers,
                 facts.DailyRevenue,
                 facts.RecentOpenDayProfits,
-                heldClosed: RetailFlagship.HoldClosed(facts.BusinessType, facts.TemporarilyClosed));
+                heldClosed: RetailFlagship.HoldClosed(facts.BusinessType, facts.TemporarilyClosed),
+                scheduledOpen: facts.ScheduledOpen);
         }
 
         private static bool NeedsStation(StoreFacts facts)
@@ -480,9 +492,14 @@ namespace ChaoticCEO
                     + " customers=0 revenue=0 profits=";
             }
 
+            // Marketing G1 is a selling door today. A closed schedule is g1=false
+            // even when the store is not temporarily closed.
+            var doorOpen = health.Untyped
+                ? health.Open
+                : health.Open && health.ScheduledOpen;
             return "store.health version=" + LoadLog.Version
                 + " place=" + health.Place
-                + " g1=" + Flag(health.Open)
+                + " g1=" + Flag(doorOpen)
                 + " g2=" + Flag(health.Stocked)
                 + " g3=" + Flag(health.Staffed)
                 + " g4=" + Flag(health.Selling)

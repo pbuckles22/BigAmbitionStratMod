@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using ChaoticCEO;
 
 namespace ChaoticCEO.Tests;
@@ -192,6 +194,74 @@ public class MarketingTests
         Assert.Equal("g1", both.Reason);
         Assert.True(ready.Started);
         Assert.Equal("allowed", ready.Reason);
+    }
+
+    [Fact]
+    public void Marketing_holds_when_the_office_schedule_is_closed_today()
+    {
+        // Harvest: 1.25.20 cp_03 day 41. Law Firm 53 4th Avenue was not
+        // temporarily closed, G1 stayed true, marketing.started Saturday,
+        // spend.store sales=0 marketing=3000, Walk-Soak alarm_unstaffed_mkt.
+        Assert.Equal(5, StoreHealth.GameWeekdayZeroMon(41));
+        Assert.False(StoreHealth.ScheduledOpenToday(bare: false, todayIsOpen: false));
+        Assert.True(Marketing.DoorOpen(open: true, scheduledOpen: true));
+        Assert.False(Marketing.DoorOpen(open: true, scheduledOpen: false));
+        Assert.False(Marketing.DoorOpen(open: false, scheduledOpen: true));
+        var weekend = Marketing.Quote(
+            Marketing.DoorOpen(open: true, scheduledOpen: false),
+            staffed: true,
+            alreadyActive: false);
+        Assert.Equal("g1", weekend.Reason);
+        var started = Marketing.Start(
+            dailyCost: 3000m,
+            gain: 8000m,
+            alreadyActive: false,
+            street: "ba:street_fourthavenue",
+            number: 53,
+            type: "SmallBillboard+MediumBillboard",
+            api: GameApi.Live(),
+            open: Marketing.DoorOpen(open: true, scheduledOpen: false),
+            staffed: true);
+        Assert.False(started.Started);
+        Assert.Equal("g1", started.Reason);
+    }
+
+    [Fact]
+    public void Chain_law_firm_weekend_closed_schedule_holds_marketing()
+    {
+        // Chain: gym cap → office diploma → law firm open → weekday G1 → Saturday schedule closed → morning health dump → marketing hold g1 → no campaign
+        // Winner on Saturday: DoorOpen is false even when the office is not temporarily closed.
+        Assert.True(StoreHealth.DumpDue(day: 27, lastDumpDay: 26));
+        WinRun.ClearPending();
+        Assert.True(SchedulePolicy.IsOffice(BusinessTypes.LawFirm));
+        var hours = SchedulePolicy.ForBusiness(BusinessTypes.LawFirm, stage: 1);
+        Assert.False(hours.IsDayOpen(5));
+        Assert.False(hours.IsDayOpen(6));
+        Assert.True(hours.IsDayOpen(0));
+        var saturday = StoreHealth.ScheduledOpenToday(bare: false, todayIsOpen: hours.IsDayOpen(5));
+        Assert.False(saturday);
+        var health = StoreHealth.Assess(
+            new StoreFacts(
+                "ba:street_fourthavenue 53",
+                temporarilyClosed: false,
+                neededItems: Array.Empty<string>(),
+                cargoOnHand: new Dictionary<string, int>(),
+                registerStaffed: true,
+                cleanerStaffed: true,
+                staffSatisfaction: 100f,
+                scheduledOpen: saturday,
+                dailyCustomers: 0,
+                dailyRevenue: 0m,
+                recentOpenDayProfits: new[] { 12650.18m },
+                businessType: BusinessTypes.LawFirm));
+        Assert.True(health.Open);
+        Assert.False(health.ScheduledOpen);
+        Assert.Equal(
+            "g1",
+            Marketing.Gate(Marketing.DoorOpen(health.Open, health.ScheduledOpen), health.Staffed));
+        Assert.Contains("g1=false", StoreHealth.Line(health));
+        Assert.False(StoreHealth.DumpDue(day: 27, lastDumpDay: 27));
+        WinRun.ClearPending();
     }
 
     [Fact]
@@ -722,6 +792,158 @@ public class MarketingTests
 
         Assert.False(watch.StartDue(save, "ba:street_thirdstreet 35"));
         Assert.True(watch.StartDue(save, "ba:street_ninthavenue 4"));
+    }
+
+    [Fact]
+    public void MarketingWatch_start_is_due_again_after_a_weekend_stop()
+    {
+        // Harvest: 1.25.21 cp_03 day 52. Law Firm campaign started day 44,
+        // Saturday day 48 marketing.stopped, then Monday sales with marketing=0
+        // because StartDue stayed latched after the stop.
+        var watch = new MarketingWatch();
+        var save = new object();
+        const string place = "ba:street_fourthavenue 53";
+
+        watch.MarkStarted(save, place);
+        Assert.False(watch.StartDue(save, place));
+        watch.MarkStopped(save, place);
+        Assert.True(watch.StartDue(save, place));
+    }
+
+    [Fact]
+    public void Chain_law_firm_saturday_stop_then_monday_start_is_due()
+    {
+        // Chain: law firm campaign live → Saturday schedule closed → marketing.stopped → Monday door open → StartDue again
+        // Winner on Monday: StartDue is true after Saturday stop, so the campaign can restart.
+        WinRun.ClearPending();
+        Assert.True(SchedulePolicy.IsOffice(BusinessTypes.LawFirm));
+        var hours = SchedulePolicy.ForBusiness(BusinessTypes.LawFirm, stage: 1);
+        Assert.False(hours.IsDayOpen(5));
+        Assert.True(hours.IsDayOpen(0));
+        var saturday = StoreHealth.ScheduledOpenToday(bare: false, todayIsOpen: hours.IsDayOpen(5));
+        var monday = StoreHealth.ScheduledOpenToday(bare: false, todayIsOpen: hours.IsDayOpen(0));
+        Assert.False(saturday);
+        Assert.True(monday);
+        Assert.Equal(
+            "g1",
+            Marketing.Gate(Marketing.DoorOpen(open: true, scheduledOpen: saturday), staffed: true));
+        Assert.Equal(
+            "allowed",
+            Marketing.Gate(Marketing.DoorOpen(open: true, scheduledOpen: monday), staffed: true));
+
+        var watch = new MarketingWatch();
+        var save = new object();
+        const string place = "ba:street_fourthavenue 53";
+        watch.MarkStarted(save, place);
+        watch.MarkStopped(save, place);
+        Assert.True(watch.StartDue(save, place));
+        WinRun.ClearPending();
+    }
+
+    [Fact]
+    public void MarketingWatch_cover_hold_is_due_again_after_a_weekend_g1_hold()
+    {
+        // Harvest: 1.25.21 cp_03 day 30. Law Firm held cover on day 23, then
+        // Saturday g1. Tuesday cover stayed silent, last hold stayed g1, and
+        // Walk-Soak failed alarm_selling_no_mkt.
+        var watch = new MarketingWatch();
+        var save = new object();
+        const string place = "ba:street_fourthavenue 53";
+
+        Assert.True(watch.HoldDue(save, place, "cover"));
+        watch.MarkHeld(save, place, "cover");
+        Assert.False(watch.HoldDue(save, place, "cover"));
+
+        Assert.True(watch.HoldDue(save, place, "g1"));
+        watch.MarkHeld(save, place, "g1");
+        Assert.False(watch.HoldDue(save, place, "g1"));
+        Assert.True(watch.HoldDue(save, place, "cover"));
+    }
+
+    [Fact]
+    public void Chain_law_firm_weekend_g1_then_weekday_cover_hold_is_logged_again()
+    {
+        // Chain: law firm weekday cover hold → Saturday schedule closed → morning health dump → marketing hold g1 → Monday door open → weekday cover hold logged again
+        // Winner on Tuesday: cover is due again after Saturday g1, so Walk-Soak sees a MarketingHolds reason.
+        WinRun.ClearPending();
+        Assert.True(SchedulePolicy.IsOffice(BusinessTypes.LawFirm));
+        var hours = SchedulePolicy.ForBusiness(BusinessTypes.LawFirm, stage: 1);
+        Assert.True(hours.IsDayOpen(0));
+        Assert.False(hours.IsDayOpen(5));
+        var saturday = StoreHealth.ScheduledOpenToday(bare: false, todayIsOpen: hours.IsDayOpen(5));
+        var monday = StoreHealth.ScheduledOpenToday(bare: false, todayIsOpen: hours.IsDayOpen(0));
+        Assert.False(saturday);
+        Assert.True(monday);
+
+        var weekend = Marketing.Quote(
+            Marketing.DoorOpen(open: true, scheduledOpen: saturday),
+            staffed: true,
+            alreadyActive: false);
+        Assert.Equal("g1", weekend.Reason);
+
+        var weekday = Marketing.QuoteSite(
+            Marketing.DoorOpen(open: true, scheduledOpen: monday),
+            staffed: true,
+            alreadyActive: false,
+            squareMeters: 350,
+            traffic: 52,
+            reachMultiplier: 1m,
+            strength: 0.5m,
+            peak: 8,
+            usableCap: 30,
+            customers: 63,
+            revenue: 8631m,
+            promotionBase: Marketing.PromotionBase);
+        Assert.Equal("cover", weekday.Reason);
+
+        var watch = new MarketingWatch();
+        var save = new object();
+        const string place = "ba:street_fourthavenue 53";
+        watch.MarkHeld(save, place, "cover");
+        watch.MarkHeld(save, place, "g1");
+        Assert.True(watch.HoldDue(save, place, weekday.Reason));
+
+        var owned = new[]
+        {
+            new MarketingStoreFacts(
+                "ba:street_fourthavenue",
+                53,
+                open: Marketing.DoorOpen(open: true, scheduledOpen: monday),
+                staffed: true,
+                alreadyActive: false,
+                squareMeters: 350,
+                traffic: 52,
+                reachMultiplier: 1m,
+                strength: 0.5m,
+                peak: 8,
+                usableCap: 30,
+                customers: 63,
+                revenue: 8631m),
+        };
+        var due = Marketing.NextUnheld(
+            owned,
+            hasLoan: false,
+            GameApi.Live(),
+            (holdPlace, reason) => watch.HoldDue(save, holdPlace, reason));
+        Assert.False(due.Started);
+        Assert.Equal("cover", due.Reason);
+        Assert.Equal("ba:street_fourthavenue", due.Street);
+        Assert.Equal(53, due.Number);
+
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-mkt-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var written = Marketing.RecordHeld(dir.FullName, due, 30);
+            Assert.Equal(
+                "marketing.held version=" + LoadLog.Version
+                    + " day=30 street=ba:street_fourthavenue number=53 reason=cover",
+                written);
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+            WinRun.ClearPending();
+        }
     }
 
     [Fact]

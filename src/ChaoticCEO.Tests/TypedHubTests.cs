@@ -126,7 +126,7 @@ public class TypedHubTests
     [Fact]
     public void TypedHub_holds_rent_when_cash_covers_the_lot_but_not_stamp_and_truck()
     {
-        // Harvest: 1.25.20.1 cp_03 day 40. Flagship left cash 87511 reserve 71147.
+        // Harvest: 1.25.21 cp_03 day 40. Flagship left cash 87511 reserve 71147.
         // Clothing hub 9th Street 13 rented, then warehouse.fit.missed reason=cash.
         var lot = Lot("ba:street_ninthstreet", 13, "ba:neighborhood_lowermanhattan", "H1", 1, 300m, 6_000m);
         var hold = TypedHub.PickTyped(

@@ -36,7 +36,7 @@ namespace ChaoticCEO
 
             var roster = Read(current);
             var day = Headcount.Open(current.Day, watch.Day);
-            var keep = InsuranceBridge.Seated(current) ? 2 : 1;
+            var keep = KeepCount(current);
             var cashier = Headcount.Cashier(day, roster, keep);
             var cleaner = Headcount.Cleaner(cashier, roster, keep);
             if (day > 0)
@@ -90,7 +90,7 @@ namespace ChaoticCEO
                 }
 
                 var roster = Read(current);
-                var keep = InsuranceBridge.Seated(current) ? 2 : 1;
+                var keep = KeepCount(current);
                 var cashier = Headcount.Cashier(1, roster, keep);
                 if (skill == Cleaner.Skill)
                 {
@@ -312,6 +312,16 @@ namespace ChaoticCEO
                 CrashTrace.Seen(ex, "HeadcountBridge.ShiftOf.1", "");
                 return "";
             }
+        }
+
+        private static int KeepCount(GameInstance current)
+        {
+            if (InsuranceBridge.Seated(current) || RegisterScaleBridge.CashierKeep(current, Stage.Scale) > 1)
+            {
+                return 2;
+            }
+
+            return 1;
         }
     }
 }

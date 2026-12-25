@@ -217,6 +217,19 @@ public class AgencyHireTests
         Assert.Equal(20f, AgencyHire.SkillFloor("ba:skill_hrmanager"));
         Assert.Equal(20f, AgencyHire.SkillFloor("ba:skill_cleaning"));
         Assert.Equal(50f, AgencyHire.SkillFloor("ba:skill_deliverydriver"));
+        Assert.Equal(50f, AgencyHire.SkillFloor("ba:skill_securityguard"));
+    }
+
+    [Fact]
+    public void AgencyHire_security_guard_campaign_floors_skill_at_the_roll_cap()
+    {
+        // RecruitmentCampaign rolls Random.Range(percentage, 50). Floor 50 so
+        // HR training only has to climb 50 → 100 before retail.guarded.
+        Assert.Equal(50f, AgencyHire.SkillFloor(RetailSecurity.Skill));
+        Assert.Equal(50f, AgencyHire.SkillFloor("ba:skill_securityguard"));
+        Assert.Equal(20f, AgencyHire.SkillFloor("ba:skill_cleaning"));
+        Assert.Equal(100, RetailSecurity.TrainingTarget);
+        Assert.Equal(2, HrStaff.TrainingPerDay);
     }
 
     [Fact]

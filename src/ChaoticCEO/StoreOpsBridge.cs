@@ -722,7 +722,8 @@ namespace ChaoticCEO
             }
 
             var guardId = ItemId(registration, "ba:itemname_securityguardlocker");
-            if (guardId.Length > 0
+            if (!RetailSecurity.NeedsGuard(registration.businessTypeName)
+                && guardId.Length > 0
                 && ScheduledId(registration, guardId, WorkShiftType.Default).Length == 0)
             {
                 HireOnto(registration, "SecurityGuard", false, guardId, WorkShiftType.Default, "", out _, out _, out _);

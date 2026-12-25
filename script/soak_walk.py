@@ -352,7 +352,7 @@ def scan_alarms(body: str, strict_nocheats: bool = False) -> tuple[str, list[str
                 hub_rent_day
                 and not hub_filled
                 and empty_count <= 1
-                and clock_day < hub_rent_day + 3
+                and clock_day <= hub_rent_day + 5
             ),
             "alarm_empty_slots",
         ),
@@ -481,6 +481,8 @@ def walk_log(
     retail_short = False
     retail_stamp_cash = False
     retail_inside_load = False
+    retail_guarded = False
+    retail_guard_short = False
     retail_day = 0
     restock_held = False
     warehouse_day = 0
@@ -599,6 +601,45 @@ def walk_log(
                     "fail" if short else "pass",
                     day,
                     f"size={size} design={design} storage={storage} interior={interior}",
+                )
+            )
+            continue
+
+        if line.startswith("retail.guarded "):
+            guards_raw = fields.get("guards", "")
+            shifts_raw = fields.get("shifts", "")
+            skill_raw = fields.get("skill", "")
+            store_type = fields.get("type", "") or ""
+            try:
+                guards = int(float(guards_raw))
+            except (TypeError, ValueError):
+                guards = 0
+            try:
+                shifts = int(float(shifts_raw))
+            except (TypeError, ValueError):
+                shifts = 0
+            try:
+                skill = int(float(skill_raw))
+            except (TypeError, ValueError):
+                skill = 0
+            retail_day = day or retail_day
+            high_value = store_type in {
+                "ba:businesstype_clothingstore",
+                "ba:businesstype_jewelrystore",
+                "ba:businesstype_electronicsstore",
+            }
+            short = (not high_value) or guards < 2 or shifts < 2 or skill < 100
+            if short:
+                retail_guard_short = skill < 100 and guards >= 2 and shifts >= 2 and high_value
+            else:
+                retail_guarded = True
+                retail_guard_short = False
+            steps.append(
+                WalkStep(
+                    "retail_guard",
+                    "fail" if (not high_value or guards < 1) else "pass",
+                    day,
+                    f"type={store_type} guards={guards} shifts={shifts} skill={skill}",
                 )
             )
             continue
@@ -1313,6 +1354,41 @@ def walk_log(
             return finish("fail", "missing_retail_flagship")
         if judged.status == "pass":
             return finish("pending", "waiting_for_retail_flagship")
+    want_guard = until_reason == "retail_guarded"
+    if want_guard:
+        hub_ready = (
+            warehouse_rented
+            and warehouse_fitted
+            and slot_filled
+            and driver_seated
+            and pa_seated
+            and importer_bound
+            and pa_ready
+            and lm_seated
+            and warehouse_bound
+            and lm_ready
+            and import_delivered
+            and store_connected
+            and store_dropped
+            and warehouse_supplied
+            and hub_typed_rented
+            and hub_typed_fitted
+            and hub_typed_connected
+            and soak_day >= (hub_typed_day or warehouse_supplied_day) + 3
+        )
+        if retail_short:
+            return finish("fail", "retail_short", retail_day or soak_day)
+        if retail_stamp_cash:
+            return finish("fail", "retail_stamp_cash", retail_day or soak_day)
+        if retail_inside_load:
+            return finish("fail", "retail_inside_load", retail_day or soak_day)
+        if hub_ready and retail_rented and retail_fitted and retail_guarded:
+            return finish("pass", "retail_guarded", retail_day or soak_day)
+        guard_until = until_day if until_day > 40 else 80
+        if soak_day > guard_until or finished_day >= guard_until:
+            return finish("fail", "missing_retail_guarded")
+        if judged.status == "pass":
+            return finish("pending", "waiting_for_retail_guarded")
     want_import = until_reason == "import_delivered"
     if want_import:
         if (

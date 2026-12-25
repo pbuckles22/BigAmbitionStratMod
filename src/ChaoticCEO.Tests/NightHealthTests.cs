@@ -22,7 +22,7 @@ public class NightHealthTests
     [Fact]
     public void NightHealth_pending_upgrade_delivery_is_not_an_empty_slot()
     {
-        // Harvest: 1.25.20.1 cp_03 day 37. Import Hub slot 1 sold the Dash, then
+        // Harvest: 1.25.21 cp_03 day 37. Import Hub slot 1 sold the Dash, then
         // health.check emptySlots=1 before the Courier delivery landed.
         Assert.Equal(1, NightHealth.OpenSlots(slots: 2, filled: 1, pending: 0));
         Assert.Equal(0, NightHealth.OpenSlots(slots: 2, filled: 1, pending: 1));
