@@ -175,7 +175,7 @@ public class RestockTests
     [Fact]
     public void Restock_paperbag_only_importer_is_not_a_cheap_clothing_source()
     {
-        // Harvest: 1.25.22 day 38 restock.ordered family=durables amount=207.
+        // Harvest: 1.25.23 day 38 restock.ordered family=durables amount=207.
         // Pier 1 sells paperbag and no garments, so ClothingOnCatalog matched
         // paperbag alone and United Ocean never received the cheap clothing order.
         var pier1 = new[]

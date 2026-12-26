@@ -82,7 +82,7 @@ public class StoreNameTests
     [Fact]
     public void A_clothing_flagship_gets_a_readable_store_name()
     {
-        // Harvest: 1.25.22 day 38 retail.rented 5th Avenue 57 wrote no store.named.
+        // Harvest: 1.25.23 day 38 retail.rented 5th Avenue 57 wrote no store.named.
         // Supply.PlayerStore skips a blank BusinessName, so cheap clothing never entered the forecast.
         var name = Starter.BusinessName(
             BusinessTypes.ClothingStore,

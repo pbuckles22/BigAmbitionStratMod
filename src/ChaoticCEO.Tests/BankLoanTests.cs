@@ -101,7 +101,8 @@ public class BankLoanTests
         {
             var written = BankLoan.RecordRepay(dir.FullName, repaid, 1);
 
-            Assert.False(again.Taken);
+            Assert.True(again.Taken);
+            Assert.Equal(2000m, again.Amount);
             Assert.False(miss.Taken);
             Assert.False(tiny.Taken);
             Assert.False(noCall.Taken);
@@ -244,7 +245,8 @@ public class BankLoanTests
         var repay = BankLoan.Fulfill("repay 15500", offers, alreadyBorrowed: false, api);
         var noCall = BankLoan.Fulfill("loan 15500", offers, alreadyBorrowed: false, api: null);
 
-        Assert.False(repeat.Taken);
+        Assert.True(repeat.Taken);
+        Assert.Equal(15500m, repeat.Amount);
         Assert.False(overCap.Taken);
         Assert.False(repay.Taken);
         Assert.False(noCall.Taken);

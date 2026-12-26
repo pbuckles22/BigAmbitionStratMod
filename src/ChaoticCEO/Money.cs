@@ -114,6 +114,32 @@ namespace ChaoticCEO
                 && Available(cash, dailyCost, pendingImports) < fullCapexNeed;
         }
 
+        public static bool GrowthEligible(CapitalItem? pendingTop)
+        {
+            return pendingTop != null
+                && pendingTop.Cost > 0m
+                && pendingTop.Target.Length > 0
+                && pendingTop.Tier >= CapitalQueue.InFlight
+                && pendingTop.Tier <= CapitalQueue.Growth;
+        }
+
+        public static decimal ExistingDailyPayments(
+            LoanBalance? loan,
+            decimal existingDailyPayments = 0m)
+        {
+            if (existingDailyPayments > 0m)
+            {
+                return existingDailyPayments;
+            }
+
+            if (loan != null && loan.Remaining > 0m && loan.DailyPayment > 0)
+            {
+                return loan.DailyPayment;
+            }
+
+            return 0m;
+        }
+
         public static MoneyPick Decide(
             int stage,
             decimal cash,
@@ -125,11 +151,15 @@ namespace ChaoticCEO
             decimal fullCapexNeed = 0m,
             int ownedStores = 0,
             decimal pendingImports = 0m,
-            bool higherRoiQueued = false)
+            bool higherRoiQueued = false,
+            CapitalItem? pendingTop = null,
+            decimal existingDailyPayments = 0m)
         {
+            var growth = GrowthEligible(pendingTop);
             if (loan != null && loan.Remaining > 0m)
             {
                 var queued = higherRoiQueued
+                    || growth
                     || FullCapexTakeQueued(cash, dailyCost, fullCapexNeed, ownedStores, pendingImports);
                 if (loan.InterestRate > bestPaybackRate
                     && LumpSumReady(cash, dailyCost, loan.Remaining, pendingImports, queued))
@@ -137,16 +167,26 @@ namespace ChaoticCEO
                     return new MoneyPick("repay", loan.Remaining, 0, true);
                 }
 
+                if (!growth)
+                {
+                    return MoneyPick.None();
+                }
+            }
+
+            if (offers == null || projectedDailyProfit <= 0m)
+            {
                 return MoneyPick.None();
             }
 
-            if (stage != 1 || offers == null || projectedDailyProfit <= 0m)
+            if (!growth && stage != 1)
             {
                 return MoneyPick.None();
             }
 
             var available = Available(cash, dailyCost, pendingImports);
-            var target = ownedStores >= 1 && fullCapexNeed > 0m ? fullCapexNeed : Stage1StoreNeed;
+            var target = growth
+                ? pendingTop!.Cost
+                : ownedStores >= 1 && fullCapexNeed > 0m ? fullCapexNeed : Stage1StoreNeed;
             if (available >= target)
             {
                 return MoneyPick.None();
@@ -158,8 +198,14 @@ namespace ChaoticCEO
                 return MoneyPick.None();
             }
 
-            var cover = projectedDailyProfit * LoanCover;
-            var requireFull = ownedStores >= 1 && fullCapexNeed > 0m;
+            var existing = ExistingDailyPayments(loan, existingDailyPayments);
+            var cover = projectedDailyProfit * LoanCover - existing;
+            if (cover <= 0m)
+            {
+                return MoneyPick.None();
+            }
+
+            var requireFull = growth || (ownedStores >= 1 && fullCapexNeed > 0m);
             LoanOffer? winner = null;
             foreach (var offer in offers)
             {

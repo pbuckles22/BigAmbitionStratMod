@@ -41,7 +41,10 @@ namespace ChaoticCEO
             return rows;
         }
 
-        public static IReadOnlyList<LoanOffer> Offers(decimal projectedDailyProfit, decimal fullCapexShortfall = 0m)
+        public static IReadOnlyList<LoanOffer> Offers(
+            decimal projectedDailyProfit,
+            decimal fullCapexShortfall = 0m,
+            decimal existingDailyPayments = 0m)
         {
             var offers = new List<LoanOffer>();
             var current = SaveGameManager.Current;
@@ -50,7 +53,7 @@ namespace ChaoticCEO
                 return offers;
             }
 
-            var cover = projectedDailyProfit * BankLoan.LoanCover;
+            var cover = BankLoan.CoverRoom(projectedDailyProfit, existingDailyPayments);
             foreach (var bank in Banks())
             {
                 if (bank.address == null || bank.settings == null)
@@ -150,6 +153,9 @@ namespace ChaoticCEO
             }
         }
 
+        // Build 3682 stacks notes: BankDialog.LoanRequest always Loans.Add
+        // (.decompiled/BigAmbitions/Dialogs/BankDialog.cs:218-240). A second take
+        // is denied only when this bank or the global economy cap is exhausted.
         // Mirrors LoanEntryUi.PayOffLoan (.decompiled/BigAmbitions/LoanEntryUi.cs:119-132).
         // That method is private on the loan HUD, so this bridge applies the same full-principal cash hit.
         public static bool Repay(LoanRepayPick? pick)

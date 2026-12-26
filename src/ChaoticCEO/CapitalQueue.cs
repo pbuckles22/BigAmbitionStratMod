@@ -21,7 +21,7 @@ namespace ChaoticCEO
         public decimal Cost { get; }
     }
 
-    // 10.5-capex.1. Shared earmark for non-operating spends. Loans stay 10.5-capex.2.
+    // 10.5-capex.1. Shared earmark for non-operating spends. Growth borrowing is 10.5-capex.2.
     public static class CapitalQueue
     {
         public const int Survival = 0;

@@ -308,7 +308,7 @@ public class StoreHealthTests
     [Fact]
     public void StoreHealth_clothing_store_with_empty_shelves_or_empty_needed_items_is_g2_false()
     {
-        // Harvest: 1.25.22 Fifth Avenue 57 stayed g2=true with empty racks because clothing Catalog was empty.
+        // Harvest: 1.25.23 Fifth Avenue 57 stayed g2=true with empty racks because clothing Catalog was empty.
         var catalog = Wholesaler.Catalog(BusinessTypes.ClothingStore);
         var emptyNeeded = StoreHealth.Assess(
             new StoreFacts(

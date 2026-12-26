@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.25.22"
+VERSION = "1.25.23"
 
 
 def _intro() -> str:
@@ -4981,7 +4981,7 @@ def test_chain_checkpoint_load_then_retail_guarded_then_cp04_wh_retail():
 
 
 def test_walk_wh_retail_fails_missing_retail_named_three_days_after_fit():
-    """Harvest: 1.25.22 day 38 retail.fitted 5th Avenue 57 wrote no store.named.
+    """Harvest: 1.25.23 day 38 retail.fitted 5th Avenue 57 wrote no store.named.
 
     Winner: missing_retail_named. Day 38 fit with no clothing store name fails
     on day 42, not after guards or a g2 stall.
@@ -5034,7 +5034,7 @@ def test_chain_checkpoint_retail_fitted_then_missing_clothing_name():
 
 
 def test_harvest_live_1_25_22_clothing_name_logged_before_retail_rented():
-    """Harvest: 1.25.22 cp_03 day 38. store.named Clothing_Store_57 wrote
+    """Harvest: 1.25.23 cp_03 day 38. store.named Clothing_Store_57 wrote
     before retail.rented / retail.fitted. Walk-Soak failed missing_retail_named
     on day 42 even though the flagship name, cheap-clothing forecast, and
     family=durables restock were already in ceo.log.
@@ -5189,7 +5189,7 @@ def test_walk_wh_retail_fails_missing_when_cp04_never_mints():
 
 
 def test_harvest_live_1_25_22_flagship_g4_stuck_after_open_zero_sales():
-    """Harvest: 1.25.22 cp_03 Walk failed stuck day 72 sales=12516.9.
+    """Harvest: 1.25.23 cp_03 Walk failed stuck day 72 sales=12516.9.
 
     Winner: stuck. Cashier hired day 40. retail.guarded day 67 opened the
     flagship. Fifth Avenue 57 stayed g4=false customers=0 revenue=0.
@@ -5271,7 +5271,7 @@ def test_chain_checkpoint_cashier_then_retail_guarded_then_flagship_g4_stuck():
 
 
 def test_harvest_live_1_25_22_flagship_g3_stuck_after_guards_no_cashier():
-    """Harvest: 1.25.22 cp_03 Walk failed stuck day 74 sales=12510.34.
+    """Harvest: 1.25.23 cp_03 Walk failed stuck day 74 sales=12510.34.
 
     Winner: stuck. Flagship 5th Avenue 57 stayed g3=false customers=0 after
     retail.guarded. cashier.replaced logged while cashiers=0.
@@ -5357,7 +5357,7 @@ def test_chain_checkpoint_retail_guarded_then_flagship_g3_stuck_without_cashier(
 
 
 def test_harvest_live_1_25_22_flagship_g2_stuck_after_open_empty_racks():
-    """Harvest: 1.25.22 cp_03 Walk failed stuck day 72 sales=12543.14.
+    """Harvest: 1.25.23 cp_03 Walk failed stuck day 72 sales=12543.14.
 
     Winner: stuck. Cashier hired. retail.guarded day 67 opened the flagship.
     Fifth Avenue 57 stayed g2=false customers=0 revenue=0. Day 69 restock
@@ -5440,7 +5440,7 @@ def test_chain_checkpoint_cashier_then_retail_guarded_then_flagship_g2_stuck():
 
 
 def test_harvest_live_1_25_22_checkpoint_n5_mean_13_39_fails_walk_slow_clock():
-    """Harvest: 1.25.22 cp_03 Walk failed slow_clock day 29 sales=14340.08.
+    """Harvest: 1.25.23 cp_03 Walk failed slow_clock day 29 sales=14340.08.
 
     Winner: slow_clock. Post-load n=5 mean=13.39 while waiting for wh_retail.
     """
@@ -5499,4 +5499,109 @@ def test_chain_checkpoint_warehouse_then_wall_slow_clock_before_wh_retail():
     assert result.status == "fail"
     assert result.reason == "slow_clock"
     assert result.reason != "waiting_for_wh_retail"
+
+
+def test_walk_growth_debt_passes_after_three_self_fund_days():
+    log = "\n".join(
+        [
+            _checkpoint_boot(day=68),
+            f"day.rolled version={VERSION} day=69",
+            f"day.rolled version={VERSION} day=70",
+            f"day.rolled version={VERSION} day=71",
+        ]
+    )
+    pending = walk.walk_log(
+        "\n".join([_checkpoint_boot(day=68), f"day.rolled version={VERSION} day=69"]),
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="growth_debt",
+    )
+    ready = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="growth_debt",
+    )
+    assert pending.status == "pending"
+    assert pending.reason == "waiting_for_growth_debt"
+    assert ready.status == "pass"
+    assert ready.reason == "growth_debt"
+
+
+def test_walk_growth_debt_passes_on_loan_taken():
+    log = "\n".join(
+        [
+            _checkpoint_boot(day=68),
+            (
+                f"loan.taken version={VERSION} day=68 amount=48540 "
+                "dailyPayment=200 call=Dialogs.BankDialog.LoanRequest"
+            ),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="growth_debt",
+    )
+    assert result.status == "pass"
+    assert result.reason == "growth_debt"
+
+
+def test_harvest_live_1_25_23_cp04_saturday_stop_without_session_start():
+    """Harvest: 1.25.23 cp_04 load stopped Fourth Avenue 53 on Saturday with no in-session marketing.started."""
+    log = "\n".join(
+        [
+            _checkpoint_boot(day=68),
+            (
+                f"store.health version={VERSION} place=ba:street_fourthavenue 53 "
+                f"g1=true g2=true g3=true g4=true g5=true ready=true "
+                f"customers=295 revenue=40415 profits=21593.28"
+            ),
+            f"day.rolled version={VERSION} day=69",
+            (
+                f"store.health version={VERSION} place=ba:street_fourthavenue 53 "
+                f"g1=false g2=true g3=true g4=true g5=true ready=true "
+                f"customers=306 revenue=41922 profits=24392.74"
+            ),
+            (
+                f"marketing.stopped version={VERSION} day=69 street=ba:street_fourthavenue "
+                f"number=53 call=UI.Smartphone.Apps.BizMan.BizManMarketing.CancelAllCampaignsFromAgency"
+            ),
+            (
+                f"marketing.held version={VERSION} day=69 street=ba:street_fourthavenue "
+                f"number=53 reason=g1"
+            ),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="growth_debt",
+    )
+    assert result.reason != "alarm_wrong_store_stop"
+
+
+def test_walk_growth_debt_fails_when_loan_denied_does_not_retry():
+    log = "\n".join(
+        [
+            _checkpoint_boot(day=68),
+            (
+                f"capex.held version={VERSION} day=68 target=m1-stamp "
+                "tier=1 shortfall=48540 reason=loan_denied"
+            ),
+            f"day.rolled version={VERSION} day=69",
+            f"day.rolled version={VERSION} day=70",
+            f"day.rolled version={VERSION} day=71",
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="growth_debt",
+    )
+    assert result.status == "fail"
+    assert result.reason == "missing_growth_retry"
 

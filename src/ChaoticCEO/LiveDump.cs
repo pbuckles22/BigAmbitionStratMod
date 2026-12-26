@@ -1217,11 +1217,25 @@ namespace ChaoticCEO
             var cost = Operating(current);
             var cash = ToMoney(Helpers.PlayerHelper.GetPersonalWealth().cash);
             var shortfall = FullCapexShortfall(current, cash, cost, profit);
+            var reserve = Money.Reserve(cost, RestockBridge.PendingDue(current));
+            var pendingTop = CapitalQueueBridge.Top(current);
+            if (Money.GrowthEligible(pendingTop) && pendingTop!.Cost > cash - reserve)
+            {
+                var growthShortfall = pendingTop.Cost - (cash - reserve);
+                if (growthShortfall > shortfall)
+                {
+                    shortfall = growthShortfall;
+                }
+            }
+
+            var existingDaily = BankLoan.SumDailyPayments(BankLoanBridge.LiveLoans());
             var pick = BankLoan.Fulfill(
                 detail,
-                BankLoanBridge.Offers(profit, shortfall),
-                BankLoanBridge.HasLoan(),
-                GameApi.Live());
+                BankLoanBridge.Offers(profit, shortfall, existingDaily),
+                alreadyBorrowed: false,
+                GameApi.Live(),
+                existingDaily,
+                profit);
             if (!pick.Taken || !BankLoanBridge.Take(pick))
             {
                 return false;
@@ -2799,7 +2813,7 @@ namespace ChaoticCEO
             }
 
             var current = SaveGameManager.Current;
-            if (current == null || !watch.Due(current))
+            if (current == null || !watch.Due(current, current.Day))
             {
                 return null;
             }
@@ -2813,7 +2827,7 @@ namespace ChaoticCEO
 
             if ((opsSeen && opsSkipped) || (cashierSeen && cashierSkipped && !opsSeen))
             {
-                watch.Mark(current);
+                watch.Mark(current, current.Day);
                 return null;
             }
 
@@ -2826,7 +2840,7 @@ namespace ChaoticCEO
                 return null;
             }
 
-            watch.Mark(current);
+            watch.Mark(current, current.Day);
             return ExecuteLoan(localAppData, step.Detail) ? step.Detail : "";
         }
 
@@ -5452,7 +5466,9 @@ namespace ChaoticCEO
             var profit = Money.ProjectedProfit(TopBar.ShownProfit(DayTotal(current, business), business));
             var cost = Operating(current);
             var payback = PaybackRate.Best(ReadYields(current));
-            var loanRoom = MaxLoanRoom(BankLoanBridge.Offers(profit));
+            var loanRoom = MaxLoanRoom(BankLoanBridge.Offers(
+                profit,
+                existingDailyPayments: BankLoan.SumDailyPayments(BankLoanBridge.LiveLoans())));
             var ownedCount = ownedCountForNeed;
             var hard = HardMode(current);
             var roiStores = RoiStores(current, health);
@@ -5470,7 +5486,19 @@ namespace ChaoticCEO
 
             var availableForLoan = cash - reserveForLoan;
             var shortfall = fullCapexNeed > availableForLoan ? fullCapexNeed - availableForLoan : 0m;
-            var offers = BankLoanBridge.Offers(profit, shortfall);
+            var pendingTop = CapitalQueueBridge.Top(current);
+            if (Money.GrowthEligible(pendingTop) && pendingTop!.Cost > availableForLoan)
+            {
+                var growthShortfall = pendingTop.Cost - availableForLoan;
+                if (growthShortfall > shortfall)
+                {
+                    shortfall = growthShortfall;
+                }
+            }
+
+            var liveLoans = BankLoanBridge.LiveLoans();
+            var existingDaily = BankLoan.SumDailyPayments(liveLoans);
+            var offers = BankLoanBridge.Offers(profit, shortfall, existingDaily);
             var money = Money.Decide(
                 stage,
                 cash,
@@ -5482,7 +5510,9 @@ namespace ChaoticCEO
                 fullCapexNeed: fullCapexNeed,
                 ownedStores: ownedCount,
                 pendingImports: RestockBridge.PendingDue(current),
-                higherRoiQueued: HigherRoiQueued(current, cash, cost, pendingForLoan, fullCapexNeed, ownedCount));
+                higherRoiQueued: HigherRoiQueued(current, cash, cost, pendingForLoan, fullCapexNeed, ownedCount),
+                pendingTop: pendingTop,
+                existingDailyPayments: existingDaily);
             var run = Run.Decide(LiveRunFacts(current, localAppData, health));
             var cargos = ReadGarageCargo(current);
             var due = TaxBillBridge.Due();
@@ -5611,7 +5641,9 @@ namespace ChaoticCEO
                 cash,
                 reserve,
                 pending,
-                MaxLoanRoom(BankLoanBridge.Offers(profit)));
+                MaxLoanRoom(BankLoanBridge.Offers(
+                    profit,
+                    existingDailyPayments: BankLoan.SumDailyPayments(BankLoanBridge.LiveLoans()))));
             var need = NeedForPick(sites, scored);
             var available = cash - reserve;
             return need > available ? need - available : 0m;

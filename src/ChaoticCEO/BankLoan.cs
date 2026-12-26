@@ -187,19 +187,48 @@ namespace ChaoticCEO
             return rows;
         }
 
+        public static decimal CoverRoom(decimal projectedDailyProfit, decimal existingDailyPayments = 0m)
+        {
+            var room = projectedDailyProfit * LoanCover - (existingDailyPayments > 0m ? existingDailyPayments : 0m);
+            return room > 0m ? room : 0m;
+        }
+
+        public static decimal SumDailyPayments(IReadOnlyList<LoanBalance>? loans)
+        {
+            var total = 0m;
+            if (loans == null)
+            {
+                return total;
+            }
+
+            foreach (var loan in loans)
+            {
+                if (loan == null || loan.Remaining <= 0m || loan.DailyPayment <= 0)
+                {
+                    continue;
+                }
+
+                total += loan.DailyPayment;
+            }
+
+            return total;
+        }
+
         public static LoanTakePick Take(
             decimal projectedDailyProfit,
             IReadOnlyList<LoanOffer>? offers,
             bool alreadyBorrowed,
-            ApiNote? api)
+            ApiNote? api,
+            decimal existingDailyPayments = 0m)
         {
+            _ = alreadyBorrowed;
             var call = api == null ? "" : api.Call("loan");
-            if (alreadyBorrowed || offers == null || call.Length == 0 || projectedDailyProfit <= 0m)
+            if (offers == null || call.Length == 0 || projectedDailyProfit <= 0m)
             {
                 return NoneTake();
             }
 
-            var cover = projectedDailyProfit * LoanCover;
+            var cover = CoverRoom(projectedDailyProfit, existingDailyPayments);
             LoanOffer? winner = null;
             foreach (var offer in offers)
             {
@@ -231,10 +260,13 @@ namespace ChaoticCEO
             string? detail,
             IReadOnlyList<LoanOffer>? offers,
             bool alreadyBorrowed,
-            ApiNote? api)
+            ApiNote? api,
+            decimal existingDailyPayments = 0m,
+            decimal projectedDailyProfit = 0m)
         {
+            _ = alreadyBorrowed;
             var call = api == null ? "" : api.Call("loan");
-            if (alreadyBorrowed || offers == null || call.Length == 0 || string.IsNullOrEmpty(detail))
+            if (offers == null || call.Length == 0 || string.IsNullOrEmpty(detail))
             {
                 return NoneTake();
             }
@@ -274,6 +306,12 @@ namespace ChaoticCEO
             }
 
             if (winner == null)
+            {
+                return NoneTake();
+            }
+
+            if (projectedDailyProfit > 0m
+                && winner.DailyPayment > CoverRoom(projectedDailyProfit, existingDailyPayments))
             {
                 return NoneTake();
             }
@@ -441,14 +479,27 @@ namespace ChaoticCEO
     {
         private object? _seen;
 
+        private int _day = -1;
+
         public bool Due(object? save)
         {
-            return save != null && !ReferenceEquals(_seen, save);
+            return Due(save, 0);
+        }
+
+        public bool Due(object? save, int day)
+        {
+            return save != null && (!ReferenceEquals(_seen, save) || _day != day);
         }
 
         public void Mark(object? save)
         {
+            Mark(save, 0);
+        }
+
+        public void Mark(object? save, int day)
+        {
             _seen = save;
+            _day = day;
         }
     }
 

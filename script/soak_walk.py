@@ -123,7 +123,11 @@ def _hours_span(raw: str) -> int:
         return 0
 
 
-def scan_alarms(body: str, strict_nocheats: bool = False) -> tuple[str, list[str]]:
+def scan_alarms(
+    body: str,
+    strict_nocheats: bool = False,
+    from_checkpoint: bool = False,
+) -> tuple[str, list[str]]:
     last_day = 0
     crash = False
     stuck = False
@@ -283,7 +287,7 @@ def scan_alarms(body: str, strict_nocheats: bool = False) -> tuple[str, list[str
             started.add(place)
             holds.pop(place, None)
         if line.startswith("marketing.stopped "):
-            if place not in started:
+            if place not in started and (not from_checkpoint or started):
                 wrong_stop = True
             started.discard(place)
 
@@ -443,7 +447,11 @@ def walk_log(
         require_boot,
         from_checkpoint=bool(from_checkpoint),
     )
-    alarm_reason, tick_warns = scan_alarms(body, strict_nocheats=strict_nocheats)
+    alarm_reason, tick_warns = scan_alarms(
+        body,
+        strict_nocheats=strict_nocheats,
+        from_checkpoint=bool(from_checkpoint),
+    )
 
     steps: list[WalkStep] = []
     stores_after_start: list[WalkStep] = []
@@ -529,6 +537,11 @@ def walk_log(
     stuck = False
     clock_day = 0
     finished_day = 0
+    first_clock_day = 0
+    loan_taken = False
+    loan_taken_day = 0
+    capex_denied_day = 0
+    capex_retry_day = 0
 
     for raw in (body or "").splitlines():
         line = raw.strip()
@@ -538,8 +551,36 @@ def walk_log(
         day = _day(fields)
         if day and not line.startswith("routes.written ") and day > clock_day:
             clock_day = day
+        if day and first_clock_day == 0 and not line.startswith("routes.written "):
+            first_clock_day = day
         if line.startswith("day.rolled ") and day:
             finished_day = day
+        if line.startswith("loan.taken "):
+            loan_taken = True
+            loan_taken_day = day or loan_taken_day
+            steps.append(WalkStep("loan_taken", "pass", day, "loan.taken"))
+            continue
+        if line.startswith("capex.held "):
+            tier_raw = fields.get("tier", "")
+            reason = fields.get("reason", "") or ""
+            try:
+                tier = int(float(tier_raw))
+            except (TypeError, ValueError):
+                tier = 0
+            if tier in (1, 2, 3) and reason == "loan_denied":
+                if capex_denied_day == 0:
+                    capex_denied_day = day
+                elif day > capex_denied_day:
+                    capex_retry_day = day
+            steps.append(
+                WalkStep(
+                    "capex_held",
+                    "pass",
+                    day,
+                    f"tier={tier_raw} reason={reason}",
+                )
+            )
+            continue
 
         if line.startswith("warehouse.rented "):
             size = (fields.get("size", "") or "").upper()
@@ -1495,6 +1536,26 @@ def walk_log(
             return finish("fail", "missing_retail_guarded")
         if judged.status == "pass":
             return finish("pending", "waiting_for_retail_guarded")
+    want_growth = until_reason == "growth_debt"
+    if want_growth:
+        if loan_taken:
+            return finish("pass", "growth_debt", loan_taken_day or soak_day)
+        if capex_denied_day and not capex_retry_day and soak_day > capex_denied_day + 2:
+            return finish("fail", "missing_growth_retry", soak_day)
+        start_day = first_clock_day or soak_day
+        if (
+            not capex_denied_day
+            and start_day
+            and soak_day >= start_day + 3
+        ):
+            return finish("pass", "growth_debt", soak_day)
+        if capex_denied_day and capex_retry_day:
+            return finish("pass", "growth_debt", capex_retry_day)
+        growth_until = until_day if until_day > 40 else 80
+        if soak_day > growth_until or finished_day >= growth_until:
+            return finish("fail", "missing_growth_debt")
+        if judged.status == "pass":
+            return finish("pending", "waiting_for_growth_debt")
     want_wh_retail = until_reason == "wh_retail"
     if want_wh_retail:
         hub_ready = (
