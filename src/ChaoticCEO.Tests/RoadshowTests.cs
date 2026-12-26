@@ -177,7 +177,7 @@ public class RoadshowTests
         session.Draw(board);
         session.Draw(board);
 
-        var log = File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
+        var log = LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
         Assert.Equal("ba:street_fourthavenue", opened[0].Street);
         Assert.Equal(1, Count(log, "roadmap.shown"));
         Assert.Contains(
@@ -188,8 +188,8 @@ public class RoadshowTests
 
         session.Press(dir.Path, board);
         Assert.False(session.IsOpen);
-        Assert.Equal(log, File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
-        Assert.Equal(1, Count(File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "history.log")), "roadmap.changed"));
+        Assert.Equal(log, LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
+        Assert.Equal(1, Count(LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "history.log")), "roadmap.changed"));
     }
 
     [Fact]
@@ -206,8 +206,8 @@ public class RoadshowTests
         session.Press(dir.Path, board);
         session.Press(dir.Path, board);
 
-        var current = File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
-        var history = File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "history.log"));
+        var current = LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
+        var history = LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "history.log"));
         Assert.Equal(2, Count(current, "roadmap.shown"));
         Assert.Equal(0, Count(current, "advice.shown"));
         Assert.Equal(1, Count(history, "roadmap.changed"));
@@ -220,22 +220,22 @@ public class RoadshowTests
         using var dir = new TempLog();
         var current = Path.Combine(dir.Path, "ChaoticCEO", "ceo.log");
         Directory.CreateDirectory(Path.GetDirectoryName(current)!);
-        File.WriteAllText(
+        LoadLog.WriteAllText(
             current,
-            "advice.shown version=1.25.21 tone=red business=Chaotic Gym #2 street=ba:street_firststreet number=35 explain=Close Chaotic Gym #2. Profit 3777.6381."
+            "advice.shown version=1.25.22 tone=red business=Chaotic Gym #2 street=ba:street_firststreet number=35 explain=Close Chaotic Gym #2. Profit 3777.6381."
                 + Environment.NewLine
                 + "roadmap.shown version=1.7.1 steps=10 street=ba:street_tenthstreet number=13 gain=13771.4512 move=1"
                 + Environment.NewLine
-                + "roadmap.shown version=1.25.21 steps=10 street=ba:street_tenthstreet number=13 gain=13771.4512 move=1"
+                + "roadmap.shown version=1.25.22 steps=10 street=ba:street_tenthstreet number=13 gain=13771.4512 move=1"
                 + Environment.NewLine
-                + "store.closed version=1.25.21 street=ba:street_tenthstreet number=13 call=Helpers.BusinessHelper.ShutdownBusiness"
+                + "store.closed version=1.25.22 street=ba:street_tenthstreet number=13 call=Helpers.BusinessHelper.ShutdownBusiness"
                 + Environment.NewLine);
 
         var loaded = LoadLog.StartSession(dir.Path);
         var again = LoadLog.StartSession(dir.Path);
 
-        var log = File.ReadAllText(current);
-        var history = File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "history.log"));
+        var log = LoadLog.ReadAllText(current);
+        var history = LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "history.log"));
         Assert.Equal("mod.loaded version=" + LoadLog.Version + " build=3682", loaded);
         Assert.Equal(loaded, again);
         Assert.Equal(loaded + Environment.NewLine, log);
@@ -245,7 +245,7 @@ public class RoadshowTests
         Assert.Contains(
             "roadmap.changed version=1.7.1 steps=10 street=ba:street_tenthstreet number=13 gain=13771.4512 move=1",
             history);
-        Assert.Contains("store.closed version=1.25.21 street=ba:street_tenthstreet number=13", history);
+        Assert.Contains("store.closed version=1.25.22 street=ba:street_tenthstreet number=13", history);
         Assert.Equal(1, Count(history, "store.closed"));
     }
 
@@ -258,7 +258,7 @@ public class RoadshowTests
         var lines = new string[LoadLog.HistoryLimit + 1];
         for (var index = 0; index < lines.Length; index++)
         {
-            lines[index] = "store.closed version=1.25.21 street=ba:street_s number="
+            lines[index] = "store.closed version=1.25.22 street=ba:street_s number="
                 + (index + 1).ToString()
                 + " call=Helpers.BusinessHelper.ShutdownBusiness";
         }
@@ -266,7 +266,7 @@ public class RoadshowTests
         File.WriteAllLines(current, lines);
         LoadLog.StartSession(dir.Path);
 
-        var history = File.ReadAllLines(Path.Combine(dir.Path, "ChaoticCEO", "history.log"));
+        var history = LoadLog.ReadAllLines(Path.Combine(dir.Path, "ChaoticCEO", "history.log"));
         Assert.Equal(LoadLog.HistoryLimit, history.Length);
         Assert.Contains("number=2 ", history[0]);
         Assert.Contains("number=" + lines.Length.ToString() + " ", history[history.Length - 1]);

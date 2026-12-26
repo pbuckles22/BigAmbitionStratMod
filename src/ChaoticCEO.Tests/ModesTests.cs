@@ -230,7 +230,7 @@ public class ModesTests
         var line = Modes.Record(dir.Path, hair, day: 1);
         var again = Modes.Record(dir.Path, hair, day: 1);
         var blank = Modes.Record(dir.Path, gift, day: 1);
-        var file = File.ReadAllText(LoadLog.CeoLogPath(dir.Path)).Trim();
+        var file = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)).Trim();
 
         Assert.True(hair.Chosen);
         Assert.Equal(34.00m, hair.Price);

@@ -52,7 +52,7 @@ public class AutopilotTests
         Assert.Contains("telemetry.written version=" + LoadLog.Version + " day=1016", day.Telemetry);
         Assert.Contains("autopilot=on", day.Telemetry);
 
-        var log = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path));
         Assert.Contains(day.Marker, log);
         Assert.Contains(day.Action, log);
         Assert.Contains(day.Advanced, log);
@@ -62,7 +62,7 @@ public class AutopilotTests
         Assert.True(log.IndexOf(day.Action, StringComparison.Ordinal) < log.IndexOf(day.Advanced, StringComparison.Ordinal));
         Assert.True(log.IndexOf(day.Advanced, StringComparison.Ordinal) < log.IndexOf(day.Telemetry, StringComparison.Ordinal));
 
-        var row = File.ReadAllLines(Telemetry.CsvPath(dir.Path))[1].Split(',');
+        var row = LoadLog.ReadAllLines(Telemetry.CsvPath(dir.Path))[1].Split(',');
         Assert.Equal("1016", row[0]);
         Assert.Equal("1000", row[1]);
         Assert.Equal("2500000", row[2]);
@@ -107,7 +107,7 @@ public class AutopilotTests
         Assert.Equal("", day.Telemetry);
         Assert.Empty(day.Report.Lines);
 
-        var log = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path));
         Assert.Equal(day.Marker + Environment.NewLine, log);
         Assert.DoesNotContain("audit.healed ", log);
         Assert.DoesNotContain("time.advanced ", log);
@@ -204,7 +204,7 @@ public class AutopilotTests
 
         Assert.True(day.Ran);
         Assert.Equal("", day.Action);
-        Assert.DoesNotContain("autopilot.action ", File.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
+        Assert.DoesNotContain("autopilot.action ", LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
     }
 
     [Fact]
@@ -229,7 +229,7 @@ public class AutopilotTests
         Assert.True(day.Ran);
         Assert.Equal("", day.Action);
         Assert.StartsWith("time.advanced ", day.Advanced);
-        Assert.DoesNotContain("autopilot.action ", File.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
+        Assert.DoesNotContain("autopilot.action ", LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
     }
 
     [Fact]

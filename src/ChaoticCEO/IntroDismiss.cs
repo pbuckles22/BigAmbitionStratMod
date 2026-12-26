@@ -45,7 +45,7 @@ namespace ChaoticCEO
             var prefix = "intro." + action + " ";
             var seenThisBoot = false;
             var afterLoad = false;
-            foreach (var existing in File.ReadAllLines(path))
+            foreach (var existing in LoadLog.ReadAllLines(path))
             {
                 if (existing.StartsWith("mod.loaded ", System.StringComparison.Ordinal))
                 {
@@ -91,7 +91,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, line + System.Environment.NewLine);
+            LoadLog.AppendRaw(path, line + System.Environment.NewLine);
             return line;
         }
     }

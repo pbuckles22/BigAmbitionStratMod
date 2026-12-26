@@ -414,7 +414,7 @@ namespace ChaoticCEO
             }
 
             var running = TimeAdvanceBridge.IsRunning();
-            File.AppendAllText(
+            LoadLog.AppendRaw(
                 LoadLog.CeoLogPath(_localAppData),
                 "controls.pressed version=" + LoadLog.Version
                     + " action=toggle-skip key=f6 on=" + (on ? "true" : "false")
@@ -466,7 +466,7 @@ namespace ChaoticCEO
                 TimeAdvanceBridge.Stop();
             }
 
-            File.AppendAllText(
+            LoadLog.AppendRaw(
                 LoadLog.CeoLogPath(_localAppData),
                 "autopilot.paused version=" + LoadLog.Version + " reason=f10" + Environment.NewLine);
         }

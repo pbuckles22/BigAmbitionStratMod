@@ -7,7 +7,7 @@ public class GameApiTests
     [Fact]
     public void GameApi_locks_the_calls()
     {
-        var note = File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
+        var note = LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
         var api = GameApi.Read(OneRow(), note);
 
         Assert.Equal("3682", api.Build);
@@ -37,7 +37,7 @@ public class GameApiTests
     [Fact]
     public void GameApi_a_near_miss_is_not_the_call()
     {
-        var note = File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
+        var note = LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
         var api = GameApi.Read(OneRow(), note);
 
         Assert.NotEqual("BuildingRegistration.TemporarilyClose", api.Close);
@@ -118,7 +118,7 @@ public class GameApiTests
     [Fact]
     public void GameApi_records_each_epic_11_call()
     {
-        var note = File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
+        var note = LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
         var api = GameApi.Read(OneRow(), note);
 
         var live = GameApi.Live();
@@ -210,7 +210,7 @@ public class GameApiTests
     [Fact]
     public void GameApi_an_unverified_neighbor_stays_blank_and_rent_is_recorded()
     {
-        var note = File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
+        var note = LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
         var api = GameApi.Read(OneRow(), note);
 
         Assert.Equal("", api.Call("staff plan write"));
@@ -256,7 +256,7 @@ public class GameApiTests
     [Fact]
     public void GameApi_an_empty_panel_has_no_calls()
     {
-        var note = File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
+        var note = LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
 
         var api = GameApi.Read(Array.Empty<PanelLine>(), note);
 

@@ -310,7 +310,7 @@ public class FluidPricingTests
             + " old=24.40 new=25.62 floor=24.40 market=25.68 ceiling=26.00"
             + " comp=0.00 util=0.50 sat=0.80 mode=yield_climb override=false cooldown=0",
             line);
-        Assert.Contains(line, File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)));
+        Assert.Contains(line, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)));
     }
 
     [Fact]
@@ -411,7 +411,7 @@ public class FluidPricingTests
         Assert.False(refused.Wrote);
         Assert.Equal(FluidPricing.ModeHoldCeiling, refused.Mode);
         Assert.Equal("", refuseLine);
-        Assert.DoesNotContain("new=26.90", string.Join('\n', File.ReadAllLines(LoadLog.CeoLogPath(dir.Path))));
+        Assert.DoesNotContain("new=26.90", string.Join('\n', LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path))));
     }
 
     [Fact]
@@ -483,7 +483,7 @@ public class FluidPricingTests
         Assert.Equal(5, collapse.CooldownRemaining);
         Assert.Contains("mode=profit_stepback", stepLine);
         Assert.Contains("new=25.62", stepLine);
-        Assert.DoesNotContain("new=26.90", string.Join('\n', File.ReadAllLines(LoadLog.CeoLogPath(dir.Path))));
+        Assert.DoesNotContain("new=26.90", string.Join('\n', LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path))));
     }
 
     [Fact]
@@ -1043,6 +1043,464 @@ public class FluidPricingTests
         Assert.Equal(FluidPricing.ModeYieldClimb, picks[1].Mode);
         Assert.Equal(Climbed, picks[1].Price);
         Assert.Contains("mode=yield_climb", coverLine);
+    }
+
+    [Fact]
+    public void FluidPricing_names_supply_spike_jump_mode()
+    {
+        Assert.Equal("supply_spike_jump", FluidPricing.ModeSupplySpikeJump);
+        Assert.Equal(1.25m, FluidPricing.ShortageFactor);
+        Assert.Equal(1.50m, FluidPricing.BackorderFactor);
+    }
+
+    [Fact]
+    public void FluidPricing_supply_spike_jump_shortage_jumps_toward_market_times_125_times_095()
+    {
+        var target = FluidPricing.SpikeTarget(2.10m, shortage: true, backorder: false);
+        var pick = FluidPricing.Decide(
+            Soda,
+            currentPrice: 2.00m,
+            unitCost: 0.80m,
+            floor: 1.54m,
+            ceiling: 3.00m,
+            market: 2.10m,
+            priorUnits: 40,
+            currentUnits: 40,
+            satisfaction: 0.80m,
+            cooldownRemaining: 0,
+            trials: null,
+            competitor: 0m,
+            utilization: 0.50m,
+            primarySku: true,
+            shortage: true,
+            backorder: false);
+
+        Assert.Equal(2.49m, target);
+        Assert.True(pick.Wrote);
+        Assert.Equal(2.49m, pick.Price);
+        Assert.Equal(FluidPricing.ModeSupplySpikeJump, pick.Mode);
+        Assert.NotEqual(FluidPricing.ModeYieldClimb, pick.Mode);
+    }
+
+    [Fact]
+    public void FluidPricing_supply_spike_jump_backorder_uses_market_times_150_times_095()
+    {
+        var target = FluidPricing.SpikeTarget(2.10m, shortage: false, backorder: true);
+        var pick = FluidPricing.Decide(
+            Soda,
+            currentPrice: 2.00m,
+            unitCost: 0.80m,
+            floor: 1.54m,
+            ceiling: 4.00m,
+            market: 2.10m,
+            priorUnits: 40,
+            currentUnits: 40,
+            satisfaction: 0.80m,
+            cooldownRemaining: 0,
+            trials: null,
+            shortage: false,
+            backorder: true);
+
+        Assert.Equal(2.99m, target);
+        Assert.True(pick.Wrote);
+        Assert.Equal(2.99m, pick.Price);
+        Assert.Equal(FluidPricing.ModeSupplySpikeJump, pick.Mode);
+    }
+
+    [Fact]
+    public void FluidPricing_supply_spike_holds_when_satisfaction_is_below_075()
+    {
+        var pick = FluidPricing.Decide(
+            Soda,
+            currentPrice: 2.00m,
+            unitCost: 0.80m,
+            floor: 1.54m,
+            ceiling: 3.00m,
+            market: 2.10m,
+            priorUnits: 40,
+            currentUnits: 40,
+            satisfaction: 0.74m,
+            cooldownRemaining: 0,
+            trials: new[] { new ItemSoldPerPriceEntry(Soda, 2.00f, 40) },
+            shortage: true);
+
+        Assert.NotEqual(FluidPricing.ModeSupplySpikeJump, pick.Mode);
+        Assert.NotEqual(2.49m, pick.Price);
+    }
+
+    [Fact]
+    public void FluidPricing_capacity_squeeze_wins_over_supply_spike_jump()
+    {
+        var pick = FluidPricing.Decide(
+            Soda,
+            currentPrice: 2.00m,
+            unitCost: 0.80m,
+            floor: 1.54m,
+            ceiling: 3.00m,
+            market: 2.10m,
+            priorUnits: 40,
+            currentUnits: 40,
+            satisfaction: 0.80m,
+            cooldownRemaining: 0,
+            trials: null,
+            competitor: 1.90m,
+            utilization: 0.85m,
+            primarySku: true,
+            shortage: true);
+
+        Assert.Equal(FluidPricing.ModeCapacitySqueeze, pick.Mode);
+        Assert.Equal(2.10m, pick.Price);
+        Assert.NotEqual(FluidPricing.ModeSupplySpikeJump, pick.Mode);
+    }
+
+    [Fact]
+    public void FluidPricing_floor_recovery_wins_over_supply_spike_jump()
+    {
+        var pick = FluidPricing.Decide(
+            Soda,
+            currentPrice: 1.20m,
+            unitCost: 0.80m,
+            floor: 1.54m,
+            ceiling: 3.00m,
+            market: 2.10m,
+            priorUnits: 40,
+            currentUnits: 40,
+            satisfaction: 0.80m,
+            cooldownRemaining: 0,
+            trials: null,
+            shortage: true);
+
+        Assert.Equal(FluidPricing.ModeFloorRecovery, pick.Mode);
+        Assert.Equal(1.54m, pick.Price);
+        Assert.NotEqual(FluidPricing.ModeSupplySpikeJump, pick.Mode);
+    }
+
+    [Fact]
+    public void FluidPricing_supply_spike_jump_wins_over_yield_climb()
+    {
+        var pick = FluidPricing.Decide(
+            Soda,
+            currentPrice: 2.00m,
+            unitCost: 0.80m,
+            floor: 1.54m,
+            ceiling: 3.00m,
+            market: 2.10m,
+            priorUnits: 40,
+            currentUnits: 40,
+            satisfaction: 0.80m,
+            cooldownRemaining: 0,
+            trials: null,
+            shortage: true);
+
+        Assert.Equal(FluidPricing.ModeSupplySpikeJump, pick.Mode);
+        Assert.Equal(2.49m, pick.Price);
+        Assert.NotEqual(2.10m, pick.Price);
+    }
+
+    [Fact]
+    public void FluidPricing_supply_spike_jump_caps_at_live_acceptable_ceiling()
+    {
+        var pick = FluidPricing.Decide(
+            Soda,
+            currentPrice: 2.00m,
+            unitCost: 0.80m,
+            floor: 1.54m,
+            ceiling: 2.20m,
+            market: 2.10m,
+            priorUnits: 40,
+            currentUnits: 40,
+            satisfaction: 0.80m,
+            cooldownRemaining: 0,
+            trials: null,
+            backorder: true);
+
+        Assert.True(pick.Wrote);
+        Assert.Equal(2.20m, pick.Price);
+        Assert.Equal(FluidPricing.ModeSupplySpikeJump, pick.Mode);
+        Assert.True(FluidPricing.SpikeTarget(2.10m, shortage: false, backorder: true) > 2.20m);
+    }
+
+    [Fact]
+    public void FluidPricing_shortage_wins_when_shortage_and_backorder_are_both_active()
+    {
+        var pick = FluidPricing.Decide(
+            Soda,
+            currentPrice: 2.00m,
+            unitCost: 0.80m,
+            floor: 1.54m,
+            ceiling: 4.00m,
+            market: 2.10m,
+            priorUnits: 40,
+            currentUnits: 40,
+            satisfaction: 0.80m,
+            cooldownRemaining: 0,
+            trials: null,
+            shortage: true,
+            backorder: true);
+
+        Assert.Equal(2.49m, FluidPricing.SpikeTarget(2.10m, shortage: true, backorder: true));
+        Assert.Equal(2.49m, pick.Price);
+        Assert.Equal(FluidPricing.ModeSupplySpikeJump, pick.Mode);
+        Assert.NotEqual(2.99m, pick.Price);
+    }
+
+    [Fact]
+    public void FluidPricing_no_market_event_still_yield_climbs()
+    {
+        var pick = FluidPricing.Decide(
+            Soda,
+            currentPrice: 2.00m,
+            unitCost: 0.80m,
+            floor: 1.54m,
+            ceiling: 3.00m,
+            market: 2.10m,
+            priorUnits: 40,
+            currentUnits: 40,
+            satisfaction: 0.80m,
+            cooldownRemaining: 0,
+            trials: null,
+            shortage: false,
+            backorder: false);
+
+        Assert.Equal(FluidPricing.ModeYieldClimb, pick.Mode);
+        Assert.Equal(2.10m, pick.Price);
+    }
+
+    [Fact]
+    public void FluidPricing_supply_spike_jump_fires_at_satisfaction_075()
+    {
+        var pick = FluidPricing.Decide(
+            Soda,
+            currentPrice: 2.00m,
+            unitCost: 0.80m,
+            floor: 1.54m,
+            ceiling: 3.00m,
+            market: 2.10m,
+            priorUnits: 40,
+            currentUnits: 40,
+            satisfaction: Prices.PriceSatisfied,
+            cooldownRemaining: 0,
+            trials: null,
+            shortage: true);
+
+        Assert.Equal(FluidPricing.ModeSupplySpikeJump, pick.Mode);
+        Assert.Equal(2.49m, pick.Price);
+    }
+
+    [Fact]
+    public void FluidPricing_supply_spike_jump_still_fires_during_cooldown()
+    {
+        var pick = FluidPricing.Decide(
+            Soda,
+            currentPrice: 2.00m,
+            unitCost: 0.80m,
+            floor: 1.54m,
+            ceiling: 3.00m,
+            market: 2.10m,
+            priorUnits: 40,
+            currentUnits: 40,
+            satisfaction: 0.80m,
+            cooldownRemaining: 3,
+            trials: null,
+            shortage: true);
+
+        Assert.Equal(FluidPricing.ModeSupplySpikeJump, pick.Mode);
+        Assert.Equal(2.49m, pick.Price);
+        Assert.NotEqual(FluidPricing.ModeHoldCooldown, pick.Mode);
+    }
+
+    [Fact]
+    public void FluidPricing_selective_defense_wins_over_supply_spike_jump()
+    {
+        var pick = FluidPricing.Decide(
+            Soda,
+            currentPrice: 2.20m,
+            unitCost: 0.80m,
+            floor: 1.54m,
+            ceiling: 3.00m,
+            market: 2.10m,
+            priorUnits: 50,
+            currentUnits: 40,
+            satisfaction: 0.80m,
+            cooldownRemaining: 0,
+            trials: null,
+            competitor: 2.00m,
+            utilization: 0.50m,
+            primarySku: true,
+            shortage: true);
+
+        Assert.Equal(FluidPricing.ModeSelectiveDefense, pick.Mode);
+        Assert.Equal(1.96m, pick.Price);
+        Assert.NotEqual(FluidPricing.ModeSupplySpikeJump, pick.Mode);
+    }
+
+    [Fact]
+    public void FluidPricing_spike_target_is_zero_when_market_is_missing()
+    {
+        Assert.Equal(0m, FluidPricing.SpikeTarget(0m, shortage: true, backorder: false));
+        var pick = FluidPricing.Decide(
+            Soda,
+            currentPrice: 2.00m,
+            unitCost: 0.80m,
+            floor: 1.54m,
+            ceiling: 3.00m,
+            market: 0m,
+            priorUnits: 40,
+            currentUnits: 40,
+            satisfaction: 0.80m,
+            cooldownRemaining: 0,
+            trials: null,
+            shortage: true);
+
+        Assert.Equal(FluidPricing.ModeYieldClimb, pick.Mode);
+        Assert.Equal(2.10m, pick.Price);
+        Assert.NotEqual(FluidPricing.ModeSupplySpikeJump, pick.Mode);
+    }
+
+    [Fact]
+    public void FluidPricing_supply_spike_holds_when_already_at_the_jump_target()
+    {
+        var pick = FluidPricing.Decide(
+            Soda,
+            currentPrice: 2.49m,
+            unitCost: 0.80m,
+            floor: 1.54m,
+            ceiling: 3.00m,
+            market: 2.10m,
+            priorUnits: 40,
+            currentUnits: 40,
+            satisfaction: 0.80m,
+            cooldownRemaining: 0,
+            trials: null,
+            shortage: true);
+
+        Assert.True(pick.Chosen);
+        Assert.False(pick.Wrote);
+        Assert.Equal(2.49m, pick.Price);
+        Assert.Equal(FluidPricing.ModeSupplySpikeJump, pick.Mode);
+    }
+
+    [Fact]
+    public void Chain_night_pass_shortage_sku_jumps_while_gym_cover_still_climbs()
+    {
+        // Chain: day.rolled → FluidPricing.Night → importer shortage → supply_spike_jump → price.set
+        using var dir = new TempLog();
+        var watch = new DayWatch();
+        watch.Tick(dir.Path, 40, Array.Empty<FinancialDay>(), Array.Empty<DeliveryStop>(), Array.Empty<WarehouseHold>());
+        var rolled = watch.Tick(dir.Path, 41, Array.Empty<FinancialDay>(), Array.Empty<DeliveryStop>(), Array.Empty<WarehouseHold>());
+        var picks = FluidPricing.Night(
+            new[]
+            {
+                new FluidSku(
+                    Soda,
+                    currentPrice: 2.00m,
+                    unitCost: 0.80m,
+                    floor: 1.54m,
+                    ceiling: 3.00m,
+                    market: 2.10m,
+                    priorUnits: 40,
+                    currentUnits: 40,
+                    satisfaction: 0.80m,
+                    cooldownRemaining: 0,
+                    competitor: 0m,
+                    utilization: 0.50m,
+                    primarySku: true,
+                    shortage: true,
+                    backorder: false),
+                new FluidSku(
+                    Cover,
+                    currentPrice: Seed,
+                    unitCost: 0m,
+                    floor: Seed,
+                    ceiling: Ceiling,
+                    market: Market,
+                    priorUnits: 191,
+                    currentUnits: 191,
+                    satisfaction: 0.80m,
+                    cooldownRemaining: 0,
+                    competitor: 0m,
+                    utilization: 0.50m,
+                    primarySku: true),
+            });
+        var sodaLine = FluidPricing.Record(
+            dir.Path,
+            picks[0],
+            day: 41,
+            district: "ba:neighborhood_lowermanhattan",
+            floor: 1.54m,
+            market: 2.10m,
+            ceiling: 3.00m,
+            competitor: 0m,
+            utilization: 0.50m,
+            satisfaction: 0.80m);
+        var coverLine = FluidPricing.Record(
+            dir.Path,
+            picks[1],
+            day: 41,
+            district: "ba:neighborhood_garmentdistrict",
+            floor: Seed,
+            market: Market,
+            ceiling: Ceiling,
+            competitor: 0m,
+            utilization: 0.50m,
+            satisfaction: 0.80m);
+
+        Assert.StartsWith("day.rolled", rolled);
+        Assert.Equal(FluidPricing.ModeSupplySpikeJump, picks[0].Mode);
+        Assert.Equal(2.49m, picks[0].Price);
+        Assert.Contains("mode=supply_spike_jump", sodaLine);
+        Assert.Equal(FluidPricing.ModeYieldClimb, picks[1].Mode);
+        Assert.Equal(Climbed, picks[1].Price);
+        Assert.Contains("mode=yield_climb", coverLine);
+    }
+
+    [Fact]
+    public void Chain_day_rolled_importer_shortage_then_supply_spike_jump_then_price_set()
+    {
+        // Chain: day.rolled → importer shortage → FluidPricing.Decide → price.set
+        using var dir = new TempLog();
+        var watch = new DayWatch();
+        watch.Tick(dir.Path, 40, Array.Empty<FinancialDay>(), Array.Empty<DeliveryStop>(), Array.Empty<WarehouseHold>());
+        var rolled = watch.Tick(dir.Path, 41, Array.Empty<FinancialDay>(), Array.Empty<DeliveryStop>(), Array.Empty<WarehouseHold>());
+        var floor = FluidPricing.MinViablePrice(0.80m, FluidPricing.MinMargin("food", 2));
+        var target = FluidPricing.SpikeTarget(2.10m, shortage: true, backorder: false);
+        var pick = FluidPricing.Decide(
+            Soda,
+            currentPrice: 2.00m,
+            unitCost: 0.80m,
+            floor: floor,
+            ceiling: 3.00m,
+            market: 2.10m,
+            priorUnits: 40,
+            currentUnits: 40,
+            satisfaction: 0.80m,
+            cooldownRemaining: 0,
+            trials: null,
+            competitor: 0m,
+            utilization: 0.50m,
+            primarySku: true,
+            shortage: true,
+            backorder: false);
+        var line = FluidPricing.Record(
+            dir.Path,
+            pick,
+            day: 41,
+            district: "ba:neighborhood_lowermanhattan",
+            floor: floor,
+            market: 2.10m,
+            ceiling: 3.00m,
+            competitor: 0m,
+            utilization: 0.50m,
+            satisfaction: 0.80m);
+
+        Assert.StartsWith("day.rolled version=" + LoadLog.Version + " day=41", rolled);
+        Assert.Equal(2.49m, target);
+        Assert.Equal(FluidPricing.ModeSupplySpikeJump, pick.Mode);
+        Assert.Equal(target, pick.Price);
+        Assert.Contains("mode=supply_spike_jump", line);
+        Assert.Contains("new=2.49", line);
+        Assert.Contains("market=2.10", line);
+        Assert.True(File.Exists(LoadLog.CeoLogPath(dir.Path)));
     }
 
     private const string Soda = "ba:itemname_sodacan";

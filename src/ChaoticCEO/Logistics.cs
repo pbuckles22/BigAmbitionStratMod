@@ -416,7 +416,7 @@ namespace ChaoticCEO
                 yield break;
             }
 
-            foreach (var line in File.ReadAllLines(path))
+            foreach (var line in LoadLog.ReadAllLines(path))
             {
                 if (line.Length == 0 || line.StartsWith("warehouse,", StringComparison.Ordinal))
                 {

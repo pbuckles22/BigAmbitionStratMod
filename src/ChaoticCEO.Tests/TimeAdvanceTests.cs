@@ -156,7 +156,7 @@ public class TimeAdvanceTests
                     + " day=1 span=1d call=" + advanced.Call,
                 written);
             Assert.Equal(written, again);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("time.advanced ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("time.advanced ")));
         }
         finally
         {
@@ -181,7 +181,7 @@ public class TimeAdvanceTests
                     + " foodCall=" + care.FoodCall,
                 written);
             Assert.Equal(written, again);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("time.cared ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("time.cared ")));
         }
         finally
         {
@@ -296,7 +296,7 @@ public class TimeAdvanceTests
                 "time.idle version=" + LoadLog.Version + " day=131 reason=paused",
                 written);
             Assert.Equal(written, again);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("time.idle ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("time.idle ")));
         }
         finally
         {
@@ -597,7 +597,7 @@ public class TimeAdvanceTests
                     + " foodCall=",
                 written);
             Assert.Equal("", blank);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("time.cared ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("time.cared ")));
         }
         finally
         {
@@ -742,7 +742,7 @@ public class TimeAdvanceTests
                 "time.held version=" + LoadLog.Version + " day=1 reason=contract",
                 held);
             Assert.Equal(held, again);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("time.held ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("time.held ")));
             Assert.Equal("", TimeAdvance.RecordHeld(dir.FullName, 1, ""));
         }
         finally
@@ -1086,7 +1086,7 @@ public class TimeAdvanceTests
                     + " windowSec=" + SleepSkip.StormWindowSec.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
                     + " reason=immediate_stop_or_refusal",
                 line);
-            Assert.Equal(line, File.ReadAllText(LoadLog.CeoLogPath(dir.FullName)).TrimEnd());
+            Assert.Equal(line, LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName)).TrimEnd());
         }
         finally
         {
@@ -1188,7 +1188,7 @@ public class TimeAdvanceTests
             TimeAdvance.RecordSynced(dir.FullName, 5, "stop", "f6");
             TimeAdvance.RecordSynced(dir.FullName, 5, "start", "frame", 153f);
 
-            var lines = File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName));
+            var lines = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName));
             Assert.Equal(4, lines.Length);
         }
         finally

@@ -102,7 +102,7 @@ public class GymShiftTests
             Assert.Equal(6, template.CleanerShift?.DailyHours);
             Assert.Equal("", planned);
             Assert.DoesNotContain(
-                File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)),
+                LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)),
                 line => line.StartsWith("shift.planned ", StringComparison.Ordinal));
         }
         finally
@@ -132,7 +132,7 @@ public class GymShiftTests
             var parts = SchedulePolicy.Partition(template.OpenHour, template.CloseHour, template.OpenDayMask);
             var seats = GymShifts.Staff(template);
             var planned = GymShifts.Record(dir.FullName, rent, 1, seats);
-            var lines = File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName));
+            var lines = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Contains("building.rented ", rented);
             Assert.Equal(6, template.OpenHour);
@@ -199,7 +199,7 @@ public class GymShiftTests
             Assert.Equal("Cleaner", seats[0].Role);
             Assert.Equal("", planned);
             Assert.DoesNotContain(
-                File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)),
+                LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)),
                 line => line.StartsWith("shift.planned ", StringComparison.Ordinal));
         }
         finally
@@ -312,7 +312,7 @@ public class GymShiftTests
             var cleaner = Headcount.Cleaner(Headcount.Cashier(1, roster), roster);
             var held = Headcount.Record(dir.FullName, Headcount.Cashier(1, roster), cleaner);
             var planned = GymShifts.Record(dir.FullName, rent, 1, seats);
-            var lines = File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName));
+            var lines = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName));
             var cleanerPlans = lines.Where(line =>
                 line.StartsWith("shift.planned ", StringComparison.Ordinal)
                 && line.Contains(" role=Cleaner", StringComparison.Ordinal)).ToList();

@@ -883,7 +883,7 @@ namespace ChaoticCEO.Tests
                 var seat = HrStaff.Record(dir, seated);
                 var bound = HrStaff.Record(dir, pick.BoundLine);
                 var again = HrStaff.Record(dir, pick.HiredLine);
-                var log = File.ReadAllLines(Path.Combine(dir, "ChaoticCEO", "ceo.log"));
+                var log = LoadLog.ReadAllLines(Path.Combine(dir, "ChaoticCEO", "ceo.log"));
                 Assert.Equal(hired, log[0]);
                 Assert.Equal(seat, log[1]);
                 Assert.Equal(bound, log[2]);

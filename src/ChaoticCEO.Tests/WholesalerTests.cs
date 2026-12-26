@@ -34,7 +34,7 @@ public class WholesalerTests
                     + " call=" + signed.Call,
                 written);
             Assert.Equal(written, again);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("contract.signed ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("contract.signed ")));
         }
         finally
         {
@@ -80,6 +80,33 @@ public class WholesalerTests
         Assert.False(Wholesaler.Covers(null, Wholesaler.Catalog("ba:businesstype_giftshop")));
         Assert.Empty(Wholesaler.Catalog(""));
         Assert.Empty(Wholesaler.Catalog(null));
+    }
+
+    [Fact]
+    public void Wholesaler_clothing_catalog_covers_cheap_clothing_and_paperbag_and_excludes_expensive()
+    {
+        // Inspected from StreamingAssets/InteriorDesigns/Retail/M1/ClothingStore/Competitive.json.
+        var catalog = Wholesaler.Catalog(BusinessTypes.ClothingStore);
+        var cheap = Wholesaler.ClothingStoreStock();
+
+        Assert.NotEmpty(catalog);
+        Assert.Equal(
+            new[]
+            {
+                "ba:itemname_classiccheapfemaleclothing",
+                "ba:itemname_classiccheapmaleclothing",
+                "ba:itemname_moderncheapfemaleclothing",
+                "ba:itemname_moderncheapmaleclothing",
+                "ba:itemname_paperbag",
+            },
+            cheap);
+        Assert.True(Wholesaler.Covers(cheap, catalog));
+        Assert.Contains("ba:itemname_paperbag", catalog);
+        Assert.DoesNotContain("ba:itemname_classicexpensivefemaleclothing", catalog);
+        Assert.DoesNotContain("ba:itemname_classicexpensivemaleclothing", catalog);
+        Assert.DoesNotContain("ba:itemname_modernexpensivefemaleclothing", catalog);
+        Assert.DoesNotContain("ba:itemname_modernexpensivemaleclothing", catalog);
+        Assert.Equal(BusinessTypes.ClothingStore, Wholesaler.ContractType(BusinessTypes.ClothingStore, BusinessTypes.GiftShop));
     }
 
     [Fact]
@@ -257,5 +284,208 @@ public class WholesalerTests
         Assert.Equal(2, Wholesaler.RescheduleDay(1));
         Assert.Equal(400f, Wholesaler.ContractDeliveryFee(400f));
         Assert.Equal("ba:gameevent_newdeliverycontract", GameIds.EventNewDeliveryContract);
+    }
+
+    [Fact]
+    public void Chain_clothing_flagship_empty_to_seeded_stock_connects_and_clears_g2()
+    {
+        // Chain: typed clothing hub → clothing catalog → cheap sku order → opening goods need → opening restock seed → store connect → g2 stocked
+        const string flagship = "ba:street_fifthavenue 57";
+        const string hub = "Clothingstore Hub 13 9th Street";
+        var catalog = Wholesaler.Catalog(BusinessTypes.ClothingStore);
+        var scoped = SkuScope.Order(catalog);
+        var empty = StoreHealth.Assess(
+            new StoreFacts(
+                flagship,
+                temporarilyClosed: false,
+                scoped,
+                new Dictionary<string, int>(),
+                registerStaffed: true,
+                cleanerStaffed: true,
+                staffSatisfaction: 80f,
+                scheduledOpen: true,
+                dailyCustomers: 0,
+                dailyRevenue: 0m,
+                recentOpenDayProfits: Array.Empty<decimal>(),
+                businessType: BusinessTypes.ClothingStore));
+        var needs = new List<GoodsNeed>();
+        var burn = new List<DailyUnits>();
+        Supply.FromStore(
+            needs,
+            burn,
+            BusinessTypes.ClothingStore,
+            flagship,
+            Array.Empty<string>(),
+            Array.Empty<SaleTick>(),
+            catalog);
+        var seeded = Restock.SeedOpening(
+            new[] { new WarehouseLevel(hub, "durables", onHand: 0, daily: 0, ordered: false) },
+            needs);
+        var order = Assert.Single(Restock.Order(GameApi.Live(), seeded));
+        var holds = new List<WarehouseHold>();
+        foreach (var item in scoped)
+        {
+            holds.Add(new WarehouseHold(hub, "ba:street_ninthstreet", 13, item, order.Amount));
+        }
+
+        var links = StoreConnect.Connect(
+            GameApi.Live(),
+            Array.Empty<DeliveryStop>(),
+            holds,
+            needs,
+            Array.Empty<DailyUnits>());
+        var cargo = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var item in scoped)
+        {
+            cargo[item] = 8;
+        }
+
+        var stocked = StoreHealth.Assess(
+            new StoreFacts(
+                flagship,
+                temporarilyClosed: false,
+                scoped,
+                cargo,
+                registerStaffed: true,
+                cleanerStaffed: true,
+                staffSatisfaction: 80f,
+                scheduledOpen: true,
+                dailyCustomers: 0,
+                dailyRevenue: 0m,
+                recentOpenDayProfits: Array.Empty<decimal>(),
+                businessType: BusinessTypes.ClothingStore));
+
+        Assert.NotEmpty(catalog);
+        Assert.Equal(catalog, scoped);
+        Assert.False(empty.Stocked);
+        Assert.Equal("g2", Stall.FailedGate(empty));
+        Assert.Contains(needs, need => need.Store == flagship && need.Item == "ba:itemname_classiccheapfemaleclothing");
+        Assert.Equal(Wholesaler.OpeningDailyGuess, Assert.Single(seeded).Daily);
+        Assert.Equal(Restock.Cover(Wholesaler.OpeningDailyGuess), order.Amount);
+        Assert.Contains(links, link => link.Store == flagship && link.Warehouse == hub && link.Item == "ba:itemname_classiccheapfemaleclothing");
+        Assert.Contains(links, link => link.Store == flagship && link.Warehouse == hub && link.Item == "ba:itemname_paperbag");
+        Assert.Equal(StoreConnect.SmartTarget(Wholesaler.OpeningDailyGuess), Assert.Single(links, link => link.Item == "ba:itemname_classiccheapfemaleclothing").Target);
+        Assert.Equal(StoreConnect.SmartTarget(Wholesaler.OpeningDailyGuess), Assert.Single(links, link => link.Item == "ba:itemname_paperbag").Target);
+        Assert.True(stocked.Stocked);
+        Assert.NotEqual("g2", Stall.FailedGate(stocked));
+    }
+
+    [Fact]
+    public void Chain_named_clothing_flagship_enters_forecast_then_importer_skus_connect_and_clear_g2()
+    {
+        // Chain: retail flagship rent → clothing store name → FromBuilding needs → opening importer SKUs → store connect → g2 stocked
+        const string flagship = "ba:street_fifthavenue 57";
+        const string hub = "Clothingstore Hub 13 9th Street";
+        var storeName = Starter.BusinessName(
+            BusinessTypes.ClothingStore,
+            "ba:neighborhood_lowermanhattan",
+            "ba:street_fifthavenue",
+            57);
+        var catalog = Wholesaler.Catalog(BusinessTypes.ClothingStore);
+        var needs = new List<GoodsNeed>();
+        var burn = new List<DailyUnits>();
+        Supply.FromBuilding(
+            needs,
+            burn,
+            new StoreRecord(storeName, true, false, null, BusinessTypes.ClothingStore, flagship),
+            Array.Empty<string>(),
+            Array.Empty<SaleTick>(),
+            catalog);
+        var importerCatalog = new List<string>(catalog) { "ba:itemname_sodacan" };
+        var opening = Restock.OpeningSkus(
+            "food",
+            new[] { new DailyUnits("ba:street_fifthavenue 23", "ba:itemname_sodacan", 40, 12) },
+            importerCatalog,
+            needs);
+        var holds = new List<WarehouseHold>();
+        foreach (var item in catalog)
+        {
+            holds.Add(new WarehouseHold(hub, "ba:street_ninthstreet", 13, item, Restock.Cover(Wholesaler.OpeningDailyGuess)));
+        }
+
+        var links = StoreConnect.Connect(
+            GameApi.Live(),
+            Array.Empty<DeliveryStop>(),
+            holds,
+            needs,
+            Array.Empty<DailyUnits>());
+        var cargo = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var item in catalog)
+        {
+            cargo[item] = 8;
+        }
+
+        var stocked = StoreHealth.Assess(
+            new StoreFacts(
+                flagship,
+                temporarilyClosed: false,
+                catalog,
+                cargo,
+                registerStaffed: true,
+                cleanerStaffed: true,
+                staffSatisfaction: 80f,
+                scheduledOpen: true,
+                dailyCustomers: 0,
+                dailyRevenue: 0m,
+                recentOpenDayProfits: Array.Empty<decimal>(),
+                businessType: BusinessTypes.ClothingStore));
+
+        Assert.Equal("Clothing Store 57 5th Avenue, Lower Manhattan", storeName);
+        Assert.Contains(needs, need => need.Store == flagship && need.Item == "ba:itemname_classiccheapfemaleclothing");
+        Assert.Contains(opening, item => item == "ba:itemname_classiccheapfemaleclothing");
+        Assert.Contains(opening, item => item == "ba:itemname_paperbag");
+        Assert.Contains(links, link => link.Store == flagship && link.Warehouse == hub && link.Item == "ba:itemname_classiccheapfemaleclothing");
+        Assert.True(stocked.Stocked);
+        Assert.NotEqual("g2", Stall.FailedGate(stocked));
+    }
+
+    [Fact]
+    public void Chain_factory_pipeline_still_keeps_expensive_clothing_off_the_opening_flagship_catalog()
+    {
+        // Chain: typed clothing hub → clothing catalog → cheap sku order → opening goods need → g2 stays on cheap stock
+        var catalog = Wholesaler.Catalog(BusinessTypes.ClothingStore);
+        var opened = SkuScope.Order(
+            new[]
+            {
+                "ba:itemname_classiccheapfemaleclothing",
+                "ba:itemname_modernexpensivemaleclothing",
+                "ba:itemname_paperbag",
+            },
+            factoryPipeline: true);
+        var needs = new List<GoodsNeed>();
+        Supply.FromStore(
+            needs,
+            new List<DailyUnits>(),
+            BusinessTypes.ClothingStore,
+            "ba:street_fifthavenue 57",
+            Array.Empty<string>(),
+            Array.Empty<SaleTick>(),
+            opened);
+        var cargo = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var item in catalog)
+        {
+            cargo[item] = 8;
+        }
+
+        var health = StoreHealth.Assess(
+            new StoreFacts(
+                "ba:street_fifthavenue 57",
+                temporarilyClosed: false,
+                catalog,
+                cargo,
+                registerStaffed: true,
+                cleanerStaffed: true,
+                staffSatisfaction: 80f,
+                scheduledOpen: true,
+                dailyCustomers: 0,
+                dailyRevenue: 0m,
+                recentOpenDayProfits: Array.Empty<decimal>(),
+                businessType: BusinessTypes.ClothingStore));
+
+        Assert.Contains("ba:itemname_modernexpensivemaleclothing", opened);
+        Assert.DoesNotContain("ba:itemname_modernexpensivemaleclothing", catalog);
+        Assert.DoesNotContain(needs, need => need.Item == "ba:itemname_modernexpensivemaleclothing");
+        Assert.True(health.Stocked);
+        Assert.NotEqual("g2", Stall.FailedGate(health));
     }
 }

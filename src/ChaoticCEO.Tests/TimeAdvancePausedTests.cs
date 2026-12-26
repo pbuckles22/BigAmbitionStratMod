@@ -196,7 +196,7 @@ public class TimeAdvancePausedTests
         {
             BindClock(clock);
             var paused = TimeAdvanceBridge.Paused();
-            var log = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
+            var log = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path));
 
             Assert.Contains(loaded, log);
             Assert.False(paused);
@@ -233,7 +233,7 @@ public class TimeAdvancePausedTests
             var paused = TimeAdvanceBridge.Paused();
             var ready = TimeAdvance.ReadyToSkip(saveHasLoan: false, logRecorded: false, day: 1);
             var wanted = TimeAdvance.SkipWanted(paused, ready);
-            var log = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
+            var log = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path));
 
             Assert.False(paused);
             Assert.True(ready);
@@ -307,7 +307,7 @@ public class TimeAdvancePausedTests
     private static string ReadLog(string localAppData)
     {
         var path = LoadLog.CeoLogPath(localAppData);
-        return File.Exists(path) ? File.ReadAllText(path) : "";
+        return File.Exists(path) ? LoadLog.ReadAllText(path) : "";
     }
 
     private sealed class TempLog : IDisposable

@@ -172,7 +172,7 @@ namespace ChaoticCEO
             File.WriteAllText(routesPath, RoutesCsv(plans));
             File.WriteAllText(WarehousesPath(localAppData), HoldsCsv(stock));
             var line = Line(plans, stock);
-            File.AppendAllText(LoadLog.CeoLogPath(localAppData), line + Environment.NewLine);
+            LoadLog.AppendRaw(LoadLog.CeoLogPath(localAppData), line + Environment.NewLine);
             return line;
         }
 

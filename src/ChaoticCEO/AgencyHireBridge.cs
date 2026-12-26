@@ -436,7 +436,7 @@ namespace ChaoticCEO
                 return;
             }
 
-            var lines = File.ReadAllLines(path);
+            var lines = LoadLog.ReadAllLines(path);
             foreach (var line in lines)
             {
                 Seen.Add(line);

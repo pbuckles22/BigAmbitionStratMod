@@ -710,7 +710,7 @@ public class SupplyTests
         var routes = new[] { Contract(Wholesaler, Fifth, Gift) };
         var holds = HairHub(Hold("W2", "ba:street_gift", 2, Gift, 3));
         var written = RouteDump.Write(dir.Path, routes, holds);
-        var before = File.ReadAllText(RouteDump.RoutesPath(dir.Path));
+        var before = LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path));
         var days = new[]
         {
             new DailyUnits(Salon, Hair, 1014, 4),
@@ -738,8 +738,8 @@ public class SupplyTests
         Assert.Equal("noplan", salon.Reason);
         Assert.Equal("W11", salon.Warehouse);
         Assert.Equal(Hair, salon.Item);
-        var shot = File.ReadAllText(SupplyNight.SnapshotPath(dir.Path));
-        Assert.Contains("snapshot.taken version=1.25.21", shot);
+        var shot = LoadLog.ReadAllText(SupplyNight.SnapshotPath(dir.Path));
+        Assert.Contains("snapshot.taken version=1.25.22", shot);
         Assert.Contains(before, shot);
         Assert.DoesNotContain(Salon, shot);
         var again = Assert.Single(night.Recheck.Unsupplied, gap => gap.Store == Salon);
@@ -748,7 +748,7 @@ public class SupplyTests
         Assert.Equal("W11", again.Warehouse);
         Assert.Equal(28, again.Target);
         Assert.Equal(new[] { Fifth }, night.Recheck.Wholesaler);
-        Assert.Contains(Salon, File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Contains(Salon, LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
     }
 
     [Fact]
@@ -837,13 +837,98 @@ public class SupplyTests
             needs,
             burn,
             // Not a hairdresser: the hairdresser hardcode in FromStore would add haircare regardless of sales.
-            new StoreRecord("Chaotic Clothing #5", true, false, null, "ba:businesstype_clothingstore", Fifth),
+            new StoreRecord("Chaotic Gifts #5", true, false, null, "ba:businesstype_giftshop", Fifth),
             Array.Empty<string>(),
             new[] { new SaleTick("ba:itemname_notarealproduct", 1014, 4) },
             new[] { "ba:itemname_notarealproduct" });
 
         Assert.Empty(needs);
         Assert.Empty(burn);
+        Assert.DoesNotContain(needs, need => need.Item == "ba:itemname_notarealproduct");
+    }
+
+    [Fact]
+    public void Supply_clothing_store_emits_cheap_catalog_needs_before_any_sale()
+    {
+        var needs = new List<GoodsNeed>();
+        var burn = new List<DailyUnits>();
+        Supply.FromStore(
+            needs,
+            burn,
+            BusinessTypes.ClothingStore,
+            "ba:street_fifthavenue 57",
+            Array.Empty<string>(),
+            Array.Empty<SaleTick>(),
+            new[]
+            {
+                "ba:itemname_classiccheapfemaleclothing",
+                "ba:itemname_modernexpensivemaleclothing",
+                "ba:itemname_cheapjewelry",
+            });
+
+        Assert.Contains(needs, need => need.Item == "ba:itemname_classiccheapfemaleclothing");
+        Assert.Contains(needs, need => need.Item == "ba:itemname_classiccheapmaleclothing");
+        Assert.Contains(needs, need => need.Item == "ba:itemname_moderncheapfemaleclothing");
+        Assert.Contains(needs, need => need.Item == "ba:itemname_moderncheapmaleclothing");
+        Assert.Contains(needs, need => need.Item == "ba:itemname_paperbag");
+        Assert.DoesNotContain(needs, need => need.Item == "ba:itemname_modernexpensivemaleclothing");
+        Assert.DoesNotContain(needs, need => need.Item == "ba:itemname_cheapjewelry");
+        Assert.Empty(burn);
+    }
+
+    [Fact]
+    public void Supply_clothing_paperbag_need_routes_to_the_durables_hub()
+    {
+        // Harvest: paperbag is IgnoredCargo, so CargoFamily is empty and the flagship never connected bags.
+        var list = Supply.List(
+            Array.Empty<DeliveryStop>(),
+            new[]
+            {
+                Hold("W12", "ba:street_ninthstreet", 13, "ba:itemname_classiccheapfemaleclothing", 20),
+                Hold("W12", "ba:street_ninthstreet", 13, "ba:itemname_paperbag", 20),
+            },
+            new[] { new GoodsNeed("ba:street_fifthavenue 57", "ba:itemname_paperbag") },
+            Array.Empty<DailyUnits>());
+        var gap = Assert.Single(list.Unsupplied);
+
+        Assert.Equal("ba:street_fifthavenue 57", gap.Store);
+        Assert.Equal("ba:itemname_paperbag", gap.Item);
+        Assert.Equal("W12", gap.Warehouse);
+        Assert.Equal("noplan", gap.Reason);
+    }
+
+    [Fact]
+    public void Supply_from_building_skips_an_unnamed_clothing_flagship_and_reads_a_named_one()
+    {
+        var unnamed = new List<GoodsNeed>();
+        var named = new List<GoodsNeed>();
+        var burn = new List<DailyUnits>();
+        var catalog = ChaoticCEO.Wholesaler.Catalog(BusinessTypes.ClothingStore);
+        var place = "ba:street_fifthavenue 57";
+        var storeName = Starter.BusinessName(
+            BusinessTypes.ClothingStore,
+            "ba:neighborhood_lowermanhattan",
+            "ba:street_fifthavenue",
+            57);
+
+        Supply.FromBuilding(
+            unnamed,
+            burn,
+            new StoreRecord("", true, false, null, BusinessTypes.ClothingStore, place),
+            Array.Empty<string>(),
+            Array.Empty<SaleTick>(),
+            catalog);
+        Supply.FromBuilding(
+            named,
+            burn,
+            new StoreRecord(storeName, true, false, null, BusinessTypes.ClothingStore, place),
+            Array.Empty<string>(),
+            Array.Empty<SaleTick>(),
+            catalog);
+
+        Assert.Empty(unnamed);
+        Assert.Contains(named, need => need.Store == place && need.Item == "ba:itemname_classiccheapfemaleclothing");
+        Assert.Contains(named, need => need.Store == place && need.Item == "ba:itemname_paperbag");
     }
 
     [Fact]
@@ -908,7 +993,7 @@ public class SupplyTests
         var salon = Assert.Single(night.Recheck.Unsupplied, gap => gap.Store == Salon);
         Assert.Equal("short", salon.Reason);
         Assert.Equal(4, night.Recheck.Unsupplied.Count(gap => gap.Item == Soda && gap.Reason == "noplan" && gap.Warehouse.Length == 0));
-        var lines = File.ReadAllLines(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
+        var lines = LoadLog.ReadAllLines(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
         Assert.DoesNotContain(lines, line => line.StartsWith("supply.move ") && line.Contains(" warehouse= "));
         Assert.Contains(
             "supply.move version=" + LoadLog.Version + " day=1014 store=ba:street_fourthavenue 28 warehouse=W11 item=ba:itemname_haircareproduct amount=4 dry=false",

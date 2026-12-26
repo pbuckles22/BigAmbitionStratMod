@@ -95,7 +95,7 @@ public class PanelTests
         var drawn = session.Draw(overlay);
         session.Draw(overlay);
 
-        var log = File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
+        var log = LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
         Assert.True(session.IsOpen);
         Assert.Equal("Low", opened.Last(row => row.Tone == "red").Business);
         Assert.Equal(opened.Count, drawn.Count);
@@ -107,7 +107,7 @@ public class PanelTests
         session.Press(dir.Path, overlay);
         Assert.False(session.IsOpen);
         Assert.Empty(session.Draw(overlay));
-        Assert.Equal(log, File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
+        Assert.Equal(log, LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public class PanelTests
 
         var lines = session.Press(dir.Path, Array.Empty<OverlayRow>());
 
-        var log = File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
+        var log = LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
         Assert.Empty(lines);
         Assert.Contains("panel.opened version=" + LoadLog.Version + " rows=0", log);
         Assert.DoesNotContain("advice.shown ", log);

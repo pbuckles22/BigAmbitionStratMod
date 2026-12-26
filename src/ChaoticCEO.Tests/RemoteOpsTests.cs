@@ -41,7 +41,7 @@ public class RemoteOpsTests
                 StoreOps.Opening(),
                 1,
                 "station-1");
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.StartsWith("layout.stamped ", stamped);
             Assert.Equal("Cleaner", assigned.Cleaner);
@@ -182,7 +182,7 @@ public class RemoteOpsTests
                 StoreOps.Opening(),
                 1,
                 "");
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.StartsWith("layout.stamped ", stamped);
             Assert.False(plan.Applied);
@@ -367,7 +367,7 @@ public class RemoteOpsTests
                 "",
                 fixtures.UniformLocker);
             var staff = StoreStaff.FromShifts(RemoteOps.Shifts(plan, "station-1"), false);
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Contains("building.rented ", rentLine);
             Assert.Equal("ba:street_seventhavenue", rented.Street);
@@ -427,7 +427,7 @@ public class RemoteOpsTests
                 StoreOps.Opening(),
                 1,
                 "station-1");
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Contains("street=" + rented.Street, rentLine);
             Assert.StartsWith("layout.stamped ", stamped);
@@ -496,7 +496,7 @@ public class RemoteOpsTests
                 StoreOps.Opening(),
                 20,
                 "station-1");
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Contains("street=ba:street_ninthavenue", rentLine);
             Assert.StartsWith("layout.stamped ", stamped);
@@ -549,7 +549,7 @@ public class RemoteOpsTests
                 StoreOps.Opening(),
                 1,
                 "station-1");
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Contains("street=" + rented.Street, rentLine);
             Assert.False(pick.Loaded);
@@ -595,7 +595,7 @@ public class RemoteOpsTests
                 StoreOps.Opening(),
                 1,
                 "");
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Contains("building.rented ", rentLine);
             Assert.StartsWith("layout.stamped ", stamped);
@@ -677,7 +677,7 @@ public class RemoteOpsTests
                 "station-1");
             Assert.Equal(noted, again);
             Assert.Equal("", nowhere);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("ops.cleaner ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("ops.cleaner ")));
         }
         finally
         {
@@ -745,7 +745,7 @@ public class RemoteOpsTests
                 "trainer-1",
                 "Trainer",
                 "board-1");
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Contains("agency.hired ", recorded);
             Assert.Contains("skill=ba:skill_cleaning", recorded);
@@ -806,7 +806,7 @@ public class RemoteOpsTests
             Assert.Contains("shift=true", noted);
             Assert.False(StoreOps.Kept(assigned, shift: true, person: false, type: "CleanerEmployee", uniform: "p1"));
             Assert.Contains("kept=false", scene);
-            Assert.Contains(verified, File.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
+            Assert.Contains(verified, LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
         }
         finally
         {
@@ -864,7 +864,7 @@ public class RemoteOpsTests
                 "iCDvhj6jeEScIf75KeBNtA==",
                 "Cleaner",
                 "station-1");
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Contains("name=Cleaner", noted);
             Assert.Equal(noted, again);
@@ -908,7 +908,7 @@ public class RemoteOpsTests
                 "second-cleaner",
                 "Robin Stone",
                 "station-2");
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
             var starterVerified = "ops.verified version=" + LoadLog.Version
                 + " day=2 street=ba:street_thirdstreet number=60 cleaner=Cleaner shift=true person=false type=CleanerEmployee uniform=nopreset kept=true";
             var secondVerified = "ops.verified version=" + LoadLog.Version
@@ -1002,7 +1002,7 @@ public class RemoteOpsTests
                 "board-1");
             var verified = "ops.verified version=" + LoadLog.Version
                 + " day=2 street=ba:street_thirdstreet number=60 cleaner=Cleaner shift=true person=false type=CleanerEmployee uniform=nopreset kept=true";
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Contains("skill=ba:skill_cleaning", recorded);
             Assert.Contains("person=false", noted);
@@ -1059,7 +1059,7 @@ public class RemoteOpsTests
                 "Ncba2rvTk0udr5O14PHGdQ==");
             var verified = "ops.verified version=" + LoadLog.Version
                 + " day=2 street=ba:street_thirdstreet number=60 cleaner=Cleaner shift=true person=false type=CleanerEmployee uniform=nopreset kept=true";
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Equal(BusinessTypes.Gym, chosen.BusinessType);
             Assert.Contains("ops.assigned ", written);

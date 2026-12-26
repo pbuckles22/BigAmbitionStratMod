@@ -46,7 +46,7 @@ public class StoreOpsTests
                     + " uniformsCall=" + assigned.UniformsCall,
                 written);
             Assert.Equal(written, again);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("ops.assigned ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("ops.assigned ")));
         }
         finally
         {
@@ -136,7 +136,7 @@ public class StoreOpsTests
             Assert.DoesNotContain("guard=Guard", written);
             Assert.Equal("", skipped);
             Assert.DoesNotContain(
-                File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)),
+                LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)),
                 row => row.StartsWith("ops.assigned ") && row.Contains("guard=Guard", StringComparison.Ordinal));
         }
         finally
@@ -363,7 +363,7 @@ public class StoreOpsTests
                 placed);
             Assert.Equal(placed, again);
             Assert.EndsWith(" name= station=item7 shift=false person=true type=Employee placed=false", lost);
-            Assert.Equal(2, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("ops.cleaner ")));
+            Assert.Equal(2, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("ops.cleaner ")));
             Assert.Equal("", StoreOps.CleanerLine(dir.FullName, rent, 1, null));
         }
         finally
@@ -457,7 +457,7 @@ public class StoreOpsTests
                 "ops.verified version=" + LoadLog.Version
                     + " day=1 street=ba:street_seventhavenue number=26 cleaner=Cleaner shift=true person=false type= uniform=nopreset kept=false",
                 lost);
-            Assert.Equal(2, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("ops.verified ")));
+            Assert.Equal(2, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("ops.verified ")));
             Assert.Equal("", StoreOps.Verify(dir.FullName, assigned, null, 1, true, true, "CleanerEmployee", "p1"));
         }
         finally

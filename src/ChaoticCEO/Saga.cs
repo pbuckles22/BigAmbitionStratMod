@@ -243,7 +243,7 @@ namespace ChaoticCEO
                 return 0;
             }
 
-            return Int(File.ReadAllText(path).Trim());
+            return Int(LoadLog.ReadAllText(path).Trim());
         }
 
         private static void WriteDay(string? localAppData, int day)
@@ -277,7 +277,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, line + Environment.NewLine);
+            LoadLog.AppendRaw(path, line + Environment.NewLine);
         }
 
         private static int DayOf(string? line)

@@ -372,7 +372,7 @@ public class DeliveryCoverTests
                     + " sold=16|20 average=18 gap=2 window=2 multiplier=2.0 onHand=0 target=36 need=36 cap=0 replace=true next=6 guess=false",
                 line);
             Assert.Equal(line, written);
-            Assert.Contains(line, File.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
+            Assert.Contains(line, LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
         }
         finally
         {

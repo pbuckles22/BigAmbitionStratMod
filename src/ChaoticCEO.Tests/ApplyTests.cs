@@ -333,7 +333,7 @@ public class ApplyTests
         var giftLine = Apply.RecordPrice(dir.Path, secondPrice);
         var crewLine = Apply.RecordStaff(dir.Path, firstStaff);
         var hunterLine = Apply.RecordStaff(dir.Path, secondStaff);
-        var text = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
+        var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path));
 
         Assert.True(firstPrice.Applied);
         Assert.True(secondPrice.Applied);
@@ -391,8 +391,8 @@ public class ApplyTests
         };
         StatementDump.Write(dir.Path, 1014, days);
         RouteDump.Write(dir.Path, stops, holds);
-        var statementsBefore = File.ReadAllText(StatementDump.CsvPath(dir.Path));
-        var routesBefore = File.ReadAllText(RouteDump.RoutesPath(dir.Path));
+        var statementsBefore = LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path));
+        var routesBefore = LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path));
 
         var priced = Apply.ConfirmPrice(Api(), Soda(), Soda().Item, true);
         var staffed = Apply.ConfirmStaff(Api(), SodaCrew(), SodaCrew().PlanId, true);
@@ -400,7 +400,7 @@ public class ApplyTests
         var staffLine = Apply.RecordStaff(dir.Path, staffed);
         var undonePrice = Apply.ReloadPrice(priced);
         var undoneStaff = Apply.ReloadStaff(staffed);
-        var text = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
+        var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path));
 
         Assert.True(priced.Applied);
         Assert.True(staffed.Applied);
@@ -415,16 +415,16 @@ public class ApplyTests
         Assert.Equal(0, undoneStaff.Amount);
         Assert.NotEqual(priced.Item, undonePrice.Item);
         Assert.NotEqual(staffed.PlanId, undoneStaff.PlanId);
-        Assert.Equal(statementsBefore, File.ReadAllText(StatementDump.CsvPath(dir.Path)));
-        Assert.Equal(routesBefore, File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Equal(statementsBefore, LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)));
+        Assert.Equal(routesBefore, LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
         Assert.Contains("ba:street_side", statementsBefore);
         Assert.Contains("ba:itemname_sodacan", routesBefore);
         Assert.Contains(priceLine, text);
         Assert.Contains(staffLine, text);
         Assert.Equal("", Apply.RecordPrice(dir.Path, undonePrice));
         Assert.Equal("", Apply.RecordStaff(dir.Path, undoneStaff));
-        Assert.Equal(1, Count(File.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "price.applied"));
-        Assert.Equal(1, Count(File.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "staff.applied"));
+        Assert.Equal(1, Count(LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "price.applied"));
+        Assert.Equal(1, Count(LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "staff.applied"));
         Assert.Equal(
             "price.applied version=" + LoadLog.Version + " item=ba:itemname_sodacan price=2.75 call=Buildings.Office.Headquarters.PricingManagerPlan.SetPrice",
             priceLine);

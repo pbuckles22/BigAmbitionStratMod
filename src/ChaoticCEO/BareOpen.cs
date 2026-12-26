@@ -225,7 +225,7 @@ namespace ChaoticCEO
                 return;
             }
 
-            foreach (var raw in File.ReadAllLines(path))
+            foreach (var raw in LoadLog.ReadAllLines(path))
             {
                 var parts = raw.Split('\t');
                 if (parts.Length != 3)
@@ -300,7 +300,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, line + Environment.NewLine);
+            LoadLog.AppendRaw(path, line + Environment.NewLine);
         }
     }
 }

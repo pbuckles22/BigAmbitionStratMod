@@ -138,7 +138,7 @@ namespace ChaoticCEO
 
             var opened = "panel.opened version=" + LoadLog.Version
                 + " rows=" + lines.Count.ToString(CultureInfo.InvariantCulture);
-            File.AppendAllText(path, opened + Environment.NewLine);
+            LoadLog.AppendRaw(path, opened + Environment.NewLine);
             var shown = Record(localAppData, board);
             var changed = LoadLog.Remember(localAppData, shown);
             var written = new List<string> { opened, shown };
@@ -189,7 +189,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, line + Environment.NewLine);
+            LoadLog.AppendRaw(path, line + Environment.NewLine);
             return line;
         }
 

@@ -189,7 +189,7 @@ public class PurchasingStaffTests
         Assert.Equal(hired, PurchasingStaff.Record(dir.Path, hired));
         PurchasingStaff.Record(dir.Path, seated);
         PurchasingStaff.Record(dir.Path, bound);
-        var log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
         Assert.Single(log, line => line.StartsWith("pa.hired "));
         Assert.Single(log, line => line.StartsWith("pa.seated "));
         Assert.Single(log, line => line.StartsWith("importer.bound "));
@@ -200,7 +200,7 @@ public class PurchasingStaffTests
     [Fact]
     public void PurchasingStaff_game_api_records_hire_seat_and_importer_bind()
     {
-        var note = File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
+        var note = LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
         Assert.Contains("10.5f.1", note);
         Assert.Contains("ba:skill_purchasingagent", note);
         Assert.Contains("ImportPartnership", note);

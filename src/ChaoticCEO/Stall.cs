@@ -247,7 +247,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, line + Environment.NewLine);
+            LoadLog.AppendRaw(path, line + Environment.NewLine);
         }
 
         private static bool AlreadyTried(IReadOnlyList<string>? tried, string remedy)

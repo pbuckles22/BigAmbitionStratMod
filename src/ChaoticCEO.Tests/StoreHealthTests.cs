@@ -249,7 +249,7 @@ public class StoreHealthTests
             var written = Stall.RecordPause(dir.FullName, "ba:street_seventhavenue 30", "g5");
             Assert.Contains("reason=stuck", written);
             Assert.Contains("gate=g5", written);
-            Assert.Contains(written, File.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
+            Assert.Contains(written, LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
         }
         finally
         {
@@ -306,6 +306,91 @@ public class StoreHealthTests
     }
 
     [Fact]
+    public void StoreHealth_clothing_store_with_empty_shelves_or_empty_needed_items_is_g2_false()
+    {
+        // Harvest: 1.25.22 Fifth Avenue 57 stayed g2=true with empty racks because clothing Catalog was empty.
+        var catalog = Wholesaler.Catalog(BusinessTypes.ClothingStore);
+        var emptyNeeded = StoreHealth.Assess(
+            new StoreFacts(
+                "ba:street_fifthavenue 57",
+                temporarilyClosed: false,
+                Array.Empty<string>(),
+                new Dictionary<string, int>(),
+                registerStaffed: true,
+                cleanerStaffed: true,
+                staffSatisfaction: 80f,
+                scheduledOpen: true,
+                dailyCustomers: 0,
+                dailyRevenue: 0m,
+                recentOpenDayProfits: new[] { -453m, -682m, -686m },
+                businessType: BusinessTypes.ClothingStore));
+        var emptyRacks = StoreHealth.Assess(
+            new StoreFacts(
+                "ba:street_fifthavenue 57",
+                temporarilyClosed: false,
+                catalog,
+                new Dictionary<string, int>(),
+                registerStaffed: true,
+                cleanerStaffed: true,
+                staffSatisfaction: 80f,
+                scheduledOpen: true,
+                dailyCustomers: 0,
+                dailyRevenue: 0m,
+                recentOpenDayProfits: new[] { -453m, -682m, -686m },
+                businessType: BusinessTypes.ClothingStore));
+        var gymEmpty = StoreHealth.Assess(
+            new StoreFacts(
+                "ba:street_thirdstreet 60",
+                temporarilyClosed: false,
+                Array.Empty<string>(),
+                new Dictionary<string, int>(),
+                registerStaffed: true,
+                cleanerStaffed: true,
+                staffSatisfaction: 80f,
+                scheduledOpen: true,
+                dailyCustomers: 12,
+                dailyRevenue: 400m,
+                recentOpenDayProfits: new[] { 80m, 90m, 100m },
+                businessType: BusinessTypes.Gym,
+                completeWorkstations: 1));
+
+        Assert.False(emptyNeeded.Stocked);
+        Assert.Equal("g2", Stall.FailedGate(emptyNeeded));
+        Assert.False(emptyRacks.Stocked);
+        Assert.Equal("g2", Stall.FailedGate(emptyRacks));
+        Assert.True(gymEmpty.Stocked);
+    }
+
+    [Fact]
+    public void StoreHealth_clothing_g2_stays_false_when_paperbag_is_missing()
+    {
+        var catalog = Wholesaler.Catalog(BusinessTypes.ClothingStore);
+        var cargo = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var item in catalog)
+        {
+            cargo[item] = item == "ba:itemname_paperbag" ? 0 : 8;
+        }
+
+        var health = StoreHealth.Assess(
+            new StoreFacts(
+                "ba:street_fifthavenue 57",
+                temporarilyClosed: false,
+                catalog,
+                cargo,
+                registerStaffed: true,
+                cleanerStaffed: true,
+                staffSatisfaction: 80f,
+                scheduledOpen: true,
+                dailyCustomers: 0,
+                dailyRevenue: 0m,
+                recentOpenDayProfits: Array.Empty<decimal>(),
+                businessType: BusinessTypes.ClothingStore));
+
+        Assert.False(health.Stocked);
+        Assert.Equal("g2", Stall.FailedGate(health));
+    }
+
+    [Fact]
     public void StoreHealth_line_names_each_gate_for_the_evidence_sink()
     {
         var dir = Directory.CreateDirectory(
@@ -329,7 +414,7 @@ public class StoreHealthTests
                     + " customers=12 revenue=400 profits=80|90|100",
                 line);
             Assert.Equal(line, written);
-            Assert.Contains(line, File.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
+            Assert.Contains(line, LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
         }
         finally
         {
@@ -524,11 +609,11 @@ public class StoreHealthTests
             StoreHealth.Record(tempDir, health);
 
             var logPath = LoadLog.CeoLogPath(tempDir);
-            Assert.Single(File.ReadAllLines(logPath));
+            Assert.Single(LoadLog.ReadAllLines(logPath));
 
             StoreHealth.Reset();
             StoreHealth.Record(tempDir, health);
-            Assert.Equal(2, File.ReadAllLines(logPath).Length);
+            Assert.Equal(2, LoadLog.ReadAllLines(logPath).Length);
         }
         finally
         {
@@ -558,17 +643,17 @@ public class StoreHealthTests
             StoreHealth.ResetIfNewSave(save1);
             StoreHealth.Record(tempDir, health);
             var logPath = LoadLog.CeoLogPath(tempDir);
-            Assert.Single(File.ReadAllLines(logPath));
+            Assert.Single(LoadLog.ReadAllLines(logPath));
 
             // Null save does not clear dedupe.
             StoreHealth.ResetIfNewSave(null);
             StoreHealth.Record(tempDir, health);
-            Assert.Single(File.ReadAllLines(logPath));
+            Assert.Single(LoadLog.ReadAllLines(logPath));
 
             // New save clears dedupe so the second new game logs its health line.
             StoreHealth.ResetIfNewSave(save2);
             StoreHealth.Record(tempDir, health);
-            Assert.Equal(2, File.ReadAllLines(logPath).Length);
+            Assert.Equal(2, LoadLog.ReadAllLines(logPath).Length);
         }
         finally
         {
@@ -600,7 +685,7 @@ public class StoreHealthTests
             var secondHealth = StoreHealth.Assess(Facts(customers: 5, revenue: 120m));
             var secondLine = StoreHealth.Record(tempDir, secondHealth);
 
-            var lines = File.ReadAllLines(LoadLog.CeoLogPath(tempDir));
+            var lines = LoadLog.ReadAllLines(LoadLog.CeoLogPath(tempDir));
             Assert.Equal(2, lines.Length);
             Assert.Equal(firstLine, lines[0]);
             Assert.Equal(secondLine, lines[1]);

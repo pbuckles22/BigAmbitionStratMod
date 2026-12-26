@@ -385,7 +385,7 @@ public class AgencyHireTests
         {
             AgencyHire.Record(dir.FullName, first);
             AgencyHire.Record(dir.FullName, second);
-            var lines = File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName));
+            var lines = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName));
             Assert.NotEqual(first, second);
             Assert.Contains("employee=HslLVcfqEkKG43bxvJpWQA==", first);
             Assert.Contains("employee=DK56z4QeFk2gADGWfjZV0A==", second);
@@ -437,7 +437,7 @@ public class AgencyHireTests
             var first = AgencyHire.Record(dir.FullName, held.Line);
             var again = AgencyHire.Record(dir.FullName, held.Line);
             Assert.Equal(first, again);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("agency.missed ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("agency.missed ")));
         }
         finally
         {

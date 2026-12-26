@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 
 namespace ChaoticCEO
 {
     public static class LoadLog
     {
-        public const string Version = "1.25.21";
+        public const string Version = "1.25.22";
         public const string PinnedBuild = "3682";
         public const string ModId = "ChaoticCEO";
         public const int HistoryLimit = 200;
@@ -14,6 +15,9 @@ namespace ChaoticCEO
         private static readonly object NoteGate = new object();
         private static readonly Dictionary<string, HashSet<string>> Notes =
             new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        private static readonly object WriteGate = new object();
+        private static readonly Dictionary<string, StreamWriter> Writers =
+            new Dictionary<string, StreamWriter>(StringComparer.OrdinalIgnoreCase);
 
         public static string Line(string build)
         {
@@ -34,8 +38,135 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, line + System.Environment.NewLine);
+            Append(path, line);
             return line;
+        }
+
+        public static void Append(string? path, string? line)
+        {
+            if (string.IsNullOrEmpty(path) || line == null)
+            {
+                return;
+            }
+
+            AppendRaw(path, line + Environment.NewLine);
+        }
+
+        public static void AppendRaw(string? path, string? text)
+        {
+            if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(text))
+            {
+                return;
+            }
+
+            var directory = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            lock (WriteGate)
+            {
+                var writer = Writer(path);
+                writer.Write(text);
+                writer.Flush();
+            }
+        }
+
+        public static void WriteAllText(string path, string contents)
+        {
+            Close(path);
+            File.WriteAllText(path, contents);
+        }
+
+        public static void Close(string? path)
+        {
+            if (string.IsNullOrEmpty(path))
+            {
+                return;
+            }
+
+            lock (WriteGate)
+            {
+                CloseUnlocked(path);
+            }
+        }
+
+        public static string ReadAllText(string path)
+        {
+            using var stream = new FileStream(
+                path,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream, Encoding.UTF8, true);
+            return reader.ReadToEnd();
+        }
+
+        public static string[] ReadAllLines(string path)
+        {
+            var text = ReadAllText(path);
+            if (text.Length == 0)
+            {
+                return Array.Empty<string>();
+            }
+
+            var lines = new List<string>();
+            var start = 0;
+            for (var i = 0; i < text.Length; i++)
+            {
+                if (text[i] != '\n')
+                {
+                    continue;
+                }
+
+                var end = i;
+                if (end > start && text[end - 1] == '\r')
+                {
+                    end--;
+                }
+
+                lines.Add(text.Substring(start, end - start));
+                start = i + 1;
+            }
+
+            if (start < text.Length)
+            {
+                lines.Add(text.Substring(start));
+            }
+            else if (text.EndsWith("\n", StringComparison.Ordinal) && lines.Count > 0)
+            {
+                // File.ReadAllLines drops the trailing empty line after a final newline.
+            }
+
+            return lines.ToArray();
+        }
+
+        public static void CloseUnder(string? root)
+        {
+            if (string.IsNullOrEmpty(root))
+            {
+                return;
+            }
+
+            var prefix = Path.GetFullPath(root);
+            lock (WriteGate)
+            {
+                var stale = new List<string>();
+                foreach (var pair in Writers)
+                {
+                    var full = Path.GetFullPath(pair.Key);
+                    if (full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    {
+                        stale.Add(pair.Key);
+                    }
+                }
+
+                foreach (var path in stale)
+                {
+                    CloseUnlocked(path);
+                }
+            }
         }
 
         public static string CeoLogPath(string localAppData)
@@ -66,6 +197,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
+            Close(current);
             File.WriteAllText(current, line + Environment.NewLine);
             NamedBlock.Forget(current);
             ForgetNotes(current);
@@ -102,7 +234,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, line + Environment.NewLine);
+            Append(path, line);
             return true;
         }
 
@@ -127,7 +259,7 @@ namespace ChaoticCEO
                 return seen;
             }
 
-            foreach (var existing in File.ReadAllLines(path))
+            foreach (var existing in LoadLog.ReadAllLines(path))
             {
                 if (existing.Length > 0)
                 {
@@ -212,7 +344,7 @@ namespace ChaoticCEO
                 return lines;
             }
 
-            foreach (var raw in File.ReadAllLines(path))
+            foreach (var raw in LoadLog.ReadAllLines(path))
             {
                 if (raw.Length > 0)
                 {
@@ -275,6 +407,38 @@ namespace ChaoticCEO
         public static string InstallDll(string modsLocalRoot)
         {
             return Path.Combine(modsLocalRoot, ModId, ModId + ".dll");
+        }
+
+        private static StreamWriter Writer(string path)
+        {
+            if (Writers.TryGetValue(path, out var held) && held != null)
+            {
+                return held;
+            }
+
+            var stream = new FileStream(
+                path,
+                FileMode.Append,
+                FileAccess.Write,
+                FileShare.ReadWrite | FileShare.Delete);
+            var writer = new StreamWriter(stream, new UTF8Encoding(false))
+            {
+                AutoFlush = true,
+            };
+            Writers[path] = writer;
+            return writer;
+        }
+
+        private static void CloseUnlocked(string path)
+        {
+            if (!Writers.TryGetValue(path, out var writer) || writer == null)
+            {
+                return;
+            }
+
+            Writers.Remove(path);
+            writer.Flush();
+            writer.Dispose();
         }
     }
 }

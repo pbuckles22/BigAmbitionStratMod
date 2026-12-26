@@ -612,7 +612,7 @@ namespace ChaoticCEO
                     File.WriteAllText(path, DefaultGapText());
                 }
 
-                return ApplyGap(ParseGap(File.ReadAllText(path)));
+                return ApplyGap(ParseGap(LoadLog.ReadAllText(path)));
             }
             catch (System.Exception ex)
             {
@@ -1751,7 +1751,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, line + System.Environment.NewLine);
+            LoadLog.AppendRaw(path, line + System.Environment.NewLine);
         }
     }
 

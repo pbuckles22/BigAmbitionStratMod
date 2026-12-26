@@ -377,6 +377,17 @@ namespace ChaoticCEO
                 sold.Add(Modes.HairCare);
             }
 
+            if (businessType == BusinessTypes.ClothingStore)
+            {
+                foreach (var item in Wholesaler.Catalog(BusinessTypes.ClothingStore))
+                {
+                    if (!string.IsNullOrEmpty(item) && !sold.Contains(item))
+                    {
+                        sold.Add(item);
+                    }
+                }
+            }
+
             foreach (var item in sold)
             {
                 var have = false;
@@ -620,8 +631,9 @@ namespace ChaoticCEO
 
         private static HubPick? SingleFamilyHub(string item, IReadOnlyList<WarehouseHold> holds)
         {
-            var family = Advisor.CargoFamily(item);
-            if (string.IsNullOrEmpty(family) || family == "unknown")
+            var paperBag = item == Wholesaler.PaperBag;
+            var family = paperBag ? "durables" : Advisor.CargoFamily(item);
+            if (!paperBag && (string.IsNullOrEmpty(family) || family == "unknown"))
             {
                 return null;
             }
@@ -636,8 +648,9 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                var cargo = Advisor.CargoFamily(hold.Item);
-                if (string.IsNullOrEmpty(cargo) || cargo == "unknown")
+                var bagHold = hold.Item == Wholesaler.PaperBag;
+                var cargo = bagHold ? "" : Advisor.CargoFamily(hold.Item) ?? "";
+                if (!bagHold && (cargo.Length == 0 || cargo == "unknown"))
                 {
                     continue;
                 }
@@ -652,7 +665,11 @@ namespace ChaoticCEO
                     order.Add(name);
                 }
 
-                set[cargo] = set.TryGetValue(cargo, out var have) ? have + hold.Amount : hold.Amount;
+                if (!bagHold)
+                {
+                    set[cargo] = set.TryGetValue(cargo, out var have) ? have + hold.Amount : hold.Amount;
+                }
+
                 if (hold.Item != item)
                 {
                     continue;
@@ -671,7 +688,14 @@ namespace ChaoticCEO
                 }
 
                 var cargo = familyAmounts[name];
-                if (!IsMajorityFamily(cargo, family))
+                if (paperBag)
+                {
+                    if (!PaperBagHub(cargo))
+                    {
+                        continue;
+                    }
+                }
+                else if (!IsMajorityFamily(cargo, family ?? ""))
                 {
                     continue;
                 }
@@ -687,6 +711,18 @@ namespace ChaoticCEO
             }
 
             return best;
+        }
+
+        private static bool PaperBagHub(Dictionary<string, int> cargo)
+        {
+            if (cargo.Count == 0)
+            {
+                return true;
+            }
+
+            return IsMajorityFamily(cargo, "food")
+                || IsMajorityFamily(cargo, "durables")
+                || IsMajorityFamily(cargo, "specialty");
         }
 
         private static bool IsMajorityFamily(Dictionary<string, int> cargo, string family)
@@ -929,7 +965,7 @@ namespace ChaoticCEO
                 yield break;
             }
 
-            foreach (var line in File.ReadAllLines(path))
+            foreach (var line in LoadLog.ReadAllLines(path))
             {
                 if (line.Length == 0 || line.StartsWith("warehouse,", StringComparison.Ordinal))
                 {

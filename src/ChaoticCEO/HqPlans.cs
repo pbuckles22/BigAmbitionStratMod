@@ -243,7 +243,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, string.Join(Environment.NewLine, lines) + Environment.NewLine);
+            LoadLog.AppendRaw(path, string.Join(Environment.NewLine, lines) + Environment.NewLine);
             return lines;
         }
     }

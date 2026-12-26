@@ -311,7 +311,7 @@ public class CloneTests
         var skipped = Clone.Confirm(Api(), firstLayout, firstLayout.Street, "burger-line", true);
         var firstLine = Clone.Record(dir.Path, first);
         var secondLine = Clone.Record(dir.Path, second);
-        var text = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
+        var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path));
 
         Assert.True(first.Copied);
         Assert.True(second.Copied);
@@ -387,14 +387,14 @@ public class CloneTests
         };
         StatementDump.Write(dir.Path, 1014, days);
         RouteDump.Write(dir.Path, stops, holds);
-        var statementsBefore = File.ReadAllText(StatementDump.CsvPath(dir.Path));
-        var routesBefore = File.ReadAllText(RouteDump.RoutesPath(dir.Path));
+        var statementsBefore = LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path));
+        var routesBefore = LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path));
         var layout = Selected();
 
         var copied = Clone.Confirm(Api(), layout, layout.Street, layout.Blueprint, true);
         var logged = Clone.Record(dir.Path, copied);
         var undone = Clone.Reload(copied);
-        var text = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
+        var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path));
 
         Assert.True(copied.Copied);
         Assert.False(undone.Copied);
@@ -405,15 +405,15 @@ public class CloneTests
         Assert.Equal("", undone.Call);
         Assert.NotEqual(copied.Street, undone.Street);
         Assert.NotEqual(copied.Blueprint, undone.Blueprint);
-        Assert.Equal(statementsBefore, File.ReadAllText(StatementDump.CsvPath(dir.Path)));
-        Assert.Equal(routesBefore, File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Equal(statementsBefore, LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)));
+        Assert.Equal(routesBefore, LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
         Assert.Contains("ba:street_fourthavenue", statementsBefore);
         Assert.Contains("ba:itemname_sodacan", routesBefore);
         Assert.Contains(logged, text);
         Assert.Equal("", Clone.Record(dir.Path, undone));
-        Assert.Equal(1, Count(File.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "layout.cloned"));
+        Assert.Equal(1, Count(LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "layout.cloned"));
         Assert.Equal(
-            "layout.cloned version=1.25.21 street=ba:street_main family=food blueprint=soda-line source=1 destination=4 call=BusinessLayoutSets.BusinessLayoutSetHelper.LoadBusinessLayoutSet",
+            "layout.cloned version=1.25.22 street=ba:street_main family=food blueprint=soda-line source=1 destination=4 call=BusinessLayoutSets.BusinessLayoutSetHelper.LoadBusinessLayoutSet",
             logged);
         Assert.DoesNotContain("LoadBusinessLayoutSet", statementsBefore);
         Assert.DoesNotContain("LoadBusinessLayoutSet", routesBefore);

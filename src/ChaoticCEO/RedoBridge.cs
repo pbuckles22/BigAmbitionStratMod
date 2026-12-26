@@ -30,7 +30,7 @@ namespace ChaoticCEO
                 + " to=" + redone.To
                 + " family=" + redone.Family
                 + " reason=" + (reason ?? "");
-            File.AppendAllText(path, line + Environment.NewLine);
+            LoadLog.AppendRaw(path, line + Environment.NewLine);
         }
 
         public static bool Live(StoreDelivery? redone)

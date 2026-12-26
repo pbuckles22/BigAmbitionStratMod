@@ -189,7 +189,7 @@ namespace ChaoticCEO
             var path = LoadLog.CeoLogPath(localAppData);
             if (File.Exists(path))
             {
-                foreach (var existing in File.ReadAllLines(path))
+                foreach (var existing in LoadLog.ReadAllLines(path))
                 {
                     if (existing == pick.Line)
                     {
@@ -204,7 +204,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, pick.Line + Environment.NewLine);
+            LoadLog.AppendRaw(path, pick.Line + Environment.NewLine);
             CrashTrace.Note(pick.Take ? "course.taken" : "course." + pick.Reason, pick.Course);
             return pick.Line;
         }

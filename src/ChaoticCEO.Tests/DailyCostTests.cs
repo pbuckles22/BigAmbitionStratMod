@@ -183,7 +183,7 @@ public class DailyCostTests
         var line = DailyCost.Line(5, cash: 100m, parts);
         var recorded = DailyCost.Record(dir.Path, line);
         var blank = DailyCost.Record("", line);
-        var file = File.ReadAllText(LoadLog.CeoLogPath(dir.Path)).Trim();
+        var file = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)).Trim();
 
         Assert.Equal(line, recorded);
         Assert.Equal(line, blank);
@@ -257,7 +257,7 @@ public class DailyCostTests
         var payments = DailyCost.FromLoans(new[] { live });
         var parts = DailyCost.Read(Array.Empty<FinancialDay>(), today: 7, loanPayments: payments, truckCost: 0m);
         var costLine = DailyCost.Record(dir.Path, DailyCost.Line(7, cash: 12_000m, parts));
-        var log = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path));
 
         Assert.True(pick.Taken);
         Assert.Equal(BankLoan.Vantander, pick.Bank);

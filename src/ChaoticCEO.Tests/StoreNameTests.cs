@@ -80,6 +80,23 @@ public class StoreNameTests
     }
 
     [Fact]
+    public void A_clothing_flagship_gets_a_readable_store_name()
+    {
+        // Harvest: 1.25.22 day 38 retail.rented 5th Avenue 57 wrote no store.named.
+        // Supply.PlayerStore skips a blank BusinessName, so cheap clothing never entered the forecast.
+        var name = Starter.BusinessName(
+            BusinessTypes.ClothingStore,
+            "ba:neighborhood_lowermanhattan",
+            "ba:street_fifthavenue",
+            57);
+
+        Assert.Equal("Clothing Store 57 5th Avenue, Lower Manhattan", name);
+        Assert.True(Starter.NeedsRename("", name));
+        Assert.True(Supply.PlayerStore(name, rentedByPlayer: true, ownedByPlayer: false, rivalId: null));
+        Assert.False(Supply.PlayerStore("", rentedByPlayer: true, ownedByPlayer: false, rivalId: null));
+    }
+
+    [Fact]
     public void Warehouse_and_typed_hub_names_are_readable()
     {
         Assert.Equal(
@@ -95,6 +112,9 @@ public class StoreNameTests
                 "ba:neighborhood_lowermanhattan",
                 "ba:street_twelfthstreet",
                 8));
+        Assert.Equal(
+            BusinessTypes.ClothingStore,
+            TypedHub.TypeFromHubName("Clothingstore Hub 13 9th Street, Lower Manhattan"));
         Assert.Equal(
             "Headquarters 48 1st Street, Garment District",
             Starter.BusinessName(
@@ -173,7 +193,7 @@ public class StoreNameTests
             Assert.Contains("store.named version=" + LoadLog.Version, first);
             Assert.Contains("day=1 street=ba:street_seventhavenue number=30 name=Gym_30_7th_Avenue,_The_Hamptons", first);
             Assert.Equal(first, second);
-            Assert.Single(File.ReadAllLines(LoadLog.CeoLogPath(root)));
+            Assert.Single(LoadLog.ReadAllLines(LoadLog.CeoLogPath(root)));
         }
         finally
         {
@@ -217,7 +237,7 @@ public class StoreNameTests
             Assert.Contains("store.named version=" + LoadLog.Version, logged);
             Assert.Contains("name=Gym_30_7th_Avenue,_The_Hamptons", logged);
             Assert.Equal(logged, repeat);
-            Assert.Single(File.ReadAllLines(LoadLog.CeoLogPath(root)));
+            Assert.Single(LoadLog.ReadAllLines(LoadLog.CeoLogPath(root)));
         }
         finally
         {

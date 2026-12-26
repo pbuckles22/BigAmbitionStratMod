@@ -548,7 +548,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, line + Environment.NewLine);
+            LoadLog.AppendRaw(path, line + Environment.NewLine);
             return line;
         }
 
@@ -567,7 +567,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, line + Environment.NewLine);
+            LoadLog.AppendRaw(path, line + Environment.NewLine);
             return line;
         }
 
@@ -625,6 +625,22 @@ namespace ChaoticCEO
             };
         }
 
+        /// <summary>
+        /// Cheap sellable stock from StreamingAssets InteriorDesigns/Retail/M1/ClothingStore/Competitive.json,
+        /// register bag included. Expensive clothing stays factory-locked.
+        /// </summary>
+        public static IReadOnlyList<string> ClothingStoreStock()
+        {
+            return new[]
+            {
+                "ba:itemname_classiccheapfemaleclothing",
+                "ba:itemname_classiccheapmaleclothing",
+                "ba:itemname_moderncheapfemaleclothing",
+                "ba:itemname_moderncheapmaleclothing",
+                "ba:itemname_paperbag",
+            };
+        }
+
         public static IReadOnlyList<string> Catalog(string? businessType)
         {
             if (businessType == BusinessTypes.GiftShop)
@@ -645,6 +661,11 @@ namespace ChaoticCEO
             if (businessType == BusinessTypes.Gym)
             {
                 return GymDrinks.Stock();
+            }
+
+            if (businessType == BusinessTypes.ClothingStore)
+            {
+                return SkuScope.Order(ClothingStoreStock());
             }
 
             return Array.Empty<string>();
@@ -804,7 +825,7 @@ namespace ChaoticCEO
             var path = LoadLog.CeoLogPath(localAppData ?? "");
             if (File.Exists(path))
             {
-                foreach (var existing in File.ReadAllLines(path))
+                foreach (var existing in LoadLog.ReadAllLines(path))
                 {
                     if (existing == line)
                     {
@@ -820,7 +841,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, line + System.Environment.NewLine);
+            LoadLog.AppendRaw(path, line + System.Environment.NewLine);
             CeoLedger.Ingest(line);
             return line;
         }
@@ -840,7 +861,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, line + System.Environment.NewLine);
+            LoadLog.AppendRaw(path, line + System.Environment.NewLine);
             return line;
         }
 

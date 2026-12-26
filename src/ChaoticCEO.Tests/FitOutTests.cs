@@ -109,7 +109,7 @@ public class FitOutTests
                     + " day=12 place=ba:street_seventhavenue 42 step=layout chosen=true",
                 line);
             Assert.Equal(line, written);
-            Assert.Contains(line, File.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
+            Assert.Contains(line, LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
             Assert.Equal(
                 "store.fitout version=" + LoadLog.Version + " day=12 place= step= chosen=false",
                 FitOut.Line(FitOutPick.None(), 12));

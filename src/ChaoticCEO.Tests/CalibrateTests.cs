@@ -108,7 +108,7 @@ public class CalibrateTests
     {
         using var dir = new TempDir();
         var path = Path.Combine(dir.Path, "statements.csv");
-        File.WriteAllText(
+        LoadLog.WriteAllText(
             path,
             "day,street,number,sales,goods,wages,rent,marketing,theft,profit\n"
             + "1000,ba:street_ledger,8,100,20,10,5,0,0,65\n"

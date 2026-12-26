@@ -79,6 +79,214 @@ public class RestockTests
     }
 
     [Fact]
+    public void Restock_orders_opening_seed_for_empty_clothing_hub_when_daily_is_zero()
+    {
+        var needs = new[]
+        {
+            new GoodsNeed("ba:street_fifthavenue 57", "ba:itemname_classiccheapfemaleclothing"),
+            new GoodsNeed("ba:street_fifthavenue 57", "ba:itemname_paperbag"),
+        };
+        var seeded = Restock.SeedOpening(
+            new[] { new WarehouseLevel("Clothing Hub", "durables", onHand: 0, daily: 0, ordered: false) },
+            needs);
+        var idle = Restock.SeedOpening(
+            new[] { new WarehouseLevel("W12", "food", onHand: 0, daily: 0, ordered: false) },
+            needs);
+
+        Assert.Equal(Wholesaler.OpeningDailyGuess, Assert.Single(seeded).Daily);
+        Assert.Equal(0, Assert.Single(idle).Daily);
+        var ordered = Assert.Single(Restock.Order(GameApi.Live(), seeded));
+        Assert.Equal("Clothing Hub", ordered.Warehouse);
+        Assert.Equal("durables", ordered.Family);
+        Assert.Equal(Restock.Cover(Wholesaler.OpeningDailyGuess), ordered.Amount);
+        Assert.Empty(Restock.Order(GameApi.Live(), idle));
+    }
+
+    [Fact]
+    public void Restock_opening_skus_are_cheap_clothing_and_paperbag_when_nothing_sold()
+    {
+        var catalog = new[]
+        {
+            "ba:itemname_classiccheapfemaleclothing",
+            "ba:itemname_classiccheapmaleclothing",
+            "ba:itemname_moderncheapfemaleclothing",
+            "ba:itemname_moderncheapmaleclothing",
+            "ba:itemname_modernexpensivemaleclothing",
+            "ba:itemname_cheapjewelry",
+            "ba:itemname_paperbag",
+        };
+        var needs = new[]
+        {
+            new GoodsNeed("ba:street_fifthavenue 57", "ba:itemname_classiccheapfemaleclothing"),
+            new GoodsNeed("ba:street_fifthavenue 57", "ba:itemname_paperbag"),
+        };
+
+        var opening = Restock.OpeningSkus("durables", Array.Empty<DailyUnits>(), catalog, needs);
+        var sold = Restock.OpeningSkus(
+            "durables",
+            new[] { new DailyUnits("ba:street_fifthavenue 57", "ba:itemname_classiccheapmaleclothing", 40, 3) },
+            catalog,
+            needs);
+
+        Assert.Equal(Wholesaler.Catalog(BusinessTypes.ClothingStore), opening);
+        Assert.DoesNotContain("ba:itemname_modernexpensivemaleclothing", opening);
+        Assert.Contains("ba:itemname_classiccheapmaleclothing", sold);
+        Assert.Equal(Wholesaler.Catalog(BusinessTypes.ClothingStore).Count, sold.Count);
+        foreach (var item in Wholesaler.Catalog(BusinessTypes.ClothingStore))
+        {
+            Assert.Contains(item, sold);
+        }
+
+        Assert.DoesNotContain("ba:itemname_modernexpensivemaleclothing", sold);
+    }
+
+    [Fact]
+    public void Restock_opening_skus_keep_cheap_clothing_when_the_import_hub_already_sells_drinks()
+    {
+        var unitedOcean = new[]
+        {
+            "ba:itemname_classiccheapfemaleclothing",
+            "ba:itemname_classiccheapmaleclothing",
+            "ba:itemname_moderncheapfemaleclothing",
+            "ba:itemname_moderncheapmaleclothing",
+            "ba:itemname_paperbag",
+            "ba:itemname_sodacan",
+        };
+        var needs = new[]
+        {
+            new GoodsNeed("ba:street_fifthavenue 57", "ba:itemname_classiccheapfemaleclothing"),
+            new GoodsNeed("ba:street_fifthavenue 57", "ba:itemname_paperbag"),
+        };
+        var drinkSales = new[]
+        {
+            new DailyUnits("ba:street_fifthavenue 23", "ba:itemname_sodacan", 40, 12),
+        };
+
+        var picked = Restock.OpeningSkus("food", drinkSales, unitedOcean, needs);
+
+        Assert.Contains("ba:itemname_sodacan", picked);
+        Assert.Contains("ba:itemname_classiccheapfemaleclothing", picked);
+        Assert.Contains("ba:itemname_paperbag", picked);
+        Assert.DoesNotContain("ba:itemname_modernexpensivemaleclothing", picked);
+        Assert.Equal(Restock.Cover(Wholesaler.OpeningDailyGuess), Restock.OpeningCover("ba:itemname_classiccheapfemaleclothing", 0));
+        Assert.Equal(Restock.Cover(12), Restock.OpeningCover("ba:itemname_sodacan", 12));
+    }
+
+    [Fact]
+    public void Restock_paperbag_only_importer_is_not_a_cheap_clothing_source()
+    {
+        // Harvest: 1.25.22 day 38 restock.ordered family=durables amount=207.
+        // Pier 1 sells paperbag and no garments, so ClothingOnCatalog matched
+        // paperbag alone and United Ocean never received the cheap clothing order.
+        var pier1 = new[]
+        {
+            "ba:itemname_paperbag",
+            "ba:itemname_sodacan",
+            "ba:itemname_burger",
+        };
+        var unitedOcean = new[]
+        {
+            "ba:itemname_classiccheapfemaleclothing",
+            "ba:itemname_classiccheapmaleclothing",
+            "ba:itemname_moderncheapfemaleclothing",
+            "ba:itemname_moderncheapmaleclothing",
+            "ba:itemname_paperbag",
+            "ba:itemname_sodacan",
+        };
+        var needs = new[]
+        {
+            new GoodsNeed("ba:street_fifthavenue 57", "ba:itemname_classiccheapfemaleclothing"),
+            new GoodsNeed("ba:street_fifthavenue 57", "ba:itemname_paperbag"),
+        };
+
+        Assert.False(Restock.SellsCheapGarment(pier1));
+        Assert.True(Restock.SellsCheapGarment(unitedOcean));
+        Assert.Equal(new[] { "ba:itemname_paperbag" }, Restock.ClothingOnCatalog(pier1, needs));
+        Assert.Equal(1, Restock.ClothingImporter(new IReadOnlyList<string>[] { pier1, unitedOcean }));
+        Assert.Equal(-1, Restock.ClothingImporter(new IReadOnlyList<string>[] { pier1 }));
+        Assert.Equal(
+            Restock.Cover(Wholesaler.OpeningDailyGuess),
+            Restock.OpeningCover("ba:itemname_paperbag", 0));
+        Assert.NotEqual(
+            Restock.Cover(Wholesaler.OpeningDailyGuess),
+            Restock.Cover(Wholesaler.OpeningDailyGuess) * Wholesaler.Catalog(BusinessTypes.ClothingStore).Count);
+    }
+
+    [Fact]
+    public void Chain_named_clothing_flagship_picks_garment_importer_then_starts_delivery()
+    {
+        // Chain: retail flagship rent → clothing store name → FromBuilding needs → skip paperbag-only importer → garment importer SKUs → start clothing delivery → store connect → g2 stocked
+        const string flagship = "ba:street_fifthavenue 57";
+        const string hub = "Clothingstore Hub 13 9th Street";
+        var storeName = Starter.BusinessName(
+            BusinessTypes.ClothingStore,
+            "ba:neighborhood_lowermanhattan",
+            "ba:street_fifthavenue",
+            57);
+        var catalog = Wholesaler.Catalog(BusinessTypes.ClothingStore);
+        var needs = new List<GoodsNeed>();
+        var burn = new List<DailyUnits>();
+        Supply.FromBuilding(
+            needs,
+            burn,
+            new StoreRecord(storeName, true, false, null, BusinessTypes.ClothingStore, flagship),
+            Array.Empty<string>(),
+            Array.Empty<SaleTick>(),
+            catalog);
+        var pier1 = new[] { "ba:itemname_paperbag", "ba:itemname_sodacan" };
+        var unitedOcean = new List<string>(catalog) { "ba:itemname_sodacan" };
+        var importer = Restock.ClothingImporter(new IReadOnlyList<string>[] { pier1, unitedOcean });
+        var picked = Restock.ClothingOnCatalog(unitedOcean, needs);
+        var holds = new List<WarehouseHold>();
+        foreach (var item in picked)
+        {
+            holds.Add(new WarehouseHold(hub, "ba:street_ninthstreet", 13, item, Restock.Cover(Wholesaler.OpeningDailyGuess)));
+        }
+
+        var links = StoreConnect.Connect(
+            GameApi.Live(),
+            Array.Empty<DeliveryStop>(),
+            holds,
+            needs,
+            Array.Empty<DailyUnits>());
+        var cargo = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var item in catalog)
+        {
+            cargo[item] = 8;
+        }
+
+        var stocked = StoreHealth.Assess(
+            new StoreFacts(
+                flagship,
+                temporarilyClosed: false,
+                catalog,
+                cargo,
+                registerStaffed: true,
+                cleanerStaffed: true,
+                staffSatisfaction: 80f,
+                scheduledOpen: true,
+                dailyCustomers: 0,
+                dailyRevenue: 0m,
+                recentOpenDayProfits: Array.Empty<decimal>(),
+                businessType: BusinessTypes.ClothingStore));
+
+        Assert.Equal("Clothing Store 57 5th Avenue, Lower Manhattan", storeName);
+        Assert.True(Restock.NeedsClothing(needs));
+        Assert.Equal(1, importer);
+        Assert.Equal(catalog.Count, picked.Count);
+        foreach (var item in catalog)
+        {
+            Assert.Contains(item, picked);
+        }
+        Assert.True(Restock.ShouldStartClothingDelivery(isActive: false));
+        Assert.False(Restock.ShouldStartClothingDelivery(isActive: true));
+        Assert.Contains(links, link => link.Store == flagship && link.Warehouse == hub && link.Item == "ba:itemname_classiccheapfemaleclothing");
+        Assert.Contains(links, link => link.Store == flagship && link.Warehouse == hub && link.Item == "ba:itemname_paperbag");
+        Assert.True(stocked.Stocked);
+        Assert.NotEqual("g2", Stall.FailedGate(stocked));
+    }
+
+    [Fact]
     public void Restock_no_warehouse_sorts_nothing()
     {
         var none = Restock.Arrange(null);
@@ -338,7 +546,7 @@ public class RestockTests
                 + " start=" + ran.Api.Call("importer order"),
             line);
         Assert.Empty(again);
-        var log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
         Assert.True(Array.IndexOf(log, line) > Array.IndexOf(log, plans[0]));
         Assert.Single(log, row => row.StartsWith("restock.ordered "));
     }
@@ -378,7 +586,7 @@ public class RestockTests
             new[] { "restock.summary version=" + LoadLog.Version + " day=1016 ordered=0" },
             written);
         Assert.Empty(again);
-        var log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
         Assert.DoesNotContain(log, row => row.StartsWith("restock.ordered "));
         Assert.Single(log, row => row.StartsWith("restock.summary "));
     }
@@ -463,7 +671,7 @@ public class RestockTests
         var rolled = days.Tick(path, 1016, statements, stops, holds);
         var api = GameApi.Read(
             new[] { new PanelLine("red", "Low", "ba:street_fourthstreet", 46, "Close Low.") },
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         new SlotWatch().Tick(
             path,
             save,

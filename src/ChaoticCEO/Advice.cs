@@ -69,7 +69,7 @@ namespace ChaoticCEO
             foreach (var note in notes)
             {
                 var line = Shown(note);
-                File.AppendAllText(path, line + Environment.NewLine);
+                LoadLog.AppendRaw(path, line + Environment.NewLine);
                 written.Add(line);
             }
 

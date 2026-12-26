@@ -107,7 +107,7 @@ public class CourseGateTests
             var first = CourseGate.Record(dir.FullName, "market-demands", 5, "ba:street_thirdstreet", 51);
             var again = CourseGate.Record(dir.FullName, "market-demands", 5, "ba:street_thirdstreet", 51);
             var nextDay = CourseGate.Record(dir.FullName, "market-demands", 6, "ba:street_thirdstreet", 51);
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
             var hits = 0;
             foreach (var line in text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
             {

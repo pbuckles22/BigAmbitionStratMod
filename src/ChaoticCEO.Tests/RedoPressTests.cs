@@ -53,7 +53,7 @@ public class RedoPressTests
         Assert.Contains(
             "logistics.redone version=" + LoadLog.Version
                 + " destination=ba:street_side 9 from=W1 to=W2 family=specialty call=UI.Smartphone.Apps.BizMan.LogisticsManagers.LogisticsManagerPlanUI.AddDestination",
-            File.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
+            LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public class RedoPressTests
             LogisticsReview.None(),
             Array.Empty<OverlayRow>()));
         var log = File.Exists(LoadLog.CeoLogPath(dir.Path))
-            ? File.ReadAllText(LoadLog.CeoLogPath(dir.Path))
+            ? LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path))
             : "";
 
         Assert.Single(buttons);

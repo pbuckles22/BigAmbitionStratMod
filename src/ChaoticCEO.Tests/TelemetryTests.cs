@@ -17,7 +17,7 @@ public class TelemetryTests
 
         var first = Telemetry.Record(dir.Path, bar, health, controls);
         var second = Telemetry.Record(dir.Path, bar, health, controls);
-        var lines = File.ReadAllLines(Telemetry.CsvPath(dir.Path));
+        var lines = LoadLog.ReadAllLines(Telemetry.CsvPath(dir.Path));
         var cells = lines[1].Split(',');
 
         Assert.Equal(Telemetry.Header, lines[0]);
@@ -40,7 +40,7 @@ public class TelemetryTests
         Assert.DoesNotContain("+", cells[3]);
         Assert.Contains("telemetry.written version=" + LoadLog.Version + " day=1016 rows=1 autopilot=on dry=off actions=connect", first);
         Assert.Equal("", second);
-        Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("telemetry.written ")));
+        Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("telemetry.written ")));
     }
 
     [Fact]
@@ -59,12 +59,12 @@ public class TelemetryTests
 
         Seed(
             dir.Path,
-            File.ReadAllText(LoadLog.CeoLogPath(dir.Path))
+            LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path))
                 + "audit.summary version=x day=1017 unconnected=0 emptySlots=0 dry=0 mixed=0 unstaffed=0 missingPlans=0 cashBelowReserve=0 pinMismatch=0 bareLeases=0 healed=0\n");
         var nextBar = TopBar.Line(1017, 11m, 21m, 4m, 2, true, 0);
         var nextHealth = "Stores supplied unconnected=0  Slots filled emptySlots=0  Plans present missingPlans=0  Last heal healed=0 none";
         var second = Telemetry.Record(dir.Path, nextBar, nextHealth, controls);
-        var lines = File.ReadAllLines(Telemetry.CsvPath(dir.Path));
+        var lines = LoadLog.ReadAllLines(Telemetry.CsvPath(dir.Path));
         var loss = lines[1].Split(',');
         var added = lines[2].Split(',');
 
@@ -80,7 +80,7 @@ public class TelemetryTests
         Assert.Contains("actions=connect|slot", first);
         Assert.Contains("dry=on", first);
         Assert.Contains("day=1017 rows=2", second);
-        Assert.Equal(2, File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("telemetry.written ")));
+        Assert.Equal(2, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("telemetry.written ")));
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public class TelemetryTests
         var bar = TopBar.Line(1016, 5m, 6m, 0m, 1, false, 0);
         var health = "Stores supplied unconnected=0  Slots filled emptySlots=0  Plans present missingPlans=0  Last heal healed=0 none";
         var written = Telemetry.Record(dir.Path, bar, health, Controls.Row(autopilot: false, dryRun: false));
-        var cells = File.ReadAllLines(Telemetry.CsvPath(dir.Path))[1].Split(',');
+        var cells = LoadLog.ReadAllLines(Telemetry.CsvPath(dir.Path))[1].Split(',');
 
         Assert.Equal("1016", cells[0]);
         Assert.Equal("5", cells[1]);
@@ -122,7 +122,7 @@ public class TelemetryTests
         var health = "Stores supplied unconnected=1  Slots filled emptySlots=2  Plans present missingPlans=0  Last heal healed=0 none";
 
         Telemetry.Record(dir.Path, bar, health, Controls.Row(autopilot: true, dryRun: false));
-        var cells = File.ReadAllLines(Telemetry.CsvPath(dir.Path))[1].Split(',');
+        var cells = LoadLog.ReadAllLines(Telemetry.CsvPath(dir.Path))[1].Split(',');
 
         Assert.Equal("1", cells[15]);
         Assert.Equal("2", cells[16]);
@@ -151,7 +151,7 @@ public class TelemetryTests
             TopBar.Line(1016, 10m, 20m, 0m, 1, false, 0),
             "Stores supplied unconnected=0  Slots filled emptySlots=0  Plans present missingPlans=0  Last heal healed=0 none",
             Controls.Row(autopilot: false, dryRun: false));
-        var cells = File.ReadAllLines(Telemetry.CsvPath(dir.Path))[1].Split(',');
+        var cells = LoadLog.ReadAllLines(Telemetry.CsvPath(dir.Path))[1].Split(',');
 
         Assert.Equal("0", cells[23]);
         Assert.Equal("0", cells[24]);
@@ -162,7 +162,7 @@ public class TelemetryTests
     {
         using var dir = new TempTelemetry();
         Directory.CreateDirectory(Path.GetDirectoryName(Telemetry.CsvPath(dir.Path))!);
-        File.WriteAllText(
+        LoadLog.WriteAllText(
             Telemetry.CsvPath(dir.Path),
             "day,cash,netWorth,profit,stage,unconnected,emptySlots,dry,mixed,unstaffed,missingPlans,cashBelowReserve,pinMismatch,healed,actions\n"
                 + "1017,11,21,4,2,0,0,0,0,0,0,0,0,0,\n"
@@ -174,7 +174,7 @@ public class TelemetryTests
             TopBar.Line(1016, 12m, 22m, 3m, 2, true, 0),
             "Stores supplied unconnected=0  Slots filled emptySlots=0  Plans present missingPlans=0  Last heal healed=0 none",
             Controls.Row(autopilot: false, dryRun: false));
-        var lines = File.ReadAllLines(Telemetry.CsvPath(dir.Path));
+        var lines = LoadLog.ReadAllLines(Telemetry.CsvPath(dir.Path));
 
         Assert.Equal(Telemetry.Header, lines[0]);
         Assert.Contains("spendBlocked", lines[0]);
@@ -196,7 +196,7 @@ public class TelemetryTests
         var named = NamedBlock.Record(dir.Path, day, "layout", "waiting", "ba:street_seventhavenue", 15);
         var silent = StateCheck.Record(dir.Path, day, "layout", "ba:street_seventhavenue", 15, "ba:businesstype_giftshop", "");
         var path = LoadLog.CeoLogPath(dir.Path);
-        File.AppendAllText(path, blocked + Environment.NewLine);
+        LoadLog.AppendRaw(path, blocked + Environment.NewLine);
         Assert.StartsWith("spend.blocked ", blocked);
         Assert.StartsWith("block.named ", named);
         Assert.StartsWith("SILENT_NOOP ", silent);
@@ -206,7 +206,7 @@ public class TelemetryTests
             TopBar.Line(day, 90m, 20m, 0m, 1, true, 0),
             "Stores supplied unconnected=0  Slots filled emptySlots=0  Plans present missingPlans=0  Last heal healed=0 none",
             Controls.Row(autopilot: true, dryRun: false));
-        var cells = File.ReadAllLines(Telemetry.CsvPath(dir.Path))[1].Split(',');
+        var cells = LoadLog.ReadAllLines(Telemetry.CsvPath(dir.Path))[1].Split(',');
 
         Assert.Equal("1", cells[15]);
         Assert.Equal("1", cells[16]);
@@ -225,7 +225,7 @@ public class TelemetryTests
             TopBar.Line(1016, 10m, 20m, 1m, 1, false, 0),
             "Stores supplied unconnected=0  Slots filled emptySlots=0  Plans present missingPlans=0  Last heal healed=0 none",
             Controls.Row(autopilot: false, dryRun: false));
-        var cells = File.ReadAllLines(Telemetry.CsvPath(dir.Path))[1].Split(',');
+        var cells = LoadLog.ReadAllLines(Telemetry.CsvPath(dir.Path))[1].Split(',');
 
         Assert.Equal("0", cells[20]);
         Assert.Equal("1", cells[22]);
@@ -240,7 +240,7 @@ public class TelemetryTests
         Seed(dir.Path, string.Join("\n", produced) + "\n");
 
         Telemetry.Seal(dir.Path, 10);
-        var cells = File.ReadAllLines(Telemetry.CsvPath(dir.Path))[1].Split(',');
+        var cells = LoadLog.ReadAllLines(Telemetry.CsvPath(dir.Path))[1].Split(',');
 
         Assert.Equal("10", cells[0]);
         Assert.Equal("", cells[1]);
@@ -255,7 +255,7 @@ public class TelemetryTests
         using var dir = new TempTelemetry();
         var csv = Telemetry.CsvPath(dir.Path);
         Directory.CreateDirectory(Path.GetDirectoryName(csv)!);
-        File.WriteAllText(
+        LoadLog.WriteAllText(
             csv,
             Telemetry.Header + "\n"
                 + "10,1000,20,7,1,0,0,0,0,0,0,0,0,0,,0,0,0,0,0,0,0,0,0,0\n");
@@ -267,7 +267,7 @@ public class TelemetryTests
         Assert.Contains(produced, line => line.StartsWith("spend.cash ", StringComparison.Ordinal));
 
         Telemetry.Seal(dir.Path, 10);
-        var cells = File.ReadAllLines(csv)[1].Split(',');
+        var cells = LoadLog.ReadAllLines(csv)[1].Split(',');
 
         Assert.Equal("10", cells[0]);
         Assert.Equal("1000", cells[1]);
@@ -286,7 +286,7 @@ public class TelemetryTests
             Directory.CreateDirectory(directory);
         }
 
-        File.WriteAllText(path, body);
+        LoadLog.WriteAllText(path, body);
     }
 
     private sealed class TempTelemetry : IDisposable

@@ -143,7 +143,7 @@ public class StateCheckTests
                 15,
                 "ba:businesstype_giftshop",
                 "ba:businesstype_giftshop");
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
             var hits = 0;
             foreach (var line in text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
             {
@@ -191,7 +191,7 @@ public class StateCheckTests
                 int.Parse(Field(blocked, "number")),
                 "ba:businesstype_giftshop",
                 "");
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Contains("slug=not-inside", blocked);
             Assert.StartsWith("SILENT_NOOP version=" + LoadLog.Version, verdict);
@@ -240,7 +240,7 @@ public class StateCheckTests
             var loaded = verdict.Length == 0
                 ? Starter.Record(dir.FullName, pick, rent, day)
                 : verdict;
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Equal("", verdict);
             Assert.StartsWith("layout.loaded version=" + LoadLog.Version, loaded);
@@ -271,7 +271,7 @@ public class StateCheckTests
             var written = verdict.Length == 0
                 ? Rent.Record(dir.FullName, new BuildingRent(street, number, true, GameApi.Live().Call("rent")), day)
                 : StateCheck.Record(dir.FullName, day, "rent", street, number, "rented", "not-rented");
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.StartsWith("SILENT_NOOP version=" + LoadLog.Version, written);
             Assert.Contains("where=rent", written);
@@ -306,7 +306,7 @@ public class StateCheckTests
                     new BuildingRent(street, number, true, GameApi.Live().Call("rent")),
                     day)
                 : verdict;
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Equal("", verdict);
             Assert.StartsWith("building.rented version=" + LoadLog.Version, written);

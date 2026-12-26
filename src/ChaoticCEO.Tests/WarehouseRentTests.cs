@@ -217,7 +217,7 @@ public class WarehouseRentTests
     [Fact]
     public void WarehouseRent_game_api_records_size_and_bays()
     {
-        var note = File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
+        var note = LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
         Assert.Contains("10.5e.2", note);
         Assert.Contains("Buildings.Building.BuildingSize", note);
         Assert.Contains("BuildingVersion", note);

@@ -58,7 +58,7 @@ public class DeskDemandTests
                     + " street=ba:street_thirdavenue number=12 price=180 call=" + buy.Call,
                 written);
             Assert.Equal(written, again);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("desk.placed ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("desk.placed ")));
         }
         finally
         {
@@ -202,7 +202,7 @@ public class DeskDemandTests
                 missed);
             Assert.Equal(missed, again);
             Assert.Equal("", blank);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("desk.missed ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("desk.missed ")));
             var demanded = DeskDemand.RecordDemand(dir.FullName, 19, "hr-1", DeskDemand.MonitorDemand, "desk-1");
             var demandedAgain = DeskDemand.RecordDemand(dir.FullName, 19, "hr-1", DeskDemand.MonitorDemand, "desk-1");
             Assert.Equal(
@@ -461,7 +461,7 @@ public class DeskDemandTests
             Assert.Contains("desk.placed ", placed);
             Assert.Contains("employee=stephen", placed);
             Assert.Equal("", skipped);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("desk.placed ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("desk.placed ")));
         }
         finally
         {

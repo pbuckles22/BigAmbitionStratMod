@@ -173,7 +173,7 @@ public class StoreTests
             dropped);
         Assert.DoesNotContain(written, line => line.Contains(" store=" + Planned + " "));
         Assert.DoesNotContain(written, line => line.Contains(" item=" + Flower + " "));
-        var log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
         Assert.Equal(ran.Loaded, log[0]);
         var slotAt = Array.IndexOf(log, ran.SlotLine);
         var connectAt = Array.IndexOf(log, dropped);
@@ -188,7 +188,7 @@ public class StoreTests
         var save = new object();
         var world = Sample();
         var ran = Run(dir.Path, save, world);
-        var warehouses = File.ReadAllText(RouteDump.WarehousesPath(dir.Path));
+        var warehouses = LoadLog.ReadAllText(RouteDump.WarehousesPath(dir.Path));
         var watch = new ConnectWatch();
         var written = watch.Tick(dir.Path, save, 1016, ran.Api, ran.Stops, ran.Holds, world.Needs, world.Sales);
         RouteDump.WriteRoutes(dir.Path, world.Stops);
@@ -198,7 +198,7 @@ public class StoreTests
 
         Assert.NotEmpty(written);
         Assert.Empty(again);
-        Assert.Equal(warehouses, File.ReadAllText(RouteDump.WarehousesPath(dir.Path)));
+        Assert.Equal(warehouses, LoadLog.ReadAllText(RouteDump.WarehousesPath(dir.Path)));
         Assert.Contains(routes, stop => stop.Destination == Salon && stop.Warehouse == "W11" && stop.Item == Hair && stop.Day == null);
         Assert.Contains(routes, stop => stop.Destination == Planned && stop.Warehouse == "W1" && stop.Item == Soda && stop.Day == null);
         Assert.Contains(routes, stop => stop.Destination == Fifth && stop.Warehouse == "W2" && stop.Item == Gift && stop.Day == null);
@@ -209,7 +209,7 @@ public class StoreTests
         Assert.DoesNotContain(list.Unsupplied, gap => gap.Store == Salon && gap.Reason == "noplan");
         Assert.Equal(new[] { Fifth }, list.Wholesaler);
         Assert.DoesNotContain(list.Unsupplied, gap => gap.Item == Gift);
-        var log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
         Assert.Single(log, line => line.StartsWith("store.connected ") && line.Contains(" item=" + Gift + " "));
     }
 
@@ -272,7 +272,7 @@ public class StoreTests
         var rolled = days.Tick(path, 1016, statements, world.Stops, world.Holds);
         var api = GameApi.Read(
             new[] { new PanelLine("red", "Low", "ba:street_fourthstreet", 46, "Close Low.") },
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var slots = new SlotWatch().Tick(
             path,
             save,

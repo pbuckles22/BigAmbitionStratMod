@@ -30,7 +30,7 @@ public class StaffDemandTests
                     + " day=1 employee=emp-1 demand=ba:jobdemand_cleanworkplace call=" + cleared.Call,
                 written);
             Assert.Equal(written, again);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("demand.cleared ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("demand.cleared ")));
         }
         finally
         {

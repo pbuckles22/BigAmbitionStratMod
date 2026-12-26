@@ -166,7 +166,7 @@ namespace ChaoticCEO
             var path = LoadLog.CeoLogPath(localAppData);
             if (File.Exists(path))
             {
-                foreach (var prior in File.ReadAllLines(path))
+                foreach (var prior in LoadLog.ReadAllLines(path))
                 {
                     if (prior.StartsWith("retail.guarded ", StringComparison.Ordinal)
                         && prior.IndexOf(" street=" + street + " ", StringComparison.Ordinal) >= 0
@@ -179,7 +179,7 @@ namespace ChaoticCEO
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(path) ?? localAppData);
-            File.AppendAllText(path, line + Environment.NewLine);
+            LoadLog.AppendRaw(path, line + Environment.NewLine);
             return line;
         }
     }

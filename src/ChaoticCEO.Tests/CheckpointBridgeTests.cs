@@ -105,7 +105,7 @@ public class CheckpointBridgeTests
                     + " reason=checkpoint name=cp_01_gym1_ready",
                 paused);
             Assert.Equal(saved, again);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("checkpoint.saved ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("checkpoint.saved ")));
         }
         finally
         {
@@ -124,19 +124,19 @@ public class CheckpointBridgeTests
             Assert.False(missing.PauseForManualSave);
 
             Directory.CreateDirectory(Path.Combine(dir.FullName, LoadLog.ModId));
-            File.WriteAllText(CheckpointCfg.Path(dir.FullName), "checkpoints=on" + Environment.NewLine);
+            LoadLog.WriteAllText(CheckpointCfg.Path(dir.FullName), "checkpoints=on" + Environment.NewLine);
             var on = CheckpointCfg.Read(dir.FullName);
             Assert.True(on.CheckpointsOn);
             Assert.False(on.PauseForManualSave);
             Assert.Equal(CheckpointMode.AutoSave, CheckpointPolicy.ResolveMode(on.CheckpointsOn, soakHarness: false, on.PauseForManualSave));
 
-            File.WriteAllText(CheckpointCfg.Path(dir.FullName), "checkpoints=pause" + Environment.NewLine);
+            LoadLog.WriteAllText(CheckpointCfg.Path(dir.FullName), "checkpoints=pause" + Environment.NewLine);
             var pause = CheckpointCfg.Read(dir.FullName);
             Assert.True(pause.CheckpointsOn);
             Assert.True(pause.PauseForManualSave);
             Assert.Equal(CheckpointMode.PauseForManualSave, CheckpointPolicy.ResolveMode(pause.CheckpointsOn, soakHarness: false, pause.PauseForManualSave));
 
-            File.WriteAllText(CheckpointCfg.Path(dir.FullName), "checkpoints=off" + Environment.NewLine);
+            LoadLog.WriteAllText(CheckpointCfg.Path(dir.FullName), "checkpoints=off" + Environment.NewLine);
             var off = CheckpointCfg.Read(dir.FullName);
             Assert.False(off.CheckpointsOn);
             Assert.Equal(CheckpointMode.Off, CheckpointPolicy.ResolveMode(off.CheckpointsOn, soakHarness: false, off.PauseForManualSave));
@@ -295,7 +295,7 @@ public class CheckpointBridgeTests
             Assert.Contains("autopilot.paused ", paused);
             Assert.Contains("reason=checkpoint", paused);
             Assert.False(run.AlreadySaved(CheckpointPolicy.Cp01));
-            Assert.DoesNotContain("checkpoint.saved ", File.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
+            Assert.DoesNotContain("checkpoint.saved ", LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
         }
         finally
         {
@@ -334,7 +334,7 @@ public class CheckpointBridgeTests
                 "autopilot.paused version=" + LoadLog.Version + " reason=checkpoint name=cp_01_gym1_ready",
                 paused);
             Assert.False(run.AlreadySaved(CheckpointPolicy.Cp01));
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
             Assert.DoesNotContain("checkpoint.saved ", text);
         }
         finally

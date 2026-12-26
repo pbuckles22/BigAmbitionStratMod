@@ -196,7 +196,7 @@ public class ShutdownTests
         var second = Shutdown.Confirm(Api(), steps, "ba:street_other", 4, true);
         var firstLine = Shutdown.Record(dir.Path, first);
         var secondLine = Shutdown.Record(dir.Path, second);
-        var text = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
+        var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path));
 
         Assert.True(first.Closed);
         Assert.True(second.Closed);
@@ -234,9 +234,9 @@ public class ShutdownTests
         Assert.NotEqual(shut.Street, undone.Street);
         Assert.Equal(-30f, row.Profit);
         Assert.Equal("ba:street_side", row.Street);
-        Assert.Contains(logged, File.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
+        Assert.Contains(logged, LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
         Assert.Equal("", Shutdown.Record(dir.Path, undone));
-        Assert.Equal(1, Count(File.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "store.closed"));
+        Assert.Equal(1, Count(LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "store.closed"));
     }
 
     private static int Count(string text, string needle)

@@ -329,7 +329,7 @@ namespace ChaoticCEO
                 var warehouseToken = " warehouse=" + (warehouse ?? "") + " slot=";
                 var slotToken = " slot=" + slot.ToString(CultureInfo.InvariantCulture) + " ";
                 var dayToken = day > 0 ? " day=" + day.ToString(CultureInfo.InvariantCulture) + " " : "";
-                foreach (var existing in File.ReadAllLines(path))
+                foreach (var existing in LoadLog.ReadAllLines(path))
                 {
                     if (existing.StartsWith(prefix, StringComparison.Ordinal)
                         && existing.Contains(warehouseToken)
@@ -354,7 +354,7 @@ namespace ChaoticCEO
             var path = LoadLog.CeoLogPath(localAppData);
             if (File.Exists(path))
             {
-                foreach (var existing in File.ReadAllLines(path))
+                foreach (var existing in LoadLog.ReadAllLines(path))
                 {
                     if (existing == line)
                     {
@@ -364,7 +364,7 @@ namespace ChaoticCEO
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(path) ?? localAppData);
-            File.AppendAllText(path, line + Environment.NewLine);
+            LoadLog.AppendRaw(path, line + Environment.NewLine);
             return line;
         }
     }

@@ -199,7 +199,7 @@ public class PlaybookTests
             "playbook.shown version=" + LoadLog.Version + " kind=open detail=ba:businesstype_giftshop",
             shown);
         Assert.Equal(shown, again);
-        var log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
         Assert.Single(log, line => line.StartsWith("playbook.shown ", StringComparison.Ordinal));
     }
 

@@ -45,7 +45,7 @@ public class StoreCloseTests
         Assert.Contains(
             "store.closed version=" + LoadLog.Version
                 + " street=ba:street_side number=9 call=Helpers.BusinessHelper.ShutdownBusiness",
-            File.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
+            LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public class StoreCloseTests
             true,
             (call, street, number) => calls.Add(call + " " + street + " " + number));
         var log = File.Exists(LoadLog.CeoLogPath(dir.Path))
-            ? File.ReadAllText(LoadLog.CeoLogPath(dir.Path))
+            ? LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path))
             : "";
 
         Assert.Equal(2, buttons.Count);

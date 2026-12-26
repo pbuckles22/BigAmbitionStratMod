@@ -555,6 +555,218 @@ namespace ChaoticCEO
             return rows;
         }
 
+        public static IReadOnlyList<WarehouseLevel> SeedOpening(
+            IReadOnlyList<WarehouseLevel>? levels,
+            IReadOnlyList<GoodsNeed>? needs)
+        {
+            var rows = new List<WarehouseLevel>();
+            if (levels == null)
+            {
+                return rows;
+            }
+
+            var clothing = NeedsClothing(needs);
+            foreach (var level in levels)
+            {
+                if (level == null)
+                {
+                    continue;
+                }
+
+                var daily = level.Daily;
+                if (clothing
+                    && level.Family == "durables"
+                    && level.OnHand <= 0
+                    && level.Daily <= 0
+                    && !level.Ordered)
+                {
+                    daily = Wholesaler.OpeningDailyGuess;
+                }
+
+                rows.Add(new WarehouseLevel(
+                    level.Warehouse,
+                    level.Family,
+                    level.OnHand,
+                    daily,
+                    level.Ordered,
+                    level.Mixed,
+                    level.Shelves));
+            }
+
+            return rows;
+        }
+
+        public static IReadOnlyList<string> OpeningSkus(
+            string? family,
+            IReadOnlyList<DailyUnits>? sales,
+            IReadOnlyList<string>? catalog,
+            IReadOnlyList<GoodsNeed>? needs)
+        {
+            var sold = StoreSkus(family ?? "", sales);
+            var picked = SoldOnCatalog(sold, catalog);
+            var clothing = ClothingOnCatalog(catalog, needs);
+            if (picked.Count > 0)
+            {
+                return UnionSkus(picked, clothing);
+            }
+
+            if (clothing.Count > 0)
+            {
+                return clothing;
+            }
+
+            return Array.Empty<string>();
+        }
+
+        public static int OpeningCover(string? item, int daily)
+        {
+            if (daily > 0)
+            {
+                return Cover(daily);
+            }
+
+            var name = item ?? "";
+            if (name == Wholesaler.PaperBag)
+            {
+                return Cover(Wholesaler.OpeningDailyGuess);
+            }
+
+            foreach (var cheap in Wholesaler.ClothingStoreStock())
+            {
+                if (cheap == name)
+                {
+                    return Cover(Wholesaler.OpeningDailyGuess);
+                }
+            }
+
+            return Cover(daily);
+        }
+
+        public static IReadOnlyList<string> ClothingOnCatalog(
+            IReadOnlyList<string>? catalog,
+            IReadOnlyList<GoodsNeed>? needs)
+        {
+            var rows = new List<string>();
+            if (catalog == null || !NeedsClothing(needs))
+            {
+                return rows;
+            }
+
+            foreach (var item in Wholesaler.Catalog(BusinessTypes.ClothingStore))
+            {
+                foreach (var offer in catalog)
+                {
+                    if (offer == item && !rows.Contains(item))
+                    {
+                        rows.Add(item);
+                        break;
+                    }
+                }
+            }
+
+            return rows;
+        }
+
+        private static IReadOnlyList<string> UnionSkus(
+            IReadOnlyList<string> first,
+            IReadOnlyList<string> second)
+        {
+            var rows = new List<string>();
+            foreach (var item in first)
+            {
+                if (!string.IsNullOrEmpty(item) && !rows.Contains(item))
+                {
+                    rows.Add(item);
+                }
+            }
+
+            foreach (var item in second)
+            {
+                if (!string.IsNullOrEmpty(item) && !rows.Contains(item))
+                {
+                    rows.Add(item);
+                }
+            }
+
+            return rows;
+        }
+
+        public static bool SellsCheapGarment(IReadOnlyList<string>? catalog)
+        {
+            if (catalog == null)
+            {
+                return false;
+            }
+
+            foreach (var item in Wholesaler.ClothingStoreStock())
+            {
+                if (item == Wholesaler.PaperBag)
+                {
+                    continue;
+                }
+
+                foreach (var offer in catalog)
+                {
+                    if (offer == item)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        public static int ClothingImporter(IReadOnlyList<IReadOnlyList<string>>? catalogs)
+        {
+            if (catalogs == null)
+            {
+                return -1;
+            }
+
+            for (var i = 0; i < catalogs.Count; i++)
+            {
+                if (SellsCheapGarment(catalogs[i]))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        public static bool ShouldStartClothingDelivery(bool isActive)
+        {
+            return !isActive;
+        }
+
+        public static bool NeedsClothing(IReadOnlyList<GoodsNeed>? needs)
+        {
+            if (needs == null)
+            {
+                return false;
+            }
+
+            var catalog = Wholesaler.Catalog(BusinessTypes.ClothingStore);
+            foreach (var need in needs)
+            {
+                if (need == null || string.IsNullOrEmpty(need.Item))
+                {
+                    continue;
+                }
+
+                foreach (var item in catalog)
+                {
+                    if (item == need.Item)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
         private static IReadOnlyList<WarehouseLevel>? SeatEmptyHomes(
             IReadOnlyList<WarehouseLevel>? homes,
             IReadOnlyList<DeliveryStop>? stops,
@@ -1020,7 +1232,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, string.Join(Environment.NewLine, lines) + Environment.NewLine);
+            LoadLog.AppendRaw(path, string.Join(Environment.NewLine, lines) + Environment.NewLine);
             return lines;
         }
     }

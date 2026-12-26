@@ -141,7 +141,7 @@ public class HqPlanTests
                     + " day=1016 role=logistics employee=lm-1 assign=" + ran.Api.Call("plan assign"),
             },
             written);
-        var log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
         Assert.Equal(ran.Loaded, log[0]);
         var connectAt = Array.IndexOf(log, link);
         var createAt = Array.IndexOf(log, written[0]);
@@ -149,7 +149,7 @@ public class HqPlanTests
         Assert.True(connectAt > Array.IndexOf(log, ran.SlotLine));
         Assert.True(createAt > connectAt && assignAt > createAt);
         Assert.Empty(again);
-        log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+        log = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
         Assert.Single(log, line => line.StartsWith("plan.created "));
         Assert.Single(log, line => line.StartsWith("plan.assigned "));
     }
@@ -192,7 +192,7 @@ public class HqPlanTests
             new[] { "plan.summary version=" + LoadLog.Version + " day=1016 created=0 assigned=0" },
             written);
         Assert.Empty(again);
-        var log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
         Assert.DoesNotContain(log, line => line.StartsWith("plan.created ") || line.StartsWith("plan.assigned "));
         Assert.Single(log, line => line.StartsWith("plan.summary "));
         var connectAt = Array.FindIndex(log, line => line.StartsWith("store.connected "));
@@ -243,7 +243,7 @@ public class HqPlanTests
         var rolled = days.Tick(path, 1016, statements, world.Stops, world.Holds);
         var api = GameApi.Read(
             new[] { new PanelLine("red", "Low", "ba:street_fourthstreet", 46, "Close Low.") },
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var slots = new SlotWatch().Tick(
             path,
             save,

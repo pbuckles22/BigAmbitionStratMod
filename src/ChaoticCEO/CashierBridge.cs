@@ -640,7 +640,10 @@ namespace ChaoticCEO
                     {
                         if (employee != null
                             && employee.id == shift.employeeId
-                            && !employee.poached)
+                            && !employee.poached
+                            && Cashier.ExistingShiftIsCashier(
+                                shift.type == WorkShiftType.Cleaning,
+                                HasCashierSkill(employee)))
                         {
                             return employee;
                         }

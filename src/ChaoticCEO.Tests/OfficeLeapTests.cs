@@ -678,7 +678,7 @@ public class OfficeLeapTests
             }
 
             var path = LoadLog.CeoLogPath(dir.FullName);
-            var text = File.Exists(path) ? File.ReadAllText(path) : "";
+            var text = File.Exists(path) ? LoadLog.ReadAllText(path) : "";
             Assert.DoesNotContain("gate=g3", text);
             Assert.DoesNotContain("action=restaff", text);
         }
@@ -713,7 +713,7 @@ public class OfficeLeapTests
             Assert.Equal("restaff", tracked.Action);
 
             var path = LoadLog.CeoLogPath(dir.FullName);
-            var text = File.ReadAllText(path);
+            var text = LoadLog.ReadAllText(path);
             Assert.Contains("stall.remedy", text);
             Assert.Contains("gate=g3", text);
             Assert.Contains("day=24", text);
@@ -756,7 +756,7 @@ public class OfficeLeapTests
             Assert.NotEqual("restaff", tuesday.Action);
 
             var path = LoadLog.CeoLogPath(dir.FullName);
-            var text = File.Exists(path) ? File.ReadAllText(path) : "";
+            var text = File.Exists(path) ? LoadLog.ReadAllText(path) : "";
             Assert.DoesNotContain("stall.remedy", text);
         }
         finally

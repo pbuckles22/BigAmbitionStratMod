@@ -51,7 +51,7 @@ public class FacilityDemandTests
                     + " street=ba:street_seventhavenue number=15 price=450 call=" + placed.Call,
                 written);
             Assert.Equal(written, again);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("facility.placed ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("facility.placed ")));
         }
         finally
         {
@@ -150,7 +150,7 @@ public class FacilityDemandTests
                 missed);
             Assert.Equal(missed, again);
             Assert.Equal("", blank);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("facility.missed ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("facility.missed ")));
         }
         finally
         {

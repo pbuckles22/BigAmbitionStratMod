@@ -177,7 +177,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, line + System.Environment.NewLine);
+            LoadLog.AppendRaw(path, line + System.Environment.NewLine);
         }
 
         public static string Record(string localAppData, string line)

@@ -76,7 +76,7 @@ public class ControlsTests
             Assert.True(Controls.ResumeSkip(dir.Path));
             Assert.False(Autopilot.Enabled);
             Assert.True(cleared);
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path));
             Assert.Contains("time.resumed version=", text);
             Assert.Contains("boost=true", text);
             Assert.Contains("action=resume-skip", text);
@@ -100,7 +100,7 @@ public class ControlsTests
         {
             using var dir = new ControlsTempDir();
             Assert.True(Controls.ResumeSkip(dir.Path));
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path));
             Assert.Contains("time.resumed version=" + LoadLog.Version + " boost=false", text);
             Assert.DoesNotContain("boost=true", text);
         }

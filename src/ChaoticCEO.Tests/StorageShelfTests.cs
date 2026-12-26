@@ -344,7 +344,7 @@ public class StorageShelfTests
             Assert.Equal(0f, StorageShelf.FacingGap);
             Assert.True(File.Exists(path));
 
-            File.WriteAllText(path, "{ \"facingGap\": 1.25 }" + Environment.NewLine);
+            LoadLog.WriteAllText(path, "{ \"facingGap\": 1.25 }" + Environment.NewLine);
             Assert.Equal(1.25f, StorageShelf.LoadGap(root));
             Assert.Equal(
                 "shelf.gap version=" + LoadLog.Version + " day=1594 facingGap=1.25 pitch=1.25",
@@ -1524,7 +1524,7 @@ public class StorageShelfTests
             var touchPitch = StorageShelf.LoadGap(root);
             var touching = StorageShelf.Seat(floor, new[] { stocked }, Array.Empty<ShelfSpot>());
             var order = StorageShelf.OrderForKeep(keep: 2, StorageShelf.Have(placed: 1, cargo: 0, pending: 0));
-            File.WriteAllText(StorageShelf.GapPath(root), "{ \"facingGap\": 1 }" + Environment.NewLine);
+            LoadLog.WriteAllText(StorageShelf.GapPath(root), "{ \"facingGap\": 1 }" + Environment.NewLine);
             var opened = StorageShelf.LoadGap(root);
             var wide = StorageShelf.Seat(floor, new[] { stocked }, Array.Empty<ShelfSpot>());
             var body = StorageShelf.ShelfBody(stocked.Depth);

@@ -32,7 +32,7 @@ namespace ChaoticCEO
             }
 
             var needle = " street=" + street + " number=" + number.ToString(System.Globalization.CultureInfo.InvariantCulture) + " ";
-            foreach (var line in System.IO.File.ReadAllLines(path))
+            foreach (var line in LoadLog.ReadAllLines(path))
             {
                 if (line.StartsWith("capacity.matched ", System.StringComparison.Ordinal) && line.Contains(needle))
                 {

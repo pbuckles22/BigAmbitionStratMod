@@ -411,8 +411,9 @@ namespace ChaoticCEO
                 return;
             }
 
+            var needs = new List<GoodsNeed>();
             var sales = new List<DailyUnits>();
-            ReadStores(current, new List<GoodsNeed>(), sales);
+            ReadStores(current, needs, sales);
             var shelves = new Dictionary<string, int>();
             var holds = Holds(current, shelves);
             var plans = Plans(current);
@@ -420,9 +421,10 @@ namespace ChaoticCEO
             var ordered = OrderedWarehouses(current, holds);
             var arranged = Restock.Arrange(holds, shelves);
             var demanded = Restock.WithBurn(arranged.Homes, plans, sales, ordered);
+            var seeded = Restock.SeedOpening(demanded, needs);
             // Truck loads are not read yet. Overflow only trips on ordered-and-short until that read exists.
-            var overflow = Restock.Overflow(demanded, null);
-            RestockBridge.Live(localAppData, current, overflow.Homes, sales);
+            var overflow = Restock.Overflow(seeded, null);
+            RestockBridge.Live(localAppData, current, overflow.Homes, sales, needs);
             var displays = DisplayStock.Morning(current.Day, WholesalerBridge.SellingLines());
             watch.Tick(
                 localAppData,
@@ -1615,7 +1617,7 @@ namespace ChaoticCEO
                 var skipped = "building.skipped version=" + LoadLog.Version
                     + " day=" + current.Day.ToString(CultureInfo.InvariantCulture)
                     + " reason=rented";
-                File.AppendAllText(LoadLog.CeoLogPath(localAppData), skipped + System.Environment.NewLine);
+                LoadLog.AppendRaw(LoadLog.CeoLogPath(localAppData), skipped + System.Environment.NewLine);
                 return skipped;
             }
 
@@ -3008,7 +3010,7 @@ namespace ChaoticCEO
                 }
 
                 var held = TaxPolicy.HoldLine(current.Day);
-                File.AppendAllText(LoadLog.CeoLogPath(localAppData), held + Environment.NewLine);
+                LoadLog.AppendRaw(LoadLog.CeoLogPath(localAppData), held + Environment.NewLine);
                 return held;
             }
 
@@ -3273,7 +3275,7 @@ namespace ChaoticCEO
             var path = LoadLog.CeoLogPath(localAppData);
             if (File.Exists(path))
             {
-                foreach (var line in File.ReadAllLines(path))
+                foreach (var line in LoadLog.ReadAllLines(path))
                 {
                     if (line.StartsWith("loan.taken ", System.StringComparison.Ordinal))
                     {
@@ -3659,6 +3661,7 @@ namespace ChaoticCEO
             CoverUnits(registration, item, current.Day, out var priorUnits, out var currentUnits);
             var trials = CoverTrials(registration, item);
             var competitor = FluidPricing.CompetitorLowest(registration.Neighborhood, item, listings);
+            var spike = SupplySpikeBridge.Read(item, registration.Neighborhood);
             var capacity = registration.customerCapacity > 0 ? registration.customerCapacity : 1;
             var peak = currentUnits < capacity ? currentUnits : capacity;
             var utilization = FluidPricing.CapacityUtilization(peak, capacity, capacity);
@@ -3736,7 +3739,9 @@ namespace ChaoticCEO
                         trials: trials,
                         competitor: competitor,
                         utilization: utilization,
-                        primarySku: true);
+                        primarySku: true,
+                        shortage: spike.Shortage,
+                        backorder: spike.Backorder);
                 }
             }
 
@@ -7408,7 +7413,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, line + Environment.NewLine);
+            LoadLog.AppendRaw(path, line + Environment.NewLine);
             return line;
         }
 
@@ -7522,6 +7527,28 @@ namespace ChaoticCEO
                 (current.characterId ?? "") + "\n" + gym1Key,
                 current.Day,
                 gym1Ready);
+            var warehouse = FindOwnedWarehouse(current);
+            var warehouseFitted = warehouse != null
+                && WarehouseFit.Fitted(
+                    WarehouseFitBridge.SizeOf(warehouse),
+                    WarehouseFitBridge.CountPallets(warehouse));
+            var warehouseReady = CheckpointReady.Warehouse(warehouseFitted, HasSuppliedStores(current));
+            var retailFlagshipReady = false;
+            foreach (var store in OwnedFlagships(current))
+            {
+                var fitted = RetailFlagship.Fitted(
+                    RetailFlagshipBridge.SizeOf(store),
+                    RetailFlagshipBridge.CountStorage(store),
+                    RetailFlagshipBridge.Score(store));
+                var place = store.StreetName + " " + store.StreetNumber.ToString(CultureInfo.InvariantCulture);
+                var health = HealthAt(ownedHealth, place);
+                if (CheckpointReady.Flagship(fitted, health != null && health.Ready))
+                {
+                    retailFlagshipReady = true;
+                    break;
+                }
+            }
+
             return new CheckpointWorld(
                 gym1Ready,
                 gym1Days,
@@ -7530,9 +7557,9 @@ namespace ChaoticCEO
                 CountBareLeases(current),
                 HeadquartersStaffed(current),
                 lawFirmReady,
-                warehouseReady: false,
+                warehouseReady: warehouseReady,
                 importerBound: PurchasingStaffBridge.ImporterBound(current),
-                retailFlagshipReady: false,
+                retailFlagshipReady: retailFlagshipReady,
                 factoriesRunning: false,
                 goldInsurance: false,
                 warChestReady: false,

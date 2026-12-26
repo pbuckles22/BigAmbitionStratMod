@@ -359,7 +359,7 @@ namespace ChaoticCEO
             var path = LoadLog.CeoLogPath(localAppData);
             if (File.Exists(path))
             {
-                foreach (var existing in File.ReadAllLines(path))
+                foreach (var existing in LoadLog.ReadAllLines(path))
                 {
                     if (existing == line)
                     {
@@ -374,7 +374,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, line + Environment.NewLine);
+            LoadLog.AppendRaw(path, line + Environment.NewLine);
             return line;
         }
 

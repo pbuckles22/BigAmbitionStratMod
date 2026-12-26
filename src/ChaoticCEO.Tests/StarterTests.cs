@@ -180,7 +180,7 @@ public class StarterTests
             var pick = Starter.Choose(Starter.StageOne(), alreadyOpen: false, api);
             var rent = new BuildingRent("ba:street_seventhavenue", 15, true, api.Call("rent"));
             var stamped = Starter.Stamp(dir.FullName, pick, rent, 1);
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.StartsWith("layout.stamped version=" + LoadLog.Version, stamped);
             Assert.Contains("street=ba:street_seventhavenue", stamped);
@@ -192,7 +192,7 @@ public class StarterTests
             Assert.DoesNotContain("layout.loaded", text);
             Assert.DoesNotContain("LoadBusinessLayoutSet", stamped);
             Assert.Equal("", Starter.Record(dir.FullName, pick, rent, 1, hasItems: false));
-            Assert.DoesNotContain("layout.loaded", File.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
+            Assert.DoesNotContain("layout.loaded", LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
         }
         finally
         {
@@ -218,7 +218,7 @@ public class StarterTests
             var loaded = Starter.Record(dir.FullName, pick, rent, 1, hasItems: true);
             Assert.StartsWith("layout.loaded version=" + LoadLog.Version, loaded);
             Assert.Contains("call=BusinessLayoutSets.BusinessLayoutSetHelper.LoadBusinessLayoutSet", loaded);
-            Assert.Contains(loaded, File.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
+            Assert.Contains(loaded, LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
 
             var districted = Starter.Record(
                 dir.FullName,
@@ -279,8 +279,8 @@ public class StarterTests
             Assert.Equal(rent.Number, number);
             Assert.False(skipped);
             Assert.DoesNotContain("layout.loaded", stamped);
-            Assert.Contains(stamped, File.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
-            Assert.Contains(loaded, File.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
+            Assert.Contains(stamped, LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
+            Assert.Contains(loaded, LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
         }
         finally
         {

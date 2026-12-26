@@ -24,8 +24,8 @@ public class RouteDumpTests
 
         var line = RouteDump.Write(dir.Path, routes, holds);
 
-        var routesCsv = File.ReadAllText(RouteDump.RoutesPath(dir.Path)).Replace("\r\n", "\n");
-        var holdsCsv = File.ReadAllText(RouteDump.WarehousesPath(dir.Path)).Replace("\r\n", "\n");
+        var routesCsv = LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)).Replace("\r\n", "\n");
+        var holdsCsv = LoadLog.ReadAllText(RouteDump.WarehousesPath(dir.Path)).Replace("\r\n", "\n");
         Assert.Equal(
             """
             warehouse,destination,item,day,truck
@@ -39,9 +39,9 @@ public class RouteDumpTests
             """.Replace("\r\n", "\n") + "\n",
             holdsCsv);
         Assert.Equal(
-            "routes.written version=1.25.21 routes=1 warehouses=1 warehouse=ba:street_fourthstreet 46 destination=ba:street_firstavenue 38 item=ba:itemname_sodacan day=1016",
+            "routes.written version=1.25.22 routes=1 warehouses=1 warehouse=ba:street_fourthstreet 46 destination=ba:street_firstavenue 38 item=ba:itemname_sodacan day=1016",
             line);
-        Assert.Equal(line, File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")).TrimEnd('\r', '\n'));
+        Assert.Equal(line, LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")).TrimEnd('\r', '\n'));
     }
 
     [Fact]
@@ -67,9 +67,9 @@ public class RouteDumpTests
 
         var line = RouteDump.Write(dir.Path, routes, new WarehouseHold[0]);
 
-        var csv = File.ReadAllText(RouteDump.RoutesPath(dir.Path));
+        var csv = LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path));
         Assert.Equal(
-            "routes.written version=1.25.21 routes=2 warehouses=0 warehouse=ba:street_fourthstreet 46 destination=ba:street_firstavenue 38 item=ba:itemname_sodacan day=1016",
+            "routes.written version=1.25.22 routes=2 warehouses=0 warehouse=ba:street_fourthstreet 46 destination=ba:street_firstavenue 38 item=ba:itemname_sodacan day=1016",
             line);
         Assert.Contains("ba:itemname_cheapgift", csv);
         Assert.Contains("ba:vehicle_van", csv);
@@ -85,12 +85,12 @@ public class RouteDumpTests
 
         Assert.Equal(
             "warehouse,destination,item,day,truck\n",
-            File.ReadAllText(RouteDump.RoutesPath(dir.Path)).Replace("\r\n", "\n"));
+            LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)).Replace("\r\n", "\n"));
         Assert.Equal(
             "warehouse,street,number,item,amount\n",
-            File.ReadAllText(RouteDump.WarehousesPath(dir.Path)).Replace("\r\n", "\n"));
+            LoadLog.ReadAllText(RouteDump.WarehousesPath(dir.Path)).Replace("\r\n", "\n"));
         Assert.Equal(
-            "routes.written version=1.25.21 routes=0 warehouses=0 warehouse= destination= item= day=",
+            "routes.written version=1.25.22 routes=0 warehouses=0 warehouse= destination= item= day=",
             line);
     }
 

@@ -119,7 +119,7 @@ public class BareLayoutStallTests
             }
 
             var path = LoadLog.CeoLogPath(dir.FullName);
-            var text = File.Exists(path) ? File.ReadAllText(path) : "";
+            var text = File.Exists(path) ? LoadLog.ReadAllText(path) : "";
             Assert.DoesNotContain("autopilot.paused", text);
             Assert.DoesNotContain("gate=g3", text);
             Assert.DoesNotContain("action=restaff", text);

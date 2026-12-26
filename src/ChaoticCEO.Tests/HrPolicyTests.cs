@@ -218,7 +218,7 @@ public class HrPolicyTests
             Assert.Contains(" cap=20", written);
             Assert.Contains(" call=" + pick.Call, written);
             Assert.Equal(written, again);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("insurance.contacted ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("insurance.contacted ")));
         }
         finally
         {
@@ -340,7 +340,7 @@ public class HrPolicyTests
                 new PlayerNeeds(50f, 100f, 100f, energyOff: true, happinessOff: false),
                 3);
             Assert.Contains(" energyOff=true", frozen);
-            Assert.Equal(3, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("needs.read ")));
+            Assert.Equal(3, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("needs.read ")));
         }
         finally
         {
@@ -412,7 +412,7 @@ public class HrPolicyTests
             var second = PaidSurvival.RecordNeeds(dir.FullName, frozen, 2);
             var pick = PaidSurvival.Decide(frozen, cash: 500m, api);
             var paid = PaidSurvival.Record(dir.FullName, pick, 2);
-            var lines = File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName));
+            var lines = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Contains(" day=1", first);
             Assert.Contains(" energy=100", first);

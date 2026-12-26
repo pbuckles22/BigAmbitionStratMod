@@ -28,7 +28,7 @@ public class CrashTraceTests
         }
 
         var line = CrashTrace.Catch(path, thrown, "TryLayout", "bare=14 cash=15000");
-        var log = File.ReadAllText(path);
+        var log = LoadLog.ReadAllText(path);
 
         Assert.StartsWith("crash.caught version=" + LoadLog.Version, line);
         Assert.Contains(" where=TryLayout ", line);
@@ -56,7 +56,7 @@ public class CrashTraceTests
         var again = CrashTrace.Catch(path, thrown, "TryRent", "bare=15");
         CrashTrace.Pulse(5);
         var nextDay = CrashTrace.Catch(path, thrown, "TryRent", "bare=14");
-        var log = File.ReadAllText(path);
+        var log = LoadLog.ReadAllText(path);
 
         Assert.Contains("day=4", first);
         Assert.Equal("", again);
@@ -79,7 +79,7 @@ public class CrashTraceTests
         Assert.True(CrashTrace.Guard("TryOps", "goods=0", () => ran = true));
         Assert.False(CrashTrace.Guard("TryLayout", "bare=14", () => throw new InvalidOperationException("bare lot")));
 
-        var log = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path));
         Assert.True(ran);
         Assert.Contains("where=TryLayout", log);
         Assert.Contains("trail=TryRent{street=seventh}>TryLayout{bare=14}", log);
@@ -100,7 +100,7 @@ public class CrashTraceTests
         CrashTrace.Guard("TryRent", "street=seventh number=26", () => { });
         CrashTrace.Guard("TryLayout", "bare=14 cash=15000", () => throw new NullReferenceException("station"));
 
-        var log = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path));
         Assert.Contains(loaded, log);
         Assert.Contains("trace.armed version=" + LoadLog.Version, armed);
         Assert.Contains(armed, log);
@@ -127,7 +127,7 @@ public class CrashTraceTests
         Win.ClearApproved();
         var reached = Win.Record(LoadLog.CeoLogPath(dir.Path), 40, TopBar.WinNetWorth);
 
-        var log = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path));
         Assert.Contains(loaded, log);
         Assert.StartsWith("win.reached version=" + LoadLog.Version, reached);
         Assert.Contains(reached, log);

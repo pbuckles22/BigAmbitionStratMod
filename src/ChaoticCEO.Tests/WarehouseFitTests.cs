@@ -167,7 +167,7 @@ public class WarehouseFitTests
     [Fact]
     public void WarehouseFit_game_api_records_the_remote_industrial_stamp()
     {
-        var note = File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
+        var note = LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
         Assert.Contains("10.5e.3", note);
         Assert.Contains("GetInteriorDesignLayout", note);
         Assert.Contains("InsertLayoutSet", note);

@@ -63,7 +63,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, line + Environment.NewLine);
+            LoadLog.AppendRaw(path, line + Environment.NewLine);
             CrashTrace.Note("block." + Token(where), Token(slug));
             return line;
         }

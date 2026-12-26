@@ -34,7 +34,7 @@ public class RivalTakeoverTests
                     + " day=1 street=ba:street_seventhavenue number=26 offer=1000 dailyProfit=10 call=" + declined.Call,
                 written);
             Assert.Equal(written, again);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("takeover.declined ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("takeover.declined ")));
         }
         finally
         {

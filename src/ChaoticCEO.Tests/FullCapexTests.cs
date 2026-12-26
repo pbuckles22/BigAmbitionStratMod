@@ -747,7 +747,7 @@ public class FullCapexTests
             var payments = DailyCost.FromLoans(new[] { live });
             var parts = DailyCost.Read(Array.Empty<FinancialDay>(), today: 7, loanPayments: payments, truckCost: 0m);
             var costLine = DailyCost.Record(dir.FullName, DailyCost.Line(7, cash: 12_000m, parts));
-            var log = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var log = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Contains("loan.taken version=" + LoadLog.Version + " day=6 amount=20000 ", taken);
             Assert.Contains("dailyPayment=70 ", taken);

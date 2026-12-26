@@ -148,7 +148,7 @@ namespace ChaoticCEO
 
             var opened = "panel.opened version=" + LoadLog.Version
                 + " rows=" + lines.Count.ToString(CultureInfo.InvariantCulture);
-            File.AppendAllText(path, opened + Environment.NewLine);
+            LoadLog.AppendRaw(path, opened + Environment.NewLine);
             var written = new List<string> { opened };
             written.AddRange(Advice.Record(localAppData, overlay ?? Array.Empty<OverlayRow>()));
             return written;

@@ -207,7 +207,7 @@ namespace ChaoticCEO
                 return;
             }
 
-            foreach (var line in File.ReadAllLines(path))
+            foreach (var line in LoadLog.ReadAllLines(path))
             {
                 Ingest(line);
             }

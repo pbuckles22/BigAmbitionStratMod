@@ -45,7 +45,7 @@ public class DevTestHarnessTests
                     "needs.held version=" + LoadLog.Version
                     + " day=1016 energy=37.25 hunger=12 happiness=64.5 energyOff=false happinessOff=false",
                 },
-                File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)));
+                LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)));
         }
         finally
         {
@@ -108,7 +108,7 @@ public class DevTestHarnessTests
         Assert.StartsWith("mod.loaded version=" + LoadLog.Version, loaded);
         Assert.Null(held);
         Assert.Equal("", staffLine);
-        var lines = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+        var lines = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
         Assert.Equal(loaded, lines[0]);
         Assert.DoesNotContain(lines, line => line.StartsWith("needs.held "));
         Assert.DoesNotContain(lines, line => line.StartsWith("staff.held "));
@@ -138,7 +138,7 @@ public class DevTestHarnessTests
             Assert.StartsWith("mod.loaded version=" + LoadLog.Version, loaded);
             Assert.NotNull(held);
             Assert.StartsWith("staff.held ", staffLine);
-            var lines = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+            var lines = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
             Assert.Contains(lines, line => line.StartsWith("needs.held "));
             Assert.Contains(lines, line => line.StartsWith("staff.held "));
         }

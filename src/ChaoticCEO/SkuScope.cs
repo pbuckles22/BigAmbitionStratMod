@@ -65,6 +65,10 @@ namespace ChaoticCEO
                 case "smartwatch":
                 case "smartwatch1":
                 case "smartwatch2":
+                case "classicexpensivefemaleclothing":
+                case "classicexpensivemaleclothing":
+                case "modernexpensivefemaleclothing":
+                case "modernexpensivemaleclothing":
                     return true;
                 default:
                     return false;

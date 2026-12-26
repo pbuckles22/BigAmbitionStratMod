@@ -140,7 +140,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(logDir);
             }
 
-            File.AppendAllText(logPath, line + Environment.NewLine);
+            LoadLog.AppendRaw(logPath, line + Environment.NewLine);
             return line;
         }
 

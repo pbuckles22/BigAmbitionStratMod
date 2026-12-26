@@ -97,7 +97,7 @@ public class SlotTests
         var rolled = days.Tick(dir.Path, 1016, statements, routes, holds);
         var api = GameApi.Read(
             new[] { new PanelLine("red", "Low", "ba:street_fourthstreet", 46, "Close Low.") },
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var written = new SlotWatch().Tick(
             dir.Path,
             save,
@@ -123,7 +123,7 @@ public class SlotTests
             line);
         Assert.Equal(api.Call("truck buy"), Field(line, "order"));
         Assert.Equal(api.Call("slot assign"), Field(line, "assign"));
-        var log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
         Assert.Equal(loaded, log[0]);
         Assert.Equal("day.rolled version=" + LoadLog.Version + " day=1016", log[^2]);
         Assert.Equal(line, log[^1]);
@@ -151,7 +151,7 @@ public class SlotTests
         days.Tick(dir.Path, 1016, statements, routes, holds);
         var api = GameApi.Read(
             new[] { new PanelLine("red", "Low", "ba:street_fourthstreet", 46, "Close Low.") },
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var watch = new SlotWatch();
         var slots = new[]
         {
@@ -167,7 +167,7 @@ public class SlotTests
             new[] { "slot.summary version=" + LoadLog.Version + " day=1016 bought=0" },
             written);
         Assert.Empty(again);
-        var log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
         Assert.DoesNotContain(log, line => line.StartsWith("slot.filled "));
         Assert.Equal("slot.summary version=" + LoadLog.Version + " day=1016 bought=0", log[^1]);
         Assert.Single(log, line => line.StartsWith("slot.summary "));

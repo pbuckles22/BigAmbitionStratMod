@@ -185,7 +185,7 @@ public class RemoteShelfTests
                 displayCap: 0,
                 nested: new[] { new NestedCargo(Gift, 65) },
                 priorUnmet: 0);
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Contains("cashier.shift ", shift);
             Assert.DoesNotContain("hire.cashier ", shift);
@@ -268,7 +268,7 @@ public class RemoteShelfTests
                 displayCap: 0,
                 nested: new[] { new NestedCargo(Gift, 65) },
                 priorUnmet: 0);
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Contains("street=ba:street_ninthavenue", rentLine);
             Assert.StartsWith("layout.stamped ", layoutLine);
@@ -347,7 +347,7 @@ public class RemoteShelfTests
                 nested: new[] { new NestedCargo(Gift, 65) },
                 priorUnmet: 0);
             var text = File.Exists(LoadLog.CeoLogPath(dir.FullName))
-                ? File.ReadAllText(LoadLog.CeoLogPath(dir.FullName))
+                ? LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName))
                 : "";
 
             Assert.Contains("street=" + rented.Street, rentLine);
@@ -420,7 +420,7 @@ public class RemoteShelfTests
                 displayCap: 0,
                 nested: new[] { new NestedCargo(Gift, 65) },
                 priorUnmet: RemoteShelf.HealStrikeMax);
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Contains("street=" + rented.Street, rentLine);
             Assert.StartsWith("layout.stamped ", layoutLine);

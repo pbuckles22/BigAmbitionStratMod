@@ -270,7 +270,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, line + System.Environment.NewLine);
+            LoadLog.AppendRaw(path, line + System.Environment.NewLine);
             Note(localAppData, line);
             return line;
         }
@@ -299,7 +299,7 @@ namespace ChaoticCEO
             var ceo = LoadLog.CeoLogPath(localAppData);
             if (File.Exists(ceo))
             {
-                foreach (var existing in File.ReadAllLines(ceo))
+                foreach (var existing in LoadLog.ReadAllLines(ceo))
                 {
                     if (TryKey(existing, out var key) && read.Add(key))
                     {
@@ -321,7 +321,7 @@ namespace ChaoticCEO
         private static HashSet<string> ReadKeys(string pad)
         {
             var read = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var existing in File.ReadAllLines(pad))
+            foreach (var existing in LoadLog.ReadAllLines(pad))
             {
                 if (TryKey(existing, out var key))
                 {
@@ -348,7 +348,7 @@ namespace ChaoticCEO
                 return false;
             }
 
-            foreach (var existing in File.ReadAllLines(path))
+            foreach (var existing in LoadLog.ReadAllLines(path))
             {
                 if (existing == line)
                 {
@@ -387,7 +387,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(pad, line + Environment.NewLine);
+            LoadLog.AppendRaw(pad, line + Environment.NewLine);
         }
 
         private static bool TryKey(string line, out string key)

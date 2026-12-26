@@ -36,7 +36,7 @@ public class CheckpointPolicyTests
     [Fact]
     public void CheckpointPolicy_game_api_records_save_join_and_the_name_mutation()
     {
-        var note = File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
+        var note = LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
         Assert.Contains("SaveGameManager.Save(SaveType saveType, string saveGameName = null, string characterFolder = null)", note);
         Assert.Contains("JoinSaveGameThreads()", note);
         Assert.Contains("assigns** `SaveGameManager.Current.SaveGameName`", note);

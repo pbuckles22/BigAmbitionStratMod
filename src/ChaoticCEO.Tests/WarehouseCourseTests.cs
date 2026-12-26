@@ -34,7 +34,7 @@ public class WarehouseCourseTests
     [Fact]
     public void WarehouseCourse_game_api_records_warehouse_needs_no_diploma()
     {
-        var note = File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
+        var note = LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
         Assert.Contains("ba:businesstype_warehouse", note);
         Assert.Contains("courseRequired` `Undefined`", note);
         Assert.Contains("DiplomaName.ProductManufacturing", note);

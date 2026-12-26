@@ -141,7 +141,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, string.Join(System.Environment.NewLine, lines) + System.Environment.NewLine);
+            LoadLog.AppendRaw(path, string.Join(System.Environment.NewLine, lines) + System.Environment.NewLine);
             return lines;
         }
     }

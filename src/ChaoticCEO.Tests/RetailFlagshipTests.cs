@@ -372,7 +372,7 @@ public class RetailFlagshipTests
     [Fact]
     public void RetailFlagship_game_api_records_the_remote_m1_stamp()
     {
-        var note = File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
+        var note = LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
         Assert.Contains("10.5-rb.1", note);
         Assert.Contains("GetInteriorDesignLayout", note);
         Assert.Contains("InsertLayoutSet", note);

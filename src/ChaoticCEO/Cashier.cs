@@ -101,6 +101,11 @@ namespace ChaoticCEO
             return hasItemInstance && hasBuildingContext && started;
         }
 
+        public static bool ExistingShiftIsCashier(bool cleaningShift, bool hasCashierSkill)
+        {
+            return !cleaningShift && hasCashierSkill;
+        }
+
         public static string RegisterType(string? customerType)
         {
             if (customerType == "SelfService" || customerType == "CinemaTheater")
@@ -250,7 +255,7 @@ namespace ChaoticCEO
             var path = LoadLog.CeoLogPath(localAppData ?? "");
             if (File.Exists(path))
             {
-                foreach (var existing in File.ReadAllLines(path))
+                foreach (var existing in LoadLog.ReadAllLines(path))
                 {
                     if (existing == line)
                     {
@@ -272,7 +277,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, line + System.Environment.NewLine);
+            LoadLog.AppendRaw(path, line + System.Environment.NewLine);
             CeoLedger.Ingest(line);
             return line;
         }

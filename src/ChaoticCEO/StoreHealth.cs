@@ -315,7 +315,9 @@ namespace ChaoticCEO
         private static bool ReadStocked(StoreFacts facts)
         {
             var shelves = facts.NeededItems.Count == 0
-                || FixtureCargoProof(facts.NeededItems, facts.CargoOnHand);
+                ? facts.BusinessType.Length == 0
+                    || Modes.Of(facts.BusinessType) != BusinessMode.Retail
+                : FixtureCargoProof(facts.NeededItems, facts.CargoOnHand);
             if (facts.BusinessType.Length == 0)
             {
                 return shelves;
@@ -527,7 +529,7 @@ namespace ChaoticCEO
             }
 
             Appends++;
-            File.AppendAllText(path, line + Environment.NewLine);
+            LoadLog.AppendRaw(path, line + Environment.NewLine);
             return line;
         }
 
@@ -669,7 +671,7 @@ namespace ChaoticCEO
             }
 
             Appends++;
-            File.AppendAllText(path, block.ToString());
+            LoadLog.AppendRaw(path, block.ToString());
             return fresh;
         }
 

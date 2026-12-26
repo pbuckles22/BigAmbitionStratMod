@@ -81,7 +81,7 @@ namespace ChaoticCEO
                 return "";
             }
 
-            var text = File.ReadAllText(current);
+            var text = LoadLog.ReadAllText(current);
             if (!HasGame(text))
             {
                 return "";
@@ -121,6 +121,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
+            LoadLog.Close(path);
             File.WriteAllText(
                 path,
                 LoadLog.Line(LoadLog.PinnedBuild) + Environment.NewLine + opened + Environment.NewLine);
@@ -139,7 +140,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, opened + Environment.NewLine);
+            LoadLog.Append(path, opened);
         }
 
         private static bool HasGame(string text)

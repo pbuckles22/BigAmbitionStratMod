@@ -15,8 +15,8 @@ public class ModLoadedTests
 
         var line = LoadLog.Record(path);
 
-        Assert.Equal("mod.loaded version=1.25.21 build=3682", line);
-        Assert.Equal(line, File.ReadAllText(path).TrimEnd('\r', '\n'));
+        Assert.Equal("mod.loaded version=1.25.22 build=3682", line);
+        Assert.Equal(line, LoadLog.ReadAllText(path).TrimEnd('\r', '\n'));
     }
 
     [Fact]
@@ -27,8 +27,8 @@ public class ModLoadedTests
 
         var line = LoadLog.Record(path, "1000");
 
-        Assert.Equal("mod.loaded version=1.25.21 build=1000", line);
-        Assert.DoesNotContain("3682", File.ReadAllText(path));
+        Assert.Equal("mod.loaded version=1.25.22 build=1000", line);
+        Assert.DoesNotContain("3682", LoadLog.ReadAllText(path));
     }
 
     [Fact]
@@ -43,10 +43,10 @@ public class ModLoadedTests
         Assert.Equal(
             new[]
             {
-                "mod.loaded version=1.25.21 build=1",
-                "mod.loaded version=1.25.21 build=2",
+                "mod.loaded version=1.25.22 build=1",
+                "mod.loaded version=1.25.22 build=2",
             },
-            File.ReadAllLines(path));
+            LoadLog.ReadAllLines(path));
     }
 
     [Fact]
@@ -60,6 +60,115 @@ public class ModLoadedTests
     }
 
     [Fact]
+    public void LoadLog_append_line_is_readable_while_the_writer_stays_open()
+    {
+        using var dir = new TempLog();
+        var path = Path.Combine(dir.Path, "ChaoticCEO", "ceo.log");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+
+        LoadLog.Append(path, "spend.store day=27 sales=14340.08");
+
+        using var reader = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var text = new StreamReader(reader);
+        Assert.Equal("spend.store day=27 sales=14340.08", text.ReadToEnd().TrimEnd('\r', '\n'));
+        LoadLog.Close(path);
+    }
+
+    [Fact]
+    public void LoadLog_append_raw_keeps_a_health_block_without_an_extra_blank_line()
+    {
+        using var dir = new TempLog();
+        var path = Path.Combine(dir.Path, "ChaoticCEO", "ceo.log");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var block = "store.health day=27 g1=true" + Environment.NewLine
+            + "store.health day=27 g1=true" + Environment.NewLine;
+
+        LoadLog.AppendRaw(path, block);
+
+        Assert.Equal(block, LoadLog.ReadAllText(path));
+        LoadLog.Close(path);
+    }
+
+    [Fact]
+    public void LoadLog_start_session_closes_the_writer_and_truncates()
+    {
+        using var dir = new TempLog();
+        var path = LoadLog.CeoLogPath(dir.Path);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        LoadLog.Append(path, "spend.store day=27 sales=14340.08");
+
+        var loaded = LoadLog.StartSession(dir.Path);
+
+        Assert.Equal(LoadLog.Line(LoadLog.PinnedBuild), loaded);
+        Assert.Equal(loaded + Environment.NewLine, LoadLog.ReadAllText(path));
+        Assert.DoesNotContain("spend.store", LoadLog.ReadAllText(path));
+    }
+
+    [Fact]
+    public void Chain_start_session_then_spend_dump_record_then_reader_sees_the_line()
+    {
+        // Chain: StartSession → DailyCost.Record → ceo.log reader
+        using var dir = new TempLog();
+        var loaded = LoadLog.StartSession(dir.Path);
+        var line = DailyCost.Line(27, cash: 100m, new CostParts(1m, 2m, 0m, 0m, 0m, 0m));
+
+        var recorded = DailyCost.Record(dir.Path, line);
+        var path = LoadLog.CeoLogPath(dir.Path);
+        using var reader = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var text = new StreamReader(reader);
+        var body = text.ReadToEnd();
+
+        Assert.Equal(line, recorded);
+        Assert.StartsWith(loaded, body);
+        Assert.Contains(line, body);
+        LoadLog.Close(path);
+    }
+
+    [Fact]
+    public void Chain_start_session_spend_record_then_game_log_keep_archives_the_line()
+    {
+        // Chain: StartSession → DailyCost.Record → GameLog.Keep → games/N/ceo.log
+        using var dir = new TempLog();
+        LoadLog.StartSession(dir.Path);
+        var line = DailyCost.Line(27, cash: 100m, new CostParts(1m, 2m, 0m, 0m, 0m, 0m));
+        DailyCost.Record(dir.Path, line);
+
+        var archive = GameLog.Keep(dir.Path);
+
+        Assert.False(string.IsNullOrEmpty(archive));
+        Assert.Contains(line, LoadLog.ReadAllText(archive));
+        LoadLog.CloseUnder(dir.Path);
+    }
+
+    [Fact]
+    public void Chain_append_then_python_soak_reader_sees_the_line()
+    {
+        // Chain: StartSession → DailyCost.Record → python ceo.log read
+        using var dir = new TempLog();
+        LoadLog.StartSession(dir.Path);
+        var line = DailyCost.Line(27, cash: 100m, new CostParts(1m, 2m, 0m, 0m, 0m, 0m));
+        DailyCost.Record(dir.Path, line);
+        var path = LoadLog.CeoLogPath(dir.Path);
+        var start = new ProcessStartInfo
+        {
+            FileName = "python",
+            Arguments = "-c \"from pathlib import Path; print(Path(r'" + path + "').read_text(encoding='utf-8'))\"",
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("python did not start");
+        var stdout = process.StandardOutput.ReadToEnd();
+        var stderr = process.StandardError.ReadToEnd();
+        process.WaitForExit();
+
+        Assert.Equal(0, process.ExitCode);
+        Assert.True(string.IsNullOrEmpty(stderr), stderr);
+        Assert.Contains(line, stdout);
+        LoadLog.Close(path);
+    }
+
+    [Fact]
     public void ModLoaded_writes_the_pinned_build_under_ChaoticCEO()
     {
         using var dir = new TempLog();
@@ -67,8 +176,8 @@ public class ModLoadedTests
         var line = LoadLog.RecordPinned(dir.Path);
 
         var path = Path.Combine(dir.Path, "ChaoticCEO", "ceo.log");
-        Assert.Equal("mod.loaded version=1.25.21 build=3682", line);
-        Assert.Equal(line, File.ReadAllText(path).TrimEnd('\r', '\n'));
+        Assert.Equal("mod.loaded version=1.25.22 build=3682", line);
+        Assert.Equal(line, LoadLog.ReadAllText(path).TrimEnd('\r', '\n'));
     }
 
     [Fact]
@@ -116,7 +225,7 @@ public class ModLoadedTests
         Assert.Equal(LoadLog.PinnedBuild, pin.Build);
         Assert.Equal(pin.Build, pin.ShippedBuild);
         Assert.Equal(LoadLog.Line(pin.Build), line);
-        Assert.Equal(line, File.ReadAllText(path).TrimEnd('\r', '\n'));
+        Assert.Equal(line, LoadLog.ReadAllText(path).TrimEnd('\r', '\n'));
     }
 
     [Fact]
@@ -128,7 +237,7 @@ public class ModLoadedTests
         var path = Path.Combine(dir.Path, "ceo.log");
 
         LoadLog.Record(path, pin.Build);
-        var recorded = File.ReadAllText(path);
+        var recorded = LoadLog.ReadAllText(path);
 
         Assert.Contains($"build={pin.Build}", recorded);
         Assert.NotEqual(pin.DllHash, pin.ApiHash);
@@ -144,7 +253,7 @@ public class ModLoadedTests
         using var dir = new TempLog();
 
         var line = LoadLog.RecordPinned(dir.Path);
-        var recorded = File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
+        var recorded = LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
 
         Assert.Equal(pin.ShippedBuild, pin.Build);
         Assert.Contains("build=" + pin.Build, line);
@@ -185,15 +294,15 @@ public class ModLoadedTests
                     }),
             });
 
-        var log = File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
+        var log = LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
         Assert.Equal(LoadLog.Line(pin.Build), loaded);
         Assert.Contains(loaded, log);
         Assert.Equal(
-            "csv.written version=1.25.21 rows=1 day=1013 street=ba:street_fourthavenue number=28 profit=50687.4805",
+            "csv.written version=1.25.22 rows=1 day=1013 street=ba:street_fourthavenue number=28 profit=50687.4805",
             written);
         Assert.Contains(written, log);
         Assert.DoesNotContain(pin.DllHash, log);
-        Assert.DoesNotContain("ba:street_today", File.ReadAllText(StatementDump.CsvPath(dir.Path)));
+        Assert.DoesNotContain("ba:street_today", LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)));
     }
 
     [Fact]
@@ -209,11 +318,11 @@ public class ModLoadedTests
             1014,
             new[] { new FinancialDay(1014, new[] { new StatementRow("ba:street_today", 1, 9f, 0f, 0f, 0f, 0f, 0f, 9f) }) });
 
-        var log = File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
-        var csv = File.ReadAllText(StatementDump.CsvPath(dir.Path)).Replace("\r\n", "\n");
+        var log = LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
+        var csv = LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)).Replace("\r\n", "\n");
         Assert.Equal(LoadLog.Line(pin.Build), loaded);
         Assert.StartsWith(loaded, log.TrimStart('\uFEFF'));
-        Assert.Equal("csv.written version=1.25.21 rows=0 day=1013 street= number= profit=", written);
+        Assert.Equal("csv.written version=1.25.22 rows=0 day=1013 street= number= profit=", written);
         Assert.Contains(written, log);
         Assert.Equal("day,street,number,sales,goods,wages,rent,marketing,theft,profit\n", csv);
         Assert.DoesNotContain(pin.DllHash, log);
@@ -264,17 +373,17 @@ public class ModLoadedTests
                 new WarehouseHold("W1", "ba:street_fourthstreet", 46, "ba:itemname_sodacan", 45),
             });
 
-        var log = File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")).Replace("\r\n", "\n");
+        var log = LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")).Replace("\r\n", "\n");
         Assert.Equal(LoadLog.Line(pin.Build), loaded);
         Assert.Equal(
             loaded + "\n" + written + "\n" + routes + "\n",
             log);
         Assert.Equal(
-            "routes.written version=1.25.21 routes=1 warehouses=1 warehouse=ba:street_fourthstreet 46 destination=ba:street_firstavenue 38 item=ba:itemname_sodacan day=1016",
+            "routes.written version=1.25.22 routes=1 warehouses=1 warehouse=ba:street_fourthstreet 46 destination=ba:street_firstavenue 38 item=ba:itemname_sodacan day=1016",
             routes);
-        Assert.Contains("50687.4805", File.ReadAllText(StatementDump.CsvPath(dir.Path)));
-        Assert.Contains("ba:street_firstavenue 38", File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
-        Assert.Contains("45", File.ReadAllText(RouteDump.WarehousesPath(dir.Path)));
+        Assert.Contains("50687.4805", LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)));
+        Assert.Contains("ba:street_firstavenue 38", LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Contains("45", LoadLog.ReadAllText(RouteDump.WarehousesPath(dir.Path)));
         Assert.DoesNotContain(pin.DllHash, log);
     }
 
@@ -309,17 +418,17 @@ public class ModLoadedTests
             });
         var routes = RouteDump.Write(dir.Path, new DeliveryStop[0], new WarehouseHold[0]);
 
-        var log = File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")).Replace("\r\n", "\n");
+        var log = LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")).Replace("\r\n", "\n");
         Assert.Equal(LoadLog.Line(pin.Build), loaded);
         Assert.Equal(loaded + "\n" + written + "\n" + routes + "\n", log);
         Assert.Equal(
-            "routes.written version=1.25.21 routes=0 warehouses=0 warehouse= destination= item= day=",
+            "routes.written version=1.25.22 routes=0 warehouses=0 warehouse= destination= item= day=",
             routes);
         Assert.Contains(written, log);
         Assert.Equal(
             "warehouse,destination,item,day,truck\n",
-            File.ReadAllText(RouteDump.RoutesPath(dir.Path)).Replace("\r\n", "\n"));
-        Assert.Contains("50687.4805", File.ReadAllText(StatementDump.CsvPath(dir.Path)));
+            LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)).Replace("\r\n", "\n"));
+        Assert.Contains("50687.4805", LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)));
         Assert.DoesNotContain(pin.DllHash, log);
     }
 
@@ -371,14 +480,14 @@ public class ModLoadedTests
             },
             holds);
 
-        var log = File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")).Replace("\r\n", "\n");
-        var warehouses = File.ReadAllText(RouteDump.WarehousesPath(dir.Path));
+        var log = LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")).Replace("\r\n", "\n");
+        var warehouses = LoadLog.ReadAllText(RouteDump.WarehousesPath(dir.Path));
         Assert.Equal(LoadLog.Line(pin.Build), loaded);
         Assert.Equal(loaded + "\n" + written + "\n" + routes + "\n", log);
         Assert.Contains("W1,ba:street_fourthstreet,46,ba:itemname_sodacan,1", warehouses.Replace("\r\n", "\n"));
         Assert.DoesNotContain("ba:itemname_ceilinglampwarehouse", warehouses);
         Assert.DoesNotContain("ba:itemname_palletshelf", warehouses);
-        Assert.Contains("ba:itemname_cheapgift", File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Contains("ba:itemname_cheapgift", LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
         Assert.DoesNotContain(pin.DllHash, log);
     }
 
@@ -399,15 +508,15 @@ public class ModLoadedTests
         var armed = watch.Tick(dir.Path, 1013, days, stops, holds);
         var rolled = watch.Tick(dir.Path, 1014, days, stops, holds);
 
-        var log = File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")).Replace("\r\n", "\n");
+        var log = LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")).Replace("\r\n", "\n");
         Assert.Null(armed);
         Assert.Equal(LoadLog.Line(pin.Build), loaded);
-        Assert.Equal("day.rolled version=1.25.21 day=1014", rolled);
+        Assert.Equal("day.rolled version=1.25.22 day=1014", rolled);
         Assert.Equal(
             loaded + "\n" + written + "\n" + routes + "\n" + written + "\n" + routes + "\n" + rolled + "\n",
             log);
-        Assert.Contains("50687.4805", File.ReadAllText(StatementDump.CsvPath(dir.Path)));
-        Assert.Contains("ba:street_firstavenue 38", File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Contains("50687.4805", LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)));
+        Assert.Contains("ba:street_firstavenue 38", LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
         Assert.DoesNotContain(pin.DllHash, log);
     }
 
@@ -426,20 +535,20 @@ public class ModLoadedTests
         var armed = watch.Tick(dir.Path, 1013, days, new DeliveryStop[0], new WarehouseHold[0]);
         var rolled = watch.Tick(dir.Path, 1014, days, new DeliveryStop[0], new WarehouseHold[0]);
 
-        var log = File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")).Replace("\r\n", "\n");
+        var log = LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")).Replace("\r\n", "\n");
         Assert.Null(armed);
         Assert.Equal(LoadLog.Line(pin.Build), loaded);
-        Assert.Equal("day.rolled version=1.25.21 day=1014", rolled);
+        Assert.Equal("day.rolled version=1.25.22 day=1014", rolled);
         Assert.Equal(
             loaded + "\n" + written + "\n" + routes + "\n" + written + "\n" + routes + "\n" + rolled + "\n",
             log);
         Assert.Equal(
-            "routes.written version=1.25.21 routes=0 warehouses=0 warehouse= destination= item= day=",
+            "routes.written version=1.25.22 routes=0 warehouses=0 warehouse= destination= item= day=",
             routes);
-        Assert.Contains("50687.4805", File.ReadAllText(StatementDump.CsvPath(dir.Path)));
+        Assert.Contains("50687.4805", LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)));
         Assert.Equal(
             "warehouse,destination,item,day,truck\n",
-            File.ReadAllText(RouteDump.RoutesPath(dir.Path)).Replace("\r\n", "\n"));
+            LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)).Replace("\r\n", "\n"));
         Assert.DoesNotContain(pin.DllHash, log);
     }
 
@@ -481,14 +590,14 @@ public class ModLoadedTests
         var rolled = watch.Tick(dir.Path, 1014, days, stops, holds);
         var next = watch.Tick(dir.Path, 1015, days, stops, holds);
 
-        var log = File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")).Replace("\r\n", "\n");
+        var log = LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")).Replace("\r\n", "\n");
         Assert.Equal(LoadLog.Line(pin.Build), loaded);
-        Assert.Equal("day.rolled version=1.25.21 day=1014", rolled);
-        Assert.Equal("day.rolled version=1.25.21 day=1015", next);
+        Assert.Equal("day.rolled version=1.25.22 day=1014", rolled);
+        Assert.Equal("day.rolled version=1.25.22 day=1015", next);
         Assert.Contains(loaded + "\n" + written + "\n" + routes + "\n", log);
-        Assert.EndsWith(rolled + "\n" + "csv.written version=1.25.21 rows=1 day=1014 street=ba:street_today number=1 profit=9" + "\n" + routes + "\n" + next + "\n", log);
+        Assert.EndsWith(rolled + "\n" + "csv.written version=1.25.22 rows=1 day=1014 street=ba:street_today number=1 profit=9" + "\n" + routes + "\n" + next + "\n", log);
         Assert.Equal(2, log.Split(new[] { "day.rolled" }, StringSplitOptions.None).Length - 1);
-        Assert.Contains("1014,ba:street_today,1,", File.ReadAllText(StatementDump.CsvPath(dir.Path)));
+        Assert.Contains("1014,ba:street_today,1,", LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)));
         Assert.DoesNotContain(pin.DllHash, log);
     }
 
@@ -515,11 +624,11 @@ public class ModLoadedTests
         var bottom = ranked[ranked.Count - 1];
         Assert.Null(armed);
         Assert.Equal(LoadLog.Line(pin.Build), loaded);
-        Assert.Equal("day.rolled version=1.25.21 day=1014", rolled);
+        Assert.Equal("day.rolled version=1.25.22 day=1014", rolled);
         Assert.Equal(
-            "csv.written version=1.25.21 rows=1 day=1013 street=ba:street_fourthavenue number=28 profit=50687.4805",
+            "csv.written version=1.25.22 rows=1 day=1013 street=ba:street_fourthavenue number=28 profit=50687.4805",
             written);
-        Assert.Contains("ba:street_firstavenue 38", File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Contains("ba:street_firstavenue 38", LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
         Assert.Equal("ba:street_fourthavenue", bottom.Street);
         Assert.Equal(28, bottom.Number);
         Assert.Equal(50687.4805, bottom.Profit, 4);
@@ -527,8 +636,8 @@ public class ModLoadedTests
         Assert.Equal(bottom.Number, candidates[candidates.Count - 1].Number);
         Assert.Equal(50687.4805, candidates[candidates.Count - 1].Profit, 4);
         Assert.Empty(mixes);
-        Assert.Contains(routes, File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
-        Assert.DoesNotContain(pin.DllHash, File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
+        Assert.Contains(routes, LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
+        Assert.DoesNotContain(pin.DllHash, LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
     }
 
     [Fact]
@@ -570,11 +679,11 @@ public class ModLoadedTests
         var rolled = watch.Tick(dir.Path, 1014, days, ChainStops(), stock);
         var ranked = Advisor.RankFile(StatementDump.CsvPath(dir.Path));
         var mixes = Advisor.WarehouseFamilyMixFile(RouteDump.WarehousesPath(dir.Path));
-        var warehouses = File.ReadAllText(RouteDump.WarehousesPath(dir.Path));
+        var warehouses = LoadLog.ReadAllText(RouteDump.WarehousesPath(dir.Path));
 
         var bottom = ranked[ranked.Count - 1];
         Assert.Equal(LoadLog.Line(pin.Build), loaded);
-        Assert.Equal("day.rolled version=1.25.21 day=1014", rolled);
+        Assert.Equal("day.rolled version=1.25.22 day=1014", rolled);
         Assert.Equal(new[] { "ba:street_high", "ba:street_low" }, ranked.Select(row => row.Street));
         Assert.Equal(2, bottom.Number);
         Assert.Equal(-40d, bottom.Profit);
@@ -585,7 +694,7 @@ public class ModLoadedTests
         Assert.DoesNotContain("ba:itemname_ceilinglampwarehouse", warehouses);
         Assert.DoesNotContain("ba:itemname_paperbag", warehouses);
         Assert.Contains("ba:itemname_sodacan", warehouses);
-        Assert.DoesNotContain(pin.DllHash, File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
+        Assert.DoesNotContain(pin.DllHash, LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
     }
 
     [Fact]
@@ -607,16 +716,16 @@ public class ModLoadedTests
 
         Assert.Null(armed);
         Assert.Equal(LoadLog.Line(pin.Build), loaded);
-        Assert.Equal("day.rolled version=1.25.21 day=1014", rolled);
+        Assert.Equal("day.rolled version=1.25.22 day=1014", rolled);
         Assert.Equal(
-            "routes.written version=1.25.21 routes=0 warehouses=0 warehouse= destination= item= day=",
+            "routes.written version=1.25.22 routes=0 warehouses=0 warehouse= destination= item= day=",
             routes);
-        Assert.Contains("50687.4805", File.ReadAllText(StatementDump.CsvPath(dir.Path)));
+        Assert.Contains("50687.4805", LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)));
         Assert.Equal("ba:street_fourthavenue", ranked[ranked.Count - 1].Street);
         Assert.Equal(28, ranked[ranked.Count - 1].Number);
         Assert.Empty(mixes);
-        Assert.Contains(written, File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
-        Assert.DoesNotContain(pin.DllHash, File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
+        Assert.Contains(written, LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
+        Assert.DoesNotContain(pin.DllHash, LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
     }
 
     [Fact]
@@ -645,11 +754,11 @@ public class ModLoadedTests
         var bottom = ranked[ranked.Count - 1];
         Assert.Null(armed);
         Assert.Equal(LoadLog.Line(pin.Build), loaded);
-        Assert.Equal("day.rolled version=1.25.21 day=1014", rolled);
+        Assert.Equal("day.rolled version=1.25.22 day=1014", rolled);
         Assert.Equal(
-            "csv.written version=1.25.21 rows=1 day=1013 street=ba:street_fourthavenue number=28 profit=50687.4805",
+            "csv.written version=1.25.22 rows=1 day=1013 street=ba:street_fourthavenue number=28 profit=50687.4805",
             written);
-        Assert.Contains("ba:street_firstavenue 38", File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Contains("ba:street_firstavenue 38", LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
         Assert.Equal(bottom.Street, red[red.Length - 1].Street);
         Assert.Equal(bottom.Number, red[red.Length - 1].Number);
         Assert.Equal(bottom.Profit, red[red.Length - 1].Profit, 4);
@@ -657,8 +766,8 @@ public class ModLoadedTests
         Assert.Equal(28, red[red.Length - 1].Number);
         Assert.Equal(50687.4805, red[red.Length - 1].Profit, 4);
         Assert.DoesNotContain(rows, row => row.Tone == "warning");
-        Assert.Contains(routes, File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
-        Assert.DoesNotContain(pin.DllHash, File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
+        Assert.Contains(routes, LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
+        Assert.DoesNotContain(pin.DllHash, LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
     }
 
     [Fact]
@@ -698,10 +807,10 @@ public class ModLoadedTests
 
         var red = rows.Where(row => row.Tone == "red").ToArray();
         var warnings = rows.Where(row => row.Tone == "warning").ToArray();
-        var warehouses = File.ReadAllText(RouteDump.WarehousesPath(dir.Path));
+        var warehouses = LoadLog.ReadAllText(RouteDump.WarehousesPath(dir.Path));
         var bottom = ranked[ranked.Count - 1];
         Assert.Equal(LoadLog.Line(pin.Build), loaded);
-        Assert.Equal("day.rolled version=1.25.21 day=1014", rolled);
+        Assert.Equal("day.rolled version=1.25.22 day=1014", rolled);
         Assert.Equal(bottom.Street, red[red.Length - 1].Street);
         Assert.Equal(bottom.Number, red[red.Length - 1].Number);
         Assert.Equal(bottom.Profit, red[red.Length - 1].Profit);
@@ -715,7 +824,7 @@ public class ModLoadedTests
         Assert.DoesNotContain("ba:itemname_ceilinglampwarehouse", warehouses);
         Assert.DoesNotContain("ba:itemname_paperbag", warehouses);
         Assert.Contains("ba:itemname_sodacan", warehouses);
-        Assert.DoesNotContain(pin.DllHash, File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
+        Assert.DoesNotContain(pin.DllHash, LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
     }
 
     [Fact]
@@ -743,14 +852,14 @@ public class ModLoadedTests
 
         var red = rows.Where(row => row.Tone == "red").ToArray();
         var bottom = ranked[ranked.Count - 1];
-        var log = File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
+        var log = LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
         Assert.Null(armed);
         Assert.Equal(LoadLog.Line(pin.Build), loaded);
         Assert.Equal("day.rolled version=" + LoadLog.Version + " day=1014", rolled);
         Assert.Equal(
             "csv.written version=" + LoadLog.Version + " rows=1 day=1013 street=ba:street_fourthavenue number=28 profit=50687.4805",
             written);
-        Assert.Contains("ba:street_firstavenue 38", File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Contains("ba:street_firstavenue 38", LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
         Assert.Equal(bottom.Street, red[red.Length - 1].Street);
         Assert.Equal(bottom.Number, red[red.Length - 1].Number);
         Assert.Equal(bottom.Profit, red[red.Length - 1].Profit, 4);
@@ -804,7 +913,7 @@ public class ModLoadedTests
 
         var red = rows.Where(row => row.Tone == "red").ToArray();
         var warnings = rows.Where(row => row.Tone == "warning").ToArray();
-        var log = File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
+        var log = LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
         Assert.Equal(LoadLog.Line(pin.Build), loaded);
         Assert.Equal("day.rolled version=" + LoadLog.Version + " day=1014", rolled);
         Assert.Equal("ba:street_low", red[red.Length - 1].Street);
@@ -853,11 +962,11 @@ public class ModLoadedTests
                 new ItemSoldPerPriceEntry(item, 2.75f, 8),
             });
 
-        var log = File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
+        var log = LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
         Assert.Null(armed);
         Assert.Equal(LoadLog.Line(pin.Build), loaded);
         Assert.StartsWith("day.rolled version=" + LoadLog.Version + " day=", rolled);
-        Assert.Contains(item, File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Contains(item, LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
         Assert.NotEmpty(shown);
         Assert.StartsWith("advice.shown version=" + LoadLog.Version + " ", shown[0]);
         Assert.Contains(shown[0], log);
@@ -898,11 +1007,11 @@ public class ModLoadedTests
             });
 
         Assert.StartsWith("day.rolled version=" + LoadLog.Version + " day=", rolled);
-        Assert.Contains(item, File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Contains(item, LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
         Assert.NotEmpty(shown);
         Assert.Equal(item, price.Item);
         Assert.Equal(2.75f, price.Price);
-        Assert.DoesNotContain(pin.DllHash, File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
+        Assert.DoesNotContain(pin.DllHash, LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
     }
 
     [Fact]
@@ -936,11 +1045,11 @@ public class ModLoadedTests
             });
         var run = Plans.Lock("W1", holds, stops, price);
 
-        var log = File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
+        var log = LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
         Assert.Null(armed);
         Assert.Equal(LoadLog.Line(pin.Build), loaded);
         Assert.StartsWith("day.rolled version=" + LoadLog.Version + " day=", rolled);
-        Assert.Contains(item, File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Contains(item, LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
         Assert.NotEmpty(shown);
         Assert.StartsWith("advice.shown version=" + LoadLog.Version + " ", shown[0]);
         Assert.Contains(shown[0], log);
@@ -1004,8 +1113,8 @@ public class ModLoadedTests
         var run = Plans.Lock("W1", holds, stops, price);
 
         Assert.StartsWith("day.rolled version=" + LoadLog.Version + " day=", rolled);
-        Assert.Contains("ba:itemname_sodacan", File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
-        Assert.Contains("ba:itemname_cheapgift", File.ReadAllText(RouteDump.WarehousesPath(dir.Path)));
+        Assert.Contains("ba:itemname_sodacan", LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Contains("ba:itemname_cheapgift", LoadLog.ReadAllText(RouteDump.WarehousesPath(dir.Path)));
         Assert.NotEmpty(shown);
         Assert.Equal("ba:itemname_sodacan", price.Item);
         Assert.Equal(2.75f, price.Price);
@@ -1013,7 +1122,7 @@ public class ModLoadedTests
         Assert.Equal("ba:street_fifthavenue 36", run.Destination);
         Assert.Equal("ba:itemname_cheapgift", run.Item);
         Assert.Null(run.Day);
-        Assert.DoesNotContain(pin.DllHash, File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
+        Assert.DoesNotContain(pin.DllHash, LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
     }
 
     [Fact]
@@ -1066,7 +1175,7 @@ public class ModLoadedTests
         var run = Plans.Lock("W1", holds, stops, price);
 
         Assert.StartsWith("day.rolled version=" + LoadLog.Version + " day=", rolled);
-        Assert.Contains("ba:itemname_burger", File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Contains("ba:itemname_burger", LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
         Assert.NotEmpty(shown);
         Assert.Equal("ba:itemname_sodacan", price.Item);
         Assert.Equal(2.75f, price.Price);
@@ -1074,7 +1183,7 @@ public class ModLoadedTests
         Assert.Equal("ba:street_firstavenue 38", run.Destination);
         Assert.Equal("ba:itemname_burger", run.Item);
         Assert.Null(run.Day);
-        Assert.DoesNotContain(pin.DllHash, File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
+        Assert.DoesNotContain(pin.DllHash, LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
     }
 
     [Fact]
@@ -1115,11 +1224,11 @@ public class ModLoadedTests
                 new StaffOffer("headhunter", run.Family, "hh-soda", 4),
             });
 
-        var log = File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
+        var log = LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
         Assert.Null(armed);
         Assert.Equal(LoadLog.Line(pin.Build), loaded);
         Assert.StartsWith("day.rolled version=" + LoadLog.Version + " day=", rolled);
-        Assert.Contains(item, File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Contains(item, LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
         Assert.NotEmpty(shown);
         Assert.Equal(item, price.Item);
         Assert.Equal(2.75f, price.Price);
@@ -1190,7 +1299,7 @@ public class ModLoadedTests
             });
 
         Assert.StartsWith("day.rolled version=" + LoadLog.Version + " day=", rolled);
-        Assert.Contains("ba:itemname_cheapgift", File.ReadAllText(RouteDump.WarehousesPath(dir.Path)));
+        Assert.Contains("ba:itemname_cheapgift", LoadLog.ReadAllText(RouteDump.WarehousesPath(dir.Path)));
         Assert.NotEmpty(shown);
         Assert.Equal("ba:itemname_sodacan", price.Item);
         Assert.Equal("specialty", run.Family);
@@ -1199,7 +1308,7 @@ public class ModLoadedTests
         Assert.Equal("headhunter", staff.Kind);
         Assert.Equal("hh-gift", staff.PlanId);
         Assert.Equal(4, staff.Amount);
-        Assert.DoesNotContain(pin.DllHash, File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
+        Assert.DoesNotContain(pin.DllHash, LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
     }
 
     [Fact]
@@ -1249,7 +1358,7 @@ public class ModLoadedTests
         Assert.Equal("", staff.Kind);
         Assert.Equal("", staff.PlanId);
         Assert.Equal(0, staff.Amount);
-        Assert.DoesNotContain(pin.DllHash, File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
+        Assert.DoesNotContain(pin.DllHash, LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
     }
 
     [Fact]
@@ -1308,7 +1417,7 @@ public class ModLoadedTests
         Assert.Null(armed);
         Assert.Equal(LoadLog.Line(pin.Build), loaded);
         Assert.StartsWith("day.rolled version=" + LoadLog.Version + " day=", rolled);
-        Assert.Contains(item, File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Contains(item, LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
         Assert.NotEmpty(shown);
         Assert.Equal(item, price.Item);
         Assert.Equal("food", run.Family);
@@ -1321,7 +1430,7 @@ public class ModLoadedTests
         Assert.Equal("soda-line", clone.Blueprint);
         Assert.Equal(1, clone.Source);
         Assert.Equal(4, clone.Destination);
-        Assert.DoesNotContain(pin.DllHash, File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
+        Assert.DoesNotContain(pin.DllHash, LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
     }
 
     [Fact]
@@ -1411,7 +1520,7 @@ public class ModLoadedTests
         Assert.Equal("gift-line", clone.Blueprint);
         Assert.Equal(8, clone.Source);
         Assert.Equal(11, clone.Destination);
-        Assert.DoesNotContain(pin.DllHash, File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
+        Assert.DoesNotContain(pin.DllHash, LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
     }
 
     [Fact]
@@ -1475,7 +1584,7 @@ public class ModLoadedTests
         Assert.Equal("", clone.Blueprint);
         Assert.Equal(0, clone.Source);
         Assert.Equal(0, clone.Destination);
-        Assert.DoesNotContain(pin.DllHash, File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
+        Assert.DoesNotContain(pin.DllHash, LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
     }
 
     [Fact]
@@ -1545,7 +1654,7 @@ public class ModLoadedTests
         Assert.Null(armed);
         Assert.Equal(LoadLog.Line(pin.Build), loaded);
         Assert.StartsWith("day.rolled version=" + LoadLog.Version + " day=", rolled);
-        Assert.Contains(item, File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Contains(item, LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
         Assert.NotEmpty(shown);
         Assert.Equal(item, price.Item);
         Assert.Equal("food", run.Family);
@@ -1557,7 +1666,7 @@ public class ModLoadedTests
         Assert.Equal(clone.Family, closed.Family);
         Assert.Equal(2, closed.Number);
         Assert.True(closed.Closed);
-        Assert.DoesNotContain(pin.DllHash, File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
+        Assert.DoesNotContain(pin.DllHash, LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
     }
 
     [Fact]
@@ -1632,7 +1741,7 @@ public class ModLoadedTests
         Assert.False(closed.Closed);
         Assert.Equal("", closed.Street);
         Assert.Equal(0, closed.Number);
-        Assert.DoesNotContain(pin.DllHash, File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
+        Assert.DoesNotContain(pin.DllHash, LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
     }
 
     [Fact]
@@ -1710,7 +1819,7 @@ public class ModLoadedTests
         Assert.Null(armed);
         Assert.Equal(LoadLog.Line(pin.Build), loaded);
         Assert.StartsWith("day.rolled version=" + LoadLog.Version + " day=", rolled);
-        Assert.Contains(item, File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Contains(item, LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
         Assert.NotEmpty(shown);
         Assert.Equal(item, price.Item);
         Assert.Equal("food", run.Family);
@@ -1726,7 +1835,7 @@ public class ModLoadedTests
         Assert.Equal("hq", bought.Place);
         Assert.Equal("ba:street_hq", bought.Street);
         Assert.Equal(1, bought.Number);
-        Assert.DoesNotContain(pin.DllHash, File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
+        Assert.DoesNotContain(pin.DllHash, LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
     }
 
     [Fact]
@@ -1813,7 +1922,7 @@ public class ModLoadedTests
         Assert.Equal("", bought.Place);
         Assert.Equal("", bought.Street);
         Assert.Equal(0, bought.Number);
-        Assert.DoesNotContain(pin.DllHash, File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
+        Assert.DoesNotContain(pin.DllHash, LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
     }
 
     [Fact]
@@ -1900,7 +2009,7 @@ public class ModLoadedTests
         Assert.Equal("ba:street_annex", bought.Street);
         Assert.Equal(7, bought.Number);
         Assert.NotEqual(closed.Street, bought.Street);
-        Assert.DoesNotContain(pin.DllHash, File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
+        Assert.DoesNotContain(pin.DllHash, LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
     }
 
     [Fact]
@@ -1991,7 +2100,7 @@ public class ModLoadedTests
         Assert.Equal(28, bottom.Number);
         Assert.Equal("Close ba:street_fourthavenue. Profit 50687.4805.", bottom.Explain);
         Assert.Equal(Advice.Explain(rows)[^1].Explain, bottom.Explain);
-        Assert.DoesNotContain(pin.DllHash, File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
+        Assert.DoesNotContain(pin.DllHash, LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log")));
     }
 
     [Fact]
@@ -2069,7 +2178,7 @@ public class ModLoadedTests
         session.Draw(rows);
 
         var bottom = panel.Last(row => row.Tone == "red");
-        var log = File.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
+        var log = LoadLog.ReadAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.log"));
         Assert.StartsWith("day.rolled version=" + LoadLog.Version + " day=", rolled);
         Assert.NotEmpty(shown);
         Assert.False(bought.Bought);
@@ -2157,7 +2266,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
 
         Assert.Null(armed);
         Assert.Equal(LoadLog.Line(pin.Build), loaded);
@@ -2246,7 +2355,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
 
         Assert.StartsWith("day.rolled version=" + LoadLog.Version + " day=", rolled);
         Assert.False(bought.Bought);
@@ -2293,7 +2402,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
 
         Assert.StartsWith("day.rolled version=" + LoadLog.Version + " day=", rolled);
         Assert.Equal("", bought.Place);
@@ -2402,7 +2511,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
 
         Assert.Null(armed);
@@ -2458,7 +2567,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
 
         Assert.StartsWith("day.rolled version=" + LoadLog.Version + " day=", rolled);
@@ -2517,7 +2626,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
 
         Assert.StartsWith("day.rolled version=" + LoadLog.Version + " day=", rolled);
@@ -2639,7 +2748,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -2705,7 +2814,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -2774,7 +2883,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -2788,7 +2897,7 @@ public class ModLoadedTests
         Assert.Empty(scored);
         Assert.False(bought.Bought);
         Assert.Equal("", api.Build);
-        Assert.Contains("ba:street_side 9", File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Contains("ba:street_side 9", LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
         Assert.Equal("W2", direct.Move!.To);
         Assert.Null(review.Move);
         Assert.Empty(review.Services);
@@ -2903,7 +3012,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -2977,7 +3086,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -3057,7 +3166,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -3139,7 +3248,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -3178,7 +3287,7 @@ public class ModLoadedTests
         Assert.Empty(scored);
         Assert.False(bought.Bought);
         Assert.Equal("", api.Build);
-        Assert.Contains("ba:street_side 9", File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Contains("ba:street_side 9", LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
         Assert.Equal("W2", directReview.Move!.To);
         Assert.Null(review.Move);
         Assert.False(plan.Bought);
@@ -3300,7 +3409,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -3457,7 +3566,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -3500,7 +3609,7 @@ public class ModLoadedTests
             "store.closed version=" + LoadLog.Version
                 + " street=ba:street_side number=9 call=Helpers.BusinessHelper.ShutdownBusiness",
             logged);
-        Assert.Contains(logged, File.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
+        Assert.Contains(logged, LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
     }
 
     [Fact]
@@ -3613,7 +3722,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -3636,7 +3745,7 @@ public class ModLoadedTests
         var opened = Shutdown.Confirm(api, steps, steps[1].Street, steps[1].Number, true);
         var logged = Shutdown.Record(dir.Path, shut);
         var undone = Shutdown.Reload(shut);
-        var ledger = File.ReadAllText(StatementDump.CsvPath(dir.Path));
+        var ledger = LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path));
 
         Assert.StartsWith("day.rolled version=" + LoadLog.Version + " day=", rolled);
         Assert.Equal(pin.ShippedBuild, api.Build);
@@ -3665,7 +3774,7 @@ public class ModLoadedTests
         Assert.Equal("", undone.Call);
         Assert.Contains("ba:street_side", ledger);
         Assert.Contains("ba:street_other", ledger);
-        Assert.Contains(logged, File.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
+        Assert.Contains(logged, LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
         Assert.DoesNotContain("ba:street_other", logged);
         Assert.Equal("", Shutdown.Record(dir.Path, held));
     }
@@ -3779,7 +3888,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -3925,7 +4034,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -4029,7 +4138,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -4114,7 +4223,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -4201,7 +4310,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -4286,7 +4395,7 @@ public class ModLoadedTests
         LoadLog.RecordPinned(dir.Path);
         StatementDump.Write(dir.Path, 1014, days);
         var routes = RouteDump.Write(dir.Path, stops, holds);
-        var routesBefore = File.ReadAllText(RouteDump.RoutesPath(dir.Path));
+        var routesBefore = LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path));
         var watch = new DayWatch();
         Assert.Null(watch.Tick(dir.Path, 1013, days, stops, holds));
         var rolled = watch.Tick(dir.Path, 1014, days, stops, holds);
@@ -4348,7 +4457,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -4397,9 +4506,9 @@ public class ModLoadedTests
             "logistics.redone version=" + LoadLog.Version
                 + " destination=ba:street_side 9 from=W1 to=W2 family=specialty call=UI.Smartphone.Apps.BizMan.LogisticsManagers.LogisticsManagerPlanUI.AddDestination",
             logged);
-        Assert.Contains(logged, File.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
-        Assert.Contains(closedLine, File.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
-        Assert.Equal(routesBefore, File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Contains(logged, LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
+        Assert.Contains(closedLine, LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
+        Assert.Equal(routesBefore, LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
         Assert.Contains("ba:street_fourthstreet 46,ba:street_side 9,ba:itemname_cheapgift", routesBefore);
     }
 
@@ -4451,7 +4560,7 @@ public class ModLoadedTests
         LoadLog.RecordPinned(dir.Path);
         StatementDump.Write(dir.Path, 1014, days);
         var routes = RouteDump.Write(dir.Path, stops, holds);
-        var routesBefore = File.ReadAllText(RouteDump.RoutesPath(dir.Path));
+        var routesBefore = LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path));
         var watch = new DayWatch();
         Assert.Null(watch.Tick(dir.Path, 1013, days, stops, holds));
         var rolled = watch.Tick(dir.Path, 1014, days, stops, holds);
@@ -4513,7 +4622,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -4538,7 +4647,7 @@ public class ModLoadedTests
         var redo = Delivery.Confirm(api, review, review.Move.Destination, true);
         var logged = Delivery.Record(dir.Path, redo);
         var undone = Delivery.Reload(redo);
-        var ledger = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
+        var ledger = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path));
 
         Assert.StartsWith("day.rolled version=" + LoadLog.Version + " day=", rolled);
         Assert.Equal(pin.ShippedBuild, api.Build);
@@ -4558,13 +4667,13 @@ public class ModLoadedTests
         Assert.False(undone.Moved);
         Assert.Equal("", undone.Destination);
         Assert.Equal("", undone.Call);
-        Assert.Equal(routesBefore, File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
-        Assert.Contains("ba:street_side", File.ReadAllText(StatementDump.CsvPath(dir.Path)));
+        Assert.Equal(routesBefore, LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Contains("ba:street_side", LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)));
         Assert.Contains(logged, ledger);
         Assert.Contains("store.closed", ledger);
         Assert.Equal("", Delivery.Record(dir.Path, other));
         Assert.Equal("", Delivery.Record(dir.Path, undone));
-        Assert.Equal(1, CountLines(File.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "logistics.redone"));
+        Assert.Equal(1, CountLines(LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "logistics.redone"));
     }
 
     [Fact]
@@ -4580,8 +4689,8 @@ public class ModLoadedTests
         LoadLog.RecordPinned(dir.Path);
         StatementDump.Write(dir.Path, 1014, days);
         var routes = RouteDump.Write(dir.Path, stops, holds);
-        var routesBefore = File.ReadAllText(RouteDump.RoutesPath(dir.Path));
-        var warehousesBefore = File.ReadAllText(RouteDump.WarehousesPath(dir.Path));
+        var routesBefore = LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path));
+        var warehousesBefore = LoadLog.ReadAllText(RouteDump.WarehousesPath(dir.Path));
         var watch = new DayWatch();
         Assert.Null(watch.Tick(dir.Path, 1013, days, stops, holds));
         var rolled = watch.Tick(dir.Path, 1014, days, stops, holds);
@@ -4607,7 +4716,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -4641,9 +4750,9 @@ public class ModLoadedTests
         Assert.Equal("", redo.Call);
         Assert.DoesNotContain("AddDestination", redo.Call);
         Assert.Equal("", logged);
-        Assert.DoesNotContain("logistics.redone", File.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
-        Assert.Equal(routesBefore, File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
-        Assert.Equal(warehousesBefore, File.ReadAllText(RouteDump.WarehousesPath(dir.Path)));
+        Assert.DoesNotContain("logistics.redone", LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
+        Assert.Equal(routesBefore, LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Equal(warehousesBefore, LoadLog.ReadAllText(RouteDump.WarehousesPath(dir.Path)));
         Assert.Contains("ba:street_fourthstreet 46,ba:street_firstavenue 38", routesBefore);
     }
 
@@ -4695,8 +4804,8 @@ public class ModLoadedTests
         LoadLog.RecordPinned(dir.Path);
         StatementDump.Write(dir.Path, 1014, days);
         var routes = RouteDump.Write(dir.Path, stops, holds);
-        var statementsBefore = File.ReadAllText(StatementDump.CsvPath(dir.Path));
-        var routesBefore = File.ReadAllText(RouteDump.RoutesPath(dir.Path));
+        var statementsBefore = LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path));
+        var routesBefore = LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path));
         var watch = new DayWatch();
         Assert.Null(watch.Tick(dir.Path, 1013, days, stops, holds));
         var rolled = watch.Tick(dir.Path, 1014, days, stops, holds);
@@ -4758,7 +4867,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -4823,10 +4932,10 @@ public class ModLoadedTests
             "staff.applied version=" + LoadLog.Version
                 + " role=food kind=hr plan=hr-soda amount=40",
             staffLine);
-        Assert.Contains(priceLine, File.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
-        Assert.Contains(staffLine, File.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
-        Assert.Equal(statementsBefore, File.ReadAllText(StatementDump.CsvPath(dir.Path)));
-        Assert.Equal(routesBefore, File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Contains(priceLine, LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
+        Assert.Contains(staffLine, LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
+        Assert.Equal(statementsBefore, LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)));
+        Assert.Equal(routesBefore, LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
         Assert.DoesNotContain("price=2.75", routesBefore);
     }
 
@@ -4878,8 +4987,8 @@ public class ModLoadedTests
         LoadLog.RecordPinned(dir.Path);
         StatementDump.Write(dir.Path, 1014, days);
         var routes = RouteDump.Write(dir.Path, stops, holds);
-        var statementsBefore = File.ReadAllText(StatementDump.CsvPath(dir.Path));
-        var routesBefore = File.ReadAllText(RouteDump.RoutesPath(dir.Path));
+        var statementsBefore = LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path));
+        var routesBefore = LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path));
         var watch = new DayWatch();
         Assert.Null(watch.Tick(dir.Path, 1013, days, stops, holds));
         var rolled = watch.Tick(dir.Path, 1014, days, stops, holds);
@@ -4942,7 +5051,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -4972,7 +5081,7 @@ public class ModLoadedTests
         var staffLine = Apply.RecordStaff(dir.Path, staffed);
         var undonePrice = Apply.ReloadPrice(priced);
         var undoneStaff = Apply.ReloadStaff(staffed);
-        var ledger = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
+        var ledger = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path));
 
         Assert.StartsWith("day.rolled version=" + LoadLog.Version + " day=", rolled);
         Assert.Equal(pin.ShippedBuild, api.Build);
@@ -4999,16 +5108,16 @@ public class ModLoadedTests
         Assert.Equal("", undonePrice.Call);
         Assert.False(undoneStaff.Applied);
         Assert.Equal("", undoneStaff.PlanId);
-        Assert.Equal(statementsBefore, File.ReadAllText(StatementDump.CsvPath(dir.Path)));
-        Assert.Equal(routesBefore, File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Equal(statementsBefore, LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)));
+        Assert.Equal(routesBefore, LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
         Assert.Contains(priceLine, ledger);
         Assert.Contains(staffLine, ledger);
         Assert.Equal("", Apply.RecordPrice(dir.Path, otherItem));
         Assert.Equal("", Apply.RecordStaff(dir.Path, otherPlan));
         Assert.Equal("", Apply.RecordPrice(dir.Path, undonePrice));
         Assert.Equal("", Apply.RecordStaff(dir.Path, undoneStaff));
-        Assert.Equal(1, CountLines(File.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "price.applied"));
-        Assert.Equal(1, CountLines(File.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "staff.applied"));
+        Assert.Equal(1, CountLines(LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "price.applied"));
+        Assert.Equal(1, CountLines(LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "staff.applied"));
     }
 
     [Fact]
@@ -5024,8 +5133,8 @@ public class ModLoadedTests
         LoadLog.RecordPinned(dir.Path);
         StatementDump.Write(dir.Path, 1014, days);
         var routes = RouteDump.Write(dir.Path, stops, holds);
-        var statementsBefore = File.ReadAllText(StatementDump.CsvPath(dir.Path));
-        var routesBefore = File.ReadAllText(RouteDump.RoutesPath(dir.Path));
+        var statementsBefore = LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path));
+        var routesBefore = LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path));
         var watch = new DayWatch();
         Assert.Null(watch.Tick(dir.Path, 1013, days, stops, holds));
         var rolled = watch.Tick(dir.Path, 1014, days, stops, holds);
@@ -5051,7 +5160,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -5094,10 +5203,10 @@ public class ModLoadedTests
         Assert.Equal(0, staffed.Amount);
         Assert.Equal("", priceLine);
         Assert.Equal("", staffLine);
-        Assert.DoesNotContain("price.applied", File.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
-        Assert.DoesNotContain("staff.applied", File.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
-        Assert.Equal(statementsBefore, File.ReadAllText(StatementDump.CsvPath(dir.Path)));
-        Assert.Equal(routesBefore, File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.DoesNotContain("price.applied", LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
+        Assert.DoesNotContain("staff.applied", LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
+        Assert.Equal(statementsBefore, LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)));
+        Assert.Equal(routesBefore, LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
         Assert.False(bought.Bought);
     }
 
@@ -5149,7 +5258,7 @@ public class ModLoadedTests
         LoadLog.RecordPinned(dir.Path);
         StatementDump.Write(dir.Path, 1014, days);
         var routes = RouteDump.Write(dir.Path, stops, holds);
-        var routesBefore = File.ReadAllText(RouteDump.RoutesPath(dir.Path));
+        var routesBefore = LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path));
         var watch = new DayWatch();
         Assert.Null(watch.Tick(dir.Path, 1013, days, stops, holds));
         var rolled = watch.Tick(dir.Path, 1014, days, stops, holds);
@@ -5211,7 +5320,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -5261,7 +5370,7 @@ public class ModLoadedTests
             staffLine);
         Assert.DoesNotContain("hr-soda", staffLine);
         Assert.DoesNotContain("SetPrice", staffLine);
-        Assert.Equal(routesBefore, File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Equal(routesBefore, LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
     }
 
     [Fact]
@@ -5312,8 +5421,8 @@ public class ModLoadedTests
         LoadLog.RecordPinned(dir.Path);
         StatementDump.Write(dir.Path, 1014, days);
         var routes = RouteDump.Write(dir.Path, stops, holds);
-        var statementsBefore = File.ReadAllText(StatementDump.CsvPath(dir.Path));
-        var routesBefore = File.ReadAllText(RouteDump.RoutesPath(dir.Path));
+        var statementsBefore = LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path));
+        var routesBefore = LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path));
         var watch = new DayWatch();
         Assert.Null(watch.Tick(dir.Path, 1013, days, stops, holds));
         var rolled = watch.Tick(dir.Path, 1014, days, stops, holds);
@@ -5375,7 +5484,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -5435,10 +5544,10 @@ public class ModLoadedTests
             "building.offered version=" + LoadLog.Version
                 + " street=ba:street_fourthavenue number=28 call=BizManPresentation.SendBuyBuildingOffer",
             offerLine);
-        Assert.Contains(offerLine, File.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
-        Assert.Equal(1, CountLines(File.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "building.offered"));
-        Assert.Equal(statementsBefore, File.ReadAllText(StatementDump.CsvPath(dir.Path)));
-        Assert.Equal(routesBefore, File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Contains(offerLine, LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
+        Assert.Equal(1, CountLines(LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "building.offered"));
+        Assert.Equal(statementsBefore, LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)));
+        Assert.Equal(routesBefore, LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
         Assert.DoesNotContain("number=28", routesBefore);
     }
 
@@ -5490,8 +5599,8 @@ public class ModLoadedTests
         LoadLog.RecordPinned(dir.Path);
         StatementDump.Write(dir.Path, 1014, days);
         var routes = RouteDump.Write(dir.Path, stops, holds);
-        var statementsBefore = File.ReadAllText(StatementDump.CsvPath(dir.Path));
-        var routesBefore = File.ReadAllText(RouteDump.RoutesPath(dir.Path));
+        var statementsBefore = LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path));
+        var routesBefore = LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path));
         var watch = new DayWatch();
         Assert.Null(watch.Tick(dir.Path, 1013, days, stops, holds));
         var rolled = watch.Tick(dir.Path, 1014, days, stops, holds);
@@ -5553,7 +5662,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -5602,10 +5711,10 @@ public class ModLoadedTests
         Assert.NotEqual(offered.Street, undone.Street);
         Assert.NotEqual(bought.Street, offered.Street);
         Assert.Equal("", Offer.Record(dir.Path, undone));
-        Assert.Equal(1, CountLines(File.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "building.offered"));
-        Assert.Contains(offerLine, File.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
-        Assert.Equal(statementsBefore, File.ReadAllText(StatementDump.CsvPath(dir.Path)));
-        Assert.Equal(routesBefore, File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Equal(1, CountLines(LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "building.offered"));
+        Assert.Contains(offerLine, LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
+        Assert.Equal(statementsBefore, LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)));
+        Assert.Equal(routesBefore, LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
     }
 
     [Fact]
@@ -5656,8 +5765,8 @@ public class ModLoadedTests
         LoadLog.RecordPinned(dir.Path);
         StatementDump.Write(dir.Path, 1014, days);
         var routes = RouteDump.Write(dir.Path, stops, holds);
-        var statementsBefore = File.ReadAllText(StatementDump.CsvPath(dir.Path));
-        var routesBefore = File.ReadAllText(RouteDump.RoutesPath(dir.Path));
+        var statementsBefore = LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path));
+        var routesBefore = LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path));
         var watch = new DayWatch();
         Assert.Null(watch.Tick(dir.Path, 1013, days, stops, holds));
         var rolled = watch.Tick(dir.Path, 1014, days, stops, holds);
@@ -5719,7 +5828,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -5786,10 +5895,10 @@ public class ModLoadedTests
             "layout.cloned version=" + LoadLog.Version
                 + " street=ba:street_main family=food blueprint=soda-line source=1 destination=4 call=BusinessLayoutSets.BusinessLayoutSetHelper.LoadBusinessLayoutSet",
             cloneLine);
-        Assert.Contains(cloneLine, File.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
-        Assert.Equal(1, CountLines(File.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "layout.cloned"));
-        Assert.Equal(statementsBefore, File.ReadAllText(StatementDump.CsvPath(dir.Path)));
-        Assert.Equal(routesBefore, File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Contains(cloneLine, LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
+        Assert.Equal(1, CountLines(LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "layout.cloned"));
+        Assert.Equal(statementsBefore, LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)));
+        Assert.Equal(routesBefore, LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
         Assert.DoesNotContain("LoadBusinessLayoutSet", statementsBefore);
         Assert.DoesNotContain("soda-line", routesBefore);
     }
@@ -5842,8 +5951,8 @@ public class ModLoadedTests
         LoadLog.RecordPinned(dir.Path);
         StatementDump.Write(dir.Path, 1014, days);
         var routes = RouteDump.Write(dir.Path, stops, holds);
-        var statementsBefore = File.ReadAllText(StatementDump.CsvPath(dir.Path));
-        var routesBefore = File.ReadAllText(RouteDump.RoutesPath(dir.Path));
+        var statementsBefore = LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path));
+        var routesBefore = LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path));
         var watch = new DayWatch();
         Assert.Null(watch.Tick(dir.Path, 1013, days, stops, holds));
         var rolled = watch.Tick(dir.Path, 1014, days, stops, holds);
@@ -5905,7 +6014,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -5962,11 +6071,11 @@ public class ModLoadedTests
         Assert.NotEqual(copied.Blueprint, undone.Blueprint);
         Assert.NotEqual(offered.Street, copied.Street);
         Assert.Equal("", Clone.Record(dir.Path, undone));
-        Assert.Equal(1, CountLines(File.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "layout.cloned"));
-        Assert.Contains(cloneLine, File.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
-        Assert.Contains(offerLine, File.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
-        Assert.Equal(statementsBefore, File.ReadAllText(StatementDump.CsvPath(dir.Path)));
-        Assert.Equal(routesBefore, File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Equal(1, CountLines(LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "layout.cloned"));
+        Assert.Contains(cloneLine, LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
+        Assert.Contains(offerLine, LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
+        Assert.Equal(statementsBefore, LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)));
+        Assert.Equal(routesBefore, LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
     }
 
     [Fact]
@@ -6078,7 +6187,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -6131,7 +6240,7 @@ public class ModLoadedTests
         Assert.True(staffed.Applied);
         Assert.True(offered.Offered);
         Assert.True(copied.Copied);
-        Assert.Contains(cloneLine, File.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
+        Assert.Contains(cloneLine, LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
         Assert.Equal("open", steps[0].Kind);
         Assert.Equal("ba:street_fourthavenue", steps[0].Street);
         Assert.Equal(28, steps[0].Number);
@@ -6156,7 +6265,7 @@ public class ModLoadedTests
         Assert.Equal(move, opened[opened.Count - 1]);
         Assert.DoesNotContain(opened, line => line.Tone == "red");
         Assert.DoesNotContain(live.Steps, step => step.Kind == "move");
-        var log = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path));
         Assert.Equal(1, CountLines(log, "roadmap.shown"));
         Assert.Contains(
             "roadmap.shown version=" + LoadLog.Version
@@ -6167,7 +6276,7 @@ public class ModLoadedTests
         Assert.Equal(rows.Count, CountLines(log, "advice.shown"));
         Assert.Equal(
             1,
-            CountLines(File.ReadAllText(LoadLog.HistoryPath(dir.Path)), "roadmap.changed"));
+            CountLines(LoadLog.ReadAllText(LoadLog.HistoryPath(dir.Path)), "roadmap.changed"));
     }
 
     [Fact]
@@ -6177,14 +6286,14 @@ public class ModLoadedTests
         using var dir = new TempLog();
         var shown = RunThroughShown(dir);
         var closeStep = shown.Live.Steps.First(step => step.Kind == "close");
-        var statements = File.ReadAllText(StatementDump.CsvPath(dir.Path));
-        var routes = File.ReadAllText(RouteDump.RoutesPath(dir.Path));
+        var statements = LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path));
+        var routes = LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path));
 
         ResolveGame();
         var buttons = ClosePress.Buttons(shown.Api, shown.Live);
         var button = buttons.First(row => row.Street == closeStep.Street && row.Number == closeStep.Number);
         var shut = ClosePress.Press(dir.Path, shown.Api, shown.Live, button.Street, button.Number, true);
-        var log = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path));
         var shownAt = log.IndexOf("roadmap.shown ", StringComparison.Ordinal);
         var closedAt = log.IndexOf("store.closed ", StringComparison.Ordinal);
 
@@ -6204,8 +6313,8 @@ public class ModLoadedTests
                 + " call=" + shown.Api.Close,
             log);
         Assert.Equal(1, CountLines(log, "store.closed"));
-        Assert.Equal(statements, File.ReadAllText(StatementDump.CsvPath(dir.Path)));
-        Assert.Equal(routes, File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Equal(statements, LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)));
+        Assert.Equal(routes, LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
     }
 
     [Fact]
@@ -6240,7 +6349,7 @@ public class ModLoadedTests
         using var dir = new TempLog();
         var shown = RunThroughShown(dir);
         var closeStep = shown.Live.Steps.First(step => step.Kind == "close");
-        var routes = File.ReadAllText(RouteDump.RoutesPath(dir.Path));
+        var routes = LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path));
 
         ResolveGame();
         var shut = ClosePress.Press(dir.Path, shown.Api, shown.Live, closeStep.Street, closeStep.Number, true);
@@ -6255,7 +6364,7 @@ public class ModLoadedTests
         var buttons = RedoPress.Buttons(shown.Api, after);
         var button = buttons.Single(row => row.Destination == move!.Destination);
         var redone = RedoPress.Press(dir.Path, shown.Api, after, button.Destination, true);
-        var log = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path));
 
         Assert.True(shut.Closed);
         Assert.DoesNotContain(
@@ -6285,7 +6394,7 @@ public class ModLoadedTests
                 + shown.Api.Delivery,
             log);
         Assert.Equal(1, CountLines(log, "logistics.redone"));
-        Assert.Equal(routes, File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Equal(routes, LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
     }
 
     [Fact]
@@ -6296,7 +6405,7 @@ public class ModLoadedTests
         var shown = RunThroughShown(dir);
         var closeStep = shown.Live.Steps.First(step => step.Kind == "close");
         var openStep = shown.Live.Steps.First(step => step.Kind == "open");
-        var routes = File.ReadAllText(RouteDump.RoutesPath(dir.Path));
+        var routes = LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path));
 
         ResolveGame();
         var shut = ClosePress.Press(dir.Path, shown.Api, shown.Live, closeStep.Street, closeStep.Number, true);
@@ -6309,7 +6418,7 @@ public class ModLoadedTests
             new[] { new PortfolioBusiness("", "", shut.Street, shut.Number) });
         var other = openStep.Street + " " + openStep.Number.ToString();
         var stayed = RedoPress.Press(dir.Path, shown.Api, after, other, true);
-        var log = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path));
 
         Assert.True(shut.Closed);
         Assert.DoesNotContain(
@@ -6326,7 +6435,7 @@ public class ModLoadedTests
         Assert.Equal("", stayed.Call);
         Assert.Equal(0, CountLines(log, "logistics.redone"));
         Assert.Contains("store.closed ", log);
-        Assert.Equal(routes, File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Equal(routes, LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
     }
 
     [Fact]
@@ -6336,8 +6445,8 @@ public class ModLoadedTests
         using var dir = new TempLog();
         var shown = RunThroughShown(dir);
         var openStep = shown.Live.Steps.First(step => step.Kind == "open");
-        var statements = File.ReadAllText(StatementDump.CsvPath(dir.Path));
-        var routes = File.ReadAllText(RouteDump.RoutesPath(dir.Path));
+        var statements = LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path));
+        var routes = LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path));
 
         var stayed = ClosePress.Press(
             dir.Path,
@@ -6346,7 +6455,7 @@ public class ModLoadedTests
             openStep.Street,
             openStep.Number,
             true);
-        var log = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path));
 
         Assert.Equal("open", openStep.Kind);
         Assert.DoesNotContain(
@@ -6358,8 +6467,8 @@ public class ModLoadedTests
         Assert.Equal("", stayed.Call);
         Assert.Equal(0, CountLines(log, "store.closed"));
         Assert.Contains("roadmap.shown ", log);
-        Assert.Equal(statements, File.ReadAllText(StatementDump.CsvPath(dir.Path)));
-        Assert.Equal(routes, File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Equal(statements, LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)));
+        Assert.Equal(routes, LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
     }
 
     private static void ResolveGame()
@@ -6491,7 +6600,7 @@ public class ModLoadedTests
         var panel = Panel.Rows(rows);
         var api = GameApi.Read(
             panel,
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         var scored = CloseScore.Score(api, days);
         var review = Logistics.FromRoutes(
             scored,
@@ -6656,7 +6765,7 @@ public class ModLoadedTests
     {
         var repo = RepoRoot();
         var script = Path.Combine(Path.GetTempPath(), "chaotic-pin-" + Guid.NewGuid().ToString("N") + ".py");
-        File.WriteAllText(script, """
+        LoadLog.WriteAllText(script, """
             import sys
             from pathlib import Path
             repo = Path(sys.argv[1])

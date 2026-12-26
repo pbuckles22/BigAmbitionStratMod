@@ -280,7 +280,7 @@ public class OfferTests
         var skipped = Offer.Confirm(Api(), steps, "ba:street_side", 9, true);
         var firstLine = Offer.Record(dir.Path, first);
         var secondLine = Offer.Record(dir.Path, second);
-        var text = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
+        var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path));
 
         Assert.True(first.Offered);
         Assert.True(second.Offered);
@@ -350,13 +350,13 @@ public class OfferTests
         };
         StatementDump.Write(dir.Path, 1014, days);
         RouteDump.Write(dir.Path, stops, holds);
-        var statementsBefore = File.ReadAllText(StatementDump.CsvPath(dir.Path));
-        var routesBefore = File.ReadAllText(RouteDump.RoutesPath(dir.Path));
+        var statementsBefore = LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path));
+        var routesBefore = LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path));
 
         var offered = Offer.Confirm(Api(), OpenAndClose(), "ba:street_fourthavenue", 28, true);
         var logged = Offer.Record(dir.Path, offered);
         var undone = Offer.Reload(offered);
-        var text = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
+        var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path));
 
         Assert.True(offered.Offered);
         Assert.False(undone.Offered);
@@ -365,15 +365,15 @@ public class OfferTests
         Assert.Equal("", undone.Call);
         Assert.NotEqual(offered.Street, undone.Street);
         Assert.NotEqual(offered.Number, undone.Number);
-        Assert.Equal(statementsBefore, File.ReadAllText(StatementDump.CsvPath(dir.Path)));
-        Assert.Equal(routesBefore, File.ReadAllText(RouteDump.RoutesPath(dir.Path)));
+        Assert.Equal(statementsBefore, LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)));
+        Assert.Equal(routesBefore, LoadLog.ReadAllText(RouteDump.RoutesPath(dir.Path)));
         Assert.Contains("ba:street_fourthavenue", statementsBefore);
         Assert.Contains("ba:itemname_sodacan", routesBefore);
         Assert.Contains(logged, text);
         Assert.Equal("", Offer.Record(dir.Path, undone));
-        Assert.Equal(1, Count(File.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "building.offered"));
+        Assert.Equal(1, Count(LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "building.offered"));
         Assert.Equal(
-            "building.offered version=1.25.21 street=ba:street_fourthavenue number=28 call=BizManPresentation.SendBuyBuildingOffer",
+            "building.offered version=1.25.22 street=ba:street_fourthavenue number=28 call=BizManPresentation.SendBuyBuildingOffer",
             logged);
         Assert.DoesNotContain("SendBuyBuildingOffer", statementsBefore);
         Assert.DoesNotContain("SendBuyBuildingOffer", routesBefore);

@@ -897,7 +897,7 @@ namespace ChaoticCEO
                 text += stop.Warehouse + "\t" + stop.Destination + "\t" + stop.Item + Environment.NewLine;
             }
 
-            File.AppendAllText(path, text);
+            LoadLog.AppendRaw(path, text);
         }
 
         private static void Write(string localAppData, IReadOnlyList<string> lines)
@@ -914,7 +914,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, string.Join(Environment.NewLine, lines) + Environment.NewLine);
+            LoadLog.AppendRaw(path, string.Join(Environment.NewLine, lines) + Environment.NewLine);
         }
     }
 }

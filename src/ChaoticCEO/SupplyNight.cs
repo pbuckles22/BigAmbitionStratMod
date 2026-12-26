@@ -37,7 +37,7 @@ namespace ChaoticCEO
             var holdsPath = RouteDump.WarehousesPath(localAppData);
             var forecast = Supply.FromDump(routesPath, holdsPath, needs, sales);
             LogForecast(localAppData, day, forecast);
-            var before = File.Exists(routesPath) ? File.ReadAllText(routesPath) : "";
+            var before = File.Exists(routesPath) ? LoadLog.ReadAllText(routesPath) : "";
             Take(localAppData, before);
             Connect(localAppData, day, routesPath, holdsPath, forecast, dryRun);
             var recheck = Supply.FromDump(routesPath, holdsPath, needs, sales);
@@ -98,7 +98,7 @@ namespace ChaoticCEO
             }
 
             var line = "snapshot.taken version=" + LoadLog.Version;
-            File.AppendAllText(path, line + System.Environment.NewLine + routesCsv);
+            LoadLog.AppendRaw(path, line + System.Environment.NewLine + routesCsv);
         }
 
         private static void LogForecast(string localAppData, int day, SupplyList forecast)
@@ -193,7 +193,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, line + System.Environment.NewLine);
+            LoadLog.AppendRaw(path, line + System.Environment.NewLine);
         }
     }
 }

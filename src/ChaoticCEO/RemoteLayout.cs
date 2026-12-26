@@ -43,7 +43,7 @@ namespace ChaoticCEO
 
             if (System.IO.File.Exists(path))
             {
-                foreach (var existing in System.IO.File.ReadAllLines(path))
+                foreach (var existing in LoadLog.ReadAllLines(path))
                 {
                     if (existing == line)
                     {
@@ -53,7 +53,7 @@ namespace ChaoticCEO
                 }
             }
 
-            System.IO.File.AppendAllText(path, line + System.Environment.NewLine);
+            LoadLog.AppendRaw(path, line + System.Environment.NewLine);
             CeoLedger.Ingest(line);
             return line;
         }

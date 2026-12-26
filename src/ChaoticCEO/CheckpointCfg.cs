@@ -35,7 +35,7 @@ namespace ChaoticCEO
 
             var on = false;
             var pause = false;
-            foreach (var raw in File.ReadAllLines(path))
+            foreach (var raw in LoadLog.ReadAllLines(path))
             {
                 var line = (raw ?? "").Trim();
                 if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal))

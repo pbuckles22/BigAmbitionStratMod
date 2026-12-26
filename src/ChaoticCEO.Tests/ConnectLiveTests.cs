@@ -27,6 +27,10 @@ public class ConnectLiveTests
         Assert.Equal(33, StoreConnect.SmartTarget(daily: 4));
         Assert.Equal(49, StoreConnect.SmartTarget(daily: 6));
         Assert.Equal(0, StoreConnect.SmartTarget(daily: 0));
+        Assert.Equal(ChaoticCEO.Wholesaler.OpeningDailyGuess, StoreConnect.OpeningDaily("ba:itemname_classiccheapfemaleclothing", 0));
+        Assert.Equal(ChaoticCEO.Wholesaler.OpeningDailyGuess, StoreConnect.OpeningDaily("ba:itemname_paperbag", 0));
+        Assert.Equal(1, StoreConnect.OpeningDaily("ba:itemname_cheapgift", 0));
+        Assert.Equal(4, StoreConnect.OpeningDaily("ba:itemname_classiccheapfemaleclothing", 4));
         Assert.NotEqual(Restock.Cover(daily: 6), StoreConnect.SmartTarget(daily: 6));
         Assert.NotEqual(Supply.RefillDays * 6, StoreConnect.SmartTarget(daily: 6));
         Assert.True(StoreConnect.WritesLive);
@@ -176,7 +180,7 @@ public class ConnectLiveTests
         Assert.Contains(" day=30 ", connected);
         Assert.Contains(" drop=" + api.Call("wholesaler contract drop"), connected);
         Assert.Contains(" target=" + StoreConnect.SmartTarget(4), connected);
-        var log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
         Assert.Contains(log, line => line.StartsWith("warehouse.supplied "));
         Assert.Contains("stores=1", Assert.Single(log, line => line.StartsWith("warehouse.supplied ")));
     }
@@ -203,7 +207,7 @@ public class ConnectLiveTests
         var later = Assert.Single(dropped, line => line.StartsWith("store.connected "));
         Assert.Contains(" drop=" + api.Call("wholesaler contract drop"), later);
         Assert.Contains(dropped, line => line.StartsWith("warehouse.supplied "));
-        var log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
         Assert.Single(log, line => line.StartsWith("warehouse.supplied "));
     }
 

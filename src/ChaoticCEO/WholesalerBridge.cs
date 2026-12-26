@@ -612,7 +612,7 @@ namespace ChaoticCEO
             foreach (var stock in stocks)
             {
                 var boxLine = StorageShelf.BoxLine(stock, day, street, number);
-                File.AppendAllText(path, boxLine + System.Environment.NewLine);
+                LoadLog.AppendRaw(path, boxLine + System.Environment.NewLine);
                 StoreWalkBridge.NoteShelf(boxLine);
             }
 
@@ -627,7 +627,7 @@ namespace ChaoticCEO
                 StorageShelfBridge.PlacedCount(building),
                 StorageShelfBridge.UsedSlots(building),
                 keep);
-            File.AppendAllText(path, need + System.Environment.NewLine);
+            LoadLog.AppendRaw(path, need + System.Environment.NewLine);
         }
 
         private static void RecordGap(string? localAppData, int day)
@@ -644,7 +644,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, StorageShelf.GapLine(day) + System.Environment.NewLine);
+            LoadLog.AppendRaw(path, StorageShelf.GapLine(day) + System.Environment.NewLine);
         }
 
         private static void RecordKeep(
@@ -674,7 +674,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(
+            LoadLog.AppendRaw(
                 path,
                 StorageShelf.KeepLine(day, street, number, boxes, need, keep, placed, cargo, pending, have, spareSeats, shipping)
                     + System.Environment.NewLine);
@@ -694,7 +694,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(
+            LoadLog.AppendRaw(
                 path,
                 StorageShelf.ArrivedLine(day, street, number, amount) + System.Environment.NewLine);
         }
@@ -823,7 +823,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(
+            LoadLog.AppendRaw(
                 path,
                 StorageShelf.SoldLine(day, street, number, where, amount, price, keep, haveAfter, call)
                     + System.Environment.NewLine);
@@ -851,7 +851,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(
+            LoadLog.AppendRaw(
                 path,
                 StorageShelf.PackedLine(day, street, number, x, z, yaw, reason) + System.Environment.NewLine);
         }
@@ -1446,7 +1446,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, line + System.Environment.NewLine);
+            LoadLog.AppendRaw(path, line + System.Environment.NewLine);
         }
 
         private static bool EnsureItems(DeliveryContract contract, string businessType)
@@ -1694,7 +1694,7 @@ namespace ChaoticCEO
                         Directory.CreateDirectory(directory);
                     }
 
-                    File.AppendAllText(
+                    LoadLog.AppendRaw(
                         path,
                         DisplayStock.Stocked(day, building.StreetName, building.StreetNumber, item, move)
                             + System.Environment.NewLine);

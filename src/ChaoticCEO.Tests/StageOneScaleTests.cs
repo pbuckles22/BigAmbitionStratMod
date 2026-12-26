@@ -91,7 +91,7 @@ public class StageOneScaleTests
             Assert.Contains("open.decided version=" + LoadLog.Version, first);
             Assert.Contains("day=6 type=ba:businesstype_gym where=ba:street_broadway_22 why=stage1_gym", first);
             Assert.Equal(first, second);
-            Assert.Single(File.ReadAllLines(LoadLog.CeoLogPath(root)));
+            Assert.Single(LoadLog.ReadAllLines(LoadLog.CeoLogPath(root)));
         }
         finally
         {

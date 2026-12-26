@@ -131,7 +131,7 @@ namespace ChaoticCEO
             var order = new List<int>();
             if (!string.IsNullOrEmpty(path) && File.Exists(path))
             {
-                foreach (var line in File.ReadAllLines(path))
+                foreach (var line in LoadLog.ReadAllLines(path))
                 {
                     if (line.Length == 0 || line.StartsWith("day,", StringComparison.Ordinal))
                     {

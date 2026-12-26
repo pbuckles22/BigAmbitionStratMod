@@ -109,9 +109,9 @@ public class AuditTests
         var summary = Assert.Single(report.Lines, line => line.StartsWith("audit.summary "));
         Assert.Contains("unconnected=0", summary);
         Assert.Contains("healed=1", summary);
-        var log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
         Assert.True(Array.IndexOf(log, heal) < Array.IndexOf(log, summary));
-        var shot = File.ReadAllText(SupplyNight.SnapshotPath(dir.Path));
+        var shot = LoadLog.ReadAllText(SupplyNight.SnapshotPath(dir.Path));
         Assert.Contains("snapshot.taken version=" + LoadLog.Version, shot);
         Assert.DoesNotContain(Salon, shot);
         Assert.Equal(0, Audit.Unconnected(report.Stops, PlantedHolds(), PlantedNeeds(), Array.Empty<DailyUnits>()));
@@ -470,7 +470,7 @@ public class AuditTests
                     && line.Contains(" from=" + drain.From + " "));
         }
 
-        var log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
         var orderAt = -1;
         for (var index = 0; index < log.Length; index++)
         {
@@ -482,7 +482,7 @@ public class AuditTests
 
         Assert.True(orderAt >= 0);
         Assert.True(Array.IndexOf(log, heal) > orderAt);
-        var shot = File.ReadAllText(SupplyNight.SnapshotPath(dir.Path));
+        var shot = LoadLog.ReadAllText(SupplyNight.SnapshotPath(dir.Path));
         Assert.Contains("snapshot.taken version=" + LoadLog.Version, shot);
         Assert.DoesNotContain(Salon, shot);
     }
@@ -502,7 +502,7 @@ public class AuditTests
         Assert.DoesNotContain(again.Lines, line => line.StartsWith("audit.healed ") && line.Contains(" store=" + Salon + " "));
         var summary = Assert.Single(again.Lines, line => line.StartsWith("audit.summary "));
         Assert.Contains("unconnected=0", summary);
-        var log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
         Assert.Single(log, line => line.StartsWith("audit.healed ") && line.Contains(" store=" + Salon + " "));
     }
 
@@ -518,7 +518,7 @@ public class AuditTests
         var stage = Stage.Read(TopBar.Day(prefix.Rolled), guard.Cash, prefix.World.Needs, report.Stops, prefix.World.Holds, prefix.World.Slots);
         var line = TopBar.From(
             prefix.Rolled,
-            File.ReadAllText(StatementDump.CsvPath(dir.Path)),
+            LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)),
             guard.Cash,
             0m,
             stage,
@@ -545,7 +545,7 @@ public class AuditTests
         var stage = Stage.Read(TopBar.Day(prefix.Rolled), guard.Cash, prefix.World.Needs, report.Stops, prefix.World.Holds, prefix.World.Slots);
         var line = TopBar.From(
             prefix.Rolled,
-            File.ReadAllText(StatementDump.CsvPath(dir.Path)),
+            LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)),
             guard.Cash,
             0m,
             stage,
@@ -560,7 +560,7 @@ public class AuditTests
         Assert.Equal(summary, frame[1]);
         Assert.Equal(shown, again);
         Assert.StartsWith("bar.shown version=" + LoadLog.Version + " Day 1016", shown);
-        var log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
         Assert.Single(log, row => row.StartsWith("bar.shown "));
     }
 
@@ -576,7 +576,7 @@ public class AuditTests
         var stage = Stage.Read(TopBar.Day(prefix.Rolled), guard.Cash, prefix.World.Needs, report.Stops, prefix.World.Holds, prefix.World.Slots);
         var line = TopBar.From(
             prefix.Rolled,
-            File.ReadAllText(StatementDump.CsvPath(dir.Path)),
+            LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)),
             guard.Cash,
             0m,
             stage,
@@ -603,7 +603,7 @@ public class AuditTests
         var stage = Stage.Read(TopBar.Day(prefix.Rolled), guard.Cash, prefix.World.Needs, report.Stops, prefix.World.Holds, prefix.World.Slots);
         var bar = TopBar.From(
             prefix.Rolled,
-            File.ReadAllText(StatementDump.CsvPath(dir.Path)),
+            LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)),
             guard.Cash,
             0m,
             stage,
@@ -643,7 +643,7 @@ public class AuditTests
         var stage = Stage.Read(TopBar.Day(prefix.Rolled), guard.Cash, prefix.World.Needs, first.Stops, prefix.World.Holds, prefix.World.Slots);
         var bar = TopBar.From(
             prefix.Rolled,
-            File.ReadAllText(StatementDump.CsvPath(dir.Path)),
+            LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)),
             guard.Cash,
             0m,
             stage,
@@ -669,7 +669,7 @@ public class AuditTests
         Assert.Equal(shown, again);
         Assert.Equal(health, Health.Latest(dir.Path));
         Assert.StartsWith("health.shown version=" + LoadLog.Version + " Stores supplied ", shown);
-        var log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
         Assert.Single(log, row => row.StartsWith("health.shown "));
     }
 
@@ -687,7 +687,7 @@ public class AuditTests
         Autopilot.DryRun = guard.DryRun;
         try
         {
-            var csv = File.ReadAllText(StatementDump.CsvPath(dir.Path));
+            var csv = LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path));
             var bar = TopBar.From(
                 prefix.Rolled,
                 csv,
@@ -744,7 +744,7 @@ public class AuditTests
             Assert.Equal(shown, again);
             Assert.StartsWith("controls.shown version=" + LoadLog.Version + " Autopilot on", shown);
             Assert.Contains("Execute all", shown);
-            var log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+            var log = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
             Assert.Single(log, line => line.StartsWith("controls.shown "));
         }
         finally
@@ -768,7 +768,7 @@ public class AuditTests
         Autopilot.DryRun = guard.DryRun;
         try
         {
-            var csv = File.ReadAllText(StatementDump.CsvPath(dir.Path));
+            var csv = LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path));
             var health = Health.Latest(dir.Path);
             var dry = Controls.Dry();
             var bar = TopBar.From(
@@ -820,7 +820,7 @@ public class AuditTests
             var first = WatchDay(dir.Path, ref world, guard, prefix.Api, prefix.Rolled, 1016, 10m, null);
             var second = WatchDay(dir.Path, ref world, guard, prefix.Api, first.Rolled, 1017, 20m, 1016);
             var third = WatchDay(dir.Path, ref world, guard, prefix.Api, second.Rolled, 1018, 30m, 1017);
-            var lines = File.ReadAllLines(Telemetry.CsvPath(dir.Path));
+            var lines = LoadLog.ReadAllLines(Telemetry.CsvPath(dir.Path));
             var rows = new[] { lines[1].Split(','), lines[2].Split(','), lines[3].Split(',') };
             var shots = new[] { first, second, third };
 
@@ -849,7 +849,7 @@ public class AuditTests
                 Assert.Contains("dry=off", shots[index].Written);
             }
 
-            Assert.Equal(3, File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("telemetry.written ")));
+            Assert.Equal(3, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("telemetry.written ")));
         }
         finally
         {
@@ -874,7 +874,7 @@ public class AuditTests
             var first = WatchDay(dir.Path, ref world, guard, prefix.Api, prefix.Rolled, 1016, 10m, null);
             var second = WatchDay(dir.Path, ref world, guard, prefix.Api, first.Rolled, 1017, 20m, 1016);
             var third = WatchDay(dir.Path, ref world, guard, prefix.Api, second.Rolled, 1018, 30m, 1017);
-            var kept = File.ReadAllLines(Telemetry.CsvPath(dir.Path))[1];
+            var kept = LoadLog.ReadAllLines(Telemetry.CsvPath(dir.Path))[1];
             var againBar = TopBar.Line(
                 int.Parse(Between(third.Bar, "Day "), CultureInfo.InvariantCulture),
                 decimal.Parse(Between(third.Bar, "Cash "), CultureInfo.InvariantCulture),
@@ -884,7 +884,7 @@ public class AuditTests
                 Autopilot.Enabled,
                 TopBar.Clock(paused: false, rate: null));
             var again = Telemetry.Record(dir.Path, againBar, third.Health, third.Controls);
-            var lines = File.ReadAllLines(Telemetry.CsvPath(dir.Path));
+            var lines = LoadLog.ReadAllLines(Telemetry.CsvPath(dir.Path));
 
             Assert.Contains("day=1016", prefix.Rolled);
             Assert.Equal("", again);
@@ -893,7 +893,7 @@ public class AuditTests
             Assert.Equal("99", lines[3].Split(',')[2]);
             Assert.Equal("1018", lines[3].Split(',')[0]);
             Assert.Equal(JoinedActions(first.Report.Lines), lines[1].Split(',')[14]);
-            Assert.Equal(3, File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("telemetry.written ")));
+            Assert.Equal(3, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("telemetry.written ")));
         }
         finally
         {
@@ -940,7 +940,7 @@ public class AuditTests
                     + " day=1016 street=ba:street_low number=9 call=" + prefix.Api.Call("rent"),
                 written);
             Assert.Equal(written, again);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("building.rented ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("building.rented ")));
         }
         finally
         {
@@ -977,7 +977,7 @@ public class AuditTests
             Assert.Equal(0, chosen.Number);
             Assert.Equal("", written);
             Assert.DoesNotContain(
-                File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)),
+                LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)),
                 line => line.StartsWith("building.rented "));
         }
         finally
@@ -1031,7 +1031,7 @@ public class AuditTests
                     + prefix.Api.Call("clone"),
                 written);
             Assert.Equal(written, again);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("layout.loaded ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("layout.loaded ")));
         }
         finally
         {
@@ -1074,7 +1074,7 @@ public class AuditTests
             Assert.Equal("", chosen.BusinessType);
             Assert.Equal("", written);
             Assert.DoesNotContain(
-                File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)),
+                LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)),
                 line => line.StartsWith("layout.loaded "));
         }
         finally
@@ -1137,7 +1137,7 @@ public class AuditTests
                     + " uniformsCall=",
                 written);
             Assert.Equal(written, again);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("ops.assigned ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("ops.assigned ")));
         }
         finally
         {
@@ -1196,7 +1196,7 @@ public class AuditTests
                     + " number=" + rented.Number.ToString(System.Globalization.CultureInfo.InvariantCulture)
                     + " call=" + matched.Call,
                 capacityLine);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("capacity.matched ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("capacity.matched ")));
         }
         finally
         {
@@ -1244,7 +1244,7 @@ public class AuditTests
             Assert.False(again.Matched);
             Assert.Equal("", again.Call);
             Assert.Equal("", written);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("capacity.matched ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("capacity.matched ")));
         }
         finally
         {
@@ -1449,7 +1449,7 @@ public class AuditTests
                 new StoreOpsCleaner("emp1", "Cleaner", "item7", true, true, StoreOps.UnstartedType(assigned.Cleaner)));
             var reason = StoreOps.UniformReason(locker: true, saveReady: true, presetId: "", dressed: false);
             var missed = StoreOps.Miss(dir.Path, assigned, rented, TopBar.Day(shot.Rolled), reason);
-            var log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+            var log = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
 
             Assert.Equal("spawn", source);
             Assert.EndsWith(" employee=emp1 name=Cleaner station=item7 shift=true person=true type=CleanerEmployee placed=true", cleaner);
@@ -1570,7 +1570,7 @@ public class AuditTests
                 person: true,
                 type: StoreOps.UnstartedType(assigned.Cleaner),
                 uniform: "p1");
-            var log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+            var log = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
 
             Assert.Contains("day=1016", prefix.Rolled);
             Assert.Contains("telemetry.written ", shot.Written);
@@ -1688,7 +1688,7 @@ public class AuditTests
             Assert.False(assigned.Uniforms);
             Assert.Equal("", written);
             Assert.DoesNotContain(
-                File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)),
+                LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)),
                 line => line.StartsWith("ops.assigned "));
         }
         finally
@@ -1751,7 +1751,7 @@ public class AuditTests
                     + prefix.Api.Call("wholesaler contract"),
                 written);
             Assert.Equal(written, again);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("contract.signed ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("contract.signed ")));
         }
         finally
         {
@@ -1799,7 +1799,7 @@ public class AuditTests
             Assert.Equal("", signed.Call);
             Assert.Equal("", written);
             Assert.DoesNotContain(
-                File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)),
+                LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)),
                 line => line.StartsWith("contract.signed "));
         }
         finally
@@ -1863,7 +1863,7 @@ public class AuditTests
                     + " type=SelfServiceEmployee call=" + prefix.Api.Call("hire")
                     + " stationCall=" + prefix.Api.Call("cashier"),
                 written);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("hire.cashier ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("hire.cashier ")));
         }
         finally
         {
@@ -2010,7 +2010,7 @@ public class AuditTests
             Assert.Equal(TimeAdvance.DaySpan, advanced.Span);
             Assert.Equal(prefix.Api.Call("time advance"), advanced.Call);
             Assert.Contains("time.advanced ", timeLine);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("time.advanced ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("time.advanced ")));
         }
         finally
         {
@@ -2147,7 +2147,7 @@ public class AuditTests
             Assert.False(blocked.Advanced);
             Assert.Equal("", timeLine);
             Assert.DoesNotContain(
-                File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)),
+                LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)),
                 line => line.StartsWith("time.advanced "));
         }
         finally
@@ -2231,7 +2231,7 @@ public class AuditTests
             Assert.Equal(rented.Street, started.Street);
             Assert.Equal(rented.Number, started.Number);
             Assert.Contains("marketing.started ", marketingLine);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("marketing.started ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("marketing.started ")));
         }
         finally
         {
@@ -2322,9 +2322,9 @@ public class AuditTests
             Assert.True(declined.Declined);
             Assert.Equal(prefix.Api.Call("rival takeover decline"), declined.Call);
             Assert.Contains("takeover.declined ", takeoverLine);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("marketing.started ")));
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("marketing.stopped ")));
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("takeover.declined ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("marketing.started ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("marketing.stopped ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)).Count(line => line.StartsWith("takeover.declined ")));
         }
         finally
         {
@@ -2372,7 +2372,7 @@ public class AuditTests
             Assert.Equal("", hired.Call);
             Assert.Equal("", written);
             Assert.DoesNotContain(
-                File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)),
+                LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)),
                 line => line.StartsWith("hire.cashier "));
         }
         finally
@@ -2421,7 +2421,7 @@ public class AuditTests
             Assert.False(hired.Hired);
             Assert.Equal("", written);
             Assert.DoesNotContain(
-                File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)),
+                LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)),
                 line => line.StartsWith("hire.cashier "));
         }
         finally
@@ -2694,7 +2694,7 @@ public class AuditTests
             world.Slots);
         var bar = TopBar.From(
             prefix.Rolled,
-            File.ReadAllText(StatementDump.CsvPath(dir.Path)),
+            LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)),
             guard.Cash,
             0m,
             stage,
@@ -4014,7 +4014,7 @@ public class AuditTests
                 ClosePick.None(),
                 RunPick.None());
             var ledger = Path.Combine(dir.Path, "ledger-statements.csv");
-            File.WriteAllText(
+            LoadLog.WriteAllText(
                 ledger,
                 "day,street,number,sales,goods,wages,rent,marketing,theft,profit\n"
                 + "1015,ba:street_gift,5,80,16,8,4,1,0.5,50.5\n"
@@ -4111,7 +4111,7 @@ public class AuditTests
                 ClosePick.None(),
                 RunPick.None());
             var ledger = Path.Combine(dir.Path, "ledger-statements.csv");
-            File.WriteAllText(
+            LoadLog.WriteAllText(
                 ledger,
                 "day,street,number,sales,goods,wages,rent,marketing,theft,profit\n"
                 + "1015,ba:street_gift,5,80,16,8,4,1,0.5,50.5\n"
@@ -4389,7 +4389,7 @@ public class AuditTests
                 ClosePick.None(),
                 RunPick.None());
             var ledger = Path.Combine(dir.Path, "calibrate-statements.csv");
-            File.WriteAllText(
+            LoadLog.WriteAllText(
                 ledger,
                 "day,street,number,sales,goods,wages,rent,marketing,theft,profit\n"
                 + "1000,ba:street_gift,5,100,20,10,5,0,0,65\n"
@@ -4642,7 +4642,7 @@ public class AuditTests
                 ClosePick.None(),
                 RunPick.None());
             var ledger = Path.Combine(dir.Path, "noise-statements.csv");
-            File.WriteAllText(
+            LoadLog.WriteAllText(
                 ledger,
                 "day,street,number,sales,goods,wages,rent,marketing,theft,profit\n"
                 + "1000,ba:street_gift,5,100,20,10,5,0,0,65\n"
@@ -4903,7 +4903,7 @@ public class AuditTests
                 ClosePick.None(),
                 RunPick.None());
             var ledger = Path.Combine(dir.Path, "policy-statements.csv");
-            File.WriteAllText(
+            LoadLog.WriteAllText(
                 ledger,
                 "day,street,number,sales,goods,wages,rent,marketing,theft,profit\n"
                 + "1000,ba:street_gift,5,80,16,8,4,0,0,52\n"
@@ -5359,7 +5359,7 @@ public class AuditTests
         Assert.Equal("", again);
         Assert.True(Win.AlreadyLogged(logPath));
         Assert.True(Autopilot.Enabled);
-        Assert.Contains(reached, File.ReadAllText(logPath));
+        Assert.Contains(reached, LoadLog.ReadAllText(logPath));
     }
 
     [Fact]
@@ -5430,7 +5430,7 @@ public class AuditTests
                 ClosePick.None(),
                 RunPick.None());
             var ledger = Path.Combine(dir.Path, "stage-sim-statements.csv");
-            File.WriteAllText(
+            LoadLog.WriteAllText(
                 ledger,
                 "day,street,number,sales,goods,wages,rent,marketing,theft,profit\n"
                 + "1000,ba:street_gift,5,80,16,8,4,0,0,52\n"
@@ -5595,7 +5595,7 @@ public class AuditTests
                 ClosePick.None(),
                 RunPick.None());
             var ledger = Path.Combine(dir.Path, "stage-sim-statements.csv");
-            File.WriteAllText(
+            LoadLog.WriteAllText(
                 ledger,
                 "day,street,number,sales,goods,wages,rent,marketing,theft,profit\n"
                 + "1000,ba:street_gift,5,80,16,8,4,0,0,52\n"
@@ -5707,10 +5707,10 @@ public class AuditTests
             var dayKey = TopBar.Day(shot.Rolled).ToString(CultureInfo.InvariantCulture);
             Assert.True(
                 loop.Telemetry.Contains("telemetry.written ", StringComparison.Ordinal)
-                    || File.ReadAllLines(Telemetry.CsvPath(dir.Path))
+                    || LoadLog.ReadAllLines(Telemetry.CsvPath(dir.Path))
                         .Any(row => row.StartsWith(dayKey + ",", StringComparison.Ordinal)),
                 "telemetry row for the autopilot day");
-            Assert.Equal(dayKey, File.ReadAllLines(Telemetry.CsvPath(dir.Path))[^1].Split(',')[0]);
+            Assert.Equal(dayKey, LoadLog.ReadAllLines(Telemetry.CsvPath(dir.Path))[^1].Split(',')[0]);
             Assert.True(Autopilot.Enabled);
             Assert.True(Win.AlreadyLogged(logPath));
         }
@@ -5788,7 +5788,7 @@ public class AuditTests
             Assert.Equal("", loop.Action);
             Assert.Equal("", loop.Advanced);
             Assert.DoesNotContain(
-                File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)),
+                LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)),
                 line => line.StartsWith("autopilot.action ") && line.Contains("day=" + (TopBar.Day(shot.Rolled) + 1).ToString(CultureInfo.InvariantCulture)));
         }
         finally
@@ -5868,7 +5868,7 @@ public class AuditTests
                 ClosePick.None(),
                 RunPick.None());
             var ledger = Path.Combine(dir.Path, "stage-sim-statements.csv");
-            File.WriteAllText(
+            LoadLog.WriteAllText(
                 ledger,
                 "day,street,number,sales,goods,wages,rent,marketing,theft,profit\n"
                 + "1000,ba:street_gift,5,80,16,8,4,0,0,52\n"
@@ -5968,7 +5968,7 @@ public class AuditTests
             Assert.True(Win.AlreadyLogged(logPath));
 
             Win.ClearApproved();
-            File.WriteAllText(logPath, prefix.Loaded + Environment.NewLine);
+            LoadLog.WriteAllText(logPath, prefix.Loaded + Environment.NewLine);
             var startDay = TopBar.Day(shot.Rolled);
             var frames = new[]
             {
@@ -6012,8 +6012,8 @@ public class AuditTests
             Assert.True(winRun.AutopilotStillOn);
             Assert.Equal(
                 (startDay + 2).ToString(CultureInfo.InvariantCulture),
-                File.ReadAllLines(Telemetry.CsvPath(dir.Path))[^1].Split(',')[0]);
-            Assert.Equal(1, File.ReadAllText(logPath).Split(new[] { "win.reached " }, StringSplitOptions.None).Length - 1);
+                LoadLog.ReadAllLines(Telemetry.CsvPath(dir.Path))[^1].Split(',')[0]);
+            Assert.Equal(1, LoadLog.ReadAllText(logPath).Split(new[] { "win.reached " }, StringSplitOptions.None).Length - 1);
         }
         finally
         {
@@ -6091,7 +6091,7 @@ public class AuditTests
             Assert.Equal("", skipped.Reached);
             Assert.Contains("ran=false", skipped.Loop.Marker);
             Assert.DoesNotContain(
-                File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)),
+                LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)),
                 line => line.StartsWith("win.reached ")
                     && line.Contains("day=" + (TopBar.Day(shot.Rolled) + 1).ToString(CultureInfo.InvariantCulture)));
         }
@@ -6272,7 +6272,7 @@ public class AuditTests
             world.Slots);
         var line = TopBar.From(
             prefix.Rolled,
-            File.ReadAllText(StatementDump.CsvPath(dir.Path)),
+            LoadLog.ReadAllText(StatementDump.CsvPath(dir.Path)),
             guard.Cash,
             0m,
             stage,
@@ -6364,7 +6364,7 @@ public class AuditTests
         var stage = Stage.Read(TopBar.Day(rolled), guard.Cash, world.Needs, report.Stops, world.Holds, world.Slots);
         var bar = TopBar.From(
             rolled,
-            File.ReadAllText(StatementDump.CsvPath(path)),
+            LoadLog.ReadAllText(StatementDump.CsvPath(path)),
             guard.Cash,
             net,
             stage,
@@ -6559,7 +6559,7 @@ public class AuditTests
         var rolled = days.Tick(path, 1016, statements, stops, holds);
         var api = GameApi.Read(
             new[] { new PanelLine("red", "Low", "ba:street_fourthstreet", 46, "Close Low.") },
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
         new SlotWatch().Tick(
             path,
             save,

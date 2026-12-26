@@ -72,7 +72,7 @@ public class CourseTakeTests
             var enrolled = CourseTake.Enroll("market-demands", 37, "ba:street_ninthavenue", 19);
             var first = CourseTake.Record(dir.FullName, enrolled);
             var again = CourseTake.Record(dir.FullName, enrolled);
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
             var hits = 0;
             foreach (var line in text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
             {

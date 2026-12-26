@@ -28,7 +28,7 @@ public class CapacityTests
                     + " day=1 street=ba:street_seventhavenue number=26 call=" + matched.Call,
                 written);
             Assert.Equal(written, again);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("capacity.matched ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("capacity.matched ")));
         }
         finally
         {
@@ -115,7 +115,7 @@ public class CapacityTests
                     + " day=1016 street=ba:street_seventhavenue number=26 call=" + matched.Call,
                 written);
             Assert.Equal(written, again);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("capacity.missed ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("capacity.missed ")));
             Assert.True(watch.Due(save));
             watch.Mark(save);
             Assert.False(watch.Due(save));
@@ -153,8 +153,8 @@ public class CapacityTests
             Assert.Equal(matched.Call, missed.Split(new[] { " call=" }, StringSplitOptions.None)[^1]);
             Assert.False(watch.Due(save));
             Assert.True(rematch.Matched);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("capacity.missed ")));
-            Assert.Equal(0, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("capacity.matched ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("capacity.missed ")));
+            Assert.Equal(0, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("capacity.matched ")));
         }
         finally
         {

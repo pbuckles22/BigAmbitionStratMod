@@ -372,7 +372,7 @@ namespace ChaoticCEO
             }
 
             var days = new List<int>();
-            foreach (var line in File.ReadAllLines(path).Skip(1))
+            foreach (var line in LoadLog.ReadAllLines(path).Skip(1))
             {
                 var cell = line.Split(',')[0];
                 if (int.TryParse(cell, NumberStyles.Integer, CultureInfo.InvariantCulture, out var day) && day > 0)

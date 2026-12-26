@@ -89,7 +89,7 @@ public class HrPlanWriteTests
                     + " call=" + pick.Call,
                 written);
             Assert.Equal(written, again);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("staff.planned ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("staff.planned ")));
         }
         finally
         {

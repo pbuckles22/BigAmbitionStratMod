@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.25.21"
+VERSION = "1.25.22"
 
 
 def _intro() -> str:
@@ -3783,6 +3783,66 @@ def _retail_fitted(
     )
 
 
+def _retail_named(
+    day: int = 36,
+    street: str = "ba:street_broadway",
+    number: int = 22,
+) -> str:
+    return (
+        f"store.named version={VERSION} day={day} street={street} "
+        f"number={number} name=Clothing_Store_{number}_Broadway"
+    )
+
+
+def _retail_forecast(
+    day: int = 36,
+    street: str = "ba:street_broadway",
+    number: int = 22,
+) -> str:
+    return (
+        f"supply.forecast version={VERSION} day={day} store={street} {number} "
+        f"warehouse= item=ba:itemname_classiccheapfemaleclothing reason=noplan buffer=0"
+    )
+
+
+def _retail_connected(
+    day: int = 36,
+    street: str = "ba:street_broadway",
+    number: int = 22,
+) -> str:
+    return (
+        f"store.connected version={VERSION} day={day} store={street} {number} "
+        f"warehouse=Clothingstore Hub 13 9th Street "
+        f"item=ba:itemname_classiccheapfemaleclothing "
+        f"add=UI.Smartphone.Apps.BizMan.LogisticsManagers.LogisticsManagerPlanUI.AddDestination "
+        f"drop= target=201"
+    )
+
+
+def _retail_g2(
+    street: str = "ba:street_broadway",
+    number: int = 22,
+) -> str:
+    return (
+        f"store.health version={VERSION} place={street} {number} "
+        f"g1=false g2=true g3=false g4=false g5=false ready=false "
+        f"customers=0 revenue=0 profits="
+    )
+
+
+def _retail_supply(
+    day: int = 36,
+    street: str = "ba:street_broadway",
+    number: int = 22,
+) -> list[str]:
+    return [
+        _retail_named(day=day, street=street, number=number),
+        _retail_forecast(day=day, street=street, number=number),
+        _retail_connected(day=day, street=street, number=number),
+        _retail_g2(street=street, number=number),
+    ]
+
+
 def _retail_guarded(
     day: int = 37,
     guards: int = 2,
@@ -4841,4 +4901,602 @@ def test_chain_checkpoint_retail_fit_then_wall_slow_clock_before_guards():
     assert result.status == "fail"
     assert result.reason == "slow_clock"
     assert result.reason != "waiting_for_retail_guarded"
+
+
+def _cp04_saved(day: int = 66) -> str:
+    return (
+        f"checkpoint.saved version={VERSION} name=cp_04_wh_retail day={day} "
+        f"cash=12549.7 elapsedMs=12"
+    )
+
+
+def test_walk_from_checkpoint_stays_pending_until_wh_retail():
+    result = walk.walk_log(
+        "\n".join(
+            _supplied_ladder()
+            + _hub_held()
+            + [_retail_rented(), _retail_fitted(), *_retail_supply(), _retail_guarded()]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_retail",
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_wh_retail"
+    assert result.reason != "retail_guarded"
+
+
+def test_walk_wh_retail_requires_cp04_mint_after_retail_guarded():
+    missing = walk.walk_log(
+        "\n".join(
+            _supplied_ladder()
+            + _hub_held()
+            + [_retail_rented(), _retail_fitted(), *_retail_supply(), _cp04_saved()]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_retail",
+    )
+    assert missing.reason != "wh_retail"
+    ready = walk.walk_log(
+        "\n".join(
+            _supplied_ladder()
+            + _hub_held()
+            + [
+                _retail_rented(),
+                _retail_fitted(),
+                *_retail_supply(),
+                _retail_guarded(),
+                _cp04_saved(),
+            ]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_retail",
+    )
+    assert ready.status == "pass"
+    assert ready.reason == "wh_retail"
+
+
+def test_chain_checkpoint_load_then_retail_guarded_then_cp04_wh_retail():
+    """Chain: cp_03 load → sales → warehouse.rented → warehouse.fitted → slot.filled → driver.seated → pa.seated → importer.bound → pa.ready → lm.seated → warehouse.bound → lm.ready → import.delivered → store.connected → warehouse.supplied → hub.rented H1 → hub.fitted → store.connected typed hub → health.check hold 3 days → retail.rented M1 → retail.fitted Competitive storage=12 interior=100 → store.named clothing flagship → supply.forecast cheap clothing → store.connected flagship → flagship g2=true → retail.guarded guards=2 shifts=2 skill=100 → checkpoint.saved cp_04_wh_retail → reason=wh_retail."""
+    walked = walk.walk_log(
+        "\n".join(
+            _supplied_ladder()
+            + _hub_held()
+            + [
+                _retail_rented(),
+                _retail_fitted(),
+                *_retail_supply(),
+                _retail_guarded(),
+                _cp04_saved(),
+            ]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_retail",
+    )
+    assert walked.status == "pass"
+    assert walked.reason == "wh_retail"
+
+
+def test_walk_wh_retail_fails_missing_retail_named_three_days_after_fit():
+    """Harvest: 1.25.22 day 38 retail.fitted 5th Avenue 57 wrote no store.named.
+
+    Winner: missing_retail_named. Day 38 fit with no clothing store name fails
+    on day 42, not after guards or a g2 stall.
+    """
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            _retail_rented(day=38),
+            _retail_fitted(day=38),
+            f"day.rolled version={VERSION} day=42",
+            (
+                f"spend.store version={VERSION} day=42 street=ba:street_fifthavenue "
+                f"number=23 kind=service sales=12543.14 goods=0 wages=0 rent=0 marketing=0 "
+                f"theft=0 license=0 ongoing=0 profit=12000 check=12000 gap=0"
+            ),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_retail",
+    )
+    assert result.status == "fail"
+    assert result.reason == "missing_retail_named"
+    assert result.reason != "waiting_for_wh_retail"
+    assert result.reason != "stuck"
+
+
+def test_chain_checkpoint_retail_fitted_then_missing_clothing_name():
+    """Chain: cp_03 load → sales → warehouse supplied → typed hub → retail.rented M1 → retail.fitted → no store.named → missing_retail_named."""
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            _retail_rented(day=38),
+            _retail_fitted(day=38),
+            f"day.rolled version={VERSION} day=42",
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_retail",
+    )
+    assert result.status == "fail"
+    assert result.reason == "missing_retail_named"
+
+
+def test_harvest_live_1_25_22_clothing_name_logged_before_retail_rented():
+    """Harvest: 1.25.22 cp_03 day 38. store.named Clothing_Store_57 wrote
+    before retail.rented / retail.fitted. Walk-Soak failed missing_retail_named
+    on day 42 even though the flagship name, cheap-clothing forecast, and
+    family=durables restock were already in ceo.log.
+
+    Winner: named-before-rent still counts. Day 42 must not fail
+    missing_retail_named.
+    """
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            (
+                f"store.named version={VERSION} day=38 street=ba:street_broadway "
+                f"number=22 name=Clothing_Store_22_Broadway,_Lower_Manhattan"
+            ),
+            _retail_rented(day=38),
+            _retail_fitted(day=38),
+            _retail_forecast(day=38),
+            f"day.rolled version={VERSION} day=42",
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_retail",
+    )
+    assert result.reason != "missing_retail_named"
+    assert result.reason != "stuck"
+    names = [step.name for step in result.steps]
+    assert "retail_named" in names
+    assert "retail_forecast" in names
+
+
+def test_chain_checkpoint_clothing_name_then_rent_then_fit_keeps_named():
+    """Chain: cp_03 load → sales → warehouse supplied → typed hub → store.named clothing flagship → retail.rented M1 → retail.fitted → supply.forecast cheap clothing."""
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            _retail_named(day=38),
+            _retail_rented(day=38),
+            _retail_fitted(day=38),
+            _retail_forecast(day=38),
+            f"day.rolled version={VERSION} day=42",
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_retail",
+    )
+    assert result.reason != "missing_retail_named"
+    names = [step.name for step in result.steps]
+    assert "retail_named" in names
+    assert "retail_forecast" in names
+
+
+def test_walk_wh_retail_fails_missing_retail_forecast_three_days_after_name():
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            _retail_rented(day=38),
+            _retail_fitted(day=38),
+            _retail_named(day=38),
+            f"day.rolled version={VERSION} day=42",
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_retail",
+    )
+    assert result.status == "fail"
+    assert result.reason == "missing_retail_forecast"
+
+
+def test_walk_wh_retail_fails_missing_retail_connected_after_forecast():
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            _retail_rented(day=38),
+            _retail_fitted(day=38),
+            _retail_named(day=38),
+            _retail_forecast(day=38),
+            f"day.rolled version={VERSION} day=46",
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_retail",
+    )
+    assert result.status == "fail"
+    assert result.reason == "missing_retail_connected"
+
+
+def test_walk_wh_retail_fails_missing_retail_g2_after_connect():
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            _retail_rented(day=38),
+            _retail_fitted(day=38),
+            _retail_named(day=38),
+            _retail_forecast(day=38),
+            _retail_connected(day=43),
+            f"day.rolled version={VERSION} day=47",
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_retail",
+    )
+    assert result.status == "fail"
+    assert result.reason == "missing_retail_g2"
+
+
+def test_walk_wh_retail_fails_missing_when_cp04_never_mints():
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            _retail_rented(),
+            _retail_fitted(),
+            *_retail_supply(),
+            _retail_guarded(),
+            f"day.rolled version={VERSION} day=80",
+            (
+                f"spend.store version={VERSION} day=80 street=ba:street_seventhavenue "
+                f"number=20 kind=service sales=3684.4 goods=0 wages=0 rent=0 marketing=500 "
+                f"theft=0 license=0 ongoing=0 profit=900 check=900 gap=0"
+            ),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_retail",
+        until_day=80,
+    )
+    assert result.status == "fail"
+    assert result.reason == "missing_wh_retail"
+
+
+def test_harvest_live_1_25_22_flagship_g4_stuck_after_open_zero_sales():
+    """Harvest: 1.25.22 cp_03 Walk failed stuck day 72 sales=12516.9.
+
+    Winner: stuck. Cashier hired day 40. retail.guarded day 67 opened the
+    flagship. Fifth Avenue 57 stayed g4=false customers=0 revenue=0.
+    """
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            _retail_rented(day=38),
+            _retail_fitted(day=38),
+            (
+                f"agency.hired version={VERSION} day=40 street=ba:street_fifthavenue "
+                f"number=57 skill=ba:skill_customerservice seat=register "
+                f"agency=anderson price=500 call=Helpers.EmployeeHelper.HireCandidate "
+                f"employee=cashier-1"
+            ),
+            f"headcount.held version={VERSION} day=41 cashiers=1 cleaners=7 dropped=0",
+            _retail_guarded(day=67),
+            (
+                f"store.health version={VERSION} place=ba:street_fifthavenue 57 "
+                f"g1=true g2=true g3=true g4=false g5=false ready=false "
+                f"customers=0 revenue=0 profits=-890.55"
+            ),
+            (
+                f"stall.remedy version={VERSION} day=69 place=ba:street_fifthavenue 57 "
+                f"gate=g4 action=prices attempted=false"
+            ),
+            (
+                f"autopilot.paused version={VERSION} reason=stuck gate=g4 "
+                f"place=ba:street_fifthavenue 57"
+            ),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_retail",
+    )
+    assert result.status == "fail"
+    assert result.reason == "stuck"
+    assert result.reason != "waiting_for_wh_retail"
+
+
+def test_chain_checkpoint_cashier_then_retail_guarded_then_flagship_g4_stuck():
+    """Chain: cp_03 load → sales → warehouse supplied → retail.rented M1 → retail.fitted → cashier hired → retail.guarded → flagship g4=false customers=0 → autopilot.paused stuck."""
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            _retail_rented(day=38),
+            _retail_fitted(day=38),
+            (
+                f"agency.hired version={VERSION} day=40 street=ba:street_fifthavenue "
+                f"number=57 skill=ba:skill_customerservice seat=register "
+                f"agency=anderson price=500 call=Helpers.EmployeeHelper.HireCandidate "
+                f"employee=cashier-1"
+            ),
+            _retail_guarded(day=67),
+            (
+                f"store.health version={VERSION} place=ba:street_fifthavenue 57 "
+                f"g1=true g2=true g3=true g4=false g5=false ready=false "
+                f"customers=0 revenue=0 profits=-890.55"
+            ),
+            (
+                f"autopilot.paused version={VERSION} reason=stuck gate=g4 "
+                f"place=ba:street_fifthavenue 57"
+            ),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_retail",
+    )
+    assert result.status == "fail"
+    assert result.reason == "stuck"
+
+
+def test_harvest_live_1_25_22_flagship_g3_stuck_after_guards_no_cashier():
+    """Harvest: 1.25.22 cp_03 Walk failed stuck day 74 sales=12510.34.
+
+    Winner: stuck. Flagship 5th Avenue 57 stayed g3=false customers=0 after
+    retail.guarded. cashier.replaced logged while cashiers=0.
+    """
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            _retail_rented(day=38),
+            _retail_fitted(day=38),
+            (
+                f"cashier.missed version={VERSION} day=38 street=ba:street_fifthavenue "
+                f"number=57 reason=agency"
+            ),
+            (
+                f"agency.hired version={VERSION} day=40 street=ba:street_fifthavenue "
+                f"number=57 skill=ba:skill_securityguard seat=guard-1@8-15 "
+                f"agency=anderson price=500 call=Helpers.EmployeeHelper.HireCandidate "
+                f"employee=guard-1"
+            ),
+            (
+                f"cashier.replaced version={VERSION} day=40 street=ba:street_fifthavenue "
+                f"number=57 reason=absent role=Cashier skill=ba:skill_customerservice "
+                f"call=Helpers.EmployeeHelper.HireCandidate "
+                f"stationCall=Controllers.CashRegisterController.AssignEmployee"
+            ),
+            f"headcount.held version={VERSION} day=40 cashiers=0 cleaners=6 dropped=0",
+            _retail_guarded(day=67),
+            (
+                f"store.health version={VERSION} place=ba:street_fifthavenue 57 "
+                f"g1=true g2=true g3=false g4=false g5=false ready=false "
+                f"customers=0 revenue=0 profits=-748.60"
+            ),
+            (
+                f"stall.remedy version={VERSION} day=71 place=ba:street_fifthavenue 57 "
+                f"gate=g3 action=restaff attempted=false"
+            ),
+            (
+                f"autopilot.paused version={VERSION} reason=stuck gate=g3 "
+                f"place=ba:street_fifthavenue 57"
+            ),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_retail",
+    )
+    assert result.status == "fail"
+    assert result.reason == "stuck"
+    assert result.reason != "waiting_for_wh_retail"
+
+
+def test_chain_checkpoint_retail_guarded_then_flagship_g3_stuck_without_cashier():
+    """Chain: cp_03 load → sales → warehouse supplied → retail.rented M1 → retail.fitted → retail.guarded → flagship g3=false customers=0 → autopilot.paused stuck."""
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            _retail_rented(day=38),
+            _retail_fitted(day=38),
+            _retail_guarded(day=67),
+            (
+                f"store.health version={VERSION} place=ba:street_fifthavenue 57 "
+                f"g1=true g2=true g3=false g4=false g5=false ready=false "
+                f"customers=0 revenue=0 profits=-748.60"
+            ),
+            (
+                f"autopilot.paused version={VERSION} reason=stuck gate=g3 "
+                f"place=ba:street_fifthavenue 57"
+            ),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_retail",
+    )
+    assert result.status == "fail"
+    assert result.reason == "stuck"
+
+
+def test_harvest_live_1_25_22_flagship_g2_stuck_after_open_empty_racks():
+    """Harvest: 1.25.22 cp_03 Walk failed stuck day 72 sales=12543.14.
+
+    Winner: stuck. Cashier hired. retail.guarded day 67 opened the flagship.
+    Fifth Avenue 57 stayed g2=false customers=0 revenue=0. Day 69 restock
+    remedy attempted=false. No clothing supply.forecast and no durables restock.
+    """
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            _retail_rented(day=38),
+            _retail_fitted(day=38),
+            (
+                f"agency.hired version={VERSION} day=40 street=ba:street_fifthavenue "
+                f"number=57 skill=ba:skill_customerservice seat=register "
+                f"agency=anderson price=500 call=Helpers.EmployeeHelper.HireCandidate "
+                f"employee=cashier-1"
+            ),
+            f"headcount.held version={VERSION} day=41 cashiers=1 cleaners=7 dropped=0",
+            _retail_guarded(day=67),
+            (
+                f"store.health version={VERSION} place=ba:street_fifthavenue 57 "
+                f"g1=true g2=false g3=true g4=false g5=false ready=false "
+                f"customers=0 revenue=0 profits=-751.4366"
+            ),
+            (
+                f"stall.remedy version={VERSION} day=69 place=ba:street_fifthavenue 57 "
+                f"gate=g2 action=restock attempted=false"
+            ),
+            (
+                f"autopilot.paused version={VERSION} reason=stuck gate=g2 "
+                f"place=ba:street_fifthavenue 57"
+            ),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_retail",
+    )
+    assert result.status == "fail"
+    assert result.reason == "stuck"
+    assert result.reason != "waiting_for_wh_retail"
+
+
+def test_chain_checkpoint_cashier_then_retail_guarded_then_flagship_g2_stuck():
+    """Chain: cp_03 load → sales → warehouse supplied → retail.rented M1 → retail.fitted → cashier hired → retail.guarded → flagship g2=false customers=0 → autopilot.paused stuck."""
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            _retail_rented(day=38),
+            _retail_fitted(day=38),
+            (
+                f"agency.hired version={VERSION} day=40 street=ba:street_fifthavenue "
+                f"number=57 skill=ba:skill_customerservice seat=register "
+                f"agency=anderson price=500 call=Helpers.EmployeeHelper.HireCandidate "
+                f"employee=cashier-1"
+            ),
+            _retail_guarded(day=67),
+            (
+                f"store.health version={VERSION} place=ba:street_fifthavenue 57 "
+                f"g1=true g2=false g3=true g4=false g5=false ready=false "
+                f"customers=0 revenue=0 profits=-751.4366"
+            ),
+            (
+                f"autopilot.paused version={VERSION} reason=stuck gate=g2 "
+                f"place=ba:street_fifthavenue 57"
+            ),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_retail",
+    )
+    assert result.status == "fail"
+    assert result.reason == "stuck"
+
+
+def test_harvest_live_1_25_22_checkpoint_n5_mean_13_39_fails_walk_slow_clock():
+    """Harvest: 1.25.22 cp_03 Walk failed slow_clock day 29 sales=14340.08.
+
+    Winner: slow_clock. Post-load n=5 mean=13.39 while waiting for wh_retail.
+    """
+    samples_in = [13.28, 12.69, 12.97, 13.99, 14.04]
+    rows = [
+        _checkpoint_boot(day=23),
+        (
+            f"spend.store version={VERSION} day=23 street=ba:street_fifthavenue "
+            f"number=23 kind=service sales=12516.9 goods=0 wages=0 rent=0 marketing=0 "
+            f"theft=0 license=0 ongoing=0 profit=12269.36 check=12269.36 gap=0"
+        ),
+        f"time.advanced version={VERSION} day=23 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+        "perf.summary day=23 skipActive=13.53 skipHeld=134.43 toggles=1 hitches=396 top=FastTick topMaxMs=1631.53",
+        _warehouse_rented(day=23),
+        _warehouse_fitted(day=23),
+    ]
+    for offset, skip in enumerate(samples_in):
+        rows.append(
+            f"perf.summary day={24 + offset} skipActive={skip} skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1518.25"
+        )
+    result = walk.walk_log(
+        "\n".join(rows),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_retail",
+    )
+    assert result.status == "fail"
+    assert result.reason == "slow_clock"
+
+
+def test_chain_checkpoint_warehouse_then_wall_slow_clock_before_wh_retail():
+    """Chain: cp_03 load → sales → warehouse.rented → warehouse.fitted → post-load wall mean over 13 → slow_clock."""
+    samples_in = [13.28, 12.69, 12.97, 13.99, 14.04]
+    rows = [
+        _checkpoint_boot(day=23),
+        (
+            f"spend.store version={VERSION} day=23 street=ba:street_fifthavenue "
+            f"number=23 kind=service sales=12516.9 goods=0 wages=0 rent=0 marketing=0 "
+            f"theft=0 license=0 ongoing=0 profit=12269.36 check=12269.36 gap=0"
+        ),
+        f"time.advanced version={VERSION} day=23 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+        "perf.summary day=23 skipActive=13.53 skipHeld=134.43 toggles=1 hitches=396 top=FastTick topMaxMs=1631.53",
+        _warehouse_rented(day=23),
+        _warehouse_fitted(day=23),
+    ]
+    for offset, skip in enumerate(samples_in):
+        rows.append(
+            f"perf.summary day={24 + offset} skipActive={skip} skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1518.25"
+        )
+    result = walk.walk_log(
+        "\n".join(rows),
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="wh_retail",
+    )
+    assert result.status == "fail"
+    assert result.reason == "slow_clock"
+    assert result.reason != "waiting_for_wh_retail"
 

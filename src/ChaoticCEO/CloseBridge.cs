@@ -27,7 +27,7 @@ namespace ChaoticCEO
             var line = "store.missed version=" + LoadLog.Version
                 + " street=" + shut.Street
                 + " number=" + shut.Number.ToString(CultureInfo.InvariantCulture);
-            File.AppendAllText(path, line + Environment.NewLine);
+            LoadLog.AppendRaw(path, line + Environment.NewLine);
         }
 
         public static bool Live(StoreShutdown? shut)

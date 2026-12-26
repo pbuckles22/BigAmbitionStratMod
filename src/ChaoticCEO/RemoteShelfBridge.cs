@@ -279,7 +279,7 @@ namespace ChaoticCEO
                 System.IO.Directory.CreateDirectory(directory);
             }
 
-            System.IO.File.AppendAllText(path, line + System.Environment.NewLine);
+            LoadLog.AppendRaw(path, line + System.Environment.NewLine);
             CeoLedger.Ingest(line);
             StoreWalkBridge.NoteShelf(line);
         }

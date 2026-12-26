@@ -79,7 +79,7 @@ public class StorageRackTests
                     + " call=" + pick.Call,
                 written);
             Assert.Equal(written, again);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("rack.ordered ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("rack.ordered ")));
         }
         finally
         {

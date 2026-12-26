@@ -138,7 +138,7 @@ public class WarehouseFillTests
         using var dir = new TempFill();
         var first = WarehouseFill.Record(dir.Path, 20, "ba:street_twentythirdstreet 11", 1, "");
         var again = WarehouseFill.Record(dir.Path, 21, "ba:street_twentythirdstreet 11", 1, "");
-        var log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
 
         Assert.Contains("day=20", first);
         Assert.Equal(first, again);
@@ -152,7 +152,7 @@ public class WarehouseFillTests
         using var dir = new TempFill();
         WarehouseFill.Record(dir.Path, 20, "ba:street_twentythirdstreet 11", 1, "");
         var second = WarehouseFill.Record(dir.Path, 24, "ba:street_twentythirdstreet 11", 2, "");
-        var log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
 
         Assert.Contains("slot=2", second);
         Assert.Contains("day=24", second);
@@ -186,7 +186,7 @@ public class WarehouseFillTests
     [Fact]
     public void WarehouseFill_game_api_records_live_order_and_assign()
     {
-        var note = File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
+        var note = LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
         Assert.Contains("10.5e.4", note);
         Assert.Contains("ContractVehicleForSale.Order", note);
         Assert.Contains("VehicleSlot.AssignVehicle", note);
@@ -271,7 +271,7 @@ public class WarehouseFillTests
         using var dir = new TempFill();
         var first = WarehouseFill.Record(dir.Path, 20, slots[0].Warehouse, slots[0].Index, "");
         var later = WarehouseFill.Record(dir.Path, 21, slots[0].Warehouse, slots[0].Index, "");
-        var log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
         Assert.Equal(first, later);
         Assert.Equal(1, CountFilled(log));
         WinRun.ClearPending();

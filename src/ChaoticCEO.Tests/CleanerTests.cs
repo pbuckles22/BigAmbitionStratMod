@@ -214,7 +214,7 @@ namespace ChaoticCEO.Tests
                 Assert.Equal("", second);
                 Assert.DoesNotContain(
                     "cleaner.replaced",
-                    File.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
+                    LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
             }
             finally
             {

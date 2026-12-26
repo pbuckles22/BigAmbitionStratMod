@@ -5,9 +5,9 @@ using System.IO;
 
 namespace ChaoticCEO
 {
-    // 10.5-cash.1b/.1d. Peacetime fluid night pass.
+    // 10.5-cash.1b/.1d and 10.5-rb.3. Peacetime fluid night pass.
     // Pure decision: floor, non-player competitors, capacity squeeze, selective defense,
-    // units-held climb, live ceiling refuse, profit step-back, cooldown.
+    // supply spike jump, units-held climb, live ceiling refuse, profit step-back, cooldown.
     public sealed class FluidPricePick
     {
         public FluidPricePick(
@@ -88,7 +88,9 @@ namespace ChaoticCEO
             decimal competitor,
             decimal utilization,
             bool primarySku,
-            IReadOnlyList<ItemSoldPerPriceEntry>? trials = null)
+            IReadOnlyList<ItemSoldPerPriceEntry>? trials = null,
+            bool shortage = false,
+            bool backorder = false)
         {
             Item = item ?? "";
             CurrentPrice = currentPrice;
@@ -104,6 +106,8 @@ namespace ChaoticCEO
             Utilization = utilization;
             PrimarySku = primarySku;
             Trials = trials;
+            Shortage = shortage;
+            Backorder = backorder;
         }
 
         public string Item { get; }
@@ -133,6 +137,10 @@ namespace ChaoticCEO
         public bool PrimarySku { get; }
 
         public IReadOnlyList<ItemSoldPerPriceEntry>? Trials { get; }
+
+        public bool Shortage { get; }
+
+        public bool Backorder { get; }
     }
 
     public static class FluidPricing
@@ -146,6 +154,10 @@ namespace ChaoticCEO
         public const decimal DefenseCut = 0.02m;
 
         public const decimal SeedFactor = 0.95m;
+
+        public const decimal ShortageFactor = 1.25m;
+
+        public const decimal BackorderFactor = 1.50m;
 
         public const string ModeYieldClimb = "yield_climb";
 
@@ -165,6 +177,8 @@ namespace ChaoticCEO
 
         public const string ModeFloorRecovery = "floor_recovery";
 
+        public const string ModeSupplySpikeJump = "supply_spike_jump";
+
         public static FluidPricePick Decide(
             string? item,
             decimal currentPrice,
@@ -179,7 +193,9 @@ namespace ChaoticCEO
             IReadOnlyList<ItemSoldPerPriceEntry>? trials,
             decimal competitor = 0m,
             decimal utilization = 0m,
-            bool primarySku = false)
+            bool primarySku = false,
+            bool shortage = false,
+            bool backorder = false)
         {
             var pick = DecideCore(
                 item,
@@ -195,7 +211,9 @@ namespace ChaoticCEO
                 trials,
                 competitor,
                 utilization,
-                primarySku);
+                primarySku,
+                shortage,
+                backorder);
             if (ceiling > 0m && pick.Chosen && pick.Price > ceiling)
             {
                 return new FluidPricePick(
@@ -225,7 +243,9 @@ namespace ChaoticCEO
             IReadOnlyList<ItemSoldPerPriceEntry>? trials,
             decimal competitor,
             decimal utilization,
-            bool primarySku)
+            bool primarySku,
+            bool shortage,
+            bool backorder)
         {
             var name = item ?? "";
             if (name.Length == 0 || currentPrice <= 0m)
@@ -280,6 +300,29 @@ namespace ChaoticCEO
                     cut != currentPrice,
                     ModeSelectiveDefense,
                     0);
+            }
+
+            if ((shortage || backorder) && sat >= Prices.PriceSatisfied && market > 0m)
+            {
+                var target = SpikeTarget(market, shortage, backorder);
+                if (ceiling > 0m && target > ceiling)
+                {
+                    target = ceiling;
+                }
+
+                if (target > currentPrice)
+                {
+                    return new FluidPricePick(
+                        name,
+                        currentPrice,
+                        target,
+                        true,
+                        true,
+                        ModeSupplySpikeJump,
+                        0);
+                }
+
+                return Hold(name, currentPrice, ModeSupplySpikeJump, 0);
             }
 
             if (dipped)
@@ -338,10 +381,23 @@ namespace ChaoticCEO
                         sku.Trials,
                         sku.Competitor,
                         sku.Utilization,
-                        sku.PrimarySku));
+                        sku.PrimarySku,
+                        sku.Shortage,
+                        sku.Backorder));
             }
 
             return picks;
+        }
+
+        public static decimal SpikeTarget(decimal market, bool shortage, bool backorder)
+        {
+            if (market <= 0m || (!shortage && !backorder))
+            {
+                return 0m;
+            }
+
+            var factor = shortage ? ShortageFactor : BackorderFactor;
+            return decimal.Round(market * factor * SeedFactor, 2, MidpointRounding.AwayFromZero);
         }
 
         public static decimal CompetitorLowest(
@@ -500,7 +556,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, line + Environment.NewLine);
+            LoadLog.AppendRaw(path, line + Environment.NewLine);
             return line;
         }
 

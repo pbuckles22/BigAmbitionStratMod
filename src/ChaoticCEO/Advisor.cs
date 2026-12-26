@@ -290,7 +290,7 @@ namespace ChaoticCEO
         {
             var rowsByDay = new Dictionary<int, List<StatementRow>>();
             var order = new List<int>();
-            foreach (var line in File.ReadAllLines(path))
+            foreach (var line in LoadLog.ReadAllLines(path))
             {
                 if (line.Length == 0 || line.StartsWith("day,", StringComparison.Ordinal))
                 {
@@ -332,7 +332,7 @@ namespace ChaoticCEO
         private static List<WarehouseHold> ReadHolds(string path)
         {
             var holds = new List<WarehouseHold>();
-            foreach (var line in File.ReadAllLines(path))
+            foreach (var line in LoadLog.ReadAllLines(path))
             {
                 if (line.Length == 0 || line.StartsWith("warehouse,", StringComparison.Ordinal))
                 {

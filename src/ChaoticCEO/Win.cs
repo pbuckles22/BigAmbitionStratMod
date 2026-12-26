@@ -32,7 +32,7 @@ namespace ChaoticCEO
                 return false;
             }
 
-            return File.ReadAllText(path).IndexOf("win.reached ", StringComparison.Ordinal) >= 0;
+            return LoadLog.ReadAllText(path).IndexOf("win.reached ", StringComparison.Ordinal) >= 0;
         }
 
         public static string Line(int day, decimal netWorth)
@@ -62,7 +62,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, line + Environment.NewLine + trail + Environment.NewLine);
+            LoadLog.AppendRaw(path, line + Environment.NewLine + trail + Environment.NewLine);
             return line;
         }
     }

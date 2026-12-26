@@ -42,11 +42,11 @@ public class GameLogTests
             var later = new object();
             var third = GameLog.Bind(dir.FullName, GameLog.Key(later));
             Assert.StartsWith("game.opened ", third);
-            Assert.Contains(next, File.ReadAllText(GameLog.ArchivePath(dir.FullName, 2)));
-            Assert.DoesNotContain(skipped, File.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
+            Assert.Contains(next, LoadLog.ReadAllText(GameLog.ArchivePath(dir.FullName, 2)));
+            Assert.DoesNotContain(skipped, LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
 
-            var current = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
-            var archive = File.ReadAllText(GameLog.ArchivePath(dir.FullName, 1));
+            var current = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var archive = LoadLog.ReadAllText(GameLog.ArchivePath(dir.FullName, 1));
             Assert.DoesNotContain("layout.skipped ", current);
             Assert.DoesNotContain("building.rented ", current);
             Assert.Contains(skipped, archive);
@@ -92,8 +92,8 @@ public class GameLogTests
             Assert.Equal(rent.Number, number);
             Assert.False(skippedLayout);
 
-            var current = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
-            var archive = File.ReadAllText(GameLog.ArchivePath(dir.FullName, 1));
+            var current = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var archive = LoadLog.ReadAllText(GameLog.ArchivePath(dir.FullName, 1));
             Assert.Contains(loaded, current);
             Assert.DoesNotContain(skipped, current);
             Assert.Contains(skipped, archive);
@@ -180,17 +180,17 @@ public class GameLogTests
         {
             var current = LoadLog.CeoLogPath(dir.FullName);
             Directory.CreateDirectory(Path.GetDirectoryName(current)!);
-            File.WriteAllText(
+            LoadLog.WriteAllText(
                 current,
                 "layout.skipped version=1.17.12 day=1588 reason=open" + Environment.NewLine);
 
             var loaded = LoadLog.StartSession(dir.FullName);
 
             Assert.Equal(LoadLog.Line(LoadLog.PinnedBuild), loaded);
-            Assert.Equal(loaded + Environment.NewLine, File.ReadAllText(current));
+            Assert.Equal(loaded + Environment.NewLine, LoadLog.ReadAllText(current));
             Assert.Contains(
                 "layout.skipped version=1.17.12 day=1588 reason=open",
-                File.ReadAllText(GameLog.ArchivePath(dir.FullName, 1)));
+                LoadLog.ReadAllText(GameLog.ArchivePath(dir.FullName, 1)));
             Assert.False(CeoLedger.TryLayout(dir.FullName, out _, out _, out _));
         }
         finally

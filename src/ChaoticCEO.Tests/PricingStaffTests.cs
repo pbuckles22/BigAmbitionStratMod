@@ -378,7 +378,7 @@ namespace ChaoticCEO.Tests
                 var hired = PricingStaff.Record(dir, pick.HiredLine);
                 var bound = PricingStaff.Record(dir, pick.BoundLine);
                 var again = PricingStaff.Record(dir, pick.HiredLine);
-                var log = File.ReadAllLines(Path.Combine(dir, "ChaoticCEO", "ceo.log"));
+                var log = LoadLog.ReadAllLines(Path.Combine(dir, "ChaoticCEO", "ceo.log"));
                 Assert.Equal(hired, log[0]);
                 Assert.Equal(bound, log[1]);
                 Assert.Equal(2, log.Length);

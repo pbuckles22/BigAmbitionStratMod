@@ -237,7 +237,7 @@ public class VehicleTierTests
             "drv-1",
             52f,
             VehicleTier.Dash);
-        var log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
         Assert.Equal(first, again);
         Assert.Single(log, line => line.StartsWith("driver.seated "));
         Assert.DoesNotContain(log, line => line.Contains("day=21") && line.StartsWith("driver.seated "));
@@ -246,7 +246,7 @@ public class VehicleTierTests
     [Fact]
     public void VehicleTier_game_api_records_skill_gates_seat_and_repair()
     {
-        var note = File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
+        var note = LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
         Assert.Contains("10.5e.5", note);
         Assert.Contains("requiredDeliveryDriverSkillValue", note);
         Assert.Contains("ba:vehicletype_mersaididash", note);

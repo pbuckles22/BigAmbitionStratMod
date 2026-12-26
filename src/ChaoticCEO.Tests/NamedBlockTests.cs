@@ -55,7 +55,7 @@ public class NamedBlockTests
             CrashTrace.Reset();
             CrashTrace.Bind(dir.FullName);
             var line = NamedBlock.Record(dir.FullName, 3, "layout", "not-inside", "Main Street", 9);
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
             Assert.Equal(
                 "block.named version=" + LoadLog.Version
                     + " day=3 where=layout slug=not-inside street=Main_Street number=9",
@@ -82,7 +82,7 @@ public class NamedBlockTests
             var again = NamedBlock.Record(dir.FullName, 1, "layout", "no-rent", "", 0);
             var ops = NamedBlock.Record(dir.FullName, 1, "ops", "no-layout", "", 0);
             var nextDay = NamedBlock.Record(dir.FullName, 2, "layout", "no-rent", "", 0);
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
             Assert.Equal(first, again);
             Assert.Equal(1, Count(text, first));
             Assert.Equal(1, Count(text, ops));
@@ -106,7 +106,7 @@ public class NamedBlockTests
             NamedBlock.Record(dir.FullName, 1, "layout", "no-rent", "", 0);
             var loaded = LoadLog.StartSession(dir.FullName);
             var again = NamedBlock.Record(dir.FullName, 1, "layout", "no-rent", "", 0);
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
             Assert.Contains(loaded, text);
             Assert.Equal(1, Count(text, again));
         }
@@ -129,7 +129,7 @@ public class NamedBlockTests
             NamedBlock.Record(dir.FullName, 1, "layout", "no-rent", "", 0);
             GameLog.Bind(dir.FullName, GameLog.Key(fresh));
             var again = NamedBlock.Record(dir.FullName, 1, "layout", "no-rent", "", 0);
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
             Assert.Equal(1, Count(text, again));
             Assert.Contains("slug=no-rent", again);
         }
@@ -152,7 +152,7 @@ public class NamedBlockTests
             var first = NamedBlock.Record(dir.FullName, 1, "layout", "no-rent", "", 0);
             var again = NamedBlock.Record(dir.FullName, 1, "layout", "no-rent", "", 0);
             var ops = NamedBlock.Record(dir.FullName, 1, "ops", "no-layout", "", 0);
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
             Assert.Contains(loaded, text);
             Assert.Equal(first, again);
             Assert.Equal(1, Count(text, first));
@@ -187,7 +187,7 @@ public class NamedBlockTests
                 "not-inside",
                 "ba:street_seventhavenue",
                 22);
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
             Assert.Contains(loaded, text);
             Assert.Contains("trace.armed version=" + LoadLog.Version, text);
             Assert.Contains(blocked, text);

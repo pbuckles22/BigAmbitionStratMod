@@ -24,7 +24,7 @@ public class SagaTests
             Assert.Equal("", Saga.Load(dir.FullName, 5));
             var fork = Saga.Load(dir.FullName, 2);
             var again = Saga.Load(dir.FullName, 2);
-            var lines = File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName));
+            var lines = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Equal("TIMELINE_FORK version=" + LoadLog.Version + " fromDay=5 toDay=2", fork);
             Assert.Equal("", again);
@@ -116,7 +116,7 @@ public class SagaTests
             var first = Saga.Load(dir.FullName, 2);
             Assert.Equal("", Saga.Load(dir.FullName, 4));
             var second = Saga.Load(dir.FullName, 1);
-            var lines = File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName));
+            var lines = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Contains("fromDay=5", first);
             Assert.Contains("toDay=2", first);
@@ -195,7 +195,7 @@ public class SagaTests
             Saga.Reset();
             var first = Saga.Record(dir.FullName, "lease", 9, "ba:street_seventhavenue", 15);
             var second = Saga.Record(dir.FullName, "lease", 14, "ba:street_seventhavenue", 15);
-            var lines = File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName));
+            var lines = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Equal(first, second);
             Assert.Contains("day=9", first);
@@ -262,7 +262,7 @@ public class SagaTests
             var pick = Starter.Choose(Starter.StageOne(), false, GameApi.Live());
             var loaded = Starter.Record(dir.FullName, pick, rent, 10);
             var saga = Saga.Follow(dir.FullName, leased, loaded);
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
             var leaseSaga = text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
                 .Single(line => line.Contains("stage=lease", StringComparison.Ordinal));
 
@@ -325,7 +325,7 @@ public class SagaTests
             Saga.After(dir.FullName, staffed, 11);
             Saga.After(dir.FullName, signed, 12);
             Saga.After(dir.FullName, opened, 14);
-            var lines = File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName))
+            var lines = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName))
                 .Where(line => line.StartsWith("saga ", StringComparison.Ordinal))
                 .ToArray();
             var id = Field(fit, "saga_id");
@@ -372,7 +372,7 @@ public class SagaTests
             var seen = int.Parse(Field(leased, "day"), System.Globalization.CultureInfo.InvariantCulture);
             Assert.Equal("", Saga.Load(dir.FullName, seen));
             var fork = Saga.Load(dir.FullName, 2);
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Contains("saga_id=" + Field(saga, "saga_id"), text);
             Assert.Equal(
@@ -409,13 +409,13 @@ public class SagaTests
                 dir.FullName,
                 new StoreHealth(false, false, false, false, false, rent.Street + " " + rent.Number));
             Assert.Equal(closed, Saga.After(dir.FullName, closed, 14));
-            var before = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var before = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
             Assert.DoesNotContain("stage=open", before);
             var opened = StoreHealth.Record(
                 dir.FullName,
                 new StoreHealth(true, true, true, true, true, rent.Street + " " + rent.Number));
             Saga.After(dir.FullName, opened, 14);
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
             var open = text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
                 .Single(line => line.Contains("stage=open", StringComparison.Ordinal));
 

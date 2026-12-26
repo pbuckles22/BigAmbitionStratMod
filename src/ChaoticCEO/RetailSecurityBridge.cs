@@ -404,7 +404,7 @@ namespace ChaoticCEO
 
             var path = LoadLog.CeoLogPath(localAppData);
             System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path) ?? localAppData);
-            System.IO.File.AppendAllText(path, line + System.Environment.NewLine);
+            LoadLog.AppendRaw(path, line + System.Environment.NewLine);
             return line;
         }
     }

@@ -96,7 +96,7 @@ namespace ChaoticCEO
 
             File.WriteAllText(csvPath, Csv(yesterday, rows));
             var line = Line(yesterday, rows);
-            File.AppendAllText(LoadLog.CeoLogPath(localAppData), line + Environment.NewLine);
+            LoadLog.AppendRaw(LoadLog.CeoLogPath(localAppData), line + Environment.NewLine);
             return line;
         }
 

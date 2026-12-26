@@ -151,6 +151,35 @@ public class LayoutSizeTests
     }
 
     [Fact]
+    public void SkuScope_locks_expensive_clothing_until_factory_pipeline_is_on()
+    {
+        var cheap = "ba:itemname_classiccheapfemaleclothing";
+        var expensive = new[]
+        {
+            "ba:itemname_classicexpensivefemaleclothing",
+            "ba:itemname_classicexpensivemaleclothing",
+            "ba:itemname_modernexpensivefemaleclothing",
+            "ba:itemname_modernexpensivemaleclothing",
+        };
+        var mixed = new[]
+        {
+            cheap,
+            expensive[0],
+            expensive[1],
+            expensive[2],
+            expensive[3],
+            "ba:itemname_paperbag",
+        };
+
+        var locked = SkuScope.Order(mixed, factoryPipeline: false);
+        var open = SkuScope.Order(mixed, factoryPipeline: true);
+
+        Assert.Equal(new[] { cheap, "ba:itemname_paperbag" }, locked);
+        Assert.Equal(mixed, open);
+        Assert.True(SkuScope.IsBusinessAllowed(Clothing, factoryPipeline: false));
+    }
+
+    [Fact]
     public void Chain_the_open_type_uses_the_size_code_starter()
     {
         // Chain: open → size code → layout

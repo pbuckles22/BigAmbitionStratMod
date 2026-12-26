@@ -44,7 +44,7 @@ public class AutopilotRollTests
             Assert.Contains("kind=where", day.Loop.Action);
             Assert.Equal("", day.Loop.Advanced);
 
-            var log = File.Exists(LoadLog.CeoLogPath(root)) ? File.ReadAllText(LoadLog.CeoLogPath(root)) : "";
+            var log = File.Exists(LoadLog.CeoLogPath(root)) ? LoadLog.ReadAllText(LoadLog.CeoLogPath(root)) : "";
             Assert.Contains("autopilot.day version=" + LoadLog.Version + " day=2 ran=true", log);
             Assert.DoesNotContain("time.advanced ", log);
         }

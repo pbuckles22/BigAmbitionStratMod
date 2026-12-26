@@ -20,7 +20,7 @@ namespace ChaoticCEO
         {
             var day = After(bar, "Day ");
             var logPath = LoadLog.CeoLogPath(localAppData ?? "");
-            var log = File.Exists(logPath) ? File.ReadAllText(logPath) : "";
+            var log = File.Exists(logPath) ? LoadLog.ReadAllText(logPath) : "";
             var summary = LastSummary(log, day);
             var actions = Actions(log, day);
             var forensic = Forensics(log, day);
@@ -61,7 +61,7 @@ namespace ChaoticCEO
             var lines = new List<string>();
             if (File.Exists(path))
             {
-                lines.AddRange(File.ReadAllLines(path));
+                lines.AddRange(LoadLog.ReadAllLines(path));
             }
 
             lines = Normalize(lines);
@@ -97,7 +97,7 @@ namespace ChaoticCEO
                 + " autopilot=" + (Contains(controls, "Autopilot on") ? "on" : "off")
                 + " dry=" + (Contains(controls, "Dry run on") ? "on" : "off")
                 + " actions=" + actions;
-            File.AppendAllText(logPath, written + Environment.NewLine);
+            LoadLog.AppendRaw(logPath, written + Environment.NewLine);
             return written;
         }
 
@@ -109,7 +109,7 @@ namespace ChaoticCEO
             }
 
             var logPath = LoadLog.CeoLogPath(localAppData);
-            var log = File.Exists(logPath) ? File.ReadAllText(logPath) : "";
+            var log = File.Exists(logPath) ? LoadLog.ReadAllText(logPath) : "";
             var forensic = Forensics(log, day.ToString(CultureInfo.InvariantCulture));
             var tail = new[]
             {
@@ -134,7 +134,7 @@ namespace ChaoticCEO
             var lines = new List<string>();
             if (File.Exists(path))
             {
-                lines.AddRange(File.ReadAllLines(path));
+                lines.AddRange(LoadLog.ReadAllLines(path));
             }
 
             lines = Normalize(lines);

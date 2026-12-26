@@ -133,7 +133,7 @@ public class DeliveryPadTests
         {
             var folder = Path.Combine(dir.FullName, LoadLog.ModId);
             Directory.CreateDirectory(folder);
-            File.WriteAllText(
+            LoadLog.WriteAllText(
                 Path.Combine(folder, "ceo.log"),
                 "delivery.kept version=1.21.13.1 day=17 street=ba:street_seventhavenue number=20 spots=1 trucks=1 dropped=0 placed=0\n");
 
@@ -252,18 +252,18 @@ public class DeliveryPadTests
             Directory.CreateDirectory(folder);
             var log = Path.Combine(folder, "ceo.log");
             var line = DeliveryPad.Line(4, "ba:street_seventhavenue", 20, 1, 1, 0, 0);
-            File.WriteAllText(log, line + Environment.NewLine);
+            LoadLog.WriteAllText(log, line + Environment.NewLine);
 
             Assert.True(DeliveryPad.Kept(dir.FullName, "ba:street_seventhavenue", 20));
 
-            File.WriteAllText(log, "day.rolled day=5" + Environment.NewLine);
+            LoadLog.WriteAllText(log, "day.rolled day=5" + Environment.NewLine);
 
-            Assert.Contains("number=20", File.ReadAllText(DeliveryPad.PadPath(dir.FullName)));
+            Assert.Contains("number=20", LoadLog.ReadAllText(DeliveryPad.PadPath(dir.FullName)));
             Assert.True(DeliveryPad.Kept(dir.FullName, "ba:street_seventhavenue", 20));
             Assert.False(DeliveryPad.Kept(dir.FullName, "ba:street_seventhavenue", 21));
 
             DeliveryPad.Record(dir.FullName, DeliveryPad.Line(6, "ba:street_seventhavenue", 21, 1, 1, 0, 0));
-            File.WriteAllText(log, "day.rolled day=7" + Environment.NewLine);
+            LoadLog.WriteAllText(log, "day.rolled day=7" + Environment.NewLine);
             Assert.True(DeliveryPad.Kept(dir.FullName, "ba:street_seventhavenue", 21));
         }
         finally
@@ -290,7 +290,7 @@ public class DeliveryPadTests
             DeliveryPad.Record(dir.FullName, line);
             Assert.True(DeliveryPad.Kept(dir.FullName, rent.Street, rent.Number));
             var log = Path.Combine(dir.FullName, LoadLog.ModId, "ceo.log");
-            File.WriteAllText(log, "day.rolled day=4" + Environment.NewLine);
+            LoadLog.WriteAllText(log, "day.rolled day=4" + Environment.NewLine);
 
             Assert.True(rent.Rented);
             Assert.Equal(22, rent.Number);
@@ -327,7 +327,7 @@ public class DeliveryPadTests
             var archived = Path.Combine(dir.FullName, LoadLog.ModId, "games", "1", "delivery-kept.txt");
             Assert.True(rent.Rented);
             Assert.Equal("ba:businesstype_gym", pick.BusinessType);
-            Assert.Contains("number=" + rent.Number.ToString(), File.ReadAllText(archived));
+            Assert.Contains("number=" + rent.Number.ToString(), LoadLog.ReadAllText(archived));
             Assert.False(File.Exists(DeliveryPad.PadPath(dir.FullName)));
             Assert.False(DeliveryPad.Kept(dir.FullName, rent.Street, rent.Number));
         }

@@ -230,7 +230,7 @@ public class RetailSecurityTests
             Assert.Contains("lockers=2", first);
             Assert.Equal(first, second);
             Assert.Equal("", held);
-            Assert.Single(File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)));
+            Assert.Single(LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)));
         }
         finally
         {

@@ -192,7 +192,7 @@ public class DeliveryTests
         var second = Delivery.Confirm(Api(), service, "ba:street_b 2", true);
         var firstLine = Delivery.Record(dir.Path, first);
         var secondLine = Delivery.Record(dir.Path, second);
-        var text = File.ReadAllText(LoadLog.CeoLogPath(dir.Path));
+        var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path));
 
         Assert.True(first.Moved);
         Assert.True(second.Moved);
@@ -234,7 +234,7 @@ public class DeliveryTests
         };
         RouteDump.Write(dir.Path, stops, holds);
         var routesPath = RouteDump.RoutesPath(dir.Path);
-        var before = File.ReadAllText(routesPath);
+        var before = LoadLog.ReadAllText(routesPath);
         var review = Logistics.Review(Api(), stops, holds);
 
         var redo = Delivery.Confirm(Api(), review, review.Move!.Destination, true);
@@ -251,11 +251,11 @@ public class DeliveryTests
         Assert.Equal("", undone.Call);
         Assert.NotEqual(redo.Destination, undone.Destination);
         Assert.Contains("ba:street_fourthstreet 46,ba:street_side 9,ba:itemname_cheapgift", before);
-        Assert.Equal(before, File.ReadAllText(routesPath));
-        Assert.Contains(logged, File.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
+        Assert.Equal(before, LoadLog.ReadAllText(routesPath));
+        Assert.Contains(logged, LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
         Assert.Equal("", Delivery.Record(dir.Path, undone));
-        Assert.Equal(1, Count(File.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "logistics.redone"));
-        Assert.DoesNotContain("W2,ba:street_side 9", File.ReadAllText(routesPath));
+        Assert.Equal(1, Count(LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "logistics.redone"));
+        Assert.DoesNotContain("W2,ba:street_side 9", LoadLog.ReadAllText(routesPath));
     }
 
     private static int Count(string text, string needle)

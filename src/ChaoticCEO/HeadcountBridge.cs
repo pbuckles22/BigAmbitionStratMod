@@ -167,7 +167,7 @@ namespace ChaoticCEO
             var path = LoadLog.CeoLogPath(localAppData);
             if (System.IO.File.Exists(path))
             {
-                foreach (var existing in System.IO.File.ReadAllLines(path))
+                foreach (var existing in LoadLog.ReadAllLines(path))
                 {
                     if (existing == line)
                     {
@@ -182,7 +182,7 @@ namespace ChaoticCEO
                 System.IO.Directory.CreateDirectory(directory);
             }
 
-            System.IO.File.AppendAllText(path, line + System.Environment.NewLine);
+            LoadLog.AppendRaw(path, line + System.Environment.NewLine);
         }
 
         private static List<HeadcountSeat> Read(GameInstance current)

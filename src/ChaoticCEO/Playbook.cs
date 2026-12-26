@@ -202,7 +202,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, shown + Environment.NewLine);
+            LoadLog.AppendRaw(path, shown + Environment.NewLine);
             return shown;
         }
 

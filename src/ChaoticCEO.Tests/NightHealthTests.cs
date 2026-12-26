@@ -46,7 +46,7 @@ public class NightHealthTests
             Assert.Contains("health.check version=" + LoadLog.Version, first);
             Assert.Contains("day=33 emptySlots=2 drinkDry=1 salesZero=0 marketingMiss=0 status=fail reason=empty_slots", first);
             Assert.Equal(first, second);
-            Assert.Single(File.ReadAllLines(LoadLog.CeoLogPath(root)));
+            Assert.Single(LoadLog.ReadAllLines(LoadLog.CeoLogPath(root)));
         }
         finally
         {

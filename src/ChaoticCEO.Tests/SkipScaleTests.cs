@@ -201,7 +201,7 @@ public class SkipScaleTests
             StoreHealth.RecordMany(dir, new[] { first, second });
             StoreHealth.RecordMany(dir, new[] { first, second });
 
-            var lines = File.ReadAllLines(LoadLog.CeoLogPath(dir));
+            var lines = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir));
             Assert.Equal(1, StoreHealth.Appends);
             Assert.Equal(2, lines.Length);
             Assert.Contains("place=ba:street_a 1", lines[0]);

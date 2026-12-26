@@ -12,7 +12,7 @@ namespace ChaoticCEO.Tests
         public void RuntimeDataDump_ToJson_serializes_business_types_building_types_and_neighborhoods()
         {
             var snapshot = new RuntimeDataSnapshot(
-                "1.25.21",
+                "1.25.22",
                 "3682",
                 new[]
                 {
@@ -45,7 +45,7 @@ namespace ChaoticCEO.Tests
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
 
-            Assert.Equal("1.25.21", root.GetProperty("version").GetString());
+            Assert.Equal("1.25.22", root.GetProperty("version").GetString());
             Assert.Equal("3682", root.GetProperty("gameBuild").GetString());
 
             var biz = root.GetProperty("businessTypes")[0];
@@ -69,7 +69,7 @@ namespace ChaoticCEO.Tests
         public void RuntimeDataDump_ToJson_escapes_special_characters_and_handles_empty_lists()
         {
             var snapshot = new RuntimeDataSnapshot(
-                "1.25.21",
+                "1.25.22",
                 "3682",
                 new[]
                 {
@@ -119,7 +119,7 @@ namespace ChaoticCEO.Tests
 
                 // Opt-in only: mod.loaded must never create runtime-data.json or log runtime.dumped.
                 Assert.False(File.Exists(defaultOut));
-                var logBefore = File.ReadAllText(LoadLog.CeoLogPath(tempRoot));
+                var logBefore = LoadLog.ReadAllText(LoadLog.CeoLogPath(tempRoot));
                 Assert.Contains("mod.loaded version=" + LoadLog.Version, logBefore);
                 Assert.DoesNotContain("runtime.dumped", logBefore);
 
@@ -156,14 +156,14 @@ namespace ChaoticCEO.Tests
                 var line = RuntimeDataDump.Write(defaultOut, tempRoot, snapshot);
 
                 Assert.True(File.Exists(defaultOut));
-                using var doc = JsonDocument.Parse(File.ReadAllText(defaultOut));
+                using var doc = JsonDocument.Parse(LoadLog.ReadAllText(defaultOut));
                 Assert.Equal(LoadLog.Version, doc.RootElement.GetProperty("version").GetString());
                 Assert.Equal(1, doc.RootElement.GetProperty("businessTypes").GetArrayLength());
 
                 Assert.Contains("runtime.dumped version=" + LoadLog.Version, line);
                 Assert.Contains("businessTypes=1 buildingTypes=1 neighborhoods=1", line);
 
-                var logAfter = File.ReadAllText(LoadLog.CeoLogPath(tempRoot));
+                var logAfter = LoadLog.ReadAllText(LoadLog.CeoLogPath(tempRoot));
                 Assert.Contains(line, logAfter);
             }
             finally

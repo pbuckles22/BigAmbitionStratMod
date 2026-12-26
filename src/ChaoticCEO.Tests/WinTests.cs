@@ -38,13 +38,13 @@ public class WinTests
     {
         using var dir = new TempLog();
         var path = Path.Combine(dir.Path, "ceo.log");
-        File.WriteAllText(path, LoadLog.Line(LoadLog.PinnedBuild) + Environment.NewLine);
+        LoadLog.WriteAllText(path, LoadLog.Line(LoadLog.PinnedBuild) + Environment.NewLine);
         Autopilot.Enabled = true;
         Win.ClearApproved();
 
         var first = Win.Record(path, day: 40, netWorth: TopBar.WinNetWorth);
         var again = Win.Record(path, day: 41, netWorth: TopBar.WinNetWorth + 1m);
-        var log = File.ReadAllText(path);
+        var log = LoadLog.ReadAllText(path);
 
         Assert.Equal(
             "win.reached version=" + LoadLog.Version
@@ -61,14 +61,14 @@ public class WinTests
     {
         using var dir = new TempLog();
         var path = Path.Combine(dir.Path, "ceo.log");
-        File.WriteAllText(path, "");
+        LoadLog.WriteAllText(path, "");
         Autopilot.Enabled = true;
         Win.ClearApproved();
 
         var line = Win.Record(path, day: 10, netWorth: TopBar.WinNetWorth - 1m);
 
         Assert.Equal("", line);
-        Assert.Equal("", File.ReadAllText(path));
+        Assert.Equal("", LoadLog.ReadAllText(path));
         Assert.True(Autopilot.Enabled);
     }
 
@@ -78,7 +78,7 @@ public class WinTests
         // Winner: approved. Owner-approved 8.6 target logs before WinNetWorth.
         using var dir = new TempLog();
         var path = Path.Combine(dir.Path, "ceo.log");
-        File.WriteAllText(path, "");
+        LoadLog.WriteAllText(path, "");
         Win.Approve(25_000_000m);
         Autopilot.Enabled = true;
 
@@ -125,14 +125,14 @@ public class WinTests
     {
         using var dir = new TempLog();
         var path = Path.Combine(dir.Path, "ceo.log");
-        File.WriteAllText(
+        LoadLog.WriteAllText(
             path,
             "win.reached version=" + LoadLog.Version + " day=5 netWorth=100000000" + Environment.NewLine);
         Win.ClearApproved();
 
         Assert.True(Win.AlreadyLogged(path));
         Assert.Equal("", Win.Record(path, day: 99, netWorth: TopBar.WinNetWorth * 2m));
-        Assert.Equal(1, CountToken(File.ReadAllText(path), "win.reached "));
+        Assert.Equal(1, CountToken(LoadLog.ReadAllText(path), "win.reached "));
     }
 
     private static int CountToken(string text, string token)

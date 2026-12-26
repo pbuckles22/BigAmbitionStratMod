@@ -77,6 +77,30 @@ namespace ChaoticCEO
             return (int)Math.Ceiling((double)(SmartDays * SmartBuffer * daily));
         }
 
+        public static int OpeningDaily(string? item, int daily)
+        {
+            if (daily > 0)
+            {
+                return daily;
+            }
+
+            var name = item ?? "";
+            if (name == Wholesaler.PaperBag)
+            {
+                return Wholesaler.OpeningDailyGuess;
+            }
+
+            foreach (var cheap in Wholesaler.ClothingStoreStock())
+            {
+                if (cheap == name)
+                {
+                    return Wholesaler.OpeningDailyGuess;
+                }
+            }
+
+            return 1;
+        }
+
         public static bool DropReady(int onHand, int daily, int fridge = -1)
         {
             var burn = daily > 0 ? daily : 1;
@@ -164,7 +188,7 @@ namespace ChaoticCEO
                     gap.Item,
                     add,
                     dated && DropReady(onHand, daily, fridge) ? drop : "",
-                    SmartTarget(daily > 0 ? daily : 1)));
+                    SmartTarget(OpeningDaily(gap.Item, daily))));
             }
 
             return Rank(links, profits);
@@ -509,7 +533,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.AppendAllText(path, string.Join(Environment.NewLine, lines) + Environment.NewLine);
+            LoadLog.AppendRaw(path, string.Join(Environment.NewLine, lines) + Environment.NewLine);
             return lines;
         }
     }

@@ -70,7 +70,7 @@ public class WinRunTests
                 + " day=39 netWorth=" + TopBar.WinNetWorth.ToString(System.Globalization.CultureInfo.InvariantCulture),
             run.Reached);
         Assert.Equal(39, run.WinDay);
-        Assert.Equal(1, CountToken(File.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "win.reached "));
+        Assert.Equal(1, CountToken(LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)), "win.reached "));
         Assert.True(run.AutopilotStillOn);
         Assert.True(Autopilot.Enabled);
         Assert.Equal(new[] { 38, 39, 40, 41 }, run.TelemetryDays);
@@ -97,7 +97,7 @@ public class WinRunTests
         Assert.Equal(0, run.WinDay);
         Assert.False(run.AdvancedAfterWin);
         Assert.Equal(new[] { 10, 11 }, run.TelemetryDays);
-        Assert.DoesNotContain("win.reached ", File.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
+        Assert.DoesNotContain("win.reached ", LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
     }
 
     [Fact]
@@ -446,7 +446,7 @@ public class WinRunTests
 
         Assert.False(day.Loop.Ran);
         Assert.Equal("", day.Reached);
-        Assert.DoesNotContain("win.reached ", File.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
+        Assert.DoesNotContain("win.reached ", LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.Path)));
     }
 
     private static WinRunFrame Frame(int day, decimal netWorth, decimal cash, decimal profit)

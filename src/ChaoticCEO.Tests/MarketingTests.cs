@@ -41,7 +41,7 @@ public class MarketingTests
                     + " dailyCost=100 call=" + started.Call,
                 written);
             Assert.Equal(written, again);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("marketing.started ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("marketing.started ")));
         }
         finally
         {
@@ -72,7 +72,7 @@ public class MarketingTests
                 "marketing.stopped version=" + LoadLog.Version
                     + " day=2 street=ba:street_seventhavenue number=26 call=" + stopped.Call,
                 written);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("marketing.stopped ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("marketing.stopped ")));
         }
         finally
         {
@@ -416,7 +416,7 @@ public class MarketingTests
                     + " day=2 street=ba:street_thirdstreet number=35 reason=g1",
                 written);
             Assert.Equal(written, again);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("marketing.held ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("marketing.held ")));
         }
         finally
         {
@@ -1272,7 +1272,7 @@ public class MarketingTests
                 "marketing.stopped version=" + LoadLog.Version
                     + " day=5 street=ba:street_thirdstreet number=35 call=" + stopped.Call,
                 stopLine);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("marketing.stopped ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("marketing.stopped ")));
         }
         finally
         {
@@ -1331,7 +1331,7 @@ public class MarketingTests
             Assert.NotEqual("ba:street_fourthavenue", stopped.Street);
             Assert.NotEqual(23, stopped.Number);
             Assert.Equal("", Marketing.RecordStop(dir.FullName, stopped, 8));
-            Assert.Equal(0, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("marketing.stopped ")));
+            Assert.Equal(0, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("marketing.stopped ")));
         }
         finally
         {
@@ -1442,7 +1442,7 @@ public class MarketingTests
             Assert.NotEqual(started.Street, stopped.Street);
             Assert.NotEqual(started.Number, stopped.Number);
             Assert.Equal("", Marketing.RecordStop(dir.FullName, stopped, 3));
-            Assert.Equal(0, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("marketing.stopped ")));
+            Assert.Equal(0, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("marketing.stopped ")));
         }
         finally
         {

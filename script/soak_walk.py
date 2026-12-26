@@ -22,6 +22,10 @@ TickWarnMs = 1000.0
 TickFailMs = 2500.0
 GymFloorEasy = 12.0
 GymFloorHard = 18.0
+RetailNamedDays = 3
+RetailForecastDays = 3
+RetailConnectDays = 7
+RetailG2Days = 3
 SafeDistricts = {
     "ba:neighborhood_lowermanhattan",
     "lower manhattan",
@@ -96,6 +100,13 @@ def _place(fields: dict[str, str], line: str = "") -> str:
     if match:
         return f"{match.group(1)} {match.group(2)}".strip()
     return (fields.get("place", "") or "").strip()
+
+
+def _store_place(line: str) -> str:
+    match = re.search(r"\bstore=(\S+)\s+(\S+)", line or "")
+    if match:
+        return f"{match.group(1)} {match.group(2)}".strip()
+    return ""
 
 
 def _safe_district(neighborhood: str) -> bool:
@@ -478,12 +489,25 @@ def walk_log(
     hub_typed_day = 0
     retail_rented = False
     retail_fitted = False
+    retail_street = ""
+    retail_number = ""
+    retail_fit_day = 0
+    retail_named = False
+    retail_named_day = 0
+    pending_retail_names: list[tuple[str, str, int]] = []
+    retail_forecast = False
+    retail_forecast_day = 0
+    retail_connected = False
+    retail_connected_day = 0
+    retail_g2 = False
     retail_short = False
     retail_stamp_cash = False
     retail_inside_load = False
     retail_guarded = False
     retail_guard_short = False
     retail_day = 0
+    cp04_saved = False
+    cp04_day = 0
     restock_held = False
     warehouse_day = 0
     warehouse_fit_day = 0
@@ -549,6 +573,25 @@ def walk_log(
             retail_day = day or retail_day
             if size == "M1" and store_type == "ba:businesstype_clothingstore":
                 retail_rented = True
+                retail_street = fields.get("street", "") or ""
+                retail_number = fields.get("number", "") or ""
+                if not retail_named:
+                    for pending_street, pending_number, pending_day in pending_retail_names:
+                        if (
+                            pending_street == retail_street
+                            and pending_number == retail_number
+                        ):
+                            retail_named = True
+                            retail_named_day = pending_day or retail_named_day
+                            steps.append(
+                                WalkStep(
+                                    "retail_named",
+                                    "pass",
+                                    pending_day or day,
+                                    f"street={retail_street} number={retail_number}",
+                                )
+                            )
+                            break
             else:
                 retail_short = True
             steps.append(
@@ -595,6 +638,7 @@ def walk_log(
                 retail_short = True
             else:
                 retail_fitted = True
+                retail_fit_day = day or retail_fit_day
             steps.append(
                 WalkStep(
                     "retail_fit",
@@ -604,6 +648,53 @@ def walk_log(
                 )
             )
             continue
+
+        if line.startswith("store.named "):
+            street = fields.get("street", "") or ""
+            number = fields.get("number", "") or ""
+            if street and number:
+                pending_retail_names.append((street, number, day or 0))
+            named = (
+                retail_street
+                and retail_number
+                and street == retail_street
+                and number == retail_number
+            )
+            if named:
+                retail_named = True
+                retail_named_day = day or retail_named_day
+                steps.append(
+                    WalkStep(
+                        "retail_named",
+                        "pass",
+                        day,
+                        f"street={street} number={number}",
+                    )
+                )
+                continue
+
+        if line.startswith("supply.forecast "):
+            store = _store_place(line)
+            item = fields.get("item", "") or ""
+            flagship = f"{retail_street} {retail_number}".strip()
+            clothing = item in {
+                "ba:itemname_classiccheapfemaleclothing",
+                "ba:itemname_classiccheapmaleclothing",
+                "ba:itemname_moderncheapfemaleclothing",
+                "ba:itemname_moderncheapmaleclothing",
+                "ba:itemname_paperbag",
+            }
+            if retail_street and retail_number and store == flagship and clothing:
+                retail_forecast = True
+                retail_forecast_day = day or retail_forecast_day
+                steps.append(
+                    WalkStep(
+                        "retail_forecast",
+                        "pass",
+                        day,
+                        f"store={store} item={item}",
+                    )
+                )
 
         if line.startswith("retail.guarded "):
             guards_raw = fields.get("guards", "")
@@ -642,6 +733,14 @@ def walk_log(
                     f"type={store_type} guards={guards} shifts={shifts} skill={skill}",
                 )
             )
+            continue
+
+        if line.startswith("checkpoint.saved "):
+            name = fields.get("name", "") or ""
+            if name == "cp_04_wh_retail":
+                cp04_saved = True
+                cp04_day = day or cp04_day
+                steps.append(WalkStep("cp04", "pass", day, "name=cp_04_wh_retail"))
             continue
 
         if line.startswith("warehouse.fitted "):
@@ -822,7 +921,7 @@ def walk_log(
 
         if line.startswith("store.connected "):
             add = fields.get("add", "") or ""
-            store = fields.get("store", "") or ""
+            store = _store_place(line)
             drop = fields.get("drop", "") or ""
             connected = len(store) > 0 and "AddDestination" in add
             if connected:
@@ -832,6 +931,10 @@ def walk_log(
                 hub_typed_connected = True
             if connected and "DeliveryContract.Remove" in drop:
                 store_dropped = True
+            flagship = f"{retail_street} {retail_number}".strip()
+            if connected and retail_street and retail_number and store == flagship:
+                retail_connected = True
+                retail_connected_day = day or retail_connected_day
             steps.append(
                 WalkStep(
                     "store_connected",
@@ -1067,6 +1170,9 @@ def walk_log(
                 office_profitable = True
                 if day:
                     office_day = day
+            flagship = f"{retail_street} {retail_number}".strip()
+            if retail_street and retail_number and place == flagship and fields.get("g2") == "true":
+                retail_g2 = True
             continue
 
         if line.startswith("desk.met "):
@@ -1389,6 +1495,80 @@ def walk_log(
             return finish("fail", "missing_retail_guarded")
         if judged.status == "pass":
             return finish("pending", "waiting_for_retail_guarded")
+    want_wh_retail = until_reason == "wh_retail"
+    if want_wh_retail:
+        hub_ready = (
+            warehouse_rented
+            and warehouse_fitted
+            and slot_filled
+            and driver_seated
+            and pa_seated
+            and importer_bound
+            and pa_ready
+            and lm_seated
+            and warehouse_bound
+            and lm_ready
+            and import_delivered
+            and store_connected
+            and store_dropped
+            and warehouse_supplied
+            and hub_typed_rented
+            and hub_typed_fitted
+            and hub_typed_connected
+            and soak_day >= (hub_typed_day or warehouse_supplied_day) + 3
+        )
+        if retail_short:
+            return finish("fail", "retail_short", retail_day or soak_day)
+        if retail_stamp_cash:
+            return finish("fail", "retail_stamp_cash", retail_day or soak_day)
+        if retail_inside_load:
+            return finish("fail", "retail_inside_load", retail_day or soak_day)
+        if (
+            retail_fitted
+            and not retail_named
+            and retail_fit_day
+            and soak_day > retail_fit_day + RetailNamedDays
+        ):
+            return finish("fail", "missing_retail_named", soak_day)
+        if (
+            retail_named
+            and not retail_forecast
+            and retail_named_day
+            and soak_day > retail_named_day + RetailForecastDays
+        ):
+            return finish("fail", "missing_retail_forecast", soak_day)
+        connect_from = retail_forecast_day or hub_typed_day or retail_fit_day
+        if (
+            retail_forecast
+            and not retail_connected
+            and connect_from
+            and soak_day > connect_from + RetailConnectDays
+        ):
+            return finish("fail", "missing_retail_connected", soak_day)
+        if (
+            retail_connected
+            and not retail_g2
+            and retail_connected_day
+            and soak_day > retail_connected_day + RetailG2Days
+        ):
+            return finish("fail", "missing_retail_g2", soak_day)
+        if (
+            hub_ready
+            and retail_rented
+            and retail_fitted
+            and retail_named
+            and retail_forecast
+            and retail_connected
+            and retail_g2
+            and retail_guarded
+            and cp04_saved
+        ):
+            return finish("pass", "wh_retail", cp04_day or retail_day or soak_day)
+        guard_until = until_day if until_day > 40 else 80
+        if soak_day > guard_until or finished_day >= guard_until:
+            return finish("fail", "missing_wh_retail")
+        if judged.status == "pass":
+            return finish("pending", "waiting_for_wh_retail")
     want_import = until_reason == "import_delivered"
     if want_import:
         if (

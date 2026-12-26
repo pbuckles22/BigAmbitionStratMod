@@ -250,7 +250,7 @@ public class CourseRunTests
             var first = CourseRun.Record(dir.FullName, held);
             var again = CourseRun.Record(dir.FullName, held);
             Assert.Equal(first, again);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("course.missed ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("course.missed ")));
         }
         finally
         {

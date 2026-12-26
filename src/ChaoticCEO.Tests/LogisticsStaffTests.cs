@@ -335,14 +335,14 @@ public class LogisticsStaffTests
         using var dir = new TempLm();
         var path = LoadLog.CeoLogPath(dir.Path);
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, "mod.loaded version=" + LoadLog.Version + " build=3682" + Environment.NewLine);
+        LoadLog.WriteAllText(path, "mod.loaded version=" + LoadLog.Version + " build=3682" + Environment.NewLine);
         var ready = LogisticsStaff.Ready(21, HqStreet, HqNumber, 1);
         Assert.True(LoadLog.NoteOnce(path, ready));
         Assert.False(LoadLog.NoteOnce(path, ready));
-        Assert.Single(File.ReadAllLines(path), line => line == ready);
+        Assert.Single(LoadLog.ReadAllLines(path), line => line == ready);
         LoadLog.ForgetNotes(path);
         Assert.False(LoadLog.NoteOnce(path, ready));
-        Assert.Single(File.ReadAllLines(path), line => line == ready);
+        Assert.Single(LoadLog.ReadAllLines(path), line => line == ready);
     }
 
     [Fact]
@@ -356,7 +356,7 @@ public class LogisticsStaffTests
         Assert.Equal(hired, LogisticsStaff.Record(dir.Path, hired));
         LogisticsStaff.Record(dir.Path, seated);
         LogisticsStaff.Record(dir.Path, bound);
-        var log = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+        var log = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
         Assert.Single(log, line => line.StartsWith("lm.hired "));
         Assert.Single(log, line => line.StartsWith("lm.seated "));
         Assert.Single(log, line => line.StartsWith("warehouse.bound "));
@@ -368,7 +368,7 @@ public class LogisticsStaffTests
     [Fact]
     public void LogisticsStaff_game_api_records_hire_seat_plan_create_and_assign()
     {
-        var note = File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
+        var note = LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
         Assert.Contains("10.5f.2", note);
         Assert.Contains("ba:skill_logisticsmanager", note);
         Assert.Contains("LogisticsManagersPlanList.AddPlan", note);

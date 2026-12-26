@@ -37,7 +37,7 @@ public class BankLoanTests
                     + " day=1 amount=2000 dailyPayment=100 call=" + taken.Call,
                 written);
             Assert.Equal(written, again);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("loan.taken ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("loan.taken ")));
         }
         finally
         {
@@ -115,7 +115,7 @@ public class BankLoanTests
                 "loan.repaid version=" + LoadLog.Version
                     + " day=1 amount=1000 call=" + repaid.Call,
                 written);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("loan.repaid ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("loan.repaid ")));
         }
         finally
         {

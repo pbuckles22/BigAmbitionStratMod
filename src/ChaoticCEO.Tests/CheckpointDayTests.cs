@@ -63,6 +63,13 @@ public class CheckpointDayTests
             CheckpointPolicy.Cp04,
             World(warehouseReady: true, importerBound: true, retailFlagshipReady: false)));
 
+        Assert.True(CheckpointReady.Warehouse(fitted: true, supplied: true));
+        Assert.False(CheckpointReady.Warehouse(fitted: true, supplied: false));
+        Assert.False(CheckpointReady.Warehouse(fitted: false, supplied: true));
+        Assert.True(CheckpointReady.Flagship(fitted: true, healthReady: true));
+        Assert.False(CheckpointReady.Flagship(fitted: true, healthReady: false));
+        Assert.False(CheckpointReady.Flagship(fitted: false, healthReady: true));
+
         Assert.False(CheckpointGate.Open(CheckpointPolicy.Cp05, World()));
         Assert.True(CheckpointGate.Open(
             CheckpointPolicy.Cp05,
@@ -106,7 +113,7 @@ public class CheckpointDayTests
         using var dir = new TempLog();
         CheckpointBridge.Reset();
         Directory.CreateDirectory(Path.Combine(dir.Path, LoadLog.ModId));
-        File.WriteAllText(CheckpointSoak.Path(dir.Path), "soak" + Environment.NewLine);
+        LoadLog.WriteAllText(CheckpointSoak.Path(dir.Path), "soak" + Environment.NewLine);
 
         Assert.True(CheckpointSoak.Armed(dir.Path));
         var plans = CheckpointBridge.TryDayEnd(
@@ -125,10 +132,10 @@ public class CheckpointDayTests
     public void CheckpointFiles_lists_existing_safe_hsg_names()
     {
         using var dir = new TempLog();
-        File.WriteAllText(Path.Combine(dir.Path, "cp_03_hq_office.hsg"), "save");
-        File.WriteAllText(Path.Combine(dir.Path, "cp_01_gym1_ready.hsg"), "save");
-        File.WriteAllText(Path.Combine(dir.Path, "Friday Night.hsg"), "save");
-        File.WriteAllText(Path.Combine(dir.Path, "cp_99_unknown.hsg"), "save");
+        LoadLog.WriteAllText(Path.Combine(dir.Path, "cp_03_hq_office.hsg"), "save");
+        LoadLog.WriteAllText(Path.Combine(dir.Path, "cp_01_gym1_ready.hsg"), "save");
+        LoadLog.WriteAllText(Path.Combine(dir.Path, "Friday Night.hsg"), "save");
+        LoadLog.WriteAllText(Path.Combine(dir.Path, "cp_99_unknown.hsg"), "save");
 
         var names = CheckpointFiles.NamesIn(dir.Path);
         Assert.Equal(
@@ -271,9 +278,9 @@ public class CheckpointDayTests
         using var dir = new TempLog();
         CheckpointBridge.Reset();
         WriteCheckpointsOn(dir.Path);
-        File.WriteAllText(Path.Combine(saves.Path, "cp_01_gym1_ready.hsg"), "save");
-        File.WriteAllText(Path.Combine(saves.Path, "cp_02_stage1_cap.hsg"), "save");
-        File.WriteAllText(Path.Combine(saves.Path, "cp_03_hq_office.hsg"), "save");
+        LoadLog.WriteAllText(Path.Combine(saves.Path, "cp_01_gym1_ready.hsg"), "save");
+        LoadLog.WriteAllText(Path.Combine(saves.Path, "cp_02_stage1_cap.hsg"), "save");
+        LoadLog.WriteAllText(Path.Combine(saves.Path, "cp_03_hq_office.hsg"), "save");
         Autopilot.Enabled = true;
         Autopilot.DryRun = false;
         Win.ClearApproved();
@@ -332,9 +339,9 @@ public class CheckpointDayTests
         using var dir = new TempLog();
         CheckpointBridge.Reset();
         WriteCheckpointsOn(dir.Path);
-        File.WriteAllText(Path.Combine(saves.Path, "cp_01_gym1_ready.hsg"), "save");
-        File.WriteAllText(Path.Combine(saves.Path, "cp_02_stage1_cap.hsg"), "save");
-        File.WriteAllText(Path.Combine(saves.Path, "cp_03_hq_office.hsg"), "save");
+        LoadLog.WriteAllText(Path.Combine(saves.Path, "cp_01_gym1_ready.hsg"), "save");
+        LoadLog.WriteAllText(Path.Combine(saves.Path, "cp_02_stage1_cap.hsg"), "save");
+        LoadLog.WriteAllText(Path.Combine(saves.Path, "cp_03_hq_office.hsg"), "save");
         Autopilot.Enabled = true;
         Autopilot.DryRun = false;
         Win.ClearApproved();
@@ -390,9 +397,9 @@ public class CheckpointDayTests
         using var dir = new TempLog();
         CheckpointBridge.Reset();
         WriteCheckpointsOn(dir.Path);
-        File.WriteAllText(Path.Combine(saves.Path, "cp_01_gym1_ready.hsg"), "save");
-        File.WriteAllText(Path.Combine(saves.Path, "cp_02_stage1_cap.hsg"), "save");
-        File.WriteAllText(Path.Combine(saves.Path, "cp_03_hq_office.hsg"), "save");
+        LoadLog.WriteAllText(Path.Combine(saves.Path, "cp_01_gym1_ready.hsg"), "save");
+        LoadLog.WriteAllText(Path.Combine(saves.Path, "cp_02_stage1_cap.hsg"), "save");
+        LoadLog.WriteAllText(Path.Combine(saves.Path, "cp_03_hq_office.hsg"), "save");
         Autopilot.Enabled = true;
         Autopilot.DryRun = false;
         Win.ClearApproved();
@@ -603,7 +610,7 @@ public class CheckpointDayTests
         using var dir = new TempLog();
         CheckpointBridge.Reset();
         Directory.CreateDirectory(Path.Combine(dir.Path, LoadLog.ModId));
-        File.WriteAllText(CheckpointSoak.Path(dir.Path), "soak" + Environment.NewLine);
+        LoadLog.WriteAllText(CheckpointSoak.Path(dir.Path), "soak" + Environment.NewLine);
         Autopilot.Enabled = true;
         Autopilot.DryRun = false;
         Win.ClearApproved();
@@ -650,6 +657,98 @@ public class CheckpointDayTests
         var after = CheckpointWrite.AfterSave(write, saveReturned: true);
         Assert.True(after.Saved);
         Assert.Equal("Friday Night", after.OriginalSaveGameName);
+    }
+
+    [Fact]
+    public void Chain_warehouse_importer_flagship_ready_then_cp04_wh_retail()
+    {
+        // Chain: warehouse fitted → warehouse supplied → importer bound → flagship fitted → flagship G1–G5 → CheckpointGate cp_04 → WinRun day end → CheckpointBridge
+        // Winner when warehouse, importer, and the blueprinted flagship are ready: write cp_04_wh_retail.
+        using var dir = new TempLog();
+        CheckpointBridge.Reset();
+        Directory.CreateDirectory(Path.Combine(dir.Path, LoadLog.ModId));
+        LoadLog.WriteAllText(CheckpointSoak.Path(dir.Path), "soak" + Environment.NewLine);
+        Autopilot.Enabled = true;
+        Autopilot.DryRun = false;
+        Win.ClearApproved();
+
+        var warehouseReady = CheckpointReady.Warehouse(fitted: true, supplied: true);
+        var flagshipReady = CheckpointReady.Flagship(fitted: true, healthReady: true);
+        var world = World(
+            gym1Ready: true,
+            gym1ReadyOpenDays: 3,
+            gymCount: 3,
+            allGymsReady: true,
+            bareLots: 0,
+            hqStaffed: true,
+            lawFirmReady: true,
+            warehouseReady: warehouseReady,
+            importerBound: true,
+            retailFlagshipReady: flagshipReady,
+            cash: 12549.7m);
+        Assert.True(warehouseReady);
+        Assert.True(flagshipReady);
+        Assert.True(CheckpointGate.Open(CheckpointPolicy.Cp04, world));
+        Assert.True(CheckpointSoak.Armed(dir.Path));
+
+        var day = WinRun.Day(
+            dir.Path,
+            66,
+            netWorth: 80_000m,
+            GameApi.Live(),
+            ClearWorld(),
+            LiveGuard(),
+            heal => HealFate.Done,
+            PlaybookStep.None(),
+            Needs.Hold(),
+            TopBar.Line(66, 80_000m, 80_000m, 0m, 1, true, 1),
+            Health.Section(null, null),
+            checkpoints: world);
+
+        Assert.True(day.Loop.Ran);
+        Assert.Contains(day.Checkpoints, plan => plan.Name == CheckpointPolicy.Cp04 && plan.Write);
+        var mint = day.Checkpoints.First(plan => plan.Name == CheckpointPolicy.Cp04);
+        var write = CheckpointWrite.Apply(mint, GameApi.Live());
+        Assert.True(write.Save);
+        Assert.Equal("cp_04_wh_retail", write.Name);
+        var after = CheckpointWrite.AfterSave(write, saveReturned: true);
+        Assert.True(after.Saved);
+    }
+
+    [Fact]
+    public void Chain_fitted_flagship_without_g5_holds_cp04()
+    {
+        // Chain: warehouse fitted → warehouse supplied → importer bound → flagship fitted → flagship G1–G5 → CheckpointGate cp_04
+        // Winner when the flagship is fitted but not G1–G5 Ready: hold cp_04_wh_retail.
+        var warehouseReady = CheckpointReady.Warehouse(fitted: true, supplied: true);
+        var flagshipReady = CheckpointReady.Flagship(fitted: true, healthReady: false);
+        var world = World(
+            warehouseReady: warehouseReady,
+            importerBound: true,
+            retailFlagshipReady: flagshipReady);
+
+        Assert.True(warehouseReady);
+        Assert.False(flagshipReady);
+        Assert.False(CheckpointGate.Open(CheckpointPolicy.Cp04, world));
+        Assert.DoesNotContain(CheckpointPolicy.Cp04, CheckpointGate.Due(world));
+    }
+
+    [Fact]
+    public void Chain_fitted_warehouse_without_supply_holds_cp04()
+    {
+        // Chain: warehouse fitted → warehouse supplied → importer bound → flagship fitted → flagship G1–G5 → CheckpointGate cp_04
+        // Winner when the warehouse is fitted but stores are not supplied: hold cp_04_wh_retail.
+        var warehouseReady = CheckpointReady.Warehouse(fitted: true, supplied: false);
+        var flagshipReady = CheckpointReady.Flagship(fitted: true, healthReady: true);
+        var world = World(
+            warehouseReady: warehouseReady,
+            importerBound: true,
+            retailFlagshipReady: flagshipReady);
+
+        Assert.False(warehouseReady);
+        Assert.True(flagshipReady);
+        Assert.False(CheckpointGate.Open(CheckpointPolicy.Cp04, world));
+        Assert.DoesNotContain(CheckpointPolicy.Cp04, CheckpointGate.Due(world));
     }
 
     [Fact]
@@ -740,13 +839,13 @@ public class CheckpointDayTests
     private static void WriteCheckpointsOn(string localAppData)
     {
         Directory.CreateDirectory(Path.Combine(localAppData, LoadLog.ModId));
-        File.WriteAllText(CheckpointCfg.Path(localAppData), "checkpoints=on" + Environment.NewLine);
+        LoadLog.WriteAllText(CheckpointCfg.Path(localAppData), "checkpoints=on" + Environment.NewLine);
     }
 
     private static string ReadLog(string localAppData)
     {
         var path = LoadLog.CeoLogPath(localAppData);
-        return File.Exists(path) ? File.ReadAllText(path) : "";
+        return File.Exists(path) ? LoadLog.ReadAllText(path) : "";
     }
 
     private static AuditWorld ClearWorld()

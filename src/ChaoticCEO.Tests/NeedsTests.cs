@@ -93,7 +93,7 @@ public class NeedsTests
             {
                 "needs.held version=" + LoadLog.Version + " day=1016 energy=37.25 hunger=12 happiness=64.5 energyOff=false happinessOff=false",
             },
-            File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)));
+            LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)));
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public class NeedsTests
 
         Assert.Null(later);
         Assert.Null(nextDay);
-        Assert.Single(File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)));
+        Assert.Single(LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)));
     }
 
     [Fact]
@@ -124,7 +124,7 @@ public class NeedsTests
 
         Assert.NotNull(refill);
         Assert.Equal(Needs.Full, refill!.Hunger);
-        Assert.Single(File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)));
+        Assert.Single(LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)));
     }
 
     [Fact]
@@ -141,7 +141,7 @@ public class NeedsTests
             {
                 "needs.held version=" + LoadLog.Version + " day=1016 energy=100 hunger=100 happiness=100 energyOff=true happinessOff=true",
             },
-            File.ReadAllLines(LoadLog.CeoLogPath(dir.Path)));
+            LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path)));
     }
 
     [Fact]
@@ -154,7 +154,7 @@ public class NeedsTests
         var second = watch.Tick(dir.Path, new object(), 400, new PlayerNeeds(80f, 70f, 50f, false, false));
 
         Assert.NotNull(second);
-        var lines = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+        var lines = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
         Assert.Equal(2, lines.Length);
         Assert.StartsWith("needs.held version=" + LoadLog.Version + " day=400 energy=80 ", lines[1]);
     }
@@ -201,7 +201,7 @@ public class NeedsTests
         Assert.Equal(Needs.Full, refill!.Hunger);
         Assert.False(Needs.Due(refill));
         Assert.Null(after);
-        var lines = File.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
+        var lines = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.Path));
         Assert.Equal(loaded, lines[0]);
         Assert.Equal(
             "needs.held version=" + LoadLog.Version + " day=1015 energy=37 hunger=12 happiness=64 energyOff=false happinessOff=false",
@@ -232,7 +232,7 @@ public class NeedsTests
         days.Tick(dir.Path, 1016, statements, routes, holds);
         var api = GameApi.Read(
             new[] { new PanelLine("red", "Low", "ba:street_fourthstreet", 46, "Close Low.") },
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
 
         Assert.NotNull(refill);
         Assert.Equal("Buildings.ContractVehicleForSale.Order", api.Call("truck buy"));
@@ -275,7 +275,7 @@ public class NeedsTests
         days.Tick(dir.Path, 1016, statements, routes, holds);
         var api = GameApi.Read(
             Array.Empty<PanelLine>(),
-            File.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
+            LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md")));
 
         Assert.NotNull(refill);
         Assert.Equal("", api.Call("truck buy"));

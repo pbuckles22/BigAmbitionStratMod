@@ -119,7 +119,7 @@ public class StoreWalkTests
                 staffAfter: 2,
                 floor: OpenRoom(994f, 1002f, 52f, 58f),
                 seats: new[] { wall, Facing(wall) });
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Contains("street=ba:street_seventhavenue", rentLine);
             Assert.StartsWith("layout.stamped ", layoutLine);
@@ -214,7 +214,7 @@ public class StoreWalkTests
                 number: 30);
             var logPath = LoadLog.CeoLogPath(dir.FullName);
             Directory.CreateDirectory(Path.GetDirectoryName(logPath)!);
-            File.WriteAllText(logPath, box + Environment.NewLine);
+            LoadLog.WriteAllText(logPath, box + Environment.NewLine);
             var wall = new ShelfSpot(995.5f, 54.5f, 90f, width: 2.97f, depth: 0.50f);
             var recorded = StoreWalk.Open(
                 dir.FullName,
@@ -226,7 +226,7 @@ public class StoreWalkTests
                 staffAfter: 2,
                 floor: OpenRoom(994f, 1002f, 52f, 58f),
                 seats: new[] { wall, Facing(wall) });
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Contains("shelf.box ", box);
             Assert.Contains("displayCap=40", box);
@@ -357,7 +357,7 @@ public class StoreWalkTests
                 staffAfter: 2,
                 floor: OpenRoom(994f, 1002f, 52f, 58f),
                 seats: new[] { wall, Facing(wall) });
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Contains("shelf.box ", shelfLine);
             Assert.Contains("store.ready ", recorded);
@@ -419,7 +419,7 @@ public class StoreWalkTests
                 staffAfter: 1,
                 floor: OpenRoom(994f, 1002f, 52f, 58f),
                 seats: new[] { wall, Facing(wall) });
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Contains("shelf.remote ", shelfLine);
             Assert.Contains("store.ready ", recorded);
@@ -502,7 +502,7 @@ public class StoreWalkTests
                 staffAfter: 2,
                 floor: OpenRoom(994f, 1002f, 52f, 58f),
                 seats: new[] { new ShelfSpot(995.5f, 54.5f, 90f, width: 2.97f, depth: 0.50f) });
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Contains("breaker.tripped ", shelfLine);
             Assert.Contains("slug=heal-strike-windup", shelfLine);
@@ -537,7 +537,7 @@ public class StoreWalkTests
                 staffAfter: 2,
                 floor: OpenRoom(994f, 1002f, 52f, 58f),
                 seats: new[] { wall, Facing(wall) });
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Contains("shelf.remote ", shelfLine);
             Assert.Equal("", recorded);

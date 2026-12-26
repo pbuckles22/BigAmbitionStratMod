@@ -37,7 +37,7 @@ namespace ChaoticCEO.Tests
 
         private static IEnumerable<string> UsingsOf(string path)
         {
-            foreach (Match m in UsingLine.Matches(File.ReadAllText(path)))
+            foreach (Match m in UsingLine.Matches(LoadLog.ReadAllText(path)))
             {
                 yield return m.Groups[1].Value;
             }

@@ -85,7 +85,7 @@ namespace ChaoticCEO
                     Directory.CreateDirectory(directory);
                 }
 
-                File.AppendAllText(path, Needs.Line(day, now) + System.Environment.NewLine);
+                LoadLog.AppendRaw(path, Needs.Line(day, now) + System.Environment.NewLine);
                 _held = save;
             }
 

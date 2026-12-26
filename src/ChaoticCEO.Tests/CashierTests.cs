@@ -37,12 +37,31 @@ public class CashierTests
                     + " stationCall=" + hired.StationCall,
                 written);
             Assert.Equal(written, again);
-            Assert.Equal(1, File.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("hire.cashier ")));
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("hire.cashier ")));
         }
         finally
         {
             Directory.Delete(dir.FullName, true);
         }
+    }
+
+    [Fact]
+    public void A_guard_or_cleaner_shift_is_not_an_existing_cashier()
+    {
+        Assert.False(Cashier.ExistingShiftIsCashier(cleaningShift: false, hasCashierSkill: false));
+        Assert.False(Cashier.ExistingShiftIsCashier(cleaningShift: true, hasCashierSkill: true));
+        Assert.False(Cashier.ExistingShiftIsCashier(cleaningShift: true, hasCashierSkill: false));
+        Assert.True(Cashier.ExistingShiftIsCashier(cleaningShift: false, hasCashierSkill: true));
+    }
+
+    [Fact]
+    public void Chain_flagship_guard_seated_then_cashier_fill_still_needs_customer_service()
+    {
+        // Chain: retail.fitted → guard seated on locker → cashier fill still needs ba:skill_customerservice
+        Assert.Equal("", RemoteOps.ShiftKind("ba:itemname_securityguardlocker", cleaningShift: false));
+        Assert.False(Cashier.ExistingShiftIsCashier(cleaningShift: false, hasCashierSkill: false));
+        Assert.True(Cashier.ExistingShiftIsCashier(cleaningShift: false, hasCashierSkill: true));
+        Assert.Equal(StaffShift.Register, RemoteOps.ShiftKind("ba:itemname_cashregister", cleaningShift: false));
     }
 
     [Fact]

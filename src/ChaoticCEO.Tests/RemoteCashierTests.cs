@@ -51,7 +51,7 @@ public class RemoteCashierTests
                 open,
                 posted,
                 new[] { "ada" });
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.StartsWith("layout.stamped ", stamped);
             Assert.True(hired.Hired);
@@ -292,7 +292,7 @@ public class RemoteCashierTests
                 OpenWeek(),
                 null,
                 null);
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.False(plan.Applied);
             Assert.Equal("nostation", plan.Reason);
@@ -365,7 +365,7 @@ public class RemoteCashierTests
                 OpenWeek(),
                 null,
                 null);
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Contains("street=ba:street_ninthavenue", rentLine);
             Assert.Equal(15, rented.Number);
@@ -462,7 +462,7 @@ public class RemoteCashierTests
                 OpenWeek(),
                 posted,
                 new[] { "ada" });
-            var text = File.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
+            var text = LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName));
 
             Assert.Contains("number=15", rentLine);
             Assert.StartsWith("layout.stamped ", layoutLine);
@@ -531,7 +531,7 @@ public class RemoteCashierTests
                 null,
                 null);
             var text = File.Exists(LoadLog.CeoLogPath(dir.FullName))
-                ? File.ReadAllText(LoadLog.CeoLogPath(dir.FullName))
+                ? LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName))
                 : "";
 
             Assert.Contains("street=" + rented.Street, rentLine);
