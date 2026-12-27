@@ -56,25 +56,64 @@ namespace ChaoticCEO
 
             var gymHubReady = GymHubReady(current);
             var diploma = CourseBridge.HasDiploma("headquarters");
-            if (!CapitalQueue.NeedStampDue(unfitted, flagships, gymHubReady, diploma))
+            if (CapitalQueue.NeedStampDue(unfitted, flagships, gymHubReady, diploma))
             {
-                return rows;
+                var stampDue = RetailFlagshipBridge.CompetitivePrice()
+                    + RetailFlagshipBridge.FinishPrice();
+                if (unfitted && stampDue > 0m)
+                {
+                    rows.Add(new CapitalItem(CapitalQueue.InFlight, "m1-stamp", stampDue));
+                }
+                else if (flagships == 0
+                    && RetailFlagship.ShouldRent(gymHubReady, diploma, flagships)
+                    && stampDue > 0m)
+                {
+                    rows.Add(new CapitalItem(CapitalQueue.Growth, "m1-flagship", stampDue));
+                }
             }
 
-            var stampDue = RetailFlagshipBridge.CompetitivePrice()
-                + RetailFlagshipBridge.FinishPrice();
-            if (unfitted && stampDue > 0m)
-            {
-                rows.Add(new CapitalItem(CapitalQueue.InFlight, "m1-stamp", stampDue));
-            }
-            else if (flagships == 0
-                && RetailFlagship.ShouldRent(gymHubReady, diploma, flagships)
-                && stampDue > 0m)
-            {
-                rows.Add(new CapitalItem(CapitalQueue.Growth, "m1-flagship", stampDue));
-            }
-
+            AddFactoryStamp(current, rows);
             return rows;
+        }
+
+        private static void AddFactoryStamp(GameInstance current, List<CapitalItem> rows)
+        {
+            if (current.BuildingRegistrations == null)
+            {
+                return;
+            }
+
+            foreach (var building in current.BuildingRegistrations)
+            {
+                var registration = building as BuildingRegistration;
+                if (registration == null
+                    || !registration.RentedByPlayer
+                    || registration.businessTypeName != FactoryFit.BusinessType)
+                {
+                    continue;
+                }
+
+                var size = FactoryFitBridge.SizeOf(registration);
+                FactoryFitBridge.CountForFit(
+                    registration,
+                    out var pallets,
+                    out var jewelry,
+                    out var expensive);
+                var fitted = FactoryFit.Fitted(size, pallets, jewelry, expensive);
+                var due = FactoryFitBridge.StampPrice(registration);
+                if (!CapitalQueue.QueueFactoryStamp(factoryOwned: true, fitted, due))
+                {
+                    continue;
+                }
+
+                var item = CapitalQueue.FactoryStamp(due);
+                if (item != null)
+                {
+                    rows.Add(item);
+                }
+
+                return;
+            }
         }
 
         public static decimal DailyProfit(GameInstance current)

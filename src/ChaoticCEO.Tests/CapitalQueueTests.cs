@@ -75,6 +75,31 @@ public class CapitalQueueTests
     }
 
     [Fact]
+    public void CapitalQueue_pending_factory_stamp_earmarks_cash_from_a_truck_upgrade()
+    {
+        var stamp = CapitalQueue.FactoryStamp(FactoryFit.StampDue("I1"));
+        var top = CapitalQueue.Top(new[] { stamp! });
+        Assert.NotNull(top);
+        Assert.Equal(CapitalQueue.InFlight, top!.Tier);
+        Assert.Equal("factory-stamp", top.Target);
+        Assert.True(VehicleTier.ShouldUpgrade(VehicleTier.Dash, 76f));
+        var upgradeDue = WarehouseFill.Cost(VehicleTier.CourierPrice, deliveryFee: 0m);
+        Assert.True(WarehouseFill.Afford(upgradeDue, cash: 620_000m, reserve: 40_000m));
+        Assert.False(CapitalQueue.CanSpend(
+            cash: 620_000m,
+            reserve: 40_000m,
+            cost: upgradeDue,
+            top,
+            CapitalQueue.Upgrade));
+        Assert.True(CapitalQueue.CanSpend(
+            cash: 620_000m,
+            reserve: 40_000m,
+            cost: FactoryFit.StampDue("I1"),
+            top,
+            CapitalQueue.InFlight));
+    }
+
+    [Fact]
     public void CapitalQueue_same_tier_keeps_the_larger_pending_cost()
     {
         var cheap = new CapitalItem(CapitalQueue.InFlight, "hub-stamp", 40_000m);

@@ -718,6 +718,11 @@ namespace ChaoticCEO
             }
 
             var factoryOwned = FactoryOwned(current);
+            if (factoryOwned)
+            {
+                return TryFitOwnedFactory(localAppData, current);
+            }
+
             if (!FactoryRent.ShouldRent(phaseD, diplomaDone, factoryOwned))
             {
                 return null;
@@ -746,13 +751,55 @@ namespace ChaoticCEO
                 ApplyWantedName(localAppData, current.Day, reg);
             }
 
-            return FactoryRent.Record(
+            var rented = FactoryRent.Record(
                 localAppData,
                 current.Day,
                 pick.Street,
                 pick.Number,
                 pick.Size,
                 pick.Bays);
+            var fitted = TryFitOwnedFactory(localAppData, current);
+            return fitted ?? rented;
+        }
+
+        private static string? TryFitOwnedFactory(string localAppData, GameInstance current)
+        {
+            var factory = FindOwnedFactory(current);
+            if (factory == null)
+            {
+                return null;
+            }
+
+            var size = FactoryFitBridge.SizeOf(factory);
+            FactoryFitBridge.CountForFit(factory, out var pallets, out var jewelry, out var expensive);
+            if (!FactoryFit.ShouldFit(factoryOwned: true, size, pallets, jewelry, expensive)
+                && FactoryFitBridge.Fitted(factory))
+            {
+                FactoryFitBridge.EnsureRaw(localAppData, current, factory);
+                return null;
+            }
+
+            if (!FactoryFit.ShouldFit(factoryOwned: true, size, pallets, jewelry, expensive))
+            {
+                return null;
+            }
+
+            var cash = ToMoney(current.Money);
+            var reserve = Money.Reserve(Operating(current), RestockBridge.PendingDue(current));
+            if (!FactoryFitBridge.Live(factory, cash, reserve, out pallets, out jewelry, out var reason))
+            {
+                return FactoryFit.Miss(localAppData, current.Day, reason);
+            }
+
+            FactoryFitBridge.EnsureRaw(localAppData, current, factory);
+            return FactoryFit.Record(
+                localAppData,
+                current.Day,
+                factory.StreetName ?? "",
+                factory.StreetNumber,
+                size,
+                pallets,
+                jewelry);
         }
 
         public static string? TryProductManufacturing(string localAppData)
@@ -6930,9 +6977,14 @@ namespace ChaoticCEO
 
         private static bool FactoryOwned(GameInstance current)
         {
+            return FindOwnedFactory(current) != null;
+        }
+
+        private static BuildingRegistration? FindOwnedFactory(GameInstance current)
+        {
             if (current.BuildingRegistrations == null)
             {
-                return false;
+                return null;
             }
 
             foreach (var building in current.BuildingRegistrations)
@@ -6942,11 +6994,11 @@ namespace ChaoticCEO
                     && registration.RentedByPlayer
                     && registration.businessTypeName == BusinessTypes.Factory)
                 {
-                    return true;
+                    return registration;
                 }
             }
 
-            return false;
+            return null;
         }
 
         private static BuildingRegistration? FindOwnedWarehouse(GameInstance current)

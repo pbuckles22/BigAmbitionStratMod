@@ -128,6 +128,7 @@ namespace ChaoticCEO
                 ["checkpoint join"] = "SaveGameManager.JoinSaveGameThreads",
                 ["checkpoint save"] = "SaveGameManager.Save",
                 ["warehouse blueprint"] = "InteriorInstallationFirmHelper.GetInteriorDesignLayout+BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet",
+                ["factory blueprint"] = "InteriorInstallationFirmHelper.GetInteriorDesignLayout+BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet",
                 ["retail blueprint"] = "InteriorInstallationFirmHelper.GetInteriorDesignLayout+BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet",
                 ["retail security"] = "ItemHelper.InitializeNewInstance+BuildingRegistration.AddItemInstanceToBuilding+ScheduleDay.AddWorkShift",
                 ["register scale"] = "ItemHelper.InitializeNewInstance+BuildingRegistration.AddItemInstanceToBuilding+Helpers.EmployeeHelper.HireCandidate",

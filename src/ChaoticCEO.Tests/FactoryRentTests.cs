@@ -177,7 +177,7 @@ public class FactoryRentTests
         Assert.Contains("factory.rented", note);
         Assert.Contains("ba:businesstype_factory", note);
         Assert.Contains("Helpers.BuildingHelper.RentBuilding", note);
-        Assert.Contains("Live Jewelry stamp stays **10.6a.3**", note);
+        Assert.Contains("Live Jewelry stamp is **10.6a.3**", note);
     }
 
     [Fact]

@@ -132,6 +132,47 @@ public class PurchasingStaffTests
     }
 
     [Fact]
+    public void Decide_binds_pier_7_after_the_jewelry_factory_is_fitted()
+    {
+        var pick = Decide(
+            person: Seated("pa-5"),
+            family: "food",
+            importers: new[]
+            {
+                Importer(1, raw: false, "food"),
+                Importer(7, raw: true, "durables"),
+                Importer(6, raw: true, "food"),
+            },
+            binds: new[] { new PurchasingBind(Pier, 1, "pa-1") },
+            factoryFitted: true);
+        Assert.Equal(PurchasingStep.Bind, pick.Step);
+        Assert.Equal(7, pick.ImportNumber);
+        Assert.NotEqual(6, pick.ImportNumber);
+        Assert.False(PurchasingStaff.HoldSteady(retailReady: true, unseated: false, factoryRawDue: true));
+        Assert.True(PurchasingStaff.HoldSteady(retailReady: true, unseated: false, factoryRawDue: false));
+    }
+
+    [Fact]
+    public void RetailReady_stays_true_when_only_raw_piers_remain()
+    {
+        Assert.True(PurchasingStaff.RetailReady(
+            new[]
+            {
+                Importer(1, raw: false, "food"),
+                Importer(7, raw: true, "durables"),
+            },
+            new[] { new PurchasingBind(Pier, 1, "pa-1") }));
+        Assert.False(PurchasingStaff.FactoryRawReady(
+            new[] { new PurchasingBind(Pier, 1, "pa-1") }));
+        Assert.True(PurchasingStaff.FactoryRawReady(
+            new[]
+            {
+                new PurchasingBind(Pier, 1, "pa-1"),
+                new PurchasingBind(Pier, 7, "pa-5"),
+            }));
+    }
+
+    [Fact]
     public void Decide_refuses_a_purchasing_agent_already_bound_to_another_importer()
     {
         var pick = Decide(
@@ -491,7 +532,8 @@ public class PurchasingStaffTests
         IReadOnlyList<PurchasingImporter>? importers = null,
         IReadOnlyList<PurchasingBind>? binds = null,
         PurchasingPerson? person = null,
-        int day = 20)
+        int day = 20,
+        bool factoryFitted = false)
     {
         return PurchasingStaff.Decide(
             warehouseOwned,
@@ -504,7 +546,8 @@ public class PurchasingStaffTests
             person,
             day,
             HqStreet,
-            HqNumber);
+            HqNumber,
+            factoryFitted);
     }
 
     private static PurchasingPerson Candidate(string id = "pa-1", float skill = 22f)

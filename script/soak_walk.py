@@ -478,7 +478,13 @@ def walk_log(
     factory_diploma = False
     factory_rented = False
     factory_h_series = False
+    factory_fitted = False
+    factory_wrong_design = False
+    factory_short_stamp = False
+    factory_stamp_cash = False
+    jewelry_raw_bound = False
     factory_day = 0
+    factory_fit_day = 0
     warehouse_fitted = False
     warehouse_short_pallets = False
     slot_filled = False
@@ -607,6 +613,72 @@ def walk_log(
                     "fail" if rejected else "pass",
                     day,
                     f"size={size} bays={bays}",
+                )
+            )
+            continue
+
+        if line.startswith("factory.fitted "):
+            size = (fields.get("size", "") or "").upper()
+            design = fields.get("design", "") or ""
+            pallets_raw = fields.get("pallets", "")
+            jewelry_raw = fields.get("jewelry", "")
+            recipe = fields.get("recipe", "") or ""
+            try:
+                pallets = int(float(pallets_raw))
+            except (TypeError, ValueError):
+                pallets = 0
+            try:
+                jewelry = int(float(jewelry_raw))
+            except (TypeError, ValueError):
+                jewelry = 0
+            pallet_floor = (
+                24 if size == "I1"
+                else 13 if size == "I2"
+                else 23 if size == "I3"
+                else 24 if size == "P1"
+                else 16 if size == "P2"
+                else 17 if size == "P3"
+                else 26 if size == "Q1"
+                else 13 if size == "Q2"
+                else 26 if size == "Q3"
+                else 0
+            )
+            jewelry_floor = 1 if pallet_floor > 0 else 0
+            factory_fit_day = day or factory_fit_day
+            wrong = design != "ElectronicsFactory" or recipe != "RioodCXVJ0uweKLPcaRqCg=="
+            short = (
+                pallet_floor <= 0
+                or jewelry_floor <= 0
+                or pallets < pallet_floor
+                or jewelry < jewelry_floor
+            )
+            if wrong:
+                factory_wrong_design = True
+            elif short:
+                factory_short_stamp = True
+            else:
+                factory_fitted = True
+            steps.append(
+                WalkStep(
+                    "factory_fit",
+                    "fail" if wrong or short else "pass",
+                    day,
+                    f"size={size} design={design} pallets={pallets} jewelry={jewelry}",
+                )
+            )
+            continue
+
+        if line.startswith("factory.fit.missed "):
+            reason = fields.get("reason", "") or ""
+            factory_fit_day = day or factory_fit_day
+            if reason == "cash":
+                factory_stamp_cash = True
+            steps.append(
+                WalkStep(
+                    "factory_fit",
+                    "fail",
+                    day,
+                    f"reason={reason}",
                 )
             )
             continue
@@ -925,6 +997,8 @@ def walk_log(
             )
             if bound:
                 importer_bound = True
+            if bound and number == "7":
+                jewelry_raw_bound = True
             steps.append(
                 WalkStep(
                     "importer_bind",
@@ -1413,6 +1487,27 @@ def walk_log(
             return finish("fail", "missing_factory_rented")
         if judged.status == "pass":
             return finish("pending", "waiting_for_factory_rented")
+    want_factory_fit = until_reason == "factory_fitted"
+    if want_factory_fit:
+        if factory_h_series:
+            return finish("fail", "factory_h_series", factory_day or soak_day)
+        if factory_rented and not factory_diploma:
+            return finish("fail", "factory_no_diploma", factory_day or soak_day)
+        if factory_wrong_design:
+            return finish("fail", "factory_wrong_design", factory_fit_day or soak_day)
+        if factory_short_stamp:
+            return finish("fail", "factory_short_stamp", factory_fit_day or soak_day)
+        if factory_diploma and factory_rented and factory_fitted and jewelry_raw_bound:
+            return finish("pass", "factory_fitted", factory_fit_day or soak_day)
+        factory_fit_until = until_day if until_day > 40 else 90
+        if soak_day > factory_fit_until or finished_day >= factory_fit_until:
+            if factory_fitted and not jewelry_raw_bound:
+                return finish("fail", "missing_factory_raw")
+            if factory_stamp_cash and not factory_fitted:
+                return finish("fail", "factory_stamp_cash", factory_fit_day or soak_day)
+            return finish("fail", "missing_factory_fitted")
+        if judged.status == "pass":
+            return finish("pending", "waiting_for_factory_fitted")
     want_warehouse = until_reason == "warehouse_rented"
     if want_warehouse:
         if warehouse_rented:

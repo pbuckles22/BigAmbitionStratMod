@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.25.24"
+VERSION = "1.25.25"
 
 
 def _intro() -> str:
@@ -5909,4 +5909,184 @@ def test_chain_checkpoint_load_then_factory_diploma_then_factory_rent():
     names = [step.name for step in walked.steps if step.status == "pass"]
     assert "sales" in names
     assert "factory" in names
+
+
+def _factory_fitted(day: int = 77, size: str = "I1", pallets: int = 24, jewelry: int = 1) -> str:
+    return (
+        f"factory.fitted version={VERSION} day={day} street=ba:street_fourthstreet "
+        f"number=46 size={size} design=ElectronicsFactory pallets={pallets} "
+        f"jewelry={jewelry} recipe=RioodCXVJ0uweKLPcaRqCg== "
+        f"call=BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet"
+    )
+
+
+def _pier7_bound(day: int = 77) -> str:
+    return (
+        f"importer.bound version={VERSION} day={day} street=ba:street_pier "
+        f"number=7 employee=pa-5 hq=ba:street_firststreet 48 "
+        f"call=Entities.ImportPartnership"
+    )
+
+
+def test_walk_from_checkpoint_without_until_reason_does_not_force_factory_fitted():
+    log = "\n".join(
+        [
+            _checkpoint_boot(day=68),
+            _factory_course(),
+            _factory_rented(),
+            _factory_fitted(),
+            _pier7_bound(),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_day=90,
+    )
+    assert result.reason != "factory_fitted"
+
+
+def test_walk_from_checkpoint_stays_pending_until_factory_fitted():
+    log = "\n".join([_checkpoint_boot(day=68), _factory_course(), _factory_rented()])
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_fitted",
+        until_day=90,
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_factory_fitted"
+
+
+def test_walk_from_checkpoint_stays_pending_until_pier_7_is_bound():
+    log = "\n".join(
+        [_checkpoint_boot(day=68), _factory_course(), _factory_rented(), _factory_fitted()]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_fitted",
+        until_day=90,
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_factory_fitted"
+
+
+def test_walk_from_checkpoint_fails_industrial_factory_stamp():
+    log = "\n".join(
+        [
+            _checkpoint_boot(day=68),
+            _factory_course(),
+            _factory_rented(),
+            (
+                f"factory.fitted version={VERSION} day=77 street=ba:street_fourthstreet "
+                f"number=46 size=I1 design=Industrial pallets=42 jewelry=0 "
+                f"recipe= call=BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet"
+            ),
+            _pier7_bound(),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_fitted",
+        until_day=90,
+    )
+    assert result.status == "fail"
+    assert result.reason == "factory_wrong_design"
+
+
+def test_walk_from_checkpoint_passes_factory_fitted():
+    log = "\n".join(
+        [
+            _checkpoint_boot(day=68),
+            _factory_course(),
+            _factory_rented(),
+            _factory_fitted(),
+            _pier7_bound(),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_fitted",
+        until_day=90,
+    )
+    assert result.status == "pass"
+    assert result.reason == "factory_fitted"
+    text = "\n".join(result.lines)
+    assert "soak.walk status=pass reason=factory_fitted" in text
+
+
+def test_walk_from_checkpoint_fails_zero_jewelry_factory_stamp():
+    log = "\n".join(
+        [
+            _checkpoint_boot(day=68),
+            _factory_course(),
+            _factory_rented(),
+            _factory_fitted(jewelry=0),
+            _pier7_bound(),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_fitted",
+        until_day=90,
+    )
+    assert result.status == "fail"
+    assert result.reason == "factory_short_stamp"
+
+
+def test_walk_from_checkpoint_fails_factory_stamp_cash_hold():
+    log = "\n".join(
+        [
+            _checkpoint_boot(day=68),
+            _factory_course(),
+            _factory_rented(),
+            f"factory.fit.missed version={VERSION} day=76 reason=cash",
+            f"day.rolled version={VERSION} day=90",
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_fitted",
+        until_day=90,
+    )
+    assert result.status == "fail"
+    assert result.reason == "factory_stamp_cash"
+
+
+def test_chain_checkpoint_load_then_factory_rent_then_jewelry_stamp_then_pier_7():
+    """Chain: cp_04 load → sales → factory.rented → factory.fitted ElectronicsFactory → importer.bound pier 7 → reason=factory_fitted."""
+    walked = walk.walk_log(
+        "\n".join(
+            [
+                _checkpoint_boot(day=68),
+                _factory_course(),
+                _factory_rented(size="I1", bays=2),
+                _factory_fitted(),
+                _pier7_bound(),
+            ]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_fitted",
+        until_day=90,
+    )
+    assert walked.status == "pass"
+    assert walked.reason == "factory_fitted"
+    names = [step.name for step in walked.steps if step.status == "pass"]
+    assert "sales" in names
+    assert "factory" in names
+    assert "factory_fit" in names
+    assert "importer_bind" in names
 

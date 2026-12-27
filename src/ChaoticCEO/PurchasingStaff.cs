@@ -116,7 +116,8 @@ namespace ChaoticCEO
     /// (.decompiled/.../ImportManagerDialog.cs:100-108): new ImportPartnership
     /// with importAddress, employeeInstanceId, headquartersAddress, nextDeliveryDay.
     /// One PA binds one importer (PurchasingAgentsPlanList.cs:111).
-    /// StartOrder stays 10.5f.3. Raw-material piers stay 10.6.
+    /// StartOrder stays 10.5f.3 for retail. Raw-material Pier 7 binds on 10.6a.3
+    /// after the Jewelry factory is fitted.
     /// </summary>
     public static class PurchasingStaff
     {
@@ -155,12 +156,33 @@ namespace ChaoticCEO
             IReadOnlyList<PurchasingImporter>? importers,
             IReadOnlyList<PurchasingBind>? binds)
         {
-            return NextImporter("", importers, binds) == null;
+            return NextImporter("", importers, binds, factoryFitted: false) == null;
         }
 
-        public static bool HoldSteady(bool retailReady, bool unseated)
+        public static bool HoldSteady(bool retailReady, bool unseated, bool factoryRawDue = false)
         {
-            return retailReady && !unseated;
+            return retailReady && !unseated && !factoryRawDue;
+        }
+
+        public static bool FactoryRawReady(IReadOnlyList<PurchasingBind>? binds)
+        {
+            if (binds == null)
+            {
+                return false;
+            }
+
+            foreach (var bind in binds)
+            {
+                if (bind != null
+                    && bind.Street == PierStreet
+                    && bind.Number == FactoryFit.RawPier
+                    && bind.EmployeeId.Length > 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public static bool CatalogDue(int day, int cachedDay)
@@ -209,14 +231,15 @@ namespace ChaoticCEO
             PurchasingPerson? person,
             int day,
             string? street,
-            int number)
+            int number,
+            bool factoryFitted = false)
         {
             if (!warehouseOwned || !hqFitted || !hrReady || string.IsNullOrWhiteSpace(hqAddress))
             {
                 return PurchasingPick.None();
             }
 
-            var next = NextImporter(family ?? "", importers, binds);
+            var next = NextImporter(family ?? "", importers, binds, factoryFitted);
             if (next == null)
             {
                 return PurchasingPick.None();
@@ -382,13 +405,14 @@ namespace ChaoticCEO
         private static PurchasingImporter? NextImporter(
             string family,
             IReadOnlyList<PurchasingImporter>? importers,
-            IReadOnlyList<PurchasingBind>? binds)
+            IReadOnlyList<PurchasingBind>? binds,
+            bool factoryFitted)
         {
             var open = OpenBind(binds);
             if (open != null)
             {
                 var match = Find(importers, open.Street, open.Number);
-                if (match != null && !match.Raw)
+                if (match != null && (!match.Raw || factoryFitted))
                 {
                     return match;
                 }
@@ -427,7 +451,41 @@ namespace ChaoticCEO
                 }
             }
 
-            return familyHit ?? retailHit;
+            var retail = familyHit ?? retailHit;
+            if (retail != null)
+            {
+                return retail;
+            }
+
+            if (!factoryFitted)
+            {
+                return null;
+            }
+
+            return NextRaw(importers, binds);
+        }
+
+        private static PurchasingImporter? NextRaw(
+            IReadOnlyList<PurchasingImporter>? importers,
+            IReadOnlyList<PurchasingBind>? binds)
+        {
+            if (importers == null || FactoryRawReady(binds))
+            {
+                return null;
+            }
+
+            foreach (var importer in importers)
+            {
+                if (importer != null
+                    && importer.Raw
+                    && importer.Street == PierStreet
+                    && importer.Number == FactoryFit.RawPier)
+                {
+                    return importer;
+                }
+            }
+
+            return new PurchasingImporter(PierStreet, FactoryFit.RawPier, true, Array.Empty<string>());
         }
 
         private static PurchasingBind? OpenBind(IReadOnlyList<PurchasingBind>? binds)

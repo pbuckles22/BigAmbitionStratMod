@@ -53,6 +53,21 @@ namespace ChaoticCEO
                 && RetailFlagship.ShouldRent(gymHubReady, headquartersDiploma, flagships);
         }
 
+        public static bool QueueFactoryStamp(bool factoryOwned, bool fitted, decimal stampDue)
+        {
+            return factoryOwned && !fitted && stampDue > 0m;
+        }
+
+        public static CapitalItem? FactoryStamp(decimal stampDue)
+        {
+            if (stampDue <= 0m)
+            {
+                return null;
+            }
+
+            return new CapitalItem(InFlight, "factory-stamp", stampDue);
+        }
+
         public static CapitalItem? Top(IReadOnlyList<CapitalItem>? pending)
         {
             if (pending == null || pending.Count == 0)

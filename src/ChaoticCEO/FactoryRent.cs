@@ -43,7 +43,7 @@ namespace ChaoticCEO
 
     // 10.6a.2. After the Phase D gate, take Product Manufacturing, then rent
     // an I1–I3 or P1–Q3 warehouse lot and register it as Factory.
-    // Jewelry stamp stays 10.6a.3. Live rent reuses Helpers.BuildingHelper.RentBuilding.
+    // Jewelry stamp is 10.6a.3. Live rent reuses Helpers.BuildingHelper.RentBuilding.
     public static class FactoryRent
     {
         public const string RentCall = "Helpers.BuildingHelper.RentBuilding";

@@ -35,13 +35,24 @@ namespace ChaoticCEO
             var hrReady = HrReady(current, hq);
             var binds = Binds(current);
             var unseated = HasUnseated(current, hq);
+            var factory = FindOwnedFactory(current);
+            var factoryFitted = factory != null && FactoryFitBridge.Fitted(factory);
+            var factoryRawDue = FactoryFit.ShouldBindRaw(
+                factoryFitted,
+                PurchasingStaff.FactoryRawReady(binds));
             if (warehouseOwned && hrReady && !unseated)
             {
                 var readyImporters = Importers(current.Day);
                 if (PurchasingStaff.HoldSteady(
                     PurchasingStaff.RetailReady(readyImporters, binds),
-                    unseated: false))
+                    unseated: false,
+                    factoryRawDue))
                 {
+                    if (factoryFitted && factory != null)
+                    {
+                        FactoryFitBridge.EnsureRaw(localAppData, current, factory);
+                    }
+
                     if (LogisticsStaff.ReadyDue(current.Day, LastReadyDay))
                     {
                         LastReadyDay = current.Day;
@@ -72,7 +83,8 @@ namespace ChaoticCEO
                 person,
                 current.Day,
                 hq.StreetName,
-                hq.StreetNumber);
+                hq.StreetNumber,
+                factoryFitted);
 
             SeatUnseated(localAppData, current, hq);
 
@@ -181,6 +193,35 @@ namespace ChaoticCEO
 
             SaveGameManager.MarkChange();
             PurchasingStaff.Record(localAppData, pick.BoundLine);
+            if (pick.ImportNumber == FactoryFit.RawPier)
+            {
+                var factory = FindOwnedFactory(current);
+                if (factory != null && FactoryFitBridge.Fitted(factory))
+                {
+                    FactoryFitBridge.EnsureRaw(localAppData, current, factory);
+                }
+            }
+        }
+
+        private static BuildingRegistration? FindOwnedFactory(GameInstance current)
+        {
+            if (current.BuildingRegistrations == null)
+            {
+                return null;
+            }
+
+            foreach (var building in current.BuildingRegistrations)
+            {
+                var registration = building as BuildingRegistration;
+                if (registration != null
+                    && registration.RentedByPlayer
+                    && registration.businessTypeName == BusinessTypes.Factory)
+                {
+                    return registration;
+                }
+            }
+
+            return null;
         }
 
         private static EmployeeInstance? Hire(
