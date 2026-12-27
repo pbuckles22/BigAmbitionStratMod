@@ -1538,18 +1538,91 @@ def walk_log(
             return finish("pending", "waiting_for_retail_guarded")
     want_growth = until_reason == "growth_debt"
     if want_growth:
-        if loan_taken:
+        require_city = from_checkpoint != "cp_04_wh_retail"
+        city_ready = (
+            warehouse_rented
+            and warehouse_fitted
+            and slot_filled
+            and driver_seated
+            and pa_seated
+            and importer_bound
+            and pa_ready
+            and lm_seated
+            and warehouse_bound
+            and lm_ready
+            and import_delivered
+            and store_connected
+            and store_dropped
+            and warehouse_supplied
+            and hub_typed_rented
+            and hub_typed_fitted
+            and hub_typed_connected
+            and soak_day >= (hub_typed_day or warehouse_supplied_day) + 3
+            and retail_rented
+            and retail_fitted
+            and retail_named
+            and retail_forecast
+            and retail_connected
+            and retail_g2
+            and retail_guarded
+            and cp04_saved
+        )
+        if require_city:
+            if retail_short:
+                return finish("fail", "retail_short", retail_day or soak_day)
+            if retail_stamp_cash:
+                return finish("fail", "retail_stamp_cash", retail_day or soak_day)
+            if retail_inside_load:
+                return finish("fail", "retail_inside_load", retail_day or soak_day)
+            if (
+                retail_fitted
+                and not retail_named
+                and retail_fit_day
+                and soak_day > retail_fit_day + RetailNamedDays
+            ):
+                return finish("fail", "missing_retail_named", soak_day)
+            if (
+                retail_named
+                and not retail_forecast
+                and retail_named_day
+                and soak_day > retail_named_day + RetailForecastDays
+            ):
+                return finish("fail", "missing_retail_forecast", soak_day)
+            connect_from = retail_forecast_day or hub_typed_day or retail_fit_day
+            if (
+                retail_forecast
+                and not retail_connected
+                and connect_from
+                and soak_day > connect_from + RetailConnectDays
+            ):
+                return finish("fail", "missing_retail_connected", soak_day)
+            if (
+                retail_connected
+                and not retail_g2
+                and retail_connected_day
+                and soak_day > retail_connected_day + RetailG2Days
+            ):
+                return finish("fail", "missing_retail_g2", soak_day)
+        growth_loan = loan_taken and (
+            not require_city or (cp04_saved and loan_taken_day >= (cp04_day or 0))
+        )
+        if growth_loan and (city_ready or not require_city):
             return finish("pass", "growth_debt", loan_taken_day or soak_day)
         if capex_denied_day and not capex_retry_day and soak_day > capex_denied_day + 2:
             return finish("fail", "missing_growth_retry", soak_day)
-        start_day = first_clock_day or soak_day
+        start_day = (cp04_day if require_city else first_clock_day) or soak_day
         if (
-            not capex_denied_day
+            (city_ready or not require_city)
+            and not capex_denied_day
             and start_day
             and soak_day >= start_day + 3
         ):
             return finish("pass", "growth_debt", soak_day)
-        if capex_denied_day and capex_retry_day:
+        if (
+            (city_ready or not require_city)
+            and capex_denied_day
+            and capex_retry_day
+        ):
             return finish("pass", "growth_debt", capex_retry_day)
         growth_until = until_day if until_day > 40 else 80
         if soak_day > growth_until or finished_day >= growth_until:

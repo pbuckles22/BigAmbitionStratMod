@@ -5605,3 +5605,178 @@ def test_walk_growth_debt_fails_when_loan_denied_does_not_retry():
     assert result.status == "fail"
     assert result.reason == "missing_growth_retry"
 
+
+def _day1_phase_c_city(cp04_day: int = 46) -> str:
+    return "\n".join(
+        [
+            _live_through_office(),
+            _warehouse_rented(day=35),
+            _warehouse_fitted(day=35),
+            _slot_filled(day=36),
+            _driver_seated(day=36),
+            _pa_seated(day=36),
+            _importer_bound(day=36),
+            _pa_ready(day=36),
+            _lm_seated(day=37),
+            _warehouse_bound(day=37),
+            _lm_ready(day=37),
+            _import_delivered(day=38),
+            _store_connected(day=38),
+            _warehouse_supplied(day=38),
+            _hub_rented(day=39),
+            _hub_fitted(day=39),
+            _hub_connected(day=40),
+            _audit(41, 0),
+            _health_ok(41),
+            _audit(42, 0),
+            _health_ok(42),
+            _audit(43, 0),
+            _health_ok(43),
+            _retail_rented(day=44),
+            _retail_fitted(day=44),
+            *_retail_supply(day=44),
+            _retail_guarded(day=45),
+            _cp04_saved(day=cp04_day),
+            f"day.rolled version={VERSION} day={cp04_day}",
+        ]
+    )
+
+
+def test_walk_day1_growth_debt_does_not_pass_after_three_sales_days():
+    log = "\n".join(
+        [
+            _intro(),
+            _sales(),
+            f"day.rolled version={VERSION} day=2",
+            f"day.rolled version={VERSION} day=3",
+            f"day.rolled version={VERSION} day=4",
+            f"day.rolled version={VERSION} day=5",
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        until_reason="growth_debt",
+    )
+    assert result.status != "pass"
+    assert result.reason != "growth_debt"
+
+
+def test_walk_day1_growth_debt_does_not_pass_on_early_store_loan():
+    """Winner: missing Phase C city. A Store #2 loan.taken is not growth_debt."""
+    log = "\n".join(
+        [
+            _intro(),
+            _sales(),
+            (
+                f"loan.taken version={VERSION} day=5 amount=48540 "
+                "dailyPayment=200 call=Dialogs.BankDialog.LoanRequest"
+            ),
+            f"day.rolled version={VERSION} day=5",
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        until_reason="growth_debt",
+    )
+    assert result.status != "pass"
+    assert result.reason != "growth_debt"
+
+
+def test_walk_day1_growth_debt_stays_pending_until_three_days_after_cp04():
+    pending = walk.walk_log(
+        _day1_phase_c_city(),
+        expect_version=VERSION,
+        until_reason="growth_debt",
+    )
+    ready = walk.walk_log(
+        "\n".join(
+            [
+                _day1_phase_c_city(),
+                f"day.rolled version={VERSION} day=47",
+                f"day.rolled version={VERSION} day=48",
+                f"day.rolled version={VERSION} day=49",
+            ]
+        ),
+        expect_version=VERSION,
+        until_reason="growth_debt",
+    )
+    assert pending.status == "pending"
+    assert pending.reason == "waiting_for_growth_debt"
+    assert ready.status == "pass"
+    assert ready.reason == "growth_debt"
+
+
+def test_chain_day1_new_game_then_phase_c_city_then_growth_debt():
+    """Chain: new game → sales → office profitable → warehouse.rented → warehouse.fitted → slot.filled → driver.seated → pa.seated → importer.bound → pa.ready → lm.seated → warehouse.bound → lm.ready → import.delivered → store.connected → warehouse.supplied → hub.rented H1 → hub.fitted → store.connected typed hub → health.check hold 3 days → retail.rented M1 → retail.fitted Competitive storage=12 interior=100 → store.named clothing flagship → supply.forecast cheap clothing → store.connected flagship → flagship g2=true → retail.guarded guards=2 shifts=2 skill=100 → checkpoint.saved cp_04_wh_retail → three post-mint days → reason=growth_debt."""
+    walked = walk.walk_log(
+        "\n".join(
+            [
+                _day1_phase_c_city(),
+                f"day.rolled version={VERSION} day=47",
+                f"day.rolled version={VERSION} day=48",
+                f"day.rolled version={VERSION} day=49",
+            ]
+        ),
+        expect_version=VERSION,
+        until_reason="growth_debt",
+    )
+    assert walked.status == "pass"
+    assert walked.reason == "growth_debt"
+    names = [step.name for step in walked.steps if step.status == "pass"]
+    assert "office" in names
+    assert "cp04" in names
+    office_at = next(i for i, step in enumerate(walked.steps) if step.name == "office")
+    cp04_at = next(i for i, step in enumerate(walked.steps) if step.name == "cp04")
+    assert office_at < cp04_at
+
+
+def test_walk_day1_growth_debt_passes_on_loan_taken_after_cp04():
+    log = "\n".join(
+        [
+            _day1_phase_c_city(),
+            (
+                f"loan.taken version={VERSION} day=46 amount=48540 "
+                "dailyPayment=200 call=Dialogs.BankDialog.LoanRequest"
+            ),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        until_reason="growth_debt",
+    )
+    assert result.status == "pass"
+    assert result.reason == "growth_debt"
+
+
+def test_walk_day1_early_loan_still_waits_three_days_after_cp04():
+    """Winner after the city: three post-mint days. The day-5 loan does not close."""
+    early_loan = (
+        f"loan.taken version={VERSION} day=5 amount=48540 "
+        "dailyPayment=200 call=Dialogs.BankDialog.LoanRequest"
+    )
+    pending = walk.walk_log(
+        "\n".join([_day1_phase_c_city(), early_loan]),
+        expect_version=VERSION,
+        until_reason="growth_debt",
+    )
+    ready = walk.walk_log(
+        "\n".join(
+            [
+                _day1_phase_c_city(),
+                early_loan,
+                f"day.rolled version={VERSION} day=47",
+                f"day.rolled version={VERSION} day=48",
+                f"day.rolled version={VERSION} day=49",
+            ]
+        ),
+        expect_version=VERSION,
+        until_reason="growth_debt",
+    )
+    assert pending.status == "pending"
+    assert pending.reason == "waiting_for_growth_debt"
+    assert ready.status == "pass"
+    assert ready.reason == "growth_debt"
+
