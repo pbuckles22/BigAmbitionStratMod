@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.25.27"
+VERSION = "1.25.28"
 
 
 def _intro() -> str:
@@ -6478,4 +6478,396 @@ def test_walk_from_checkpoint_harvests_live_factory_raw_monday_92_1018():
     assert raw
     assert "gemsOnHand=1018" in raw[-1].detail
     assert "bandsOnHand=1018" in raw[-1].detail
+
+
+HOLD_REASONS = {
+    "retail_guard_hold",
+    "factory_raw_hold",
+    "factory_produce_hold",
+    "flagship_sales_hold",
+    "cash_below_reserve",
+}
+
+
+def _day_rolled(day: int) -> str:
+    return f"day.rolled version={VERSION} day={day}"
+
+
+def _flagship_spend(day: int, sales: float) -> str:
+    return (
+        f"spend.store version={VERSION} day={day} street=ba:street_fifthavenue "
+        f"number=57 kind=retail sales={sales} goods=0 wages=288.6586 rent=453 "
+        f"marketing=0 theft=795.7028 license=0 ongoing=1537.3614 profit=-1537.361 "
+        f"check=-1537.3614 gap=0.0004"
+    )
+
+
+def _flagship_guarded(day: int, guards: int = 2, shifts: int = 2, skill: int = 100) -> str:
+    return (
+        f"retail.guarded version={VERSION} day={day} street=ba:street_fifthavenue "
+        f"number=57 type=ba:businesstype_clothingstore guards={guards} shifts={shifts} "
+        f"skill={skill} lockers=2 call=Controllers.SecurityGuardLockerController.AssignEmployee"
+    )
+
+
+def _audit_reserve(day: int, cash_below: int) -> str:
+    return (
+        f"audit.summary version={VERSION} day={day} unconnected=0 emptySlots=0 dry=0 "
+        f"mixed=0 unstaffed=0 missingPlans=1 cashBelowReserve={cash_below} pinMismatch=0 "
+        f"bareLeases=0 unboundHr=0 healed=0"
+    )
+
+
+def _factory_raw_ready_ladder() -> list[str]:
+    return [
+        _checkpoint_boot(day=68),
+        _factory_course(),
+        _factory_rented(size="I1", bays=2),
+        _factory_fitted(),
+        _pier7_bound(),
+        _factory_staffed(day=89),
+        _factory_produced(day=89, units=1112, skill=24),
+        _factory_raw(
+            day=89,
+            gems_on_hand=2502,
+            bands_on_hand=2502,
+            gems_amount=2502,
+            bands_amount=2502,
+            invoice=0.0,
+            cash=27667.69,
+        ),
+    ]
+
+
+def _walk_factory_raw(lines: list[str]):
+    return walk.walk_log(
+        "\n".join(lines),
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_raw",
+        until_day=100,
+    )
+
+
+def test_walk_factory_raw_fails_when_later_day_raws_hit_zero():
+    result = _walk_factory_raw(
+        _factory_raw_ready_ladder()
+        + [
+            _factory_produced(day=90, units=1634, skill=26),
+            _factory_raw(
+                day=90,
+                gems_on_hand=0,
+                bands_on_hand=0,
+                gems_amount=290,
+                bands_amount=290,
+                invoice=79179.57,
+                cash=323810.2,
+            ),
+            _day_rolled(90),
+        ]
+    )
+    assert result.status == "fail"
+    assert result.reason == "factory_raw_hold"
+
+
+def test_walk_factory_raw_fails_when_later_day_jewelry_units_stall():
+    result = _walk_factory_raw(
+        _factory_raw_ready_ladder()
+        + [
+            _factory_produced(day=91, units=1872, skill=28),
+            _factory_produced(day=92, units=1872, skill=30),
+            _day_rolled(92),
+        ]
+    )
+    assert result.status == "fail"
+    assert result.reason == "factory_produce_hold"
+
+
+def test_walk_factory_raw_fails_when_flagship_open_day_sales_are_zero():
+    result = _walk_factory_raw(
+        _factory_raw_ready_ladder()
+        + [
+            _flagship_spend(day=84, sales=0),
+            _day_rolled(84),
+        ]
+    )
+    assert result.status == "fail"
+    assert result.reason == "flagship_sales_hold"
+
+
+def test_walk_factory_raw_fails_when_cash_falls_below_reserve():
+    result = _walk_factory_raw(
+        _factory_raw_ready_ladder()
+        + [
+            _audit_reserve(day=86, cash_below=1),
+            _day_rolled(86),
+        ]
+    )
+    assert result.status == "fail"
+    assert result.reason == "cash_below_reserve"
+
+
+def test_walk_factory_raw_fails_when_later_day_has_no_retail_guarded():
+    result = _walk_factory_raw(
+        _factory_raw_ready_ladder()
+        + [
+            _flagship_guarded(day=69),
+            _day_rolled(70),
+        ]
+    )
+    assert result.status == "fail"
+    assert result.reason == "retail_guard_hold"
+
+
+def test_walk_factory_raw_fails_when_later_guard_cover_drops():
+    result = _walk_factory_raw(
+        _factory_raw_ready_ladder()
+        + [
+            _flagship_guarded(day=69),
+            _flagship_guarded(day=70, guards=1, shifts=1, skill=45),
+            _day_rolled(70),
+        ]
+    )
+    assert result.status == "fail"
+    assert result.reason == "retail_guard_hold"
+
+
+def test_chain_ceo_log_then_daily_guard_cover_then_hold_window_fail():
+    """Chain: ceo.log → daily guard cover → hold window fail.
+
+    Winner when the factory_raw ladder is otherwise stocked: retail_guard_hold,
+    not factory_raw pass.
+    """
+    walked = _walk_factory_raw(
+        _factory_raw_ready_ladder()
+        + [
+            _flagship_guarded(day=69),
+            _day_rolled(70),
+            _audit_reserve(day=70, cash_below=0),
+        ]
+    )
+    assert walked.status == "fail"
+    assert walked.reason == "retail_guard_hold"
+    names = [step.name for step in walked.steps if step.status == "pass"]
+    assert "factory_raw" in names
+
+
+def test_chain_stocked_raws_then_empty_monday_morning_then_raw_hold():
+    """Chain: factory.raw.ordered stock → later day gemsOnHand=0 → factory_raw_hold.
+
+    Monday refill may start at 0, but a completed day with no stocked line fails.
+    """
+    walked = _walk_factory_raw(
+        _factory_raw_ready_ladder()
+        + [
+            _factory_produced(day=90, units=1634, skill=26),
+            _factory_raw(day=90, gems_on_hand=312, bands_on_hand=312, gems_amount=598, bands_amount=598),
+            _factory_raw(day=90, gems_on_hand=0, bands_on_hand=0, gems_amount=290, bands_amount=290),
+            _day_rolled(90),
+            _factory_produced(day=91, units=1872, skill=28),
+            _factory_raw(day=91, gems_on_hand=0, bands_on_hand=0, gems_amount=1097, bands_amount=1097),
+            _day_rolled(91),
+        ]
+    )
+    assert walked.status == "fail"
+    assert walked.reason == "factory_raw_hold"
+
+
+def test_harvest_live_1_25_27_cp04_log_fails_hold_windows():
+    """Harvest: 2026-12-27 Wanda Tocco cp_04 1.25.27. Walk latched factory_raw on day 89.
+
+    Live holes: 5th Avenue 57 sales=0 on day 68; one retail.guarded on day 69;
+    cashBelowReserve=1 on day 86; factory raws 0 on day 90; jewelry units stall
+    1872 on day 92. Winner on this replay: flagship_sales_hold.
+    """
+    walked = _walk_factory_raw(
+        [
+            _checkpoint_boot(day=68),
+            _flagship_spend(day=68, sales=0),
+            _flagship_guarded(day=69),
+            _day_rolled(69),
+            _flagship_spend(day=69, sales=0),
+            _day_rolled(70),
+            _factory_course(),
+            _factory_rented(size="I1", bays=2),
+            _factory_fitted(),
+            _pier7_bound(),
+            _factory_raw(
+                day=80,
+                gems_on_hand=0,
+                bands_on_hand=0,
+                gems_amount=1190,
+                bands_amount=1190,
+                invoice=344383.4415,
+                cash=523350,
+            ),
+            _audit_reserve(day=85, cash_below=0),
+            _factory_raw(
+                day=85,
+                gems_on_hand=2502,
+                bands_on_hand=2502,
+                gems_amount=2502,
+                bands_amount=2502,
+                invoice=0.0,
+                cash=27667.69,
+            ),
+            _audit_reserve(day=86, cash_below=1),
+            _factory_staffed(day=89),
+            _factory_produced(day=89, units=1112, skill=24),
+            _factory_produced(day=90, units=1634, skill=26),
+            _factory_raw(day=90, gems_on_hand=0, bands_on_hand=0, gems_amount=290, bands_amount=290),
+            _day_rolled(90),
+            _factory_produced(day=91, units=1872, skill=28),
+            _factory_raw(day=91, gems_on_hand=0, bands_on_hand=0, gems_amount=1097, bands_amount=1097),
+            _day_rolled(91),
+            _factory_produced(day=92, units=1872, skill=30),
+            _factory_raw(
+                day=92,
+                gems_on_hand=1018,
+                bands_on_hand=1018,
+                gems_amount=1018,
+                bands_amount=1018,
+                invoice=0.0,
+                cash=29608.22,
+            ),
+        ]
+    )
+    assert walked.status == "fail"
+    assert walked.reason in HOLD_REASONS
+    assert walked.reason == "flagship_sales_hold"
+
+
+def test_walk_factory_raw_hold_windows_still_pass_when_cover_holds():
+    result = _walk_factory_raw(
+        [
+            _checkpoint_boot(day=68),
+            _flagship_spend(day=68, sales=5207),
+            _flagship_guarded(day=68),
+            _day_rolled(68),
+            _flagship_spend(day=69, sales=15216),
+            _flagship_guarded(day=69),
+            _audit_reserve(day=69, cash_below=0),
+            _day_rolled(69),
+            _factory_course(),
+            _factory_rented(size="I1", bays=2),
+            _factory_fitted(),
+            _pier7_bound(),
+            _factory_staffed(day=89),
+            _factory_produced(day=89, units=1112, skill=24),
+            _factory_raw(day=89, gems_on_hand=2502, bands_on_hand=2502),
+            _flagship_spend(day=89, sales=15501),
+            _flagship_guarded(day=89),
+            _audit_reserve(day=89, cash_below=0),
+            _day_rolled(89),
+            _factory_produced(day=90, units=1634, skill=26),
+            _factory_raw(day=90, gems_on_hand=312, bands_on_hand=312),
+            _flagship_spend(day=90, sales=14448),
+            _flagship_guarded(day=90),
+            _audit_reserve(day=90, cash_below=0),
+            _day_rolled(90),
+            _factory_produced(day=91, units=1872, skill=28),
+            _factory_raw(day=91, gems_on_hand=222, bands_on_hand=222),
+            _flagship_spend(day=91, sales=15163),
+            _flagship_guarded(day=91),
+            _audit_reserve(day=91, cash_below=0),
+            _day_rolled(91),
+            _factory_produced(day=92, units=2052, skill=30),
+            _factory_raw(day=92, gems_on_hand=0, bands_on_hand=0, gems_amount=1258, bands_amount=1258),
+            _factory_raw(
+                day=92,
+                gems_on_hand=1018,
+                bands_on_hand=1018,
+                gems_amount=1018,
+                bands_amount=1018,
+                invoice=0.0,
+                cash=29608.22,
+            ),
+            _flagship_spend(day=92, sales=14800),
+            _flagship_guarded(day=92),
+            _audit_reserve(day=92, cash_below=0),
+            _day_rolled(92),
+        ]
+    )
+    assert result.status == "pass"
+    assert result.reason == "factory_raw"
+
+
+def test_walk_factory_raw_keeps_pass_when_cash_stays_at_or_above_reserve():
+    result = _walk_factory_raw(
+        _factory_raw_ready_ladder()
+        + [
+            _audit_reserve(day=89, cash_below=0),
+            _day_rolled(89),
+        ]
+    )
+    assert result.status == "pass"
+    assert result.reason == "factory_raw"
+
+
+def test_harvest_live_1_25_28_daily_retail_guarded_days_69_70():
+    """Harvest: 2026-12-27 Wanda Tocco cp_04 1.25.28 wrote retail.guarded on day 69 and day 70."""
+    day69 = (
+        "retail.guarded version=1.25.28 day=69 street=ba:street_fifthavenue "
+        "number=57 type=ba:businesstype_clothingstore guards=2 shifts=2 skill=100 "
+        "lockers=2 call=Controllers.SecurityGuardLockerController.AssignEmployee"
+    )
+    day70 = (
+        "retail.guarded version=1.25.28 day=70 street=ba:street_fifthavenue "
+        "number=57 type=ba:businesstype_clothingstore guards=2 shifts=2 skill=100 "
+        "lockers=2 call=Controllers.SecurityGuardLockerController.AssignEmployee"
+    )
+    assert day69 != day70
+    walked = _walk_factory_raw(_factory_raw_ready_ladder() + [day69, day70])
+    assert walked.status == "pass"
+    assert walked.reason == "factory_raw"
+
+
+def test_chain_cli_harvest_1_25_27_fails_flagship_sales_hold(tmp_path: Path):
+    """Chain: ceo.log → Walk-Soak CLI → flagship_sales_hold.
+
+    Winner on the harvested 1.25.27 replay: flagship_sales_hold, not factory_raw.
+    """
+    log_path = tmp_path / "ceo.log"
+    log_path.write_text(
+        "\n".join(
+            [
+                _checkpoint_boot(day=68),
+                _flagship_spend(day=68, sales=0),
+                _flagship_guarded(day=69),
+                _day_rolled(69),
+                _factory_course(),
+                _factory_rented(size="I1", bays=2),
+                _factory_fitted(),
+                _pier7_bound(),
+                _factory_staffed(day=89),
+                _factory_produced(day=89, units=1112, skill=24),
+                _factory_raw(
+                    day=89,
+                    gems_on_hand=2502,
+                    bands_on_hand=2502,
+                    gems_amount=2502,
+                    bands_amount=2502,
+                    invoice=0.0,
+                    cash=27667.69,
+                ),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    code = cli.main(
+        [
+            "--log",
+            str(log_path),
+            "--expect-version",
+            VERSION,
+            "--from-checkpoint",
+            "cp_04_wh_retail",
+            "--until-reason",
+            "factory_raw",
+            "--until-day",
+            "100",
+        ]
+    )
+    assert code != 0
 

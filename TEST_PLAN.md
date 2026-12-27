@@ -2458,6 +2458,63 @@ Human check. Headless. No soak. Do not start the game.
 
 **Human PASS 2026-12-26** on **1.25.23**. Headless. **Stop at: 0 days.** `game-api.md` records `StartBusinessUI.SetUpBusiness` for `ba:businesstype_factory`, Jewelry `ElectronicsFactory`, `FactoryWorkstationInstance.selectedRecipeId`, jewelry 15/hr at skill 0 and 30/hr at skill 100, factory dispatch 02:00, and importer delivery 08:00. Product Manufacturing stays **10.6a.2**. Gate: `dotnet test` 2508/2508; pytest 465 passed / 12 skipped; Release `1.25.23+1608`, 0 warnings.
 
+## Story 10.6a.4c - Walk-Soak hold windows and daily guard cover
+
+Public **1.25.28**. Replace Walk-Soak first-success latches with hold windows that fail if a claimed state drops back to false. Holds: factory 7-day week (continuous production and raws > 0 across Monday), flagship open-day `spend.store sales` > 0, `cashBelowReserve == 0`, and daily guard cover. Write one `retail.guarded` line per store per day. Harvest the **1.25.27** `cp_04` log: Walk-Soak must fail those holds. Factory Available cap stays **10.6a.4d**. Flagship sales fix stays **10.6a.4e**. Chain: `ceo.log → daily guard cover → hold window fail`.
+
+Tier 1: `RetailSecurity_records_retail_guarded_each_day_when_cover_stays_trained`, `RetailSecurity_same_day_trained_cover_does_not_duplicate_retail_guarded`, `RetailSecurity_jewelry_store_records_retail_guarded_on_the_next_day`, `Chain_trained_cover_then_daily_retail_guarded_lines`, `test_walk_factory_raw_fails_when_later_day_raws_hit_zero`, `test_walk_factory_raw_fails_when_later_day_jewelry_units_stall`, `test_walk_factory_raw_fails_when_flagship_open_day_sales_are_zero`, `test_walk_factory_raw_fails_when_cash_falls_below_reserve`, `test_walk_factory_raw_fails_when_later_day_has_no_retail_guarded`, `test_walk_factory_raw_fails_when_later_guard_cover_drops`, `test_chain_ceo_log_then_daily_guard_cover_then_hold_window_fail`, `test_chain_stocked_raws_then_empty_monday_morning_then_raw_hold`, `test_harvest_live_1_25_27_cp04_log_fails_hold_windows`, `test_walk_factory_raw_hold_windows_still_pass_when_cover_holds`, `test_walk_factory_raw_keeps_pass_when_cash_stays_at_or_above_reserve`, `test_chain_cli_harvest_1_25_27_fails_flagship_sales_hold`.
+
+Human check. Usable checkpoint is Wanda Tocco `cp_04_wh_retail`. Installed mod is **1.25.28**.
+
+1. **Where you are:** Load Game, Wanda Tocco, `cp_04_wh_retail`. Watchers must already be waiting.
+2. **What you should see:** After one skipped day, `ceo.log` has a fresh `retail.guarded` line for 5th Avenue 57. Replaying the **1.25.27** log through Walk-Soak fails a hold window.
+3. **Steps:**
+   1. Start the watchers first:
+      `python script/Judge-Soak.py --expect-version 1.25.28 --day-limit 6 --from-checkpoint cp_04_wh_retail --watch`
+      `python script/Walk-Soak.py --expect-version 1.25.28 --strict-nocheats --from-checkpoint cp_04_wh_retail --until-reason factory_raw --until-day 100 --watch`
+   2. Then `Load Game → Wanda Tocco → cp_04_wh_retail`.
+   3. Skip one in-game day. Confirm a new `retail.guarded` line for that day.
+4. **PASS if** `mod.loaded version=1.25.28`, the new day writes `retail.guarded` for 5th Avenue 57, and the harvested **1.25.27** replay fails a hold. **FAIL if** `retail.guarded` still writes once per save, or Walk-Soak still passes the **1.25.27** factory, flagship, reserve, or guard latch.
+5. Evidence: daily `retail.guarded`; Walk-Soak fail reason on the harvested log.
+6. Version marker: `mod.loaded version=1.25.28`.
+7. **Stop at: one live day after `cp_04` load, plus headless replay of the 1.25.27 log.** This slice is the soak latch. Product fixes stay **10.6a.4d** and **10.6a.4e**.
+
+**Human + Judge PASS 2026-12-27** on **1.25.28**. `Load Game → Wanda Tocco → cp_04_wh_retail`. `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.25.28`. Walk `soak.walk status=fail reason=flagship_sales_hold day=68 sales=36990.0 version=1.25.28`. Live: `retail.guarded` for `5th Avenue 57` on day 69 and day 70, `guards=2 shifts=2 skill=100`. Harvested **1.25.27** replay fails `flagship_sales_hold`. Flagship `$0` days stay **10.6a.4e**. **Stop at: one live day.**
+
+## Story 10.6a.4d - Factory raw cap against Available
+
+Public **1.25.29**. Cap factory raw buys against `Money.Available` (Cash − 7-day Reserve − pending Monday invoices) so Monday 08:00 cannot leave cash under reserve. Live **1.25.27** day 85 invoice `729466` left cash `27667.69`; day 86 `cashBelowReserve=1`. Chain: `weekly raw cover → Available cap → Monday cash stays at or above reserve`. Soak from `cp_04_wh_retail`.
+
+1. **Where you are:** Load Game, Wanda Tocco, `cp_04_wh_retail`. Watchers must already be waiting.
+2. **What you should see:** After Monday 08:00, factory pallets still hold gems and bands, and `audit.summary` keeps `cashBelowReserve=0`.
+3. **Steps:**
+   1. Start the watchers first:
+      `python script/Judge-Soak.py --expect-version 1.25.29 --day-limit 6 --from-checkpoint cp_04_wh_retail --watch`
+      `python script/Walk-Soak.py --expect-version 1.25.29 --strict-nocheats --from-checkpoint cp_04_wh_retail --until-reason factory_raw --until-day 100 --watch`
+   2. Then `Load Game → Wanda Tocco → cp_04_wh_retail`.
+   3. Skip through the next Monday after the factory is producing, then two more days.
+4. **PASS if** Judge-Soak prints `soak.judge status=pass reason=sales`, Walk-Soak holds factory raws > 0 across that Monday, `cashBelowReserve=0` on every day after the factory buy, and Check-SoakWall exits 0. **FAIL if** Monday payment leaves cash under reserve, raws hit 0, or Walk-Soak latches the first stocked morning and ignores a later empty pallet.
+5. Evidence: `factory.raw.ordered` (`invoice`, `cash`, `cap`); `audit.summary cashBelowReserve`; Monday `gemsOnHand` / `bandsOnHand`.
+6. Version marker: `mod.loaded version=1.25.29`.
+7. **Stop at: Walk-Soak factory-raw hold through the next Monday (fail ceiling day 100).** Flagship sales stay **10.6a.4e**.
+
+## Story 10.6a.4e - Flagship open-day sales
+
+Public **1.25.30**. After `cp_04_wh_retail`, 5th Avenue 57 must sell on every open day. **1.25.27** days 68–72 and 84–86 logged `customers=0 revenue=0` while `g1=true g2=true g3=true`. Log showcase stock, `AreAllRequirementsMet`, today's cashier, hour slots, and live prices, then fix the spawn hole. Chain: `cp_04 load → flagship open-day sales > 0 → hold window`. Soak from `cp_04_wh_retail`.
+
+1. **Where you are:** Load Game, Wanda Tocco, `cp_04_wh_retail`. Watchers must already be waiting.
+2. **What you should see:** 5th Avenue 57 has customers and sales on the load day and on later open days, including Sunday.
+3. **Steps:**
+   1. Start the watchers first:
+      `python script/Judge-Soak.py --expect-version 1.25.30 --day-limit 6 --from-checkpoint cp_04_wh_retail --watch`
+      `python script/Walk-Soak.py --expect-version 1.25.30 --strict-nocheats --from-checkpoint cp_04_wh_retail --until-reason factory_raw --until-day 100 --watch`
+   2. Then `Load Game → Wanda Tocco → cp_04_wh_retail`.
+   3. Skip through day 87 or later so both **1.25.27** stall windows are inside the hold.
+4. **PASS if** every open-day `spend.store` for 5th Avenue 57 has `sales` > 0, morning `store.health` shows `customers` > 0 and `revenue` > 0, and Walk-Soak does not fail the flagship hold. **FAIL if** any open day logs `sales=0` or `customers=0` while `g1=true`.
+5. Evidence: `spend.store` 5th Avenue 57 `sales`; `store.health` `customers` `revenue`; new spawn/cashier/showcase lines.
+6. Version marker: `mod.loaded version=1.25.30`.
+7. **Stop at: Walk-Soak hold through day 87 (fail ceiling day 100).** Factory→hub stays **10.6a.5**.
+
 ## Story 10.6a.4b - Factory weekly raw cover and Monday cash lock
 
 Public **1.25.27**. After the Jewelry stamp, Pier 7 bind, and 24/7 staffing, size each raw SKU from recipe burn **30**/hour × scheduled open hours × jewelry stations, minus factory on-hand. One jewelry station open 00:00–24:00 for seven days targets **5,040**, not the stale **2,160** seed. Pending import invoices due within 48h live inside `Money.Reserve`, and `Money.SpendRoom` subtracts that pending so CapEx cannot drain Monday import cash. Cap the weekly raw buy to affordable cash so Monday 08:00 does not cancel the week. Factory→hub stays **10.6a.5**. Chain: `Phase D gate → Factory diploma → rent Factory → stamp Jewelry blueprint → bind raw inputs → 24/7 shifts → HR train 100% → units produced → weekly raw cover → Monday cash cap`. Soak from `cp_04_wh_retail`. Walk exit: `reason=factory_raw`.

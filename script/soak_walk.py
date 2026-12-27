@@ -535,6 +535,13 @@ def walk_log(
     retail_guarded = False
     retail_guard_short = False
     retail_day = 0
+    hold_fail = ""
+    hold_fail_day = 0
+    guard_ok_days: dict[tuple[str, str], set[int]] = {}
+    produce_hold_day = 0
+    produce_hold_units = 0
+    raw_stock_day = 0
+    raw_stocked_days: set[int] = set()
     cp04_saved = False
     cp04_day = 0
     restock_held = False
@@ -576,6 +583,25 @@ def walk_log(
             first_clock_day = day
         if line.startswith("day.rolled ") and day:
             finished_day = day
+            if raw_stock_day and day > raw_stock_day and day not in raw_stocked_days and not hold_fail:
+                hold_fail = "factory_raw_hold"
+                hold_fail_day = day
+            if retail_guarded and not hold_fail:
+                missing_guard = any(day not in days for days in guard_ok_days.values())
+                if missing_guard or not guard_ok_days:
+                    hold_fail = "retail_guard_hold"
+                    hold_fail_day = day
+        if line.startswith("spend.store "):
+            kind = fields.get("kind", "") or ""
+            sales = 0.0
+            try:
+                sales = float(fields.get("sales", "") or 0)
+            except (TypeError, ValueError):
+                sales = 0.0
+            if kind == "retail" and sales <= 0 and not hold_fail:
+                hold_fail = "flagship_sales_hold"
+                hold_fail_day = day
+            continue
         if line.startswith("loan.taken "):
             loan_taken = True
             loan_taken_day = day or loan_taken_day
@@ -873,11 +899,16 @@ def walk_log(
                 "ba:businesstype_electronicsstore",
             }
             short = (not high_value) or guards < 2 or shifts < 2 or skill < 100
+            store_key = (fields.get("street", "") or "", fields.get("number", "") or "")
             if short:
                 retail_guard_short = skill < 100 and guards >= 2 and shifts >= 2 and high_value
+                if retail_guarded and not hold_fail:
+                    hold_fail = "retail_guard_hold"
+                    hold_fail_day = day
             else:
                 retail_guarded = True
                 retail_guard_short = False
+                guard_ok_days.setdefault(store_key, set()).add(day)
             steps.append(
                 WalkStep(
                     "retail_guard",
@@ -1055,9 +1086,22 @@ def walk_log(
                 units = 0
             factory_produce_day = day or factory_produce_day
             if units > 0 and item == "ba:itemname_expensivejewelry":
+                if (
+                    factory_produced
+                    and day > produce_hold_day
+                    and units <= produce_hold_units
+                    and not hold_fail
+                ):
+                    hold_fail = "factory_produce_hold"
+                    hold_fail_day = day
                 factory_produced = True
+                produce_hold_day = day or produce_hold_day
+                produce_hold_units = units
             else:
                 factory_zero_produced = True
+                if factory_produced and not hold_fail:
+                    hold_fail = "factory_produce_hold"
+                    hold_fail_day = day
             steps.append(
                 WalkStep(
                     "factory_produce",
@@ -1117,6 +1161,10 @@ def walk_log(
                 factory_raw_sized = True
             if stocked:
                 factory_raw_stocked = True
+                if not raw_stock_day:
+                    raw_stock_day = day
+                if day:
+                    raw_stocked_days.add(day)
             steps.append(
                 WalkStep(
                     "factory_raw",
@@ -1506,6 +1554,13 @@ def walk_log(
                 unbound_day = day
             except (TypeError, ValueError):
                 pass
+            raw_below = fields.get("cashBelowReserve", "")
+            try:
+                if int(float(raw_below)) == 1 and not hold_fail:
+                    hold_fail = "cash_below_reserve"
+                    hold_fail_day = day
+            except (TypeError, ValueError):
+                pass
             continue
 
         if line.startswith("pricing.hired ") or line.startswith("pricing.bound "):
@@ -1686,6 +1741,8 @@ def walk_log(
             return finish("pending", "waiting_for_factory_staffed")
     want_factory_raw = until_reason == "factory_raw"
     if want_factory_raw:
+        if hold_fail and judged.status == "pass":
+            return finish("fail", hold_fail, hold_fail_day or soak_day)
         if factory_h_series:
             return finish("fail", "factory_h_series", factory_day or soak_day)
         if factory_rented and not factory_diploma:

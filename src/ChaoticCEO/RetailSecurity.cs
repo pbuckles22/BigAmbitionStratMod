@@ -6,6 +6,7 @@ namespace ChaoticCEO
 {
     // 10.5-rb.2. Clothing, jewelry, and electronics keep an HR-trained guard
     // on every open shift. Gift shops still use the theft gate.
+    // 10.6a.4c. retail.guarded writes once per store per day so Walk-Soak can score cover.
     public static class RetailSecurity
     {
         public const string Locker = "ba:itemname_securityguardlocker";
@@ -169,6 +170,7 @@ namespace ChaoticCEO
                 foreach (var prior in LoadLog.ReadAllLines(path))
                 {
                     if (prior.StartsWith("retail.guarded ", StringComparison.Ordinal)
+                        && prior.IndexOf(" day=" + day.ToString(CultureInfo.InvariantCulture) + " ", StringComparison.Ordinal) >= 0
                         && prior.IndexOf(" street=" + street + " ", StringComparison.Ordinal) >= 0
                         && prior.IndexOf(" number=" + number.ToString(CultureInfo.InvariantCulture) + " ", StringComparison.Ordinal) >= 0
                         && prior.IndexOf(" skill=" + skill.ToString(CultureInfo.InvariantCulture) + " ", StringComparison.Ordinal) >= 0)

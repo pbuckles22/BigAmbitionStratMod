@@ -202,7 +202,7 @@ public class RetailSecurityTests
                 stage: 2);
             var second = RetailSecurity.Record(
                 dir.FullName,
-                43,
+                42,
                 "ba:street_fifthavenue",
                 57,
                 BusinessTypes.ClothingStore,
@@ -231,6 +231,177 @@ public class RetailSecurityTests
             Assert.Equal(first, second);
             Assert.Equal("", held);
             Assert.Single(LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)));
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void RetailSecurity_records_retail_guarded_each_day_when_cover_stays_trained()
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-guard-day-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var first = RetailSecurity.Record(
+                dir.FullName,
+                42,
+                "ba:street_fifthavenue",
+                57,
+                BusinessTypes.ClothingStore,
+                guards: 2,
+                shifts: 2,
+                skill: 100,
+                lockers: 2,
+                stage: 2);
+            var nextDay = RetailSecurity.Record(
+                dir.FullName,
+                43,
+                "ba:street_fifthavenue",
+                57,
+                BusinessTypes.ClothingStore,
+                guards: 2,
+                shifts: 2,
+                skill: 100,
+                lockers: 2,
+                stage: 2);
+            var lines = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName));
+
+            Assert.Contains("day=42", first);
+            Assert.Contains("day=43", nextDay);
+            Assert.NotEqual(first, nextDay);
+            Assert.Equal(2, lines.Length);
+            Assert.Contains("day=42", lines[0]);
+            Assert.Contains("day=43", lines[1]);
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void RetailSecurity_same_day_trained_cover_does_not_duplicate_retail_guarded()
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-guard-same-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var first = RetailSecurity.Record(
+                dir.FullName,
+                69,
+                "ba:street_fifthavenue",
+                57,
+                BusinessTypes.ClothingStore,
+                guards: 2,
+                shifts: 2,
+                skill: 100,
+                lockers: 2,
+                stage: 2);
+            var again = RetailSecurity.Record(
+                dir.FullName,
+                69,
+                "ba:street_fifthavenue",
+                57,
+                BusinessTypes.ClothingStore,
+                guards: 2,
+                shifts: 2,
+                skill: 100,
+                lockers: 2,
+                stage: 2);
+
+            Assert.Equal(first, again);
+            Assert.Single(LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)));
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void RetailSecurity_jewelry_store_records_retail_guarded_on_the_next_day()
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-guard-jewel-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var first = RetailSecurity.Record(
+                dir.FullName,
+                80,
+                "ba:street_fifthavenue",
+                12,
+                BusinessTypes.JewelryStore,
+                guards: 2,
+                shifts: 2,
+                skill: 100,
+                lockers: 2,
+                stage: 2);
+            var nextDay = RetailSecurity.Record(
+                dir.FullName,
+                81,
+                "ba:street_fifthavenue",
+                12,
+                BusinessTypes.JewelryStore,
+                guards: 2,
+                shifts: 2,
+                skill: 100,
+                lockers: 2,
+                stage: 2);
+
+            Assert.Contains("day=80", first);
+            Assert.Contains("type=ba:businesstype_jewelrystore", first);
+            Assert.Contains("day=81", nextDay);
+            Assert.Equal(2, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Length);
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void Chain_trained_cover_then_daily_retail_guarded_lines()
+    {
+        // Chain: trained cover → retail.guarded day 42 → retail.guarded day 43
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-guard-chain-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            Assert.True(RetailSecurity.ShouldRecord(
+                BusinessTypes.ClothingStore,
+                stage: 2,
+                guardsOnOpenShifts: 2,
+                minSkill: RetailSecurity.TrainingTarget));
+            var day42 = RetailSecurity.Record(
+                dir.FullName,
+                42,
+                "ba:street_fifthavenue",
+                57,
+                BusinessTypes.ClothingStore,
+                guards: 2,
+                shifts: 2,
+                skill: 100,
+                lockers: 2,
+                stage: 2);
+            var day43 = RetailSecurity.Record(
+                dir.FullName,
+                43,
+                "ba:street_fifthavenue",
+                57,
+                BusinessTypes.ClothingStore,
+                guards: 2,
+                shifts: 2,
+                skill: 100,
+                lockers: 2,
+                stage: 2);
+            var lines = LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName));
+
+            Assert.Contains("retail.guarded ", day42);
+            Assert.Contains("day=42", day42);
+            Assert.Contains("street=ba:street_fifthavenue", day42);
+            Assert.Contains("number=57", day42);
+            Assert.Contains("retail.guarded ", day43);
+            Assert.Contains("day=43", day43);
+            Assert.Equal(2, lines.Length);
         }
         finally
         {
