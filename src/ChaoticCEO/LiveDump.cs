@@ -776,7 +776,7 @@ namespace ChaoticCEO
                 && FactoryFitBridge.Fitted(factory))
             {
                 FactoryFitBridge.EnsureRaw(localAppData, current, factory);
-                return null;
+                return FactoryStaffBridge.Live(localAppData, current, factory);
             }
 
             if (!FactoryFit.ShouldFit(factoryOwned: true, size, pallets, jewelry, expensive))
@@ -792,7 +792,7 @@ namespace ChaoticCEO
             }
 
             FactoryFitBridge.EnsureRaw(localAppData, current, factory);
-            return FactoryFit.Record(
+            var fitted = FactoryFit.Record(
                 localAppData,
                 current.Day,
                 factory.StreetName ?? "",
@@ -800,6 +800,7 @@ namespace ChaoticCEO
                 size,
                 pallets,
                 jewelry);
+            return FactoryStaffBridge.Live(localAppData, current, factory) ?? fitted;
         }
 
         public static string? TryProductManufacturing(string localAppData)

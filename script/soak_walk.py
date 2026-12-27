@@ -483,8 +483,14 @@ def walk_log(
     factory_short_stamp = False
     factory_stamp_cash = False
     jewelry_raw_bound = False
+    factory_staffed = False
+    factory_short_cover = False
+    factory_produced = False
+    factory_zero_produced = False
     factory_day = 0
     factory_fit_day = 0
+    factory_staff_day = 0
+    factory_produce_day = 0
     warehouse_fitted = False
     warehouse_short_pallets = False
     slot_filled = False
@@ -979,6 +985,80 @@ def walk_log(
                     "pass" if seated else "fail",
                     day,
                     f"employee={employee} shift={shift}",
+                )
+            )
+            continue
+
+        if line.startswith("factory.staffed "):
+            workers_raw = fields.get("workers", "")
+            shifts_raw = fields.get("shifts", "")
+            hours = fields.get("hours", "") or ""
+            weekly_raw = fields.get("weekly", "")
+            bound_raw = fields.get("bound", "")
+            target_raw = fields.get("target", "")
+            skill = fields.get("skill", "") or ""
+            try:
+                workers = int(float(workers_raw))
+            except (TypeError, ValueError):
+                workers = 0
+            try:
+                shifts = int(float(shifts_raw))
+            except (TypeError, ValueError):
+                shifts = 0
+            try:
+                weekly = int(float(weekly_raw))
+            except (TypeError, ValueError):
+                weekly = 0
+            try:
+                bound = int(float(bound_raw))
+            except (TypeError, ValueError):
+                bound = 0
+            try:
+                target = int(float(target_raw))
+            except (TypeError, ValueError):
+                target = 0
+            factory_staff_day = day or factory_staff_day
+            short = (
+                workers < 4
+                or shifts < 4
+                or hours != "0-24"
+                or weekly != 42
+                or bound < 4
+                or target < 100
+                or skill != "ba:skill_factoryworker"
+            )
+            if short:
+                factory_short_cover = True
+            else:
+                factory_staffed = True
+            steps.append(
+                WalkStep(
+                    "factory_staff",
+                    "fail" if short else "pass",
+                    day,
+                    f"workers={workers} shifts={shifts} hours={hours} weekly={weekly} bound={bound} target={target}",
+                )
+            )
+            continue
+
+        if line.startswith("factory.produced "):
+            units_raw = fields.get("units", "")
+            item = fields.get("item", "") or ""
+            try:
+                units = int(float(units_raw))
+            except (TypeError, ValueError):
+                units = 0
+            factory_produce_day = day or factory_produce_day
+            if units > 0 and item == "ba:itemname_expensivejewelry":
+                factory_produced = True
+            else:
+                factory_zero_produced = True
+            steps.append(
+                WalkStep(
+                    "factory_produce",
+                    "pass" if units > 0 and item == "ba:itemname_expensivejewelry" else "fail",
+                    day,
+                    f"units={units} item={item}",
                 )
             )
             continue
@@ -1508,6 +1588,38 @@ def walk_log(
             return finish("fail", "missing_factory_fitted")
         if judged.status == "pass":
             return finish("pending", "waiting_for_factory_fitted")
+    want_factory_staff = until_reason == "factory_staffed"
+    if want_factory_staff:
+        if factory_h_series:
+            return finish("fail", "factory_h_series", factory_day or soak_day)
+        if factory_rented and not factory_diploma:
+            return finish("fail", "factory_no_diploma", factory_day or soak_day)
+        if factory_wrong_design:
+            return finish("fail", "factory_wrong_design", factory_fit_day or soak_day)
+        if factory_short_stamp:
+            return finish("fail", "factory_short_stamp", factory_fit_day or soak_day)
+        if factory_short_cover:
+            return finish("fail", "factory_short_cover", factory_staff_day or soak_day)
+        if (
+            factory_diploma
+            and factory_rented
+            and factory_fitted
+            and jewelry_raw_bound
+            and factory_staffed
+            and factory_produced
+        ):
+            return finish("pass", "factory_staffed", factory_produce_day or factory_staff_day or soak_day)
+        factory_staff_until = until_day if until_day > 40 else 100
+        if soak_day > factory_staff_until or finished_day >= factory_staff_until:
+            if factory_staffed and not factory_produced:
+                return finish("fail", "missing_factory_produced")
+            if factory_fitted and not jewelry_raw_bound:
+                return finish("fail", "missing_factory_raw")
+            if factory_fitted and jewelry_raw_bound and not factory_staffed:
+                return finish("fail", "missing_factory_staffed")
+            return finish("fail", "missing_factory_staffed")
+        if judged.status == "pass":
+            return finish("pending", "waiting_for_factory_staffed")
     want_warehouse = until_reason == "warehouse_rented"
     if want_warehouse:
         if warehouse_rented:

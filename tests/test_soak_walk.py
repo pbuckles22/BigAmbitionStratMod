@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.25.25"
+VERSION = "1.25.26"
 
 
 def _intro() -> str:
@@ -6089,4 +6089,243 @@ def test_chain_checkpoint_load_then_factory_rent_then_jewelry_stamp_then_pier_7(
     assert "factory" in names
     assert "factory_fit" in names
     assert "importer_bind" in names
+
+
+def _factory_staffed(
+    day: int = 78,
+    workers: int = 4,
+    shifts: int = 4,
+    hours: str = "0-24",
+    weekly: int = 42,
+    bound: int = 4,
+    target: int = 100,
+) -> str:
+    return (
+        f"factory.staffed version={VERSION} day={day} street=ba:street_fourthstreet "
+        f"number=46 workers={workers} shifts={shifts} hours={hours} weekly={weekly} "
+        f"bound={bound} target={target} skill=ba:skill_factoryworker "
+        f"call=ScheduleDay.AddWorkShift"
+    )
+
+
+def _factory_produced(day: int = 81, units: int = 15, skill: int = 0) -> str:
+    return (
+        f"factory.produced version={VERSION} day={day} street=ba:street_fourthstreet "
+        f"number=46 units={units} skill={skill} item=ba:itemname_expensivejewelry "
+        f"call=Helpers.BuildingHelper.CountResourcesInPallets"
+    )
+
+
+def test_walk_from_checkpoint_without_until_reason_does_not_force_factory_staffed():
+    log = "\n".join(
+        [
+            _checkpoint_boot(day=68),
+            _factory_course(),
+            _factory_rented(),
+            _factory_fitted(),
+            _pier7_bound(),
+            _factory_staffed(),
+            _factory_produced(),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_day=100,
+    )
+    assert result.reason != "factory_staffed"
+
+
+def test_walk_from_checkpoint_stays_pending_until_factory_staffed():
+    log = "\n".join(
+        [
+            _checkpoint_boot(day=68),
+            _factory_course(),
+            _factory_rented(),
+            _factory_fitted(),
+            _pier7_bound(),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_staffed",
+        until_day=100,
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_factory_staffed"
+
+
+def test_walk_from_checkpoint_stays_pending_until_jewelry_units_are_produced():
+    log = "\n".join(
+        [
+            _checkpoint_boot(day=68),
+            _factory_course(),
+            _factory_rented(),
+            _factory_fitted(),
+            _pier7_bound(),
+            _factory_staffed(),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_staffed",
+        until_day=100,
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_factory_staffed"
+
+
+def test_walk_from_checkpoint_fails_short_factory_cover():
+    log = "\n".join(
+        [
+            _checkpoint_boot(day=68),
+            _factory_course(),
+            _factory_rented(),
+            _factory_fitted(),
+            _pier7_bound(),
+            _factory_staffed(workers=3, shifts=3, weekly=56),
+            _factory_produced(),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_staffed",
+        until_day=100,
+    )
+    assert result.status == "fail"
+    assert result.reason == "factory_short_cover"
+
+
+def test_walk_from_checkpoint_fails_factory_hours_that_are_not_0_24():
+    log = "\n".join(
+        [
+            _checkpoint_boot(day=68),
+            _factory_course(),
+            _factory_rented(),
+            _factory_fitted(),
+            _pier7_bound(),
+            _factory_staffed(hours="8-16"),
+            _factory_produced(),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_staffed",
+        until_day=100,
+    )
+    assert result.status == "fail"
+    assert result.reason == "factory_short_cover"
+
+
+def test_walk_from_checkpoint_fails_zero_jewelry_units():
+    log = "\n".join(
+        [
+            _checkpoint_boot(day=68),
+            _factory_course(),
+            _factory_rented(),
+            _factory_fitted(),
+            _pier7_bound(),
+            _factory_staffed(),
+            _factory_produced(units=0),
+            f"day.rolled version={VERSION} day=100",
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_staffed",
+        until_day=100,
+    )
+    assert result.status == "fail"
+    assert result.reason == "missing_factory_produced"
+
+
+def test_walk_from_checkpoint_passes_factory_staffed():
+    log = "\n".join(
+        [
+            _checkpoint_boot(day=68),
+            _factory_course(),
+            _factory_rented(),
+            _factory_fitted(),
+            _pier7_bound(),
+            _factory_staffed(),
+            _factory_produced(),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_staffed",
+        until_day=100,
+    )
+    assert result.status == "pass"
+    assert result.reason == "factory_staffed"
+    text = "\n".join(result.lines)
+    assert "soak.walk status=pass reason=factory_staffed" in text
+
+
+def test_chain_checkpoint_load_then_jewelry_stamp_then_247_staff_then_units():
+    """Chain: cp_04 load → sales → factory.fitted → factory.staffed 4x6h 0-24 → factory.produced → reason=factory_staffed."""
+    walked = walk.walk_log(
+        "\n".join(
+            [
+                _checkpoint_boot(day=68),
+                _factory_course(),
+                _factory_rented(size="I1", bays=2),
+                _factory_fitted(),
+                _pier7_bound(),
+                _factory_staffed(),
+                _factory_produced(units=22, skill=50),
+            ]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_staffed",
+        until_day=100,
+    )
+    assert walked.status == "pass"
+    assert walked.reason == "factory_staffed"
+    names = [step.name for step in walked.steps if step.status == "pass"]
+    assert "sales" in names
+    assert "factory_fit" in names
+    assert "importer_bind" in names
+    assert "factory_staff" in names
+    assert "factory_produce" in names
+
+
+def test_walk_from_checkpoint_harvests_live_factory_produced_1586():
+    """Harvest: 2026-12-27 soak produced 1586 Expensive Jewelry on factory pallets after 24/7 staff."""
+    walked = walk.walk_log(
+        "\n".join(
+            [
+                _checkpoint_boot(day=68),
+                _factory_course(),
+                _factory_rented(size="I1", bays=2),
+                _factory_fitted(),
+                _pier7_bound(),
+                _factory_staffed(),
+                _factory_produced(day=89, units=1586, skill=33),
+            ]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_staffed",
+        until_day=100,
+    )
+    assert walked.status == "pass"
+    assert walked.reason == "factory_staffed"
+    produce = [step for step in walked.steps if step.name == "factory_produce" and step.status == "pass"]
+    assert produce
+    assert "units=1586" in produce[0].detail
 

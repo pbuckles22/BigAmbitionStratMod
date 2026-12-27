@@ -8,7 +8,7 @@ namespace ChaoticCEO
     // 10.6a.3. After the Factory lot rents, load ElectronicsFactory (Jewelry lives
     // in that book), keep one jewelry line plus pallet shelves, rewrite that
     // station to Expensive Jewelry, then bind Maritime Freight Pier 7 for uncut
-    // gems expensive and metal band. 24/7 staffing stays 10.6a.4. Factory→hub
+    // gems expensive and metal band. 24/7 staffing is 10.6a.4. Factory→hub
     // stays 10.6a.5.
     public static class FactoryFit
     {
