@@ -129,7 +129,14 @@ namespace ChaoticCEO
 
     public sealed class AuditGuard
     {
-        public AuditGuard(bool enabled, bool dryRun, decimal cash, decimal dailyCost, int truckCost, string build)
+        public AuditGuard(
+            bool enabled,
+            bool dryRun,
+            decimal cash,
+            decimal dailyCost,
+            int truckCost,
+            string build,
+            decimal pendingImports = 0m)
         {
             Enabled = enabled;
             DryRun = dryRun;
@@ -137,6 +144,7 @@ namespace ChaoticCEO
             DailyCost = dailyCost < 0 ? 0 : dailyCost;
             TruckCost = truckCost < 0 ? 0 : truckCost;
             Build = build ?? "";
+            PendingImports = pendingImports < 0m ? 0m : pendingImports;
         }
 
         public bool Enabled { get; }
@@ -150,6 +158,8 @@ namespace ChaoticCEO
         public int TruckCost { get; }
 
         public string Build { get; }
+
+        public decimal PendingImports { get; }
     }
 
     public sealed class AuditHeal
@@ -591,8 +601,8 @@ namespace ChaoticCEO
             AuditGuard guard)
         {
             var chosen = new List<AuditHeal>();
-            var room = SpendRoom(guard.Cash, guard.DailyCost);
-            var reserve = guard.DailyCost * ReserveDays;
+            var room = SpendRoom(guard.Cash, guard.DailyCost, guard.PendingImports);
+            var reserve = Money.Reserve(guard.DailyCost, guard.PendingImports);
             foreach (var heal in Candidates(api, world, stops, slots, levels, pricing, seats, staffed, guard.TruckCost))
             {
                 if (chosen.Count >= HealCap)
@@ -811,9 +821,9 @@ namespace ChaoticCEO
                 world.UnboundHr);
         }
 
-        private static int SpendRoom(decimal cash, decimal dailyCost)
+        private static int SpendRoom(decimal cash, decimal dailyCost, decimal pendingImports = 0m)
         {
-            var above = cash - (dailyCost * ReserveDays);
+            var above = cash - Money.Reserve(dailyCost, pendingImports);
             if (above <= 0)
             {
                 return 0;

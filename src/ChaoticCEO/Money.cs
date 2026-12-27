@@ -71,9 +71,13 @@ namespace ChaoticCEO
             return invoice;
         }
 
-        public static decimal SpendRoom(decimal cash, decimal dailyCost, bool fullCapexSpend = false)
+        public static decimal SpendRoom(
+            decimal cash,
+            decimal dailyCost,
+            bool fullCapexSpend = false,
+            decimal pendingImports = 0m)
         {
-            var above = cash - Reserve(dailyCost, pendingImports: 0m);
+            var above = cash - Reserve(dailyCost, pendingImports);
             if (above <= 0m)
             {
                 return 0m;

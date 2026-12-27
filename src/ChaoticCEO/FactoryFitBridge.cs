@@ -203,6 +203,45 @@ namespace ChaoticCEO
                     return;
                 }
 
+                Count(factory, out _, out var jewelry, out _);
+                var hours = OpenHours(factory);
+                var gemsOnHand = RawOnHand(factory, FactoryFit.UncutGems);
+                var bandsOnHand = RawOnHand(factory, FactoryFit.MetalBand);
+                var discount = (decimal)partnership.GetDiscount;
+                var gemsUnit = 0m;
+                var bandsUnit = 0m;
+                foreach (var product in partnership.products)
+                {
+                    if (product == null || !FactoryFit.IsRawSku(product.itemName))
+                    {
+                        continue;
+                    }
+
+                    var unit = (decimal)product.Price * discount;
+                    if (product.itemName == FactoryFit.UncutGems)
+                    {
+                        gemsUnit = unit;
+                    }
+                    else
+                    {
+                        bandsUnit = unit;
+                    }
+                }
+
+                var cash = (decimal)current.Money;
+                var sized = FactoryFit.SizeRawOrder(
+                    jewelry,
+                    FactoryFit.RecipeBurnPerHour,
+                    hours,
+                    gemsOnHand,
+                    bandsOnHand,
+                    gemsUnit,
+                    bandsUnit,
+                    cash,
+                    LiveDump.Operating(current),
+                    RestockBridge.PendingDue(current, partnership),
+                    FactoryFit.MinOrderValue);
+
                 var assigned = 0;
                 foreach (var product in partnership.products)
                 {
@@ -211,7 +250,9 @@ namespace ChaoticCEO
                         continue;
                     }
 
-                    product.amount = FactoryFit.RawAmount;
+                    product.amount = product.itemName == FactoryFit.UncutGems
+                        ? sized.GemsAmount
+                        : sized.BandsAmount;
                     product.assignedWarehouse = factory.Address;
                     assigned++;
                 }
@@ -221,13 +262,27 @@ namespace ChaoticCEO
                     return;
                 }
 
+                partnership.isTarget = true;
+                FactoryFit.RecordRaw(
+                    localAppData,
+                    current.Day,
+                    factory.StreetName ?? "",
+                    factory.StreetNumber,
+                    sized.Target,
+                    gemsOnHand,
+                    bandsOnHand,
+                    sized.GemsAmount,
+                    sized.BandsAmount,
+                    sized.Invoice,
+                    cash,
+                    sized.Cap);
+
                 if (!DeliveryHelper.CanModifyContract(partnership.nextDeliveryDay) && partnership.isActive)
                 {
                     SaveGameManager.MarkChange();
                     return;
                 }
 
-                partnership.isTarget = true;
                 partnership.isRepeatingOrder = true;
                 // PurchasingAgentPlanUI.StartOrder writes isActive and nextDeliveryDay
                 // (.decompiled/.../PurchasingAgentPlanUI.cs:235-256).
@@ -308,6 +363,47 @@ namespace ChaoticCEO
                 {
                     station.selectedRecipeId = FactoryFit.ExpensiveRecipe;
                 }
+            }
+        }
+
+        private static int OpenHours(BuildingRegistration factory)
+        {
+            if (factory?.scheduleDays == null)
+            {
+                return 0;
+            }
+
+            var hours = 0;
+            foreach (var day in factory.scheduleDays)
+            {
+                if (day == null || !day.isOpen || day.openingHourSlots == null)
+                {
+                    continue;
+                }
+
+                foreach (var slot in day.openingHourSlots)
+                {
+                    if (slot == null || slot.endingHour <= slot.startingHour)
+                    {
+                        continue;
+                    }
+
+                    hours += slot.endingHour - slot.startingHour;
+                }
+            }
+
+            return hours;
+        }
+
+        private static int RawOnHand(BuildingRegistration factory, string itemName)
+        {
+            try
+            {
+                return BuildingHelper.CountResourcesInPallets(factory.Address, itemName);
+            }
+            catch (Exception)
+            {
+                return 0;
             }
         }
 

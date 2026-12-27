@@ -5,11 +5,48 @@ using System.IO;
 
 namespace ChaoticCEO
 {
+    public sealed class FactoryRawOrder
+    {
+        public FactoryRawOrder(
+            int target,
+            int gemsBuy,
+            int bandsBuy,
+            int gemsAmount,
+            int bandsAmount,
+            decimal invoice,
+            string cap)
+        {
+            Target = target;
+            GemsBuy = gemsBuy;
+            BandsBuy = bandsBuy;
+            GemsAmount = gemsAmount;
+            BandsAmount = bandsAmount;
+            Invoice = invoice;
+            Cap = cap ?? "";
+        }
+
+        public int Target { get; }
+
+        public int GemsBuy { get; }
+
+        public int BandsBuy { get; }
+
+        public int GemsAmount { get; }
+
+        public int BandsAmount { get; }
+
+        public decimal Invoice { get; }
+
+        public string Cap { get; }
+    }
+
     // 10.6a.3. After the Factory lot rents, load ElectronicsFactory (Jewelry lives
     // in that book), keep one jewelry line plus pallet shelves, rewrite that
     // station to Expensive Jewelry, then bind Maritime Freight Pier 7 for uncut
-    // gems expensive and metal band. 24/7 staffing is 10.6a.4. Factory→hub
-    // stays 10.6a.5.
+    // gems expensive and metal band. 24/7 staffing is 10.6a.4. 10.6a.4b sizes
+    // the weekly raw order from recipe burn × scheduled open hours minus
+    // factory on-hand, then caps that buy to affordable Monday cash.
+    // Factory→hub stays 10.6a.5.
     public static class FactoryFit
     {
         public const string Design = "ElectronicsFactory";
@@ -53,6 +90,12 @@ namespace ChaoticCEO
         public const int RawCoverDays = 6;
 
         public const int RawAmount = 2160;
+
+        public const int RecipeBurnPerHour = 30;
+
+        public const decimal MinOrderValue = 0m;
+
+        public const string RawCountCall = "Helpers.BuildingHelper.CountResourcesInPallets";
 
         public const string LayoutCall = "InteriorInstallationFirmHelper.GetInteriorDesignLayout";
 
@@ -225,6 +268,157 @@ namespace ChaoticCEO
             return factoryFitted && !pier7Bound;
         }
 
+        public static int ScheduledOpenHoursPerWeek(int openDays, int openHour, int closeHour)
+        {
+            if (openDays <= 0 || closeHour <= openHour)
+            {
+                return 0;
+            }
+
+            return openDays * (closeHour - openHour);
+        }
+
+        public static int WeeklyRawTarget(int stations, int burnPerHour, int openHoursPerWeek)
+        {
+            if (stations <= 0 || burnPerHour <= 0 || openHoursPerWeek <= 0)
+            {
+                return 0;
+            }
+
+            return stations * burnPerHour * openHoursPerWeek;
+        }
+
+        public static int RawBuy(int target, int onHand)
+        {
+            var have = onHand < 0 ? 0 : onHand;
+            var need = target - have;
+            return need > 0 ? need : 0;
+        }
+
+        public static FactoryRawOrder SizeRawOrder(
+            int stations,
+            int burnPerHour,
+            int openHoursPerWeek,
+            int gemsOnHand,
+            int bandsOnHand,
+            decimal gemsUnit,
+            decimal bandsUnit,
+            decimal cash,
+            decimal dailyCost,
+            decimal otherPending,
+            decimal minOrderValue)
+        {
+            var target = WeeklyRawTarget(stations, burnPerHour, openHoursPerWeek);
+            var gemsNeed = RawBuy(target, gemsOnHand);
+            var bandsNeed = RawBuy(target, bandsOnHand);
+            var gemsBuy = gemsNeed;
+            var bandsBuy = bandsNeed;
+            var invoice = InvoiceOf(gemsBuy, bandsBuy, gemsUnit, bandsUnit);
+            var affordable = Money.Available(cash, dailyCost, otherPending);
+            if (affordable < 0m)
+            {
+                affordable = 0m;
+            }
+
+            var cap = "";
+            if (invoice > affordable)
+            {
+                cap = "cash";
+                CapBuys(
+                    gemsNeed,
+                    bandsNeed,
+                    gemsUnit,
+                    bandsUnit,
+                    affordable,
+                    out gemsBuy,
+                    out bandsBuy);
+                invoice = InvoiceOf(gemsBuy, bandsBuy, gemsUnit, bandsUnit);
+            }
+
+            var floor = minOrderValue > 0m ? minOrderValue : MinOrderValue;
+            if ((gemsBuy > 0 || bandsBuy > 0) && invoice < floor)
+            {
+                gemsBuy = 0;
+                bandsBuy = 0;
+                invoice = 0m;
+                cap = "cash";
+            }
+
+            if (gemsNeed + bandsNeed > 0 && gemsBuy == 0 && bandsBuy == 0)
+            {
+                cap = "cash";
+            }
+
+            var gemsHave = gemsOnHand < 0 ? 0 : gemsOnHand;
+            var bandsHave = bandsOnHand < 0 ? 0 : bandsOnHand;
+            return new FactoryRawOrder(
+                target,
+                gemsBuy,
+                bandsBuy,
+                gemsHave + gemsBuy,
+                bandsHave + bandsBuy,
+                invoice,
+                cap);
+        }
+
+        public static string RawOrderLine(
+            int day,
+            string street,
+            int number,
+            int target,
+            int gemsOnHand,
+            int bandsOnHand,
+            int gemsAmount,
+            int bandsAmount,
+            decimal invoice,
+            decimal cash,
+            string cap)
+        {
+            return "factory.raw.ordered version=" + LoadLog.Version
+                + " day=" + day.ToString(CultureInfo.InvariantCulture)
+                + " street=" + (street ?? "")
+                + " number=" + number.ToString(CultureInfo.InvariantCulture)
+                + " target=" + target.ToString(CultureInfo.InvariantCulture)
+                + " gemsOnHand=" + gemsOnHand.ToString(CultureInfo.InvariantCulture)
+                + " bandsOnHand=" + bandsOnHand.ToString(CultureInfo.InvariantCulture)
+                + " gemsAmount=" + gemsAmount.ToString(CultureInfo.InvariantCulture)
+                + " bandsAmount=" + bandsAmount.ToString(CultureInfo.InvariantCulture)
+                + " invoice=" + invoice.ToString(CultureInfo.InvariantCulture)
+                + " cash=" + cash.ToString(CultureInfo.InvariantCulture)
+                + " cap=" + (cap ?? "")
+                + " call=" + RawCountCall;
+        }
+
+        public static string RecordRaw(
+            string? localAppData,
+            int day,
+            string street,
+            int number,
+            int target,
+            int gemsOnHand,
+            int bandsOnHand,
+            int gemsAmount,
+            int bandsAmount,
+            decimal invoice,
+            decimal cash,
+            string cap)
+        {
+            return Append(
+                localAppData,
+                RawOrderLine(
+                    day,
+                    street,
+                    number,
+                    target,
+                    gemsOnHand,
+                    bandsOnHand,
+                    gemsAmount,
+                    bandsAmount,
+                    invoice,
+                    cash,
+                    cap));
+        }
+
         public static decimal Price(decimal layout, decimal sold)
         {
             var due = layout - sold;
@@ -298,6 +492,75 @@ namespace ChaoticCEO
         public static string Miss(string? localAppData, int day, string reason)
         {
             return Append(localAppData, MissLine(day, reason));
+        }
+
+        private static decimal InvoiceOf(int gemsBuy, int bandsBuy, decimal gemsUnit, decimal bandsUnit)
+        {
+            var gems = gemsBuy > 0 && gemsUnit > 0m ? gemsBuy * gemsUnit : 0m;
+            var bands = bandsBuy > 0 && bandsUnit > 0m ? bandsBuy * bandsUnit : 0m;
+            return gems + bands;
+        }
+
+        private static void CapBuys(
+            int gemsNeed,
+            int bandsNeed,
+            decimal gemsUnit,
+            decimal bandsUnit,
+            decimal affordable,
+            out int gemsBuy,
+            out int bandsBuy)
+        {
+            gemsBuy = 0;
+            bandsBuy = 0;
+            if (affordable <= 0m)
+            {
+                return;
+            }
+
+            if (gemsNeed > 0 && bandsNeed > 0)
+            {
+                var pair = (gemsUnit > 0m ? gemsUnit : 0m) + (bandsUnit > 0m ? bandsUnit : 0m);
+                if (pair <= 0m)
+                {
+                    return;
+                }
+
+                var maxPairs = (int)decimal.Floor(affordable / pair);
+                var buy = gemsNeed < bandsNeed ? gemsNeed : bandsNeed;
+                if (maxPairs < buy)
+                {
+                    buy = maxPairs;
+                }
+
+                if (buy < 0)
+                {
+                    buy = 0;
+                }
+
+                gemsBuy = buy;
+                bandsBuy = buy;
+                return;
+            }
+
+            if (gemsNeed > 0 && gemsUnit > 0m)
+            {
+                var max = (int)decimal.Floor(affordable / gemsUnit);
+                gemsBuy = max < gemsNeed ? max : gemsNeed;
+                if (gemsBuy < 0)
+                {
+                    gemsBuy = 0;
+                }
+            }
+
+            if (bandsNeed > 0 && bandsUnit > 0m)
+            {
+                var max = (int)decimal.Floor(affordable / bandsUnit);
+                bandsBuy = max < bandsNeed ? max : bandsNeed;
+                if (bandsBuy < 0)
+                {
+                    bandsBuy = 0;
+                }
+            }
         }
 
         private static int CountName(IEnumerable<string>? placed, string name)

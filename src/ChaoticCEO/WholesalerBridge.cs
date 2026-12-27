@@ -1107,7 +1107,8 @@ namespace ChaoticCEO
             var spendRoom = Money.SpendRoom(
                 cash,
                 LiveDump.Operating(current),
-                FullCapex.FreshSpend(BankLoanBridge.HasLoan(), LiveDump.LaterGymNeedsSetup(current)));
+                FullCapex.FreshSpend(BankLoanBridge.HasLoan(), LiveDump.LaterGymNeedsSetup(current)),
+                RestockBridge.PendingDue(current));
             var pick = StorageRack.Order(
                 street,
                 number,

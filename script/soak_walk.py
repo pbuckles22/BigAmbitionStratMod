@@ -487,10 +487,15 @@ def walk_log(
     factory_short_cover = False
     factory_produced = False
     factory_zero_produced = False
+    factory_raw_sized = False
+    factory_raw_stocked = False
+    factory_raw_stale = False
+    factory_raw_overcash = False
     factory_day = 0
     factory_fit_day = 0
     factory_staff_day = 0
     factory_produce_day = 0
+    factory_raw_day = 0
     warehouse_fitted = False
     warehouse_short_pallets = False
     slot_filled = False
@@ -1063,6 +1068,65 @@ def walk_log(
             )
             continue
 
+        if line.startswith("factory.raw.ordered "):
+            target_raw = fields.get("target", "")
+            gems_hand_raw = fields.get("gemsOnHand", "")
+            bands_hand_raw = fields.get("bandsOnHand", "")
+            gems_amt_raw = fields.get("gemsAmount", "")
+            bands_amt_raw = fields.get("bandsAmount", "")
+            invoice_raw = fields.get("invoice", "")
+            cash_raw = fields.get("cash", "")
+            try:
+                target = int(float(target_raw))
+            except (TypeError, ValueError):
+                target = 0
+            try:
+                gems_hand = int(float(gems_hand_raw))
+            except (TypeError, ValueError):
+                gems_hand = 0
+            try:
+                bands_hand = int(float(bands_hand_raw))
+            except (TypeError, ValueError):
+                bands_hand = 0
+            try:
+                gems_amt = int(float(gems_amt_raw))
+            except (TypeError, ValueError):
+                gems_amt = 0
+            try:
+                bands_amt = int(float(bands_amt_raw))
+            except (TypeError, ValueError):
+                bands_amt = 0
+            try:
+                invoice = float(invoice_raw)
+            except (TypeError, ValueError):
+                invoice = 0.0
+            try:
+                cash = float(cash_raw)
+            except (TypeError, ValueError):
+                cash = 0.0
+            factory_raw_day = day or factory_raw_day
+            stale = target == 2160
+            overcash = invoice > cash + 0.01
+            sized = target == 5040 and not overcash and (gems_amt > 0 or bands_amt > 0 or gems_hand >= 5040)
+            stocked = gems_hand > 0 and bands_hand > 0
+            if stale:
+                factory_raw_stale = True
+            if overcash:
+                factory_raw_overcash = True
+            if sized:
+                factory_raw_sized = True
+            if stocked:
+                factory_raw_stocked = True
+            steps.append(
+                WalkStep(
+                    "factory_raw",
+                    "fail" if stale or overcash else ("pass" if sized else "fail"),
+                    day,
+                    f"target={target} gemsOnHand={gems_hand} bandsOnHand={bands_hand} gemsAmount={gems_amt} invoice={invoice} cash={cash}",
+                )
+            )
+            continue
+
         if line.startswith("importer.bound "):
             employee = fields.get("employee", "") or ""
             street = fields.get("street", "") or ""
@@ -1620,6 +1684,48 @@ def walk_log(
             return finish("fail", "missing_factory_staffed")
         if judged.status == "pass":
             return finish("pending", "waiting_for_factory_staffed")
+    want_factory_raw = until_reason == "factory_raw"
+    if want_factory_raw:
+        if factory_h_series:
+            return finish("fail", "factory_h_series", factory_day or soak_day)
+        if factory_rented and not factory_diploma:
+            return finish("fail", "factory_no_diploma", factory_day or soak_day)
+        if factory_wrong_design:
+            return finish("fail", "factory_wrong_design", factory_fit_day or soak_day)
+        if factory_short_stamp:
+            return finish("fail", "factory_short_stamp", factory_fit_day or soak_day)
+        if factory_short_cover:
+            return finish("fail", "factory_short_cover", factory_staff_day or soak_day)
+        if factory_raw_stale:
+            return finish("fail", "factory_raw_stale", factory_raw_day or soak_day)
+        if factory_raw_overcash:
+            return finish("fail", "factory_raw_overcash", factory_raw_day or soak_day)
+        if (
+            factory_diploma
+            and factory_rented
+            and factory_fitted
+            and jewelry_raw_bound
+            and factory_staffed
+            and factory_produced
+            and factory_raw_sized
+            and factory_raw_stocked
+        ):
+            return finish("pass", "factory_raw", factory_raw_day or factory_produce_day or soak_day)
+        factory_raw_until = until_day if until_day > 40 else 100
+        if soak_day > factory_raw_until or finished_day >= factory_raw_until:
+            if factory_staffed and not factory_produced:
+                return finish("fail", "missing_factory_produced")
+            if factory_produced and not factory_raw_sized:
+                return finish("fail", "missing_factory_raw_order")
+            if factory_raw_sized and not factory_raw_stocked:
+                return finish("fail", "missing_factory_raw_stock")
+            if factory_fitted and not jewelry_raw_bound:
+                return finish("fail", "missing_factory_raw")
+            if factory_fitted and jewelry_raw_bound and not factory_staffed:
+                return finish("fail", "missing_factory_staffed")
+            return finish("fail", "missing_factory_raw")
+        if judged.status == "pass":
+            return finish("pending", "waiting_for_factory_raw")
     want_warehouse = until_reason == "warehouse_rented"
     if want_warehouse:
         if warehouse_rented:

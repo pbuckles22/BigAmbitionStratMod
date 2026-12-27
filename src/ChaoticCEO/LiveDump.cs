@@ -7654,7 +7654,8 @@ namespace ChaoticCEO
                 Cash(current),
                 Operating(current),
                 truckCost: 0,
-                LoadLog.PinnedBuild);
+                LoadLog.PinnedBuild,
+                RestockBridge.PendingDue(current));
         }
 
         private static CostParts ReadCost(GameInstance? current)

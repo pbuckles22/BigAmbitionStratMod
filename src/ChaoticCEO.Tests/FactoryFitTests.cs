@@ -145,6 +145,179 @@ public class FactoryFitTests
     }
 
     [Fact]
+    public void FactoryFit_247_weekly_raw_target_is_5040_minus_on_hand()
+    {
+        Assert.Equal(30, FactoryFit.RecipeBurnPerHour);
+        Assert.Equal(168, FactoryFit.ScheduledOpenHoursPerWeek(openDays: 7, openHour: 0, closeHour: 24));
+        Assert.Equal(5040, FactoryFit.WeeklyRawTarget(stations: 1, burnPerHour: 30, openHoursPerWeek: 168));
+        Assert.NotEqual(2160, FactoryFit.WeeklyRawTarget(stations: 1, burnPerHour: 30, openHoursPerWeek: 168));
+        Assert.NotEqual(FactoryFit.RawAmount, FactoryFit.WeeklyRawTarget(stations: 1, burnPerHour: 30, openHoursPerWeek: 168));
+        Assert.Equal(5040, FactoryFit.RawBuy(target: 5040, onHand: 0));
+        Assert.Equal(4040, FactoryFit.RawBuy(target: 5040, onHand: 1000));
+        Assert.Equal(0, FactoryFit.RawBuy(target: 5040, onHand: 5040));
+        Assert.Equal(0, FactoryFit.RawBuy(target: 5040, onHand: 6000));
+        Assert.Equal(72, FactoryFit.ScheduledOpenHoursPerWeek(openDays: 6, openHour: 8, closeHour: 20));
+        Assert.Equal(2160, FactoryFit.WeeklyRawTarget(stations: 1, burnPerHour: 30, openHoursPerWeek: 72));
+    }
+
+    [Fact]
+    public void FactoryFit_other_pending_imports_shrink_the_affordable_raw_buy()
+    {
+        var open = FactoryFit.SizeRawOrder(
+            stations: 1,
+            burnPerHour: 30,
+            openHoursPerWeek: 168,
+            gemsOnHand: 0,
+            bandsOnHand: 0,
+            gemsUnit: 136.4331m,
+            bandsUnit: 136.4331m,
+            cash: 538_070m,
+            dailyCost: 1_000m,
+            otherPending: 0m,
+            minOrderValue: FactoryFit.MinOrderValue);
+        var locked = FactoryFit.SizeRawOrder(
+            stations: 1,
+            burnPerHour: 30,
+            openHoursPerWeek: 168,
+            gemsOnHand: 0,
+            bandsOnHand: 0,
+            gemsUnit: 136.4331m,
+            bandsUnit: 136.4331m,
+            cash: 538_070m,
+            dailyCost: 1_000m,
+            otherPending: 200_000m,
+            minOrderValue: FactoryFit.MinOrderValue);
+        Assert.True(locked.GemsBuy < open.GemsBuy);
+        Assert.True(locked.Invoice <= 538_070m - 200_000m);
+        Assert.Equal("cash", locked.Cap);
+        Assert.True(locked.GemsBuy > 0);
+    }
+
+    [Fact]
+    public void FactoryFit_game_api_records_the_weekly_raw_cover()
+    {
+        var note = LoadLog.ReadAllText(Path.Combine(RepoRoot(), "doc", "requirements", "game-api.md"));
+        Assert.Contains("10.6a.4b", note);
+        Assert.Contains("5,040", note);
+        Assert.Contains("2,160", note);
+        Assert.Contains("factory.raw.ordered", note);
+        Assert.Contains("CountResourcesInPallets", note);
+        Assert.Contains("Money.SpendRoom", note);
+        var live = GameApi.Live();
+        Assert.Equal(
+            "Helpers.BuildingHelper.CountResourcesInPallets+Entities.ImportPartnership.isTarget",
+            live.Call("factory raw cover"));
+    }
+
+    [Fact]
+    public void FactoryFit_monday_cash_cap_keeps_a_payable_raw_buy()
+    {
+        var gemsUnit = 136.4331m;
+        var bandsUnit = 136.4331m;
+        var full = FactoryFit.SizeRawOrder(
+            stations: 1,
+            burnPerHour: 30,
+            openHoursPerWeek: 168,
+            gemsOnHand: 0,
+            bandsOnHand: 0,
+            gemsUnit: gemsUnit,
+            bandsUnit: bandsUnit,
+            cash: 2_000_000m,
+            dailyCost: 1_000m,
+            otherPending: 0m,
+            minOrderValue: FactoryFit.MinOrderValue);
+        Assert.Equal(5040, full.Target);
+        Assert.Equal(5040, full.GemsBuy);
+        Assert.Equal(5040, full.BandsBuy);
+        Assert.Equal(5040, full.GemsAmount);
+        Assert.Equal(5040, full.BandsAmount);
+        Assert.Equal("", full.Cap);
+        Assert.True(full.Invoice > 1_300_000m);
+
+        var day92 = FactoryFit.SizeRawOrder(
+            stations: 1,
+            burnPerHour: 30,
+            openHoursPerWeek: 168,
+            gemsOnHand: 0,
+            bandsOnHand: 0,
+            gemsUnit: gemsUnit,
+            bandsUnit: bandsUnit,
+            cash: 538_070m,
+            dailyCost: 1_000m,
+            otherPending: 0m,
+            minOrderValue: FactoryFit.MinOrderValue);
+        Assert.Equal(5040, day92.Target);
+        Assert.True(day92.GemsBuy > 0);
+        Assert.True(day92.BandsBuy > 0);
+        Assert.True(day92.GemsBuy < 5040);
+        Assert.True(day92.BandsBuy < 5040);
+        Assert.Equal("cash", day92.Cap);
+        Assert.True(day92.Invoice <= 538_070m);
+        Assert.True(day92.Invoice >= FactoryFit.MinOrderValue);
+        Assert.True(day92.GemsAmount > 0);
+        Assert.NotEqual(0, day92.GemsBuy);
+        Assert.NotEqual(2160, day92.Target);
+
+        var covered = FactoryFit.SizeRawOrder(
+            stations: 1,
+            burnPerHour: 30,
+            openHoursPerWeek: 168,
+            gemsOnHand: 5040,
+            bandsOnHand: 2000,
+            gemsUnit: gemsUnit,
+            bandsUnit: bandsUnit,
+            cash: 538_070m,
+            dailyCost: 1_000m,
+            otherPending: 0m,
+            minOrderValue: FactoryFit.MinOrderValue);
+        Assert.Equal(0, covered.GemsBuy);
+        Assert.Equal(3040, covered.BandsBuy);
+        Assert.Equal(5040, covered.GemsAmount);
+        Assert.Equal(5040, covered.BandsAmount);
+
+        var broke = FactoryFit.SizeRawOrder(
+            stations: 1,
+            burnPerHour: 30,
+            openHoursPerWeek: 168,
+            gemsOnHand: 0,
+            bandsOnHand: 0,
+            gemsUnit: gemsUnit,
+            bandsUnit: bandsUnit,
+            cash: 10m,
+            dailyCost: 1_000m,
+            otherPending: 0m,
+            minOrderValue: FactoryFit.MinOrderValue);
+        Assert.Equal(0, broke.GemsBuy);
+        Assert.Equal(0, broke.BandsBuy);
+        Assert.Equal("cash", broke.Cap);
+    }
+
+    [Fact]
+    public void FactoryFit_raw_order_line_names_target_on_hand_and_cap()
+    {
+        var line = FactoryFit.RawOrderLine(
+            day: 89,
+            street: "ba:street_fourthstreet",
+            number: 46,
+            target: 5040,
+            gemsOnHand: 0,
+            bandsOnHand: 0,
+            gemsAmount: 1800,
+            bandsAmount: 1800,
+            invoice: 491_159m,
+            cash: 538_070m,
+            cap: "cash");
+        Assert.Contains("factory.raw.ordered", line);
+        Assert.Contains("target=5040", line);
+        Assert.Contains("gemsOnHand=0", line);
+        Assert.Contains("bandsOnHand=0", line);
+        Assert.Contains("gemsAmount=1800", line);
+        Assert.Contains("bandsAmount=1800", line);
+        Assert.Contains("cap=cash", line);
+        Assert.DoesNotContain("target=2160", line);
+    }
+
+    [Fact]
     public void FactoryFit_line_names_the_jewelry_stamp()
     {
         var line = FactoryFit.Line(77, "ba:street_fourthstreet", 46, "I1", 24, 1);
@@ -575,6 +748,74 @@ public class FactoryFitTests
         Assert.Equal(42, WarehouseFit.PalletFloor("I1"));
         Assert.Equal(24, FactoryFit.PalletFloor("I1"));
         Assert.NotEqual(WarehouseFit.PalletFloor("I1"), FactoryFit.PalletFloor("I1"));
+    }
+
+    [Fact]
+    public void Chain_jewelry_units_then_weekly_raw_cover_then_monday_cash_cap()
+    {
+        // Chain: Phase D gate → Factory diploma → rent Factory → stamp Jewelry blueprint → bind raw inputs → 24/7 shifts → HR train 100% → units produced → weekly raw cover → Monday cash cap
+        // Winner after units land: 24/7 weekly raw cover 5,040 minus on-hand. The stale 2,160 seed loses. A Day-92 cash shortfall caps the buy and still leaves a payable Monday invoice.
+        Assert.True(FactoryRent.PhaseDReady(true, true, true));
+        Assert.True(FactoryRent.ShouldRent(phaseDReady: true, diplomaDone: true, factoryOwned: false));
+        Assert.True(FactoryFit.Fitted("I1", palletCount: 24, jewelryCount: 1, expensiveCount: 1));
+        Assert.True(FactoryFit.ShouldBindRaw(factoryFitted: true, pier7Bound: false));
+        Assert.True(PurchasingStaff.FactoryRawReady(
+            new[] { new PurchasingBind("ba:street_pier", 7, "pa-5") }));
+        Assert.True(FactoryStaff.ShouldStaff(factoryFitted: true, rawBound: true));
+        Assert.True(FactoryStaff.Covered(workers: 4, shiftHours: 6, weeklyHours: 42, openHour: 0, closeHour: 24));
+        Assert.True(FactoryStaff.HrBound(bound: 4, trainingTarget: 100));
+        Assert.True(FactoryStaff.Staffed(
+            hoursOpen: true,
+            workers: 4,
+            shiftHours: 6,
+            weeklyHours: 42,
+            bound: 4,
+            trainingTarget: 100));
+        Assert.True(FactoryStaff.Produced(units: 30));
+
+        var hours = FactoryFit.ScheduledOpenHoursPerWeek(openDays: 7, openHour: 0, closeHour: 24);
+        var target = FactoryFit.WeeklyRawTarget(stations: 1, burnPerHour: FactoryFit.RecipeBurnPerHour, openHoursPerWeek: hours);
+        Assert.Equal(5040, target);
+        Assert.Equal(5040, FactoryFit.RawBuy(target, onHand: 0));
+        Assert.NotEqual(2160, target);
+
+        var pending = Money.DueWithin48Hours(currentDay: 91, nextDeliveryDay: 92, invoice: 587_391m);
+        Assert.Equal(587_391m, pending);
+        var reserve = Money.Reserve(dailyCost: 1_000m, pendingImports: pending);
+        Assert.Equal(7_000m + 587_391m, reserve);
+        var lockedRoom = Money.SpendRoom(cash: 538_070m, dailyCost: 1_000m, pendingImports: pending);
+        var unlockedRoom = Money.SpendRoom(cash: 538_070m, dailyCost: 1_000m);
+        Assert.True(lockedRoom < unlockedRoom);
+        Assert.Equal(0m, lockedRoom);
+
+        var sized = FactoryFit.SizeRawOrder(
+            stations: 1,
+            burnPerHour: FactoryFit.RecipeBurnPerHour,
+            openHoursPerWeek: hours,
+            gemsOnHand: 0,
+            bandsOnHand: 0,
+            gemsUnit: 136.4331m,
+            bandsUnit: 136.4331m,
+            cash: 538_070m,
+            dailyCost: 1_000m,
+            otherPending: 0m,
+            minOrderValue: FactoryFit.MinOrderValue);
+        Assert.Equal(5040, sized.Target);
+        Assert.True(sized.GemsBuy > 0);
+        Assert.True(sized.Invoice <= 538_070m);
+        Assert.Equal("cash", sized.Cap);
+        Assert.Contains("target=5040", FactoryFit.RawOrderLine(
+            92,
+            "ba:street_fourthstreet",
+            46,
+            sized.Target,
+            0,
+            0,
+            sized.GemsAmount,
+            sized.BandsAmount,
+            sized.Invoice,
+            538_070m,
+            sized.Cap));
     }
 
     private static CheckpointWorld PhaseDWorld()

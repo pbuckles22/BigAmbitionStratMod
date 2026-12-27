@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.25.26"
+VERSION = "1.25.27"
 
 
 def _intro() -> str:
@@ -6116,6 +6116,25 @@ def _factory_produced(day: int = 81, units: int = 15, skill: int = 0) -> str:
     )
 
 
+def _factory_raw(
+    day: int = 89,
+    target: int = 5040,
+    gems_on_hand: int = 0,
+    bands_on_hand: int = 0,
+    gems_amount: int = 1800,
+    bands_amount: int = 1800,
+    invoice: float = 491159.0,
+    cash: float = 538070.0,
+    cap: str = "cash",
+) -> str:
+    return (
+        f"factory.raw.ordered version={VERSION} day={day} street=ba:street_fourthstreet "
+        f"number=46 target={target} gemsOnHand={gems_on_hand} bandsOnHand={bands_on_hand} "
+        f"gemsAmount={gems_amount} bandsAmount={bands_amount} invoice={invoice} cash={cash} "
+        f"cap={cap} call=Helpers.BuildingHelper.CountResourcesInPallets"
+    )
+
+
 def test_walk_from_checkpoint_without_until_reason_does_not_force_factory_staffed():
     log = "\n".join(
         [
@@ -6328,4 +6347,135 @@ def test_walk_from_checkpoint_harvests_live_factory_produced_1586():
     produce = [step for step in walked.steps if step.name == "factory_produce" and step.status == "pass"]
     assert produce
     assert "units=1586" in produce[0].detail
+
+
+def test_walk_from_checkpoint_stays_pending_until_factory_raw_stock():
+    log = "\n".join(
+        [
+            _checkpoint_boot(day=68),
+            _factory_course(),
+            _factory_rented(),
+            _factory_fitted(),
+            _pier7_bound(),
+            _factory_staffed(),
+            _factory_produced(),
+            _factory_raw(gems_on_hand=0, bands_on_hand=0),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_raw",
+        until_day=100,
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_factory_raw"
+
+
+def test_walk_from_checkpoint_fails_stale_2160_raw_target():
+    log = "\n".join(
+        [
+            _checkpoint_boot(day=68),
+            _factory_course(),
+            _factory_rented(),
+            _factory_fitted(),
+            _pier7_bound(),
+            _factory_staffed(),
+            _factory_produced(),
+            _factory_raw(target=2160, gems_amount=2160, bands_amount=2160, invoice=587391.0, cap=""),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_raw",
+        until_day=100,
+    )
+    assert result.status == "fail"
+    assert result.reason == "factory_raw_stale"
+
+
+def test_walk_from_checkpoint_passes_factory_raw_after_monday_stock():
+    log = "\n".join(
+        [
+            _checkpoint_boot(day=68),
+            _factory_course(),
+            _factory_rented(),
+            _factory_fitted(),
+            _pier7_bound(),
+            _factory_staffed(),
+            _factory_produced(),
+            _factory_raw(day=89, gems_on_hand=0, bands_on_hand=0),
+            _factory_raw(day=92, gems_on_hand=1800, bands_on_hand=1800, gems_amount=5040, bands_amount=5040),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_raw",
+        until_day=100,
+    )
+    assert result.status == "pass"
+    assert result.reason == "factory_raw"
+
+
+def test_chain_checkpoint_load_then_247_staff_then_weekly_raw_then_monday_stock():
+    """Chain: cp_04 load → sales → factory.fitted → factory.staffed → factory.produced → factory.raw.ordered target=5040 → Monday stock → reason=factory_raw."""
+    walked = walk.walk_log(
+        "\n".join(
+            [
+                _checkpoint_boot(day=68),
+                _factory_course(),
+                _factory_rented(size="I1", bays=2),
+                _factory_fitted(),
+                _pier7_bound(),
+                _factory_staffed(),
+                _factory_produced(units=1586, skill=33),
+                _factory_raw(day=89, gems_on_hand=0, bands_on_hand=0),
+                _factory_raw(day=92, gems_on_hand=1800, bands_on_hand=1800),
+            ]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_raw",
+        until_day=100,
+    )
+    assert walked.status == "pass"
+    assert walked.reason == "factory_raw"
+    names = [step.name for step in walked.steps if step.status == "pass"]
+    assert "factory_staff" in names
+    assert "factory_produce" in names
+    assert "factory_raw" in names
+
+
+def test_walk_from_checkpoint_harvests_live_factory_raw_monday_92_1018():
+    """Harvest: 2026-12-27 soak Monday day 92 refilled factory raws to 1018 after a cash-capped Pier 7 buy."""
+    walked = walk.walk_log(
+        "\n".join(
+            [
+                _checkpoint_boot(day=68),
+                _factory_course(),
+                _factory_rented(size="I1", bays=2),
+                _factory_fitted(),
+                _pier7_bound(),
+                _factory_staffed(day=89),
+                _factory_produced(day=89, units=1112, skill=24),
+                _factory_raw(day=91, gems_on_hand=0, bands_on_hand=0, gems_amount=1097, bands_amount=1097, invoice=297787.13, cash=367935.2),
+                _factory_raw(day=92, gems_on_hand=1018, bands_on_hand=1018, gems_amount=1018, bands_amount=1018, invoice=0.0, cash=29608.22),
+            ]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_raw",
+        until_day=100,
+    )
+    assert walked.status == "pass"
+    assert walked.reason == "factory_raw"
+    raw = [step for step in walked.steps if step.name == "factory_raw" and step.status == "pass"]
+    assert raw
+    assert "gemsOnHand=1018" in raw[-1].detail
+    assert "bandsOnHand=1018" in raw[-1].detail
 

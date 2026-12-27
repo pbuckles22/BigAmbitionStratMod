@@ -102,9 +102,10 @@ namespace ChaoticCEO
             decimal taxReserve,
             bool isDeductibleCapEx,
             int daysUntilTaxAssessment,
-            decimal estimatedRate = EstimatedTaxRate)
+            decimal estimatedRate = EstimatedTaxRate,
+            decimal pendingImports = 0m)
         {
-            var operatingReserve = Money.Reserve(dailyCost);
+            var operatingReserve = Money.Reserve(dailyCost, pendingImports);
             var effectiveTaxReserve = NonNegative(taxReserve);
             var rateForShield = estimatedRate > 0m ? estimatedRate : EstimatedTaxRate;
             if (isDeductibleCapEx && effectiveTaxReserve > 0m)

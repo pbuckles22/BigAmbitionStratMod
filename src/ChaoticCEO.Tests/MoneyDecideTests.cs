@@ -39,6 +39,21 @@ public class MoneyDecideTests
     }
 
     [Fact]
+    public void Money_spend_room_locks_pending_imports_due_within_48h()
+    {
+        var pending = Money.DueWithin48Hours(currentDay: 91, nextDeliveryDay: 92, invoice: 200m);
+        Assert.Equal(200m, pending);
+        Assert.Equal(270m, Money.Reserve(10m, pending));
+        Assert.Equal(25m, Money.SpendRoom(cash: 170m, dailyCost: 10m));
+        Assert.Equal(0m, Money.SpendRoom(cash: 170m, dailyCost: 10m, pendingImports: pending));
+        Assert.Equal(7.5m, Money.SpendRoom(cash: 300m, dailyCost: 10m, pendingImports: pending));
+        Assert.Equal(30m, Money.SpendRoom(cash: 300m, dailyCost: 10m, fullCapexSpend: true, pendingImports: pending));
+        Assert.NotEqual(
+            Money.SpendRoom(cash: 300m, dailyCost: 10m),
+            Money.SpendRoom(cash: 300m, dailyCost: 10m, pendingImports: pending));
+    }
+
+    [Fact]
     public void Money_decide_stage_one_takes_a_shortfall_loan_under_loan_cover()
     {
         var pick = Money.Decide(

@@ -2458,6 +2458,29 @@ Human check. Headless. No soak. Do not start the game.
 
 **Human PASS 2026-12-26** on **1.25.23**. Headless. **Stop at: 0 days.** `game-api.md` records `StartBusinessUI.SetUpBusiness` for `ba:businesstype_factory`, Jewelry `ElectronicsFactory`, `FactoryWorkstationInstance.selectedRecipeId`, jewelry 15/hr at skill 0 and 30/hr at skill 100, factory dispatch 02:00, and importer delivery 08:00. Product Manufacturing stays **10.6a.2**. Gate: `dotnet test` 2508/2508; pytest 465 passed / 12 skipped; Release `1.25.23+1608`, 0 warnings.
 
+## Story 10.6a.4b - Factory weekly raw cover and Monday cash lock
+
+Public **1.25.27**. After the Jewelry stamp, Pier 7 bind, and 24/7 staffing, size each raw SKU from recipe burn **30**/hour × scheduled open hours × jewelry stations, minus factory on-hand. One jewelry station open 00:00–24:00 for seven days targets **5,040**, not the stale **2,160** seed. Pending import invoices due within 48h live inside `Money.Reserve`, and `Money.SpendRoom` subtracts that pending so CapEx cannot drain Monday import cash. Cap the weekly raw buy to affordable cash so Monday 08:00 does not cancel the week. Factory→hub stays **10.6a.5**. Chain: `Phase D gate → Factory diploma → rent Factory → stamp Jewelry blueprint → bind raw inputs → 24/7 shifts → HR train 100% → units produced → weekly raw cover → Monday cash cap`. Soak from `cp_04_wh_retail`. Walk exit: `reason=factory_raw`.
+
+Tier 1: `FactoryFit_247_weekly_raw_target_is_5040_minus_on_hand`, `FactoryFit_monday_cash_cap_keeps_a_payable_raw_buy`, `FactoryFit_other_pending_imports_shrink_the_affordable_raw_buy`, `FactoryFit_raw_order_line_names_target_on_hand_and_cap`, `FactoryFit_game_api_records_the_weekly_raw_cover`, `Money_spend_room_locks_pending_imports_due_within_48h`, `Chain_jewelry_units_then_weekly_raw_cover_then_monday_cash_cap`, `test_walk_from_checkpoint_stays_pending_until_factory_raw_stock`, `test_walk_from_checkpoint_fails_stale_2160_raw_target`, `test_walk_from_checkpoint_passes_factory_raw_after_monday_stock`, `test_chain_checkpoint_load_then_247_staff_then_weekly_raw_then_monday_stock`, `test_walk_from_checkpoint_harvests_live_factory_raw_monday_92_1018`.
+
+Human check. Usable checkpoint is Wanda Tocco `cp_04_wh_retail`. Installed mod is **1.25.27**. Use only the checkpoint watcher commands below.
+
+1. **Where you are:** Load Game, Wanda Tocco, `cp_04_wh_retail`. Watchers must already be waiting.
+2. **What you should see:** The jewelry factory still runs 24/7. Pier 7 raw targets are a week of burn (5,040 when the station is empty), or a cash-capped amount that Monday can pay. After the next Monday 08:00, gems and metal bands are back on the factory pallets.
+3. **Steps:**
+   1. Start the watchers first:
+      `python script/Judge-Soak.py --expect-version 1.25.27 --day-limit 6 --from-checkpoint cp_04_wh_retail --watch`
+      `python script/Walk-Soak.py --expect-version 1.25.27 --strict-nocheats --from-checkpoint cp_04_wh_retail --until-reason factory_raw --until-day 100 --watch`
+   2. Then `Load Game → Wanda Tocco → cp_04_wh_retail`.
+   3. Skip until Walk-Soak prints `reason=factory_raw`.
+4. **PASS if** Judge-Soak prints `soak.judge status=pass reason=sales`, Walk-Soak prints `soak.walk status=pass reason=factory_raw`, both with `version=1.25.27`, `ceo.log` has `factory.raw.ordered` with `target=5040`, `invoice` at or under `cash`, and a later `factory.raw.ordered` with `gemsOnHand` and `bandsOnHand` above 0, and `Check-SoakWall --from-checkpoint` exits 0. **FAIL if** the load happens before those watchers are waiting, Pier 7 still targets 2,160, Monday 08:00 cancels the raw week, factory pallets stay empty of gems or bands after that Monday, Walk-Soak fails `factory_raw_stale` or `factory_raw_overcash` or `missing_factory_raw_stock`, `slow_clock`, or `stuck`, or `crash.caught` / `needs.held` / `staff.held` appears.
+5. Evidence: `factory.raw.ordered` (`target`, `gemsOnHand`, `bandsOnHand`, `gemsAmount`, `bandsAmount`, `invoice`, `cash`, `cap`). After the wall samples, run `python script/Check-SoakWall.py --expect-version 1.25.27 --from-checkpoint`.
+6. Version marker: `mod.loaded version=1.25.27`.
+7. **Stop at: Walk-Soak `reason=factory_raw` (fail ceiling day 100).** This slice is partial: weekly raw cover, Monday cash lock, and a payable raw buy. Factory→hub stays **10.6a.5**.
+
+**Human + Judge PASS 2026-12-27** on **1.25.27**. `Load Game → Wanda Tocco → cp_04_wh_retail`. `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.25.27`. `soak.walk status=pass reason=factory_raw day=89 sales=36990.0 version=1.25.27`. `Check-SoakWall --from-checkpoint` `status=pass reason=wall n=23 mean=12.18 max=15.38`. Live: day 80 `factory.raw.ordered` `target=5040` `cap=cash`; day 85 Monday landed `gemsOnHand=2502` `bandsOnHand=2502`; day 92 Monday landed then burned to `gemsOnHand=1018` `bandsOnHand=1018` with jewelry still producing. Human PASS: jewelry station stocked, 1,018 gems and bands, 2,052 jewelry. No `needs.held`. No `staff.held`. No `crash.caught`. **Harvest:** live Monday day 92 `gemsOnHand=1018` is `test_walk_from_checkpoint_harvests_live_factory_raw_monday_92_1018`. **Stop at: factory_raw.**
+
 ## Story 10.6a.4 - Factory 24/7 staffing and HR train
 
 Public **1.25.26**. After the Jewelry stamp and Pier 7 bind, write factory hours `OpeningHourSlot(0, 24)` for seven days, cover the jewelry station with **4 FT × 6h = 42h/wk**, hire Anderson `ba:skill_factoryworker`, bind those workers to HQ HR training toward **100%**, and confirm the skill curve jewelry **15 / 22 / 30** at skill 0 / 50 / 100. Factory→hub stays **10.6a.5**. Chain: `machines → 24/7 shifts → HR train 100% → units produced`. Soak from `cp_04_wh_retail`. Walk exit: `reason=factory_staffed`.
