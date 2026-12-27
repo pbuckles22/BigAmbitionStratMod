@@ -475,6 +475,10 @@ def walk_log(
     office_profitable = False
     warehouse_rented = False
     warehouse_h_series = False
+    factory_diploma = False
+    factory_rented = False
+    factory_h_series = False
+    factory_day = 0
     warehouse_fitted = False
     warehouse_short_pallets = False
     slot_filled = False
@@ -578,6 +582,31 @@ def walk_log(
                     "pass",
                     day,
                     f"tier={tier_raw} reason={reason}",
+                )
+            )
+            continue
+
+        if line.startswith("factory.rented "):
+            size = (fields.get("size", "") or "").upper()
+            bays_raw = fields.get("bays", "")
+            try:
+                bays = int(float(bays_raw))
+            except (TypeError, ValueError):
+                bays = 0
+            factory_day = day or factory_day
+            rejected = size.startswith("H") or bays < 2 or not (
+                size.startswith("I") or size.startswith("P") or size.startswith("Q")
+            )
+            if rejected:
+                factory_h_series = True
+            else:
+                factory_rented = True
+            steps.append(
+                WalkStep(
+                    "factory",
+                    "fail" if rejected else "pass",
+                    day,
+                    f"size={size} bays={bays}",
                 )
             )
             continue
@@ -1205,6 +1234,10 @@ def walk_log(
             office_diploma = True
             continue
 
+        if line.startswith("course.taken ") and fields.get("course") == "product-manufacturing":
+            factory_diploma = True
+            continue
+
         if line.startswith("store.health "):
             place = _place(fields, line)
             if place in law_places and fields.get("g5") == "true":
@@ -1367,6 +1400,19 @@ def walk_log(
 
     desk_ready = hunt_ready and (desk_met or (not desk_asked and _past_until()))
     hr_insured_ready = hunt_ready and desk_ready and insured and survived
+    want_factory = until_reason == "factory_rented"
+    if want_factory:
+        if factory_h_series:
+            return finish("fail", "factory_h_series", factory_day or soak_day)
+        if factory_rented and not factory_diploma:
+            return finish("fail", "factory_no_diploma", factory_day or soak_day)
+        if factory_diploma and factory_rented:
+            return finish("pass", "factory_rented", factory_day or soak_day)
+        factory_until = until_day if until_day > 40 else 80
+        if soak_day > factory_until or finished_day >= factory_until:
+            return finish("fail", "missing_factory_rented")
+        if judged.status == "pass":
+            return finish("pending", "waiting_for_factory_rented")
     want_warehouse = until_reason == "warehouse_rented"
     if want_warehouse:
         if warehouse_rented:

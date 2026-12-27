@@ -9,6 +9,7 @@ namespace ChaoticCEO.Tests
         {
             Assert.Equal("ba:businesstype_empty", BusinessTypes.Empty);
             Assert.Equal("ba:businesstype_warehouse", BusinessTypes.Warehouse);
+            Assert.Equal("ba:businesstype_factory", BusinessTypes.Factory);
             Assert.Equal("ba:businesstype_headquarters", BusinessTypes.Headquarters);
             Assert.Equal("ba:businesstype_giftshop", BusinessTypes.GiftShop);
             Assert.Equal("ba:businesstype_florist", BusinessTypes.Florist);

@@ -37,6 +37,16 @@ namespace ChaoticCEO
             return AlreadySaved(CheckpointPolicy.Cp03);
         }
 
+        public static bool RetailCheckpointReady(string? currentSaveGameName)
+        {
+            if (string.Equals(currentSaveGameName, CheckpointPolicy.Cp04, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            return AlreadySaved(CheckpointPolicy.Cp04);
+        }
+
         public static IReadOnlyList<CheckpointSavePlan> TryDayEnd(
             string localAppData,
             int day,

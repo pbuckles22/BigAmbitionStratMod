@@ -80,6 +80,19 @@ public class StoreNameTests
     }
 
     [Fact]
+    public void A_factory_lot_gets_a_readable_factory_name()
+    {
+        var name = Starter.BusinessName(
+            BusinessTypes.Factory,
+            "ba:neighborhood_garmentdistrict",
+            "ba:street_sixthavenue",
+            12);
+
+        Assert.Equal("Factory 12 6th Avenue, Garment District", name);
+        Assert.True(Starter.NeedsRename("", name));
+    }
+
+    [Fact]
     public void A_clothing_flagship_gets_a_readable_store_name()
     {
         // Harvest: 1.25.23 day 38 retail.rented 5th Avenue 57 wrote no store.named.

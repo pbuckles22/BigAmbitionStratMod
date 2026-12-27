@@ -485,6 +485,7 @@ namespace ChaoticCEO
             {
                 TryAdvanceHq(localAppData);
                 TryAdvanceWarehouse(localAppData);
+                TryAdvanceFactory(localAppData);
             }
             return day.Loop;
         }
@@ -623,7 +624,8 @@ namespace ChaoticCEO
                 var flagship = TryAdvanceRetailFlagship(localAppData, current);
                 var security = TryAdvanceRetailSecurity(localAppData, current);
                 var registers = TryAdvanceRegisterScale(localAppData, current);
-                return registers ?? security ?? flagship ?? hubs ?? ownedFit;
+                var factory = TryAdvanceFactory(localAppData);
+                return factory ?? registers ?? security ?? flagship ?? hubs ?? ownedFit;
             }
 
             var ownedLots = OwnedLots(current);
@@ -674,7 +676,123 @@ namespace ChaoticCEO
                 pick.Size,
                 pick.Bays);
             var fitted = TryFitOwnedWarehouse(localAppData, current);
-            return fitted ?? rented;
+            var factoryAfterWarehouse = TryAdvanceFactory(localAppData);
+            return factoryAfterWarehouse ?? fitted ?? rented;
+        }
+
+        public static string? TryAdvanceFactory(string localAppData)
+        {
+            if (string.IsNullOrEmpty(localAppData)
+                || !HqGate.MayAdvance(Autopilot.Enabled, Autopilot.StallPaused, Autopilot.DryRun))
+            {
+                return null;
+            }
+
+            var current = SaveGameManager.Current;
+            if (current == null || current.BuildingRegistrations == null)
+            {
+                return null;
+            }
+
+            if (!FactoryRent.Ready(TimeAdvanceBridge.SceneSettled(), TimeAdvanceBridge.TopBarReady()))
+            {
+                return null;
+            }
+
+            if (!FactoryRent.AfterRetailCheckpoint(
+                CheckpointBridge.RetailCheckpointReady(current.SaveGameName)))
+            {
+                return null;
+            }
+
+            var ownedHealth = OwnedStoreHealth(current);
+            var world = CheckpointWorldFrom(current, ownedHealth);
+            var phaseD = FactoryRent.PhaseDReady(
+                world.WarehouseReady,
+                world.ImporterBound,
+                world.RetailFlagshipReady);
+            var diplomaDone = CourseBridge.HasDiploma(SchoolCatalog.FactoryCourseSlug);
+            if (FactoryRent.NeedsDiploma(phaseD, diplomaDone))
+            {
+                return TryProductManufacturing(localAppData);
+            }
+
+            var factoryOwned = FactoryOwned(current);
+            if (!FactoryRent.ShouldRent(phaseD, diplomaDone, factoryOwned))
+            {
+                return null;
+            }
+
+            var cash = ToMoney(current.Money);
+            var reserve = Money.Reserve(Operating(current), RestockBridge.PendingDue(current));
+            var lots = WarehouseLots(current);
+            var pick = FactoryRent.Pick(lots, cash, reserve);
+            if (!pick.Chosen)
+            {
+                return FactoryRent.Miss(localAppData, current.Day, pick.Reason);
+            }
+
+            var rent = new BuildingRent(pick.Street, pick.Number, true, "BuildingHelper.RentBuilding");
+            if (!RentBridge.Live(rent))
+            {
+                return FactoryRent.Miss(localAppData, current.Day, "rent");
+            }
+
+            var reg = FindRented(current, pick.Street, pick.Number);
+            if (reg != null)
+            {
+                // StartBusinessUI.SetUpBusiness writes ba:businesstype_factory after ProductManufacturing.
+                reg.businessTypeName = BusinessTypes.Factory;
+                ApplyWantedName(localAppData, current.Day, reg);
+            }
+
+            return FactoryRent.Record(
+                localAppData,
+                current.Day,
+                pick.Street,
+                pick.Number,
+                pick.Size,
+                pick.Bays);
+        }
+
+        public static string? TryProductManufacturing(string localAppData)
+        {
+            if (string.IsNullOrEmpty(localAppData) || !InCity())
+            {
+                return null;
+            }
+
+            var current = SaveGameManager.Current;
+            if (current == null || !CourseRun.IsSchoolOpen(current.Hour))
+            {
+                return null;
+            }
+
+            if (!FactoryRent.AfterRetailCheckpoint(
+                CheckpointBridge.RetailCheckpointReady(current.SaveGameName)))
+            {
+                return null;
+            }
+
+            var ownedHealth = OwnedStoreHealth(current);
+            var world = CheckpointWorldFrom(current, ownedHealth);
+            var phaseD = FactoryRent.PhaseDReady(
+                world.WarehouseReady,
+                world.ImporterBound,
+                world.RetailFlagshipReady);
+            var diplomaDone = CourseBridge.HasDiploma(SchoolCatalog.FactoryCourseSlug);
+            if (!FactoryRent.NeedsDiploma(phaseD, diplomaDone))
+            {
+                return null;
+            }
+
+            return ReleaseCourse(
+                localAppData,
+                current,
+                "",
+                0,
+                SchoolCatalog.FactoryCourseSlug,
+                HqGate.MayAdvance(Autopilot.Enabled, Autopilot.StallPaused, Autopilot.DryRun));
         }
 
         private static string? TryFitOwnedWarehouse(string localAppData, GameInstance current)
@@ -6808,6 +6926,27 @@ namespace ChaoticCEO
         private static bool WarehouseOwned(GameInstance current)
         {
             return FindOwnedWarehouse(current) != null;
+        }
+
+        private static bool FactoryOwned(GameInstance current)
+        {
+            if (current.BuildingRegistrations == null)
+            {
+                return false;
+            }
+
+            foreach (var building in current.BuildingRegistrations)
+            {
+                var registration = building as BuildingRegistration;
+                if (registration != null
+                    && registration.RentedByPlayer
+                    && registration.businessTypeName == BusinessTypes.Factory)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static BuildingRegistration? FindOwnedWarehouse(GameInstance current)

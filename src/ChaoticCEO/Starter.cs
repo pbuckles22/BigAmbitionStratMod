@@ -661,6 +661,11 @@ namespace ChaoticCEO
                 return "Headquarters";
             }
 
+            if (businessType == BusinessTypes.Factory)
+            {
+                return "Factory";
+            }
+
             if (businessType == BusinessTypes.ClothingStore)
             {
                 return "Clothing Store";

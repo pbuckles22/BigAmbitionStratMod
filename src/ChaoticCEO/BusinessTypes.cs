@@ -8,6 +8,7 @@ namespace ChaoticCEO
     {
         public const string Empty = "ba:businesstype_empty";
         public const string Warehouse = "ba:businesstype_warehouse";
+        public const string Factory = "ba:businesstype_factory";
         public const string Headquarters = "ba:businesstype_headquarters";
 
         public const string GiftShop = "ba:businesstype_giftshop";

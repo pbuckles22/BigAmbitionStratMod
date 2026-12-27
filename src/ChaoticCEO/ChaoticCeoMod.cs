@@ -179,6 +179,7 @@ namespace ChaoticCEO
                 {
                     _daytimeWarehouseDay = day;
                     CrashTrace.Guard("TryAdvanceWarehouseDaytime", pulse, () => LiveDump.TryAdvanceWarehouse(_localAppData));
+                    CrashTrace.Guard("TryAdvanceFactoryDaytime", pulse, () => LiveDump.TryAdvanceFactory(_localAppData));
                     CrashTrace.Guard("FillSlotsDaytime", pulse, () => LiveDump.FillSlots(_slots, _localAppData));
                 }
             }
@@ -264,6 +265,7 @@ namespace ChaoticCEO
                         _daytimeFitOutDay = day;
                         BizGuard("TryMarketDemands", pulse, () => LiveDump.TryMarketDemands(_localAppData));
                         BizGuard("TryOfficeBusinesses", pulse, () => LiveDump.TryOfficeBusinesses(_localAppData));
+                        BizGuard("TryProductManufacturing", pulse, () => LiveDump.TryProductManufacturing(_localAppData));
                         BizGuard("TryFitOutDaytime", pulse, () => LiveDump.TryFitOut(_localAppData));
                     }
 

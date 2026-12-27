@@ -185,7 +185,7 @@ public class FactoryApiTests
         Assert.Contains("Live rent and course stay **10.6a.2**", note);
         Assert.Contains("ba:businesstype_factory", note);
         Assert.Contains("StartBusinessUI.SetUpBusiness", note);
-        Assert.DoesNotContain("factory.rented", note);
+        Assert.Contains("10.6a.1", note);
     }
 
     private static string GameApiNote()

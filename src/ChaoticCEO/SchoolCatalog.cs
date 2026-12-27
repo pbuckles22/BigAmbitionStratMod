@@ -1,7 +1,7 @@
 namespace ChaoticCEO
 {
     // 10.5e.1. Build 3682 DiplomaName has no Warehouse/Import value.
-    // Warehouse rent is courseRequired Undefined. Product Manufacturing unlocks factories (10.6a.2).
+    // Warehouse rent is courseRequired Undefined. 10.6a.2 enrolls Product Manufacturing before Factory rent.
     public static class SchoolCatalog
     {
         public const string WarehouseCourseRequired = "";

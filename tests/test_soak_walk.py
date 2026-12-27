@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.25.23"
+VERSION = "1.25.24"
 
 
 def _intro() -> str:
@@ -5779,4 +5779,134 @@ def test_walk_day1_early_loan_still_waits_three_days_after_cp04():
     assert pending.reason == "waiting_for_growth_debt"
     assert ready.status == "pass"
     assert ready.reason == "growth_debt"
+
+
+def _factory_course(day: int = 68) -> str:
+    return (
+        f"course.taken version={VERSION} day={day} course=product-manufacturing "
+        f"street= number=0 call=EducationHelper.Command_CompleteCourse"
+    )
+
+
+def _factory_rented(day: int = 68, size: str = "I1", bays: int = 2) -> str:
+    return (
+        f"factory.rented version={VERSION} day={day} street=ba:street_sixthavenue "
+        f"number=12 size={size} bays={bays} type=ba:businesstype_factory "
+        f"call=Helpers.BuildingHelper.RentBuilding"
+    )
+
+
+def test_walk_from_checkpoint_without_until_reason_does_not_force_factory_rented():
+    log = "\n".join([_checkpoint_boot(day=68), _factory_course(), _factory_rented()])
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_day=80,
+    )
+    assert result.reason != "factory_rented"
+
+
+def test_walk_from_checkpoint_stays_pending_until_factory_rented():
+    log = _checkpoint_boot(day=68)
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_rented",
+        until_day=80,
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_factory_rented"
+
+
+def test_walk_from_checkpoint_fails_factory_rent_without_diploma():
+    log = "\n".join([_checkpoint_boot(day=68), _factory_rented()])
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_rented",
+        until_day=80,
+    )
+    assert result.status == "fail"
+    assert result.reason == "factory_no_diploma"
+
+
+def test_walk_from_checkpoint_passes_factory_rented():
+    log = "\n".join([_checkpoint_boot(day=68), _factory_course(), _factory_rented()])
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_rented",
+        until_day=80,
+    )
+    assert result.status == "pass"
+    assert result.reason == "factory_rented"
+    text = "\n".join(result.lines)
+    assert "soak.walk status=pass reason=factory_rented" in text
+
+
+def test_walk_from_checkpoint_fails_h_series_factory():
+    log = "\n".join(
+        [_checkpoint_boot(day=68), _factory_course(), _factory_rented(size="H1", bays=1)]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_rented",
+        until_day=80,
+    )
+    assert result.status == "fail"
+    assert result.reason == "factory_h_series"
+
+
+def test_walk_from_checkpoint_passes_p1_factory_lot():
+    log = "\n".join(
+        [_checkpoint_boot(day=68), _factory_course(), _factory_rented(size="P1", bays=2)]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_rented",
+        until_day=80,
+    )
+    assert result.status == "pass"
+    assert result.reason == "factory_rented"
+
+
+def test_walk_from_checkpoint_passes_q1_factory_lot():
+    log = "\n".join(
+        [_checkpoint_boot(day=68), _factory_course(), _factory_rented(size="Q1", bays=2)]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_rented",
+        until_day=80,
+    )
+    assert result.status == "pass"
+    assert result.reason == "factory_rented"
+
+
+def test_chain_checkpoint_load_then_factory_diploma_then_factory_rent():
+    """Chain: cp_04 load → sales → product-manufacturing → factory.rented size=I1 → reason=factory_rented."""
+    walked = walk.walk_log(
+        "\n".join(
+            [_checkpoint_boot(day=68), _factory_course(), _factory_rented(size="I1", bays=2)]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_rented",
+        until_day=80,
+    )
+    assert walked.status == "pass"
+    assert walked.reason == "factory_rented"
+    names = [step.name for step in walked.steps if step.status == "pass"]
+    assert "sales" in names
+    assert "factory" in names
 

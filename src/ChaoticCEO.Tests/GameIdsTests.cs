@@ -9,6 +9,7 @@ namespace ChaoticCEO.Tests
         public void GameIds_canonical_values_match_vanilla_strings_and_numbers()
         {
             Assert.Equal("ba:businesstype_warehouse", GameIds.BusinessWarehouse);
+            Assert.Equal("ba:businesstype_factory", GameIds.BusinessFactory);
             Assert.Equal("ba:businesstype_headquarters", GameIds.BusinessHeadquarters);
             Assert.Equal("ba:gameevent_itemcargochanged", GameIds.EventItemCargoChanged);
             Assert.Equal("ba:skill_cleaning", GameIds.SkillCleaning);

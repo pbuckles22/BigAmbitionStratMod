@@ -8,6 +8,8 @@ namespace ChaoticCEO
     {
         public const string BusinessWarehouse = BusinessTypes.Warehouse;
 
+        public const string BusinessFactory = BusinessTypes.Factory;
+
         public const string BusinessHeadquarters = BusinessTypes.Headquarters;
 
         public const string EventItemCargoChanged = "ba:gameevent_itemcargochanged";
