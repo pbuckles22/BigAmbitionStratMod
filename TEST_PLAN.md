@@ -2483,36 +2483,38 @@ Human check. Usable checkpoint is Wanda Tocco `cp_04_wh_retail`. Installed mod i
 
 ## Story 10.6a.4d - Factory raw cap against Available
 
-Public **1.25.29**. Cap factory raw buys against `Money.Available` (Cash − 7-day Reserve − pending Monday invoices) so Monday 08:00 cannot leave cash under reserve. Live **1.25.27** day 85 invoice `729466` left cash `27667.69`; day 86 `cashBelowReserve=1`. Chain: `weekly raw cover → Available cap → Monday cash stays at or above reserve`. Soak from `cp_04_wh_retail`.
+Public **1.25.30**. Cap factory raw buys against `Money.Available` (Cash − 7-day Reserve − pending Monday invoices) so Monday 08:00 cannot leave cash under reserve. Live **1.25.27** day 85 invoice `729466` left cash `27667.69`; day 86 `cashBelowReserve=1`. Chain: `weekly raw cover → Available cap → Monday cash stays at or above reserve`. Soak from `cp_04_wh_retail`.
 
 1. **Where you are:** Load Game, Wanda Tocco, `cp_04_wh_retail`. Watchers must already be waiting.
 2. **What you should see:** After Monday 08:00, factory pallets still hold gems and bands, and `audit.summary` keeps `cashBelowReserve=0`.
 3. **Steps:**
    1. Start the watchers first:
-      `python script/Judge-Soak.py --expect-version 1.25.29 --day-limit 6 --from-checkpoint cp_04_wh_retail --watch`
-      `python script/Walk-Soak.py --expect-version 1.25.29 --strict-nocheats --from-checkpoint cp_04_wh_retail --until-reason factory_raw --until-day 100 --watch`
+      `python script/Judge-Soak.py --expect-version 1.25.30 --day-limit 6 --from-checkpoint cp_04_wh_retail --watch`
+      `python script/Walk-Soak.py --expect-version 1.25.30 --strict-nocheats --from-checkpoint cp_04_wh_retail --until-reason factory_raw --until-day 100 --watch`
    2. Then `Load Game → Wanda Tocco → cp_04_wh_retail`.
    3. Skip through the next Monday after the factory is producing, then two more days.
 4. **PASS if** Judge-Soak prints `soak.judge status=pass reason=sales`, Walk-Soak holds factory raws > 0 across that Monday, `cashBelowReserve=0` on every day after the factory buy, and Check-SoakWall exits 0. **FAIL if** Monday payment leaves cash under reserve, raws hit 0, or Walk-Soak latches the first stocked morning and ignores a later empty pallet.
 5. Evidence: `factory.raw.ordered` (`invoice`, `cash`, `cap`); `audit.summary cashBelowReserve`; Monday `gemsOnHand` / `bandsOnHand`.
-6. Version marker: `mod.loaded version=1.25.29`.
+6. Version marker: `mod.loaded version=1.25.30`.
 7. **Stop at: Walk-Soak factory-raw hold through the next Monday (fail ceiling day 100).** Flagship sales stay **10.6a.4e**.
 
 ## Story 10.6a.4e - Flagship open-day sales
 
-Public **1.25.30**. After `cp_04_wh_retail`, 5th Avenue 57 must sell on every open day. **1.25.27** days 68–72 and 84–86 logged `customers=0 revenue=0` while `g1=true g2=true g3=true`. Log showcase stock, `AreAllRequirementsMet`, today's cashier, hour slots, and live prices, then fix the spawn hole. Chain: `cp_04 load → flagship open-day sales > 0 → hold window`. Soak from `cp_04_wh_retail`.
+Public **1.25.29**. After `cp_04_wh_retail`, 5th Avenue 57 must sell on every open day. **1.25.28** days 68–72 logged `customers=0 revenue=0` while `g1=true g2=true g3=true`. Day 71 `stall.remedy gate=g4 action=prices attempted=false`. The `$153` register seat stayed unpaid until day 73. **1.25.29** day 71 sold `0` with `cashier=true` `showcase=710`. Log showcase stock, `AreAllRequirementsMet`, today's cashier, hour slots, live prices, `regBags`, and `totalBags`, then seat the register with the most paper bags and restaff when the seated register is empty. Chain: `cp_04 load → flagship open-day sales > 0 → hold window`. Soak from `cp_04_wh_retail`.
+
+Tier 1: `FlagshipOpen_today_register_ignores_other_days_of_the_week`, `FlagshipOpen_remote_restaff_runs_when_today_register_is_empty`, `FlagshipOpen_stall_picks_restaff_when_today_register_is_empty`, `FlagshipOpen_records_requirements_showcase_cashier_hours_and_prices`, `FlagshipOpen_same_day_open_line_does_not_duplicate`, `Chain_cp04_load_then_today_cashier_then_flagship_sales_hold`, `FlagshipOpen_harvest_live_1_25_28_days_68_72_unpaid_register`, `FlagshipOpen_today_posted_shift_counts_before_opening_hour`, `FlagshipOpen_reuses_the_kept_cashier_when_the_store_has_none`, `FlagshipOpen_one_cashier_covers_one_register_for_forty_nine_hours`, `FlagshipOpen_remote_fill_writes_today_when_only_another_day_is_staffed`, `Chain_cp04_load_reuses_kept_cashier_then_open_day_sales_hold`, `FlagshipOpen_harvest_live_1_25_29_day_68_agency_and_later_zero_days`, `FlagshipOpen_harvest_live_1_25_29_cashier_true_sales_zero`, `FlagshipOpen_posted_unavailable_register_still_restaffs`, `FlagshipOpen_dirty_schedule_rewrites_even_when_cashier_true`, `FlagshipOpen_guard_shift_does_not_count_as_register_staffed`, `FlagshipOpen_open_hour_probe_beats_preopen_current_hour`, `FlagshipOpen_orphan_or_split_register_hours_invalidate_schedule`, `Chain_cp04_load_unavailable_or_dirty_schedule_then_flagship_sales_hold`, `Chain_cp04_guard_shift_does_not_skip_register_restaff`, `test_harvest_live_1_25_29_flagship_sales_hold_day_68`, `FlagshipOpen_poached_or_replacing_keep_is_not_usable`, `FlagshipOpen_hires_delivered_candidate_when_keep_is_unusable`, `FlagshipOpen_harvest_live_1_25_29_1641_poached_keep_agency_day_68`, `Chain_cp04_load_poached_keep_then_candidate_then_flagship_sales_hold`, `test_harvest_live_1_25_29_1641_poached_keep_flagship_sales_hold_day_68`, `FlagshipOpen_best_register_picks_highest_bag_count`, `FlagshipOpen_empty_staffed_register_reseats_when_another_register_has_bags`, `FlagshipOpen_open_line_logs_regBags_and_totalBags`, `Chain_cp04_empty_seated_register_reseats_to_stocked_register_then_sales_hold`, `test_harvest_live_1_25_29_1643_flagship_sales_hold_day_71`, `FlagshipOpen_best_register_empty_list_returns_blank`, `Chain_cp04_all_registers_dry_does_not_reseat_thrash`, `test_harvest_live_1_25_29_1645_flagship_sales_hold_day_71`, `FlagshipOpen_harvest_live_1_25_29_1645_all_registers_dry_day_71`.
 
 1. **Where you are:** Load Game, Wanda Tocco, `cp_04_wh_retail`. Watchers must already be waiting.
-2. **What you should see:** 5th Avenue 57 has customers and sales on the load day and on later open days, including Sunday.
+2. **What you should see:** 5th Avenue 57 has customers and sales on the load day and on later open days, including Sunday. `ceo.log` writes `retail.open` for that store with today's cashier.
 3. **Steps:**
    1. Start the watchers first:
-      `python script/Judge-Soak.py --expect-version 1.25.30 --day-limit 6 --from-checkpoint cp_04_wh_retail --watch`
-      `python script/Walk-Soak.py --expect-version 1.25.30 --strict-nocheats --from-checkpoint cp_04_wh_retail --until-reason factory_raw --until-day 100 --watch`
+      `python script/Judge-Soak.py --expect-version 1.25.29 --day-limit 6 --from-checkpoint cp_04_wh_retail --watch`
+      `python script/Walk-Soak.py --expect-version 1.25.29 --strict-nocheats --from-checkpoint cp_04_wh_retail --until-reason factory_raw --until-day 100 --watch`
    2. Then `Load Game → Wanda Tocco → cp_04_wh_retail`.
    3. Skip through day 87 or later so both **1.25.27** stall windows are inside the hold.
 4. **PASS if** every open-day `spend.store` for 5th Avenue 57 has `sales` > 0, morning `store.health` shows `customers` > 0 and `revenue` > 0, and Walk-Soak does not fail the flagship hold. **FAIL if** any open day logs `sales=0` or `customers=0` while `g1=true`.
-5. Evidence: `spend.store` 5th Avenue 57 `sales`; `store.health` `customers` `revenue`; new spawn/cashier/showcase lines.
-6. Version marker: `mod.loaded version=1.25.30`.
+5. Evidence: `spend.store` 5th Avenue 57 `sales`; `store.health` `customers` `revenue`; `retail.open` `cashier` `showcase` `requirements` `hours` `price` `regBags` `totalBags`.
+6. Version marker: `mod.loaded version=1.25.29`.
 7. **Stop at: Walk-Soak hold through day 87 (fail ceiling day 100).** Factory→hub stays **10.6a.5**.
 
 ## Story 10.6a.4b - Factory weekly raw cover and Monday cash lock

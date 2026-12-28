@@ -236,6 +236,7 @@ namespace ChaoticCEO
                     BizGuard("TryCashier", pulse, () => LiveDump.TryCashier(_cashiers, _localAppData));
                     BizGuard("Headcount", pulse, () => HeadcountBridge.Hold(_headcount, _localAppData));
                     BizGuard("TryRestaff", pulse, () => LiveDump.TryRestaff(_cashiers, _localAppData));
+                    BizGuard("FlagshipOpen", pulse, () => LiveDump.TryFlagshipOpen(_localAppData));
                     BizGuard("ReleaseCleaner", pulse, () => LiveDump.ReleaseCleaner(_cleaners, _mornings));
                     BizGuard("TryCleaner", pulse, () => LiveDump.TryCleaner(_cleaners, _localAppData));
                     BizGuard("TryWalk", pulse, () => StoreWalkBridge.Live(_localAppData));

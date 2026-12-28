@@ -138,7 +138,13 @@ namespace ChaoticCEO
                 var station = Station(registration);
                 if (existing != null && station == null)
                 {
-                    return true;
+                    if (!FlagshipOpen.RemoteFillWritesToday(TodayRegisterStaffed(registration), true))
+                    {
+                        return true;
+                    }
+
+                    var remotePick = pick;
+                    return LiveRemote(registration, remotePick, out reason, out _, out _);
                 }
 
                 if (existing != null && station != null)
@@ -902,7 +908,8 @@ namespace ChaoticCEO
         private static EmployeeInstance? TakeCashier(BuildingRegistration registration, out string reason)
         {
             reason = "";
-            if (!RemoteCashier.Recruit(true, CashiersHere(registration)))
+            var here = CashiersHere(registration);
+            if (!RemoteCashier.Recruit(true, here))
             {
                 var kept = CashierHere(registration);
                 if (kept == null)
@@ -912,6 +919,25 @@ namespace ChaoticCEO
                 }
 
                 return kept;
+            }
+
+            if (registration.businessTypeName == RetailFlagship.Type
+                && FlagshipOpen.ReuseKeptCashier(here, EmpireCashiers()))
+            {
+                var reused = UsableKeep() ?? AnyCashier();
+                if (reused != null)
+                {
+                    return reused;
+                }
+            }
+
+            if (registration.businessTypeName == RetailFlagship.Type)
+            {
+                var ready = HireReadyCandidate(registration, out reason);
+                if (ready != null)
+                {
+                    return ready;
+                }
             }
 
             EmployeeInstance? created = null;
@@ -957,12 +983,293 @@ namespace ChaoticCEO
             return false;
         }
 
+        private static bool TodayRegisterStaffed(BuildingRegistration registration)
+        {
+            var today = BuildingHelper.GetTodaySchedule(registration);
+            if (today?.workShifts == null)
+            {
+                return false;
+            }
+
+            var registerIds = new List<string>();
+            foreach (var item in RegisterItems(registration))
+            {
+                if (item != null && !string.IsNullOrEmpty(item.id) && ServesCustomers(item))
+                {
+                    registerIds.Add(item.id);
+                }
+            }
+
+            var rows = new List<StaffShift>();
+            foreach (var shift in today.workShifts)
+            {
+                if (shift == null)
+                {
+                    continue;
+                }
+
+                rows.Add(new StaffShift(shift.employeeId, shift.itemInstanceId, StaffShift.Register));
+            }
+
+            return FlagshipOpen.TodayRegisterStaffed(rows, registerIds);
+        }
+
+        private static int EmpireCashiers()
+        {
+            var count = 0;
+            foreach (var employee in Roster())
+            {
+                if (UsableRosterCashier(employee))
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        private static EmployeeInstance? AnyCashier()
+        {
+            foreach (var employee in Roster())
+            {
+                if (UsableRosterCashier(employee))
+                {
+                    return employee;
+                }
+            }
+
+            return null;
+        }
+
+        private static EmployeeInstance? UsableKeep()
+        {
+            var kept = HeadcountBridge.Find(Cashier.Skill);
+            return UsableRosterCashier(kept) ? kept : null;
+        }
+
+        private static bool UsableRosterCashier(EmployeeInstance? employee)
+        {
+            if (employee == null || string.IsNullOrEmpty(employee.id) || !HasCashierSkill(employee))
+            {
+                return false;
+            }
+
+            var available = false;
+            try
+            {
+                available = employee.IsEmployeeAvailable();
+            }
+            catch (System.Exception ex)
+            {
+                CrashTrace.Seen(ex, "CashierBridge.UsableRosterCashier.1", employee.id);
+                return false;
+            }
+
+            return FlagshipOpen.UsableCashier(employee.poached, available);
+        }
+
+        private static EmployeeInstance? HireReadyCandidate(
+            BuildingRegistration registration,
+            out string reason)
+        {
+            reason = "";
+            var candidate = FindReadyCandidate(registration);
+            if (candidate == null)
+            {
+                return null;
+            }
+
+            try
+            {
+                candidate.assignedAddress = registration.Address;
+                EmployeeHelper.HireCandidate(candidate);
+            }
+            catch (System.Exception ex)
+            {
+                CrashTrace.Seen(ex, "CashierBridge.HireReadyCandidate.1", candidate.id ?? "");
+                reason = "candidate";
+                return null;
+            }
+
+            if (string.IsNullOrEmpty(candidate.id) || FindEmployee(candidate.id) == null)
+            {
+                reason = "roster";
+                return null;
+            }
+
+            var current = SaveGameManager.Current;
+            var folder = System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData);
+            Cashier.Record(
+                folder,
+                new CashierPick(
+                    true,
+                    Cashier.RoleName,
+                    Cashier.Skill,
+                    Cashier.GiftType,
+                    registration.StreetName ?? "",
+                    registration.StreetNumber,
+                    "Helpers.EmployeeHelper.HireCandidate",
+                    "Controllers.CashRegisterController.AssignEmployee"),
+                current != null ? current.Day : 0);
+
+            return candidate;
+        }
+
+        private static EmployeeInstance? FindReadyCandidate(BuildingRegistration registration)
+        {
+            var current = SaveGameManager.Current;
+            if (current?.CandidateEmployeeInstances == null)
+            {
+                return null;
+            }
+
+            var fullTimeOnly = AgencyHire.FullTimeOnly(Cashier.Skill);
+            foreach (var candidate in current.CandidateEmployeeInstances)
+            {
+                if (candidate == null || string.IsNullOrEmpty(candidate.id))
+                {
+                    continue;
+                }
+
+                var assignedElsewhere = candidate.assignedAddress != null
+                    && !string.IsNullOrEmpty(candidate.assignedAddress.streetName)
+                    && !SameAddress(candidate.assignedAddress, registration);
+                if (!FlagshipOpen.ReadyCandidate(
+                    HasCashierSkill(candidate),
+                    assignedElsewhere,
+                    AgencyHire.AcceptsSchedule(candidate.demands, fullTimeOnly)))
+                {
+                    continue;
+                }
+
+                return candidate;
+            }
+
+            return null;
+        }
+
+        private static IReadOnlyList<string> SeatOne(
+            BuildingRegistration registration,
+            IReadOnlyList<string> registers)
+        {
+            if (registers == null || registers.Count == 0)
+            {
+                return new string[0];
+            }
+
+            var stock = new List<RegisterBagStock>();
+            foreach (var id in registers)
+            {
+                stock.Add(new RegisterBagStock(id, RegisterBags(registration, id)));
+            }
+
+            var best = FlagshipOpen.BestRegister(stock);
+            return best.Length == 0 ? new[] { registers[0] } : new[] { best };
+        }
+
+        private static int RegisterBags(BuildingRegistration registration, string? registerId)
+        {
+            if (registration?.itemInstances == null || string.IsNullOrEmpty(registerId))
+            {
+                return 0;
+            }
+
+            foreach (var item in registration.itemInstances.Values)
+            {
+                if (item == null || item.id != registerId)
+                {
+                    continue;
+                }
+
+                // ItemInstance.GetStockInstance is the paper-bag pile on the register.
+                var bags = item.GetStockInstance();
+                return bags == null || bags.amount < 0 ? 0 : bags.amount;
+            }
+
+            return 0;
+        }
+
+        private static void ClearEmployeeShiftsElsewhere(
+            EmployeeInstance employee,
+            BuildingRegistration keep)
+        {
+            var current = SaveGameManager.Current;
+            if (current?.BuildingRegistrations == null || string.IsNullOrEmpty(employee.id))
+            {
+                return;
+            }
+
+            foreach (var building in current.BuildingRegistrations)
+            {
+                var other = building as BuildingRegistration;
+                if (other?.scheduleDays == null || SameAddress(other.Address, keep))
+                {
+                    continue;
+                }
+
+                foreach (var row in other.scheduleDays)
+                {
+                    if (row?.workShifts == null)
+                    {
+                        continue;
+                    }
+
+                    var drop = new List<WorkShift>();
+                    foreach (var shift in row.workShifts)
+                    {
+                        if (shift != null && shift.employeeId == employee.id)
+                        {
+                            drop.Add(shift);
+                        }
+                    }
+
+                    foreach (var shift in drop)
+                    {
+                        row.RemoveWorkShift(shift);
+                    }
+                }
+
+                employee.UpdateWeeklyHoursAndDays(other.scheduleDays);
+            }
+        }
+
+        private static void ClearRegisterShifts(BuildingRegistration registration, IReadOnlyList<string> registers)
+        {
+            if (registration.scheduleDays == null || registers == null || registers.Count == 0)
+            {
+                return;
+            }
+
+            var service = new HashSet<string>(registers, System.StringComparer.Ordinal);
+            foreach (var row in registration.scheduleDays)
+            {
+                if (row?.workShifts == null)
+                {
+                    continue;
+                }
+
+                var drop = new List<WorkShift>();
+                foreach (var shift in row.workShifts)
+                {
+                    if (shift != null && service.Contains(shift.itemInstanceId ?? ""))
+                    {
+                        drop.Add(shift);
+                    }
+                }
+
+                foreach (var shift in drop)
+                {
+                    row.RemoveWorkShift(shift);
+                }
+            }
+        }
+
         private static int CashiersHere(BuildingRegistration registration)
         {
             var count = 0;
             foreach (var employee in Roster())
             {
-                if (SameAddress(employee.assignedAddress, registration) && HasCashierSkill(employee))
+                if (SameAddress(employee.assignedAddress, registration) && UsableRosterCashier(employee))
                 {
                     count++;
                 }
@@ -975,7 +1282,7 @@ namespace ChaoticCEO
         {
             foreach (var employee in Roster())
             {
-                if (SameAddress(employee.assignedAddress, registration) && HasCashierSkill(employee))
+                if (SameAddress(employee.assignedAddress, registration) && UsableRosterCashier(employee))
                 {
                     return employee;
                 }
@@ -1044,6 +1351,16 @@ namespace ChaoticCEO
             }
 
             employee.assignedAddress = registration.Address;
+            var flagship = registration.businessTypeName == RetailFlagship.Type;
+            var startHour = flagship ? FlagshipOpen.StartHour : RemoteCashier.StartHour;
+            var endHour = flagship ? FlagshipOpen.EndHour : RemoteCashier.EndHour;
+            var registers = flagship ? SeatOne(registration, plan.RegisterIds) : plan.RegisterIds;
+            if (flagship)
+            {
+                ClearEmployeeShiftsElsewhere(employee, registration);
+                ClearRegisterShifts(registration, plan.RegisterIds);
+            }
+
             foreach (var day in plan.ShiftDays)
             {
                 if (day < 0 || day >= registration.scheduleDays.Count)
@@ -1057,7 +1374,7 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                foreach (var register in plan.RegisterIds)
+                foreach (var register in registers)
                 {
                     if (Listed(row, register, employee.id))
                     {
@@ -1066,8 +1383,8 @@ namespace ChaoticCEO
 
                     row.AddWorkShift(new WorkShift
                     {
-                        startingHour = RemoteCashier.StartHour,
-                        endingHour = RemoteCashier.EndHour,
+                        startingHour = startHour,
+                        endingHour = endHour,
                         employeeId = employee.id,
                         itemInstanceId = register,
                         type = WorkShiftType.Default,

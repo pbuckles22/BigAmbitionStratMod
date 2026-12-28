@@ -623,9 +623,10 @@ namespace ChaoticCEO
                 var hubs = TryAdvanceTypedHubs(localAppData, current);
                 var flagship = TryAdvanceRetailFlagship(localAppData, current);
                 var security = TryAdvanceRetailSecurity(localAppData, current);
+                var flagshipOpen = FlagshipOpenBridge.Live(localAppData, current);
                 var registers = TryAdvanceRegisterScale(localAppData, current);
                 var factory = TryAdvanceFactory(localAppData);
-                return factory ?? registers ?? security ?? flagship ?? hubs ?? ownedFit;
+                return factory ?? registers ?? flagshipOpen ?? security ?? flagship ?? hubs ?? ownedFit;
             }
 
             var ownedLots = OwnedLots(current);
@@ -1053,6 +1054,22 @@ namespace ChaoticCEO
         private static string? TryAdvanceRetailSecurity(string localAppData, GameInstance current)
         {
             return RetailSecurityBridge.Live(localAppData, current, ReadStage(current));
+        }
+
+        public static string? TryFlagshipOpen(string localAppData)
+        {
+            if (string.IsNullOrEmpty(localAppData) || !InCity() || Autopilot.DryRun)
+            {
+                return null;
+            }
+
+            var current = SaveGameManager.Current;
+            if (current == null)
+            {
+                return null;
+            }
+
+            return FlagshipOpenBridge.Live(localAppData, current);
         }
 
         private static string? TryAdvanceRegisterScale(string localAppData, GameInstance current)
@@ -6547,31 +6564,31 @@ namespace ChaoticCEO
                 }
             }
 
-            foreach (var day in building.scheduleDays)
+            // 10.6a.4e. Score today's schedule only. A Monday register shift
+            // must not keep g3=true when today's register is empty.
+            var today = Helpers.BuildingHelper.GetTodaySchedule(building);
+            if (today?.workShifts == null)
             {
-                if (day?.workShifts == null)
+                return rows;
+            }
+
+            foreach (var shift in today.workShifts)
+            {
+                if (shift == null || string.IsNullOrEmpty(shift.employeeId))
                 {
                     continue;
                 }
 
-                foreach (var shift in day.workShifts)
+                var itemId = shift.itemInstanceId ?? "";
+                var kind = RemoteOps.ShiftKind(
+                    ShiftItemName(building, itemId, cleanerStations),
+                    shift.type == WorkShiftType.Cleaning);
+                if (kind.Length == 0)
                 {
-                    if (shift == null || string.IsNullOrEmpty(shift.employeeId))
-                    {
-                        continue;
-                    }
-
-                    var itemId = shift.itemInstanceId ?? "";
-                    var kind = RemoteOps.ShiftKind(
-                        ShiftItemName(building, itemId, cleanerStations),
-                        shift.type == WorkShiftType.Cleaning);
-                    if (kind.Length == 0)
-                    {
-                        continue;
-                    }
-
-                    rows.Add(new StaffShift(shift.employeeId, itemId, kind));
+                    continue;
                 }
+
+                rows.Add(new StaffShift(shift.employeeId, itemId, kind));
             }
 
             return rows;

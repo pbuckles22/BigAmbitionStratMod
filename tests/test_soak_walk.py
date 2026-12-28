@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.25.28"
+VERSION = "1.25.29"
 
 
 def _intro() -> str:
@@ -6870,4 +6870,184 @@ def test_chain_cli_harvest_1_25_27_fails_flagship_sales_hold(tmp_path: Path):
         ]
     )
     assert code != 0
+
+
+def test_harvest_live_1_25_29_flagship_sales_hold_day_68():
+    """Harvest: 2026-12-27 Wanda Tocco cp_04 1.25.29 Walk fail.
+
+    Load day 68 5th Avenue 57 sales=0 after agency.ordered due=69.
+    Later open days 71, 73, and 81 also logged sales=0.
+    """
+    day68 = (
+        "spend.store version=1.25.29 day=68 street=ba:street_fifthavenue "
+        "number=57 kind=retail sales=0 goods=0 wages=288.6586 rent=453 "
+        "marketing=0 theft=760.7364 license=0 ongoing=1502.395 profit=-1502.395 "
+        "check=-1502.395 gap=0"
+    )
+    result = _walk_factory_raw(
+        _factory_raw_ready_ladder()
+        + [
+            day68,
+            _flagship_spend(day=71, sales=0),
+            _flagship_spend(day=73, sales=0),
+            _flagship_spend(day=81, sales=0),
+        ]
+    )
+    assert result.status == "fail"
+    assert result.reason == "flagship_sales_hold"
+    assert result.day == 68
+
+
+def test_harvest_live_1_25_29_cashier_true_still_sales_zero_day_68():
+    """Harvest: 2026-12-27 Wanda Tocco cp_04 1.25.29+1639 Walk fail.
+
+    retail.open logged cashier=true, then day 68 and day 69 5th Avenue 57
+    sales=0. Wage moves were two guards and a cleaner; no cashier seat.
+    """
+    opened = (
+        "retail.open version=1.25.29 day=68 street=ba:street_fifthavenue "
+        "number=57 requirements=true showcase=561 cashier=true hours=8-22 price=0"
+    )
+    day68 = (
+        "spend.store version=1.25.29 day=68 street=ba:street_fifthavenue "
+        "number=57 kind=retail sales=0 goods=0 wages=288.6586 rent=453 "
+        "marketing=0 theft=941.3024 license=0 ongoing=1682.961 profit=-1682.961 "
+        "check=-1682.961 gap=0"
+    )
+    day69 = (
+        "spend.store version=1.25.29 day=69 street=ba:street_fifthavenue "
+        "number=57 kind=retail sales=0 goods=0 wages=289.3182 rent=453 "
+        "marketing=0 theft=1710.948 license=0 ongoing=2453.2662 profit=-2453.266 "
+        "check=-2453.2662 gap=0.0002"
+    )
+    assert "cashier=true" in opened
+    result = _walk_factory_raw(_factory_raw_ready_ladder() + [opened, day68, day69])
+    assert result.status == "fail"
+    assert result.reason == "flagship_sales_hold"
+    assert result.day == 68
+
+
+def test_harvest_live_1_25_29_1641_poached_keep_flagship_sales_hold_day_68():
+    """Harvest: 2026-12-27 Wanda Tocco cp_04 1.25.29+1641 Walk fail.
+
+    headcount.held cashiers=1, retail.open cashier=false, agency.ordered
+    due=69, then day 68 5th Avenue 57 sales=0. The kept cashier was poached
+    and being replaced, so reuse skipped and the load day never seated.
+    """
+    held = (
+        "headcount.held version=1.25.29 day=68 cashiers=1 cleaners=7 dropped=0"
+    )
+    opened = (
+        "retail.open version=1.25.29 day=68 street=ba:street_fifthavenue "
+        "number=57 requirements=true showcase=561 cashier=false hours=8-22 price=0"
+    )
+    order = (
+        "agency.ordered version=1.25.29 day=68 street=ba:street_fifthavenue "
+        "number=57 skill=ba:skill_customerservice seat=batch agency=anderson "
+        "price=500 days=1 candidates=1 due=69 hour=8"
+    )
+    day68 = (
+        "spend.store version=1.25.29 day=68 street=ba:street_fifthavenue "
+        "number=57 kind=retail sales=0 goods=0 wages=288.6586 rent=453 "
+        "marketing=0 theft=830.9983 license=0 ongoing=1572.6569 profit=-1572.657 "
+        "check=-1572.6569 gap=-0.0001"
+    )
+    assert "cashiers=1" in held
+    assert "cashier=false" in opened
+    assert "due=69" in order
+    result = _walk_factory_raw(
+        _factory_raw_ready_ladder() + [held, opened, order, day68]
+    )
+    assert result.status == "fail"
+    assert result.reason == "flagship_sales_hold"
+    assert result.day == 68
+
+
+def test_harvest_live_1_25_29_1643_flagship_sales_hold_day_71():
+    """Harvest: 2026-12-27 Wanda Tocco cp_04 1.25.29+1643 Walk fail.
+
+    Load day 68 seated a hired cashier and sold 7848. Days 69 and 70 also
+    sold. Day 71 retail.open cashier=true showcase=710, then sales=0.
+    """
+    day68 = (
+        "spend.store version=1.25.29 day=68 street=ba:street_fifthavenue "
+        "number=57 kind=retail sales=7848 goods=2540.731 wages=398.2387 rent=453 "
+        "marketing=0 theft=633.3207 license=0 ongoing=1484.5594 profit=3822.709 "
+        "check=3822.7096 gap=-0.0006"
+    )
+    day69 = (
+        "spend.store version=1.25.29 day=69 street=ba:street_fifthavenue "
+        "number=57 kind=retail sales=13204 goods=4066.114 wages=400.717 rent=453 "
+        "marketing=0 theft=1173.211 license=0 ongoing=2026.928 profit=7110.958 "
+        "check=7110.958 gap=0"
+    )
+    day70 = (
+        "spend.store version=1.25.29 day=70 street=ba:street_fifthavenue "
+        "number=57 kind=retail sales=9862 goods=3045.825 wages=403.1995 rent=453 "
+        "marketing=0 theft=1026.13 license=0 ongoing=1882.3295 profit=4933.846 "
+        "check=4933.8455 gap=0.0005"
+    )
+    opened = (
+        "retail.open version=1.25.29 day=71 street=ba:street_fifthavenue "
+        "number=57 requirements=true showcase=710 cashier=true hours=8-22 price=0"
+    )
+    day71 = (
+        "spend.store version=1.25.29 day=71 street=ba:street_fifthavenue "
+        "number=57 kind=retail sales=0 goods=0 wages=405.6856 rent=453 "
+        "marketing=0 theft=914.1512 license=0 ongoing=1772.8368 profit=-1772.837 "
+        "check=-1772.8368 gap=-0.0002"
+    )
+    assert "cashier=true" in opened
+    result = _walk_factory_raw(
+        _factory_raw_ready_ladder() + [day68, day69, day70, opened, day71]
+    )
+    assert result.status == "fail"
+    assert result.reason == "flagship_sales_hold"
+    assert result.day == 71
+
+
+def test_harvest_live_1_25_29_1645_flagship_sales_hold_day_71():
+    """Harvest: 2026-12-27 Wanda Tocco cp_04 1.25.29+1645 Walk fail.
+
+    Days 68-70 sold. Day 71 retail.open cashier=true showcase=686
+    regBags=0 totalBags=0, then sales=0. Every register was dry.
+    """
+    day68 = (
+        "spend.store version=1.25.29 day=68 street=ba:street_fifthavenue "
+        "number=57 kind=retail sales=7905 goods=2558.987 wages=398.2387 rent=453 "
+        "marketing=0 theft=799.3336 license=0 ongoing=1650.5723 profit=3695.441 "
+        "check=3695.4407 gap=0.0003"
+    )
+    day69 = (
+        "spend.store version=1.25.29 day=69 street=ba:street_fifthavenue "
+        "number=57 kind=retail sales=14010 goods=4326.595 wages=400.717 rent=453 "
+        "marketing=0 theft=875.4318 license=0 ongoing=1729.1488 profit=7954.256 "
+        "check=7954.2562 gap=-0.0002"
+    )
+    day70 = (
+        "spend.store version=1.25.29 day=70 street=ba:street_fifthavenue "
+        "number=57 kind=retail sales=10923 goods=3350.811 wages=403.1997 rent=453 "
+        "marketing=0 theft=1003.665 license=0 ongoing=1859.8647 profit=5712.324 "
+        "check=5712.3243 gap=-0.0003"
+    )
+    opened = (
+        "retail.open version=1.25.29 day=71 street=ba:street_fifthavenue "
+        "number=57 requirements=true showcase=686 cashier=true hours=8-22 price=0 "
+        "regBags=0 totalBags=0"
+    )
+    day71 = (
+        "spend.store version=1.25.29 day=71 street=ba:street_fifthavenue "
+        "number=57 kind=retail sales=0 goods=0 wages=405.6859 rent=453 "
+        "marketing=0 theft=847.7366 license=0 ongoing=1706.4225 profit=-1706.423 "
+        "check=-1706.4225 gap=-0.0005"
+    )
+    assert "cashier=true" in opened
+    assert "regBags=0" in opened
+    assert "totalBags=0" in opened
+    result = _walk_factory_raw(
+        _factory_raw_ready_ladder() + [day68, day69, day70, opened, day71]
+    )
+    assert result.status == "fail"
+    assert result.reason == "flagship_sales_hold"
+    assert result.day == 71
 
