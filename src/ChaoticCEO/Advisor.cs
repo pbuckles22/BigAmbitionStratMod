@@ -339,7 +339,7 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                var cells = line.Split(',');
+                var cells = Csv.Holds(line);
                 if (cells.Length < 5)
                 {
                     continue;

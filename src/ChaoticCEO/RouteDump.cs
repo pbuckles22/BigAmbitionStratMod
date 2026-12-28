@@ -200,15 +200,15 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                text.Append(route.Warehouse);
+                text.Append(Csv.Field(route.Warehouse));
                 text.Append(',');
-                text.Append(route.Destination);
+                text.Append(Csv.Field(route.Destination));
                 text.Append(',');
-                text.Append(route.Item);
+                text.Append(Csv.Field(route.Item));
                 text.Append(',');
                 text.Append(Day(route.Day));
                 text.Append(',');
-                text.Append(route.Truck);
+                text.Append(Csv.Field(route.Truck));
                 text.Append('\n');
             }
 
@@ -226,13 +226,13 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                text.Append(hold.Warehouse);
+                text.Append(Csv.Field(hold.Warehouse));
                 text.Append(',');
-                text.Append(hold.Street);
+                text.Append(Csv.Field(hold.Street));
                 text.Append(',');
                 text.Append(hold.Number.ToString(CultureInfo.InvariantCulture));
                 text.Append(',');
-                text.Append(hold.Item);
+                text.Append(Csv.Field(hold.Item));
                 text.Append(',');
                 text.Append(hold.Amount.ToString(CultureInfo.InvariantCulture));
                 text.Append('\n');

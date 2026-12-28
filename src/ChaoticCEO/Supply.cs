@@ -914,7 +914,7 @@ namespace ChaoticCEO
             var stops = new List<DeliveryStop>();
             foreach (var line in Lines(path))
             {
-                var cells = line.Split(',');
+                var cells = Csv.Stops(line);
                 if (cells.Length < 3)
                 {
                     continue;
@@ -940,7 +940,7 @@ namespace ChaoticCEO
             var holds = new List<WarehouseHold>();
             foreach (var line in Lines(path))
             {
-                var cells = line.Split(',');
+                var cells = Csv.Holds(line);
                 if (cells.Length < 5)
                 {
                     continue;

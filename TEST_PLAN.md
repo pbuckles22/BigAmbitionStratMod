@@ -2481,21 +2481,41 @@ Human check. Usable checkpoint is Wanda Tocco `cp_04_wh_retail`. Installed mod i
 
 **Human + Judge PASS 2026-12-27** on **1.25.28**. `Load Game → Wanda Tocco → cp_04_wh_retail`. `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.25.28`. Walk `soak.walk status=fail reason=flagship_sales_hold day=68 sales=36990.0 version=1.25.28`. Live: `retail.guarded` for `5th Avenue 57` on day 69 and day 70, `guards=2 shifts=2 skill=100`. Harvested **1.25.27** replay fails `flagship_sales_hold`. Flagship `$0` days stay **10.6a.4e**. **Stop at: one live day.**
 
+## Story 10.6a.4f - CSV hub names with commas
+
+Public **1.25.30**. `RouteDump` quotes hub names that contain commas. `Supply`, `Logistics`, and `Advisor` read those quoted rows and still repair a live unquoted row such as `Clothingstore Hub 7 12th Street, Lower Manhattan`. Live **1.25.29** `supply.forecast` logged `warehouse=` `reason=noplan` for 5th Avenue 57 paper bags. Chain: `RouteDump write → quoted or repaired hub row → Supply names the hub`. Soak from `cp_04_wh_retail`. Paper-bag refill stays **10.6a.4g**.
+
+Tier 1: `RouteDump_quotes_hub_names_that_contain_commas`, `Supply_stock_reads_quoted_comma_hub_hold`, `Supply_stock_repairs_live_unquoted_clothing_hub_hold`, `Supply_stops_repair_live_unquoted_import_hub_paperbag_route`, `Supply_stops_read_quoted_comma_hub_route`, `Logistics_from_routes_keeps_comma_hub_name`, `Advisor_family_mix_keeps_comma_hub_hold`, `Chain_quoted_hub_csv_then_supply_names_clothing_hub_for_paperbag`, `Chain_quoted_hub_csv_then_logistics_serves_flagship_from_import_hub`, `CsvParse_harvest_live_1_25_29_clothing_hub_paperbag_forecast_blank_warehouse`.
+
+1. **Where you are:** Load Game, Wanda Tocco, `cp_04_wh_retail`. Watchers must already be waiting.
+2. **What you should see:** After the first day roll, `ceo.log` `supply.forecast` for 5th Avenue 57 paper bags names a hub. `warehouses.csv` quotes hub names that contain commas.
+3. **Steps:**
+   1. Start the watcher first:
+      `python script/Judge-Soak.py --expect-version 1.25.30 --day-limit 6 --from-checkpoint cp_04_wh_retail --watch`
+   2. Then `Load Game → Wanda Tocco → cp_04_wh_retail`.
+   3. Skip through one day roll after load. Leave skip on through load day + 6 so `Check-SoakWall.py --expect-version 1.25.30 --from-checkpoint` has samples.
+4. **PASS if** Judge-Soak prints `soak.judge status=pass reason=sales`, `Check-SoakWall.py --from-checkpoint` exits 0, `supply.forecast` for `ba:street_fifthavenue 57` `ba:itemname_paperbag` has a non-empty `warehouse=`, and `warehouses.csv` quotes `Clothingstore Hub` when the name contains a comma. **FAIL if** that forecast still logs `warehouse=` `reason=noplan`, or a comma hub row is dropped.
+5. Evidence: `supply.forecast` `warehouse` `item=ba:itemname_paperbag`; `warehouses.csv` quoted hub name.
+6. Version marker: `mod.loaded version=1.25.30`.
+7. **Stop at: Judge-Soak sales from `cp_04`, through load day + 6 for wall.** Paper-bag refill stays **10.6a.4g**. Flagship sales close stays **10.6a.4e**. Walk-Soak `factory_raw` is not this slice: the parked **4e** bag drain can still fail `flagship_sales_hold`.
+
+**Human + Judge PASS 2026-12-28** on **1.25.30**. `Load Game → Wanda Tocco → cp_04_wh_retail`. `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.25.30`. `Check-SoakWall` `status=pass reason=wall n=8 mean=11.92 max=12.91`. Day 69 `supply.forecast` for `ba:street_fifthavenue 57` `ba:itemname_paperbag` named `Import Hub 11 23rd Street, Industry City`. `warehouses.csv` quoted `Clothingstore Hub 7 12th Street, Lower Manhattan`. Day 71 `sales=0` `regBags=0 totalBags=0` stays **10.6a.4g** / **10.6a.4e**. **Stop at: load day + 6.**
+
 ## Story 10.6a.4d - Factory raw cap against Available
 
-Public **1.25.30**. Cap factory raw buys against `Money.Available` (Cash − 7-day Reserve − pending Monday invoices) so Monday 08:00 cannot leave cash under reserve. Live **1.25.27** day 85 invoice `729466` left cash `27667.69`; day 86 `cashBelowReserve=1`. Chain: `weekly raw cover → Available cap → Monday cash stays at or above reserve`. Soak from `cp_04_wh_retail`.
+Public **1.25.32**. Cap factory raw buys against `Money.Available` (Cash − 7-day Reserve − pending Monday invoices) so Monday 08:00 cannot leave cash under reserve. Live **1.25.27** day 85 invoice `729466` left cash `27667.69`; day 86 `cashBelowReserve=1`. Chain: `weekly raw cover → Available cap → Monday cash stays at or above reserve`. Soak from `cp_04_wh_retail`.
 
 1. **Where you are:** Load Game, Wanda Tocco, `cp_04_wh_retail`. Watchers must already be waiting.
 2. **What you should see:** After Monday 08:00, factory pallets still hold gems and bands, and `audit.summary` keeps `cashBelowReserve=0`.
 3. **Steps:**
    1. Start the watchers first:
-      `python script/Judge-Soak.py --expect-version 1.25.30 --day-limit 6 --from-checkpoint cp_04_wh_retail --watch`
-      `python script/Walk-Soak.py --expect-version 1.25.30 --strict-nocheats --from-checkpoint cp_04_wh_retail --until-reason factory_raw --until-day 100 --watch`
+      `python script/Judge-Soak.py --expect-version 1.25.32 --day-limit 6 --from-checkpoint cp_04_wh_retail --watch`
+      `python script/Walk-Soak.py --expect-version 1.25.32 --strict-nocheats --from-checkpoint cp_04_wh_retail --until-reason factory_raw --until-day 100 --watch`
    2. Then `Load Game → Wanda Tocco → cp_04_wh_retail`.
    3. Skip through the next Monday after the factory is producing, then two more days.
 4. **PASS if** Judge-Soak prints `soak.judge status=pass reason=sales`, Walk-Soak holds factory raws > 0 across that Monday, `cashBelowReserve=0` on every day after the factory buy, and Check-SoakWall exits 0. **FAIL if** Monday payment leaves cash under reserve, raws hit 0, or Walk-Soak latches the first stocked morning and ignores a later empty pallet.
 5. Evidence: `factory.raw.ordered` (`invoice`, `cash`, `cap`); `audit.summary cashBelowReserve`; Monday `gemsOnHand` / `bandsOnHand`.
-6. Version marker: `mod.loaded version=1.25.30`.
+6. Version marker: `mod.loaded version=1.25.32`.
 7. **Stop at: Walk-Soak factory-raw hold through the next Monday (fail ceiling day 100).** Flagship sales stay **10.6a.4e**.
 
 ## Story 10.6a.4e - Flagship open-day sales
