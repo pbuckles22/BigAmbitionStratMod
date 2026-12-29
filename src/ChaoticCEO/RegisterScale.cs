@@ -83,6 +83,31 @@ namespace ChaoticCEO
                 && HasRoom(buildingCapacity, throughput);
         }
 
+        // Doctrine 02 names registers #2 and #3.
+        public const int MaxStaffed = 3;
+
+        // 10.6a.4j. Doctrine 02: staff #2/#3 only when yesterday customers(h)
+        // > 0.85 x Register1Cap. #3 uses the same share of two registers.
+        public static int StaffedRegisters(int customers, int register1Cap, int placed, int buildingCap)
+        {
+            if (placed <= 0)
+            {
+                return 0;
+            }
+
+            var limit = Math.Min(placed, MaxStaffed);
+            var count = 1;
+            while (count < limit
+                && register1Cap > 0
+                && customers > Busy * Throughput(count, register1Cap)
+                && (buildingCap <= 0 || HasRoom(buildingCap, Throughput(count, register1Cap))))
+            {
+                count++;
+            }
+
+            return count;
+        }
+
         public static int CashierKeep(int registerCount, bool shouldAdd, int peakHourly)
         {
             if (shouldAdd)

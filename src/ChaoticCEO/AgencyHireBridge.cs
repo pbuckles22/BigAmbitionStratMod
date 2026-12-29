@@ -196,6 +196,107 @@ namespace ChaoticCEO
                 return null;
             }
 
+            return Hire(localAppData, registration, role, seat, candidate);
+        }
+
+        // 10.6a.4j. Fill several flagship seats in one pass with candidates whose
+        // demands fit those seats, then order the rest as one batch.
+        public static List<EmployeeInstance> HireBatch(
+            string? localAppData,
+            BuildingRegistration registration,
+            string skill,
+            string seat,
+            IReadOnlyList<CashierSeat> vacancies)
+        {
+            var hired = new List<EmployeeInstance>();
+            localAppData = Root(localAppData);
+            Ensure(localAppData);
+            var current = SaveGameManager.Current;
+            var count = vacancies?.Count ?? 0;
+            if (current == null || registration == null || count <= 0)
+            {
+                return hired;
+            }
+
+            var pool = new Dictionary<string, EmployeeInstance>(StringComparer.Ordinal);
+            var ids = new List<string>();
+            var demands = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+            if (current.CandidateEmployeeInstances != null)
+            {
+                foreach (var candidate in current.CandidateEmployeeInstances)
+                {
+                    if (candidate == null || string.IsNullOrEmpty(candidate.id) || !HasSkill(candidate, skill))
+                    {
+                        continue;
+                    }
+
+                    var elsewhere = candidate.assignedAddress != null
+                        && !string.IsNullOrEmpty(candidate.assignedAddress.streetName)
+                        && !SameAddress(candidate.assignedAddress, registration);
+                    if (!FlagshipOpen.ReadyCandidate(
+                        true,
+                        elsewhere,
+                        AgencyHire.AcceptsSchedule(candidate.demands, AgencyHire.FullTimeOnly(skill))))
+                    {
+                        continue;
+                    }
+
+                    if (!pool.ContainsKey(candidate.id))
+                    {
+                        pool[candidate.id] = candidate;
+                        ids.Add(candidate.id);
+                        demands[candidate.id] = candidate.demands ?? new List<string>();
+                    }
+                }
+            }
+
+            var picked = new HashSet<string>(FlagshipOpen.MatchCandidates(vacancies, ids, demands), StringComparer.Ordinal);
+            foreach (var id in ids)
+            {
+                var candidate = pool[id];
+                if (!picked.Contains(id))
+                {
+                    // An unfit candidate bound here would block the next agency order.
+                    if (SameAddress(candidate.assignedAddress, registration))
+                    {
+                        try
+                        {
+                            EmployeeHelper.DiscardCandidate(candidate);
+                        }
+                        catch (Exception ex)
+                        {
+                            CrashTrace.Seen(ex, "AgencyHireBridge.HireBatch.1", skill);
+                        }
+                    }
+
+                    continue;
+                }
+
+                var employee = Hire(localAppData, registration, skill, seat, candidate);
+                if (employee != null)
+                {
+                    hired.Add(employee);
+                }
+            }
+
+            var missing = count - hired.Count;
+            if (missing > 0 && !GameBusy(skill))
+            {
+                // No live campaign remains, so leftover bookkeeping must not block a new order.
+                ClearSkill(localAppData, registration, skill);
+                Ready(localAppData, registration, skill, seat, out _, missing);
+            }
+
+            return hired;
+        }
+
+        private static EmployeeInstance? Hire(
+            string? localAppData,
+            BuildingRegistration registration,
+            string role,
+            string? seat,
+            EmployeeInstance candidate)
+        {
             try
             {
                 candidate.assignedAddress = registration.Address;
@@ -231,6 +332,11 @@ namespace ChaoticCEO
                 {
                     Open.Remove(key);
                 }
+            }
+            else
+            {
+                Write(localAppData, AgencyHire.PoolHired(
+                    Day(), registration.StreetName, registration.StreetNumber, role, seat, candidate.id));
             }
 
             return candidate;

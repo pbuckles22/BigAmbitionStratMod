@@ -10,7 +10,7 @@ namespace ChaoticCEO
 {
     // 10.6a.4e. After load, log the flagship spawn facts and restaff today's
     // register even when the player is outside.
-    public static class FlagshipOpenBridge
+    public static partial class FlagshipOpenBridge
     {
         public static string? Live(string localAppData, GameInstance current)
         {
@@ -28,16 +28,7 @@ namespace ChaoticCEO
             foreach (var building in current.BuildingRegistrations)
             {
                 var store = building as BuildingRegistration;
-                if (store == null
-                    || !store.RentedByPlayer
-                    || store.businessTypeName != RetailFlagship.Type)
-                {
-                    continue;
-                }
-
-                if (!RetailFlagship.IsFlagshipLot(
-                    RetailFlagshipBridge.SizeOf(store),
-                    store.customerCapacity > 0 ? store.customerCapacity : RetailFlagship.Capacity))
+                if (store == null || !IsFlagship(store))
                 {
                     continue;
                 }
@@ -55,15 +46,13 @@ namespace ChaoticCEO
                 var today = BuildingHelper.GetTodaySchedule(store);
                 var openToday = today != null && today.isOpen && !store.temporarilyClosed;
                 var cashierBefore = TodayCashier(store);
-                var scheduleValid = FlagshipScheduleValid(store, cashierBefore);
-                var bags = BagCounts(store);
-                if (FlagshipOpen.NeedsBagReseat(bags.RegBags, bags.BestBags))
-                {
-                    scheduleValid = false;
-                }
-
+                // The single-seat bootstrap wipes every register, so it runs only
+                // when the store has no available cashier of its own.
+                var crewed = HasAvailableCrew(store);
+                var scheduleValid = crewed || FlagshipScheduleValid(store, cashierBefore);
                 var restaffed = false;
-                if (FlagshipOpen.RestaffBeforeOpenLatch()
+                if (!crewed
+                    && FlagshipOpen.RestaffBeforeOpenLatch()
                     && FlagshipOpen.NeedsRemoteRestaff(true, openToday, cashierBefore, scheduleValid))
                 {
                     var pick = new CashierPick(
@@ -75,6 +64,8 @@ namespace ChaoticCEO
                         store.StreetNumber,
                         GameApi.Live().Call("hire"),
                         GameApi.Live().Call("cashier"));
+                    MarketingBridge.RememberServed(store, day - 1);
+                    LiveDump.ObserveDemand(store);
                     if (!CashierBridge.LiveRemote(store, pick, out var miss, out var plan, out var employeeId))
                     {
                         Cashier.Missed(localAppData, pick, day, miss);
@@ -91,9 +82,16 @@ namespace ChaoticCEO
                     }
                 }
 
-                var cashierAfter = restaffed ? TodayCashier(store) : cashierBefore;
-                var cashier = FlagshipOpen.OpenCashier(cashierBefore, restaffed, cashierAfter);
-                bags = BagCounts(store);
+                if (openToday)
+                {
+                    _openSeats = 0;
+                    StaffCashiers(localAppData, day, hour, store);
+                    today = BuildingHelper.GetTodaySchedule(store);
+                }
+
+                var cashierAfter = openToday ? TodayCashier(store) : cashierBefore;
+                var cashier = FlagshipOpen.OpenCashier(cashierBefore, restaffed || openToday, cashierAfter);
+                var bags = BagCounts(store);
                 return FlagshipOpen.Record(
                     localAppData,
                     day,
@@ -159,7 +157,7 @@ namespace ChaoticCEO
                 if (FlagshipOpen.AvailableOnOpenHours(
                     SaveGameManager.Current != null ? SaveGameManager.Current.Hour : 0,
                     FlagshipOpen.StartHour,
-                    FlagshipOpen.EndHour,
+                    FlagshipOpen.CloseHour,
                     hoursAvailable))
                 {
                     return true;
@@ -246,8 +244,8 @@ namespace ChaoticCEO
                     var start = slot.startingHour < FlagshipOpen.StartHour
                         ? FlagshipOpen.StartHour
                         : slot.startingHour;
-                    var end = slot.endingHour > FlagshipOpen.EndHour
-                        ? FlagshipOpen.EndHour
+                    var end = slot.endingHour > FlagshipOpen.CloseHour
+                        ? FlagshipOpen.CloseHour
                         : slot.endingHour;
                     for (var hour = start; hour < end; hour++)
                     {
@@ -261,7 +259,7 @@ namespace ChaoticCEO
 
             if (hours.Count == 0)
             {
-                for (var hour = FlagshipOpen.StartHour; hour < FlagshipOpen.EndHour; hour++)
+                for (var hour = FlagshipOpen.StartHour; hour < FlagshipOpen.CloseHour; hour++)
                 {
                     hours.Add(hour);
                 }

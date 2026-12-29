@@ -2604,7 +2604,36 @@ Known limits: Law Firm 21 Broadway still counts as a miss on Saturday, Sunday, a
 
 ## Story 10.6a.4j - Flagship cashier staffing and register scaling
 
-Public **1.25.34**. Staff 5th Avenue 57 08:00–22:00 Mon–Sun with two 7h shifts on register #1, and staff more registers only above 85% of register #1. Then re-check marketing and supply/paper bags live. Chain: `cp_04 load → two-shift register cover → extra register above 85% → marketing and supply re-check`. Soak from `cp_04_wh_retail`. The 7-point ask is written when the build is installed.
+Public **1.25.34**. Staff 5th Avenue 57 08:00–22:00 Mon–Sun with two 7h shifts on register #1, and staff more registers only above 85% of register #1. Then re-check marketing and supply/paper bags live. Chain: `cp_04 load → two-shift register cover → extra register above 85% → marketing and supply re-check`. Soak from `cp_04_wh_retail`.
+
+Doctrine [02](doc/requirements/strategy/02_hours_shifts_and_hr.md). Each 7h shift is scaled on its own busiest hour yesterday: register #2 above 17 customers, register #3 above 34. Hires come from delivered candidates or an agency batch. 21 Broadway's scheduled closed days, and the day after one, no longer count toward `mktMissFloor`. Marketing ROI constants are unchanged.
+
+**First live run FAIL:** `status=fail reason=flagship_bags_hold day=70`. Supply planned from raw, stockout-censored sales, four of six cashiers were dropped nightly, and hiring ignored schedule demands.
+
+**Fix (same version):** [04](doc/requirements/strategy/04_logistics_and_factories.md) Rule 7 sizes supply from uncensored demand scaled for planned hours, registers, and marketing. Existing spoke targets refresh even when the hub is short, and the bag bridge checks the full horizon at 00:00 and 08:00. [01](doc/requirements/strategy/01_cash_first_and_finance.md) gate 5 holds a new campaign on `supply_runway` until importer-only stock covers it. The same hold applies to adding hours or registers, so days 68–71 keep one shift while Monday's import is pre-sized, and expansion is expected on day 72. Every seated cashier is kept, pool hires log `agency.hired agency=pool price=0`, and hiring and seating respect shift-time and days-off demands. No Walk-Soak fail gate was relaxed.
+
+Tier 1: `FlagshipOpen_two_shifts_cover_8_to_22`, `RegisterScale_extra_register_needs_strictly_more_than_85_percent`, `Chain_cp04_load_two_shift_cover_extra_register_then_marketing_and_supply`, `Chain_synthetic_busier_day_after_extra_register_starts_marketing`, `Chain_broadway_weekend_closed_days_keep_health_passing`, `Chain_quiet_day_releases_extra_cashier_and_scores_served_capacity`, `test_chain_cp04_load_two_shift_cover_then_week_hold_passes`.
+
+Tier 1 for the fix: `DemandProjectionTests` (including `Chain_cp04_day69_step_change_bridges_bags_and_upsizes_monday_garment_import` and `Chain_cp04_expansion_waits_for_the_presized_import`), `Headcount_extra_protects_all_kept_cashier_seats_from_cleaner_drop`, `FlagshipOpen_no_nightshifts_cashier_routes_to_morning_and_swaps_flexible_teammate`, `FlagshipOpen_free_weekends_and_day_cap_demands_rejected_from_49h_seats`, `test_chain_cp04_runway_hold_then_tuesday_expansion_passes_day_79`, `test_walk_supply_runway_hold_is_a_marketing_hold`. special case: reading live schedules, stock, and `modData` needs the running game.
+
+1. **Where you are:** `Load Game → Wanda Tocco → cp_04_wh_retail`. Watchers must already be waiting.
+2. **What you should see:** Through Monday (day 71) 57 5th Avenue keeps its single 08:00–15:00 cashier. From Tuesday (day 72) the BizMan schedule shows one cashier 08:00–15:00 and another 15:00–22:00 on the same register, every day of the week. A second or third register has a cashier only on shifts that were busy yesterday. No cashier has an unmet shift-time or days-off demand. The store still sells only cheap clothing.
+3. **Steps:**
+   1. Start the watchers first:
+      `python script/Judge-Soak.py --expect-version 1.25.34 --day-limit 6 --from-checkpoint cp_04_wh_retail --watch`
+      `python script/Walk-Soak.py --expect-version 1.25.34 --strict-nocheats --from-checkpoint cp_04_wh_retail --until-reason flagship_cashiers --until-day 90 --watch`
+   2. Restart the game so it loads the new build, then `Load Game → Wanda Tocco → cp_04_wh_retail`.
+   3. Skip until Walk-Soak gives its verdict, then open the 57 5th Avenue schedule.
+4. **PASS if** Judge-Soak passes, Walk-Soak prints `status=pass reason=flagship_cashiers` after seven days of full cover, daily sales, bags above 0, and no marketing miss, Check-SoakWall exits 0, and no cashier has an unmet schedule demand. **FAIL if** cover drops, a cashier works over 49 hours or has an unmet schedule demand, sales or bags hit 0, or a marketing miss is counted.
+5. Evidence: `retail.cashiers` (`cover`, `registers`, `wanted`, `peak`, `served`, `weekly`, and `reason=supply_runway queuedHours=` while held); `restock.ordered`, `contract.bridge`, and `route.refreshed` with `rawBurn projBurn scaleReason`; `headcount.held dropped=0`; `agency.hired`; `marketing.held` / `marketing.started`; `marketing.usable staffed=` and `skip=closed_today|closed_yesterday|supply_runway`; `retail.open totalBags`; `spend.store kind=retail`.
+6. Version marker: `mod.loaded version=1.25.34`.
+7. **Stop at: `reason=flagship_cashiers`** or the Walk-Soak fail verdict, seven days after full staffing (expected day 79; fail ceiling day 90).
+
+**Second live run FAIL:** `status=fail reason=slow_clock day=78`, wall `n=4 mean=13.44`. The game's own autosave and cleanup were slow too, and the same build passed on rerun. Regression: `test_harvest_live_1_25_34_cp04_n4_mean_13_44_fails_slow_clock`, `test_harvest_live_1_25_34_cp04_rerun_n4_mean_12_68_passes`. That run also released the expansion hold on day 69 and sold out of garments during day 71.
+
+**Human + Judge PASS 2026-12-29 (CMPH):** `Load Game → Wanda Tocco → cp_04_wh_retail`. `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.25.34`; `soak.walk status=pass reason=flagship_cashiers day=79 sales=36990.0 version=1.25.34`; `Check-SoakWall` `status=pass reason=wall n=10 mean=12.35 max=13.08`. Days 68–71 held `cover=8-15 reason=supply_runway`; day 72 `cover=8-22`; day 73 `marketing.started` LargeBillboard; days 74–79 `registers=3 cashiers=6 weekly=49` and `headcount.held dropped=0`; day 75 `staffed=60`; no garment stockout; day 77 `sales=71295 profit=44756`; 21 Broadway `skip=closed_today|closed_yesterday`. Day 68 `contract.bridge rawBurn=129 projBurn=339 scaleReason=capacity`; Monday import 3,168–3,366 per garment. The one `dropped=1` on day 69 predates this story (same line on **1.25.33**). Gate: `dotnet test` 2784/2784; pytest 548 passed / 12 skipped; Release `1.25.34+1708`, 0 warnings. **Stop at: flagship_cashiers.**
+
+Known limits: The expansion hold can release early on a quiet day (`TECH_DEBT.md`). The one-shift stock margin is thin. The 1.25.33 run ended day 71 with 75–102 units per garment after a short Sunday; with bags bridged earlier, about 50 per garment should remain. Scaling by register-hours overstates demand, so imports run larger than needed. The $6,000 campaign starts only above about $30,100 in daily revenue. Walk-Soak prints each problem when it happens and holds its verdict until the week ends, so the whole week is observed. Any such problem still fails the run.
 
 ## Story 10.6a.4d - Factory raw cap against Available
 

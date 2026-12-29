@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.25.33"
+VERSION = "1.25.34"
 
 
 def _intro() -> str:
@@ -7094,6 +7094,198 @@ def test_harvest_live_1_25_29_1645_flagship_sales_hold_day_71():
     assert result.status == "fail"
     assert result.reason == "flagship_sales_hold"
     assert result.day == 71
+
+
+def _cashiers(
+    day: int,
+    cover: str = "8-22",
+    registers: int = 2,
+    wanted: int = 2,
+    weekly: int = 49,
+) -> str:
+    shifts = 2 if cover == "8-22" else 1
+    return (
+        f"retail.cashiers version={VERSION} day={day} hour=8 street=ba:street_fifthavenue "
+        f"number=57 district=ba:neighborhood_lowermanhattan hours=8-22 days=7 cover={cover} "
+        f"shifts={shifts} registers={registers} wanted={wanted} cashiers=4 open=0 "
+        f"peak=19 cap1=20 busy=17 served=8-22 weekly={weekly}"
+    )
+
+
+def _flagship_open(day: int, bags: int = 900) -> str:
+    return (
+        f"retail.open version={VERSION} day={day} hour=8 street=ba:street_fifthavenue "
+        f"number=57 requirements=true showcase=1500 cashier=true hours=8-22 price=0 "
+        f"regBags={bags} totalBags={bags}"
+    )
+
+
+def _flagship_health(day: int, miss: int = 0) -> str:
+    status = "fail reason=marketing_miss" if miss else "pass reason=ok"
+    return (
+        f"health.check version={VERSION} day={day} emptySlots=0 drinkDry=0 salesZero=0 "
+        f"marketingMiss={miss} mktMissFloor={miss} mktMissCap=1 status={status}"
+    )
+
+
+def _walk_flagship_cashiers(lines: list[str]):
+    return walk.walk_log(
+        "\n".join(lines),
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="flagship_cashiers",
+        until_day=90,
+    )
+
+
+def _cashier_days(start: int, end: int) -> list[str]:
+    rows: list[str] = []
+    for day in range(start, end + 1):
+        rows += [_flagship_health(day), _cashiers(day), _flagship_open(day)]
+        rows += [_flagship_spend(day=day, sales=30000), _day_rolled(day + 1)]
+    return rows
+
+
+def _cashier_load() -> list[str]:
+    return [
+        _checkpoint_boot(day=68),
+        _flagship_health(68, miss=1),
+        _cashiers(68, cover="8-15", registers=1),
+        _flagship_open(68, bags=70),
+        _flagship_spend(day=68, sales=7887),
+        _day_rolled(69),
+    ]
+
+
+def test_walk_flagship_cashiers_waits_for_a_full_week():
+    result = _walk_flagship_cashiers(_cashier_load() + _cashier_days(69, 74))
+    assert (result.status, result.reason) == ("pending", "waiting_for_flagship_cashiers")
+
+
+def test_chain_cp04_load_two_shift_cover_then_week_hold_passes():
+    """Chain: cp_04 load → two-shift cover → extra register → seven-day hold → pass."""
+    result = _walk_flagship_cashiers(_cashier_load() + _cashier_days(69, 75))
+    assert (result.status, result.reason, result.day) == ("pass", "flagship_cashiers", 76)
+
+
+def test_walk_flagship_cashiers_harvest_1_25_33_single_shift_never_passes():
+    """Harvest: live 1.25.33 kept one cashier on 8-15 while 19 customers wanted two registers."""
+    rows = _cashier_load()
+    for day in range(69, 91):
+        rows += [_cashiers(day, cover="8-15", registers=1), _flagship_spend(day, 14000), _day_rolled(day)]
+    result = _walk_flagship_cashiers(rows)
+    assert (result.status, result.reason) == ("fail", "missing_flagship_cashiers")
+
+
+def test_walk_flagship_cashiers_needs_the_extra_register_when_wanted():
+    rows = _cashier_load()
+    for day in range(69, 80):
+        rows += [_cashiers(day, registers=1, wanted=2), _flagship_spend(day, 20000), _day_rolled(day)]
+    assert _walk_flagship_cashiers(rows).status == "pending"
+
+
+def test_walk_flagship_cashiers_fails_when_cover_drops():
+    rows = _cashier_load() + _cashier_days(69, 70)
+    rows += [_cashiers(71, cover="8-15"), _flagship_spend(71, 9000), _day_rolled(72)]
+    result = _walk_flagship_cashiers(rows + _cashier_days(72, 75))
+    assert (result.status, result.reason, result.day) == ("fail", "flagship_cover_hold", 71)
+
+
+def test_walk_flagship_cashiers_accepts_same_day_recovery():
+    rows = _cashier_load() + _cashier_days(69, 70) + [_cashiers(71, cover="8-15")]
+    rows += _cashier_days(71, 75)
+    assert _walk_flagship_cashiers(rows).status == "pass"
+
+
+def test_walk_flagship_cashiers_fails_on_dry_bags_miss_and_no_sales():
+    base = _cashier_load() + _cashier_days(69, 70)
+    cases = [
+        (_flagship_open(71, bags=0), "flagship_bags_hold"),
+        (_flagship_health(71, miss=1), "flagship_marketing_hold"),
+        (_flagship_spend(71, 0), "flagship_sales_hold"),
+    ]
+    for line, reason in cases:
+        early = _walk_flagship_cashiers(base + [line])
+        assert (early.status, early.reason) == ("pending", "waiting_for_flagship_cashiers")
+        assert f"soak.walk step={reason} status=fail day=71" in early.lines
+        result = _walk_flagship_cashiers(base + [line] + _cashier_days(71, 75))
+        assert (result.status, result.reason, result.day) == ("fail", reason, 71)
+
+
+def test_walk_flagship_cashiers_reports_a_hold_at_the_ceiling():
+    rows = _cashier_load() + [_flagship_spend(69, 0), _day_rolled(90)]
+    result = _walk_flagship_cashiers(rows)
+    assert (result.status, result.reason, result.day) == ("fail", "flagship_sales_hold", 69)
+
+
+def test_walk_flagship_cashiers_overtime_alarms():
+    result = _walk_flagship_cashiers(_cashier_load() + [_cashiers(69, weekly=56)])
+    assert (result.status, result.reason) == ("fail", "alarm_overtime")
+
+
+def _runway_hold(day: int, place: str = "street=ba:street_fifthavenue number=57") -> str:
+    return (
+        f"marketing.held version={VERSION} day={day} {place} reason=supply_runway "
+        f"peak=38 floor90=68 peakSrc=actual_hourReports spawnPeak=49 promo=43 fitted=75 "
+        f"onHand=687 need=1638 days=6 lift=1.399 item=ba:itemname_classiccheapmaleclothing "
+        f"targetPromo=100"
+    )
+
+
+def test_walk_supply_runway_hold_is_a_marketing_hold():
+    place = "street=ba:street_fourthavenue number=53"
+    log = "\n".join(
+        _supplied_ladder()
+        + _hub_held()
+        + [
+            (
+                f"store.health version={VERSION} place=ba:street_fourthavenue 53 "
+                f"g1=true g2=true g3=true g4=true g5=true ready=true "
+                f"customers=63 revenue=8631 profits=2945.935|3846.382|5897.597"
+            ),
+            _runway_hold(30, place),
+            (
+                f"spend.store version={VERSION} day=29 {place} kind=cost sales=8631 "
+                f"goods=0 wages=2398.403 rent=335 marketing=0 theft=0 license=0 "
+                f"ongoing=2733.403 profit=5897.597 check=5897.597 gap=0"
+            ),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_03_hq_office",
+        until_reason="retail_guarded",
+    )
+    assert (result.status, result.reason) == ("pending", "waiting_for_retail_guarded")
+
+
+def _held_cashiers(day: int) -> str:
+    return (
+        _cashiers(day, cover="8-15", registers=1, wanted=1)
+        + " reason=supply_runway onHand=348 need=672 days=4 lift=3 "
+        "item=ba:itemname_classiccheapmaleclothing queuedHours=21"
+    )
+
+
+def test_chain_cp04_runway_hold_then_tuesday_expansion_passes_day_79():
+    """Chain: cp_04 load → supply_runway hold → Tuesday expansion → seven-day hold → pass."""
+    rows = [_checkpoint_boot(day=68)]
+    for day in range(68, 72):
+        rows += [_flagship_health(day), _held_cashiers(day), _flagship_open(day, bags=70)]
+        rows += [_flagship_spend(day=day, sales=14000), _day_rolled(day + 1)]
+    waiting = _walk_flagship_cashiers(rows)
+    assert (waiting.status, waiting.reason) == ("pending", "waiting_for_flagship_cashiers")
+
+    rows += _cashier_days(72, 72) + [_runway_hold(73)] + _cashier_days(73, 78)
+    result = _walk_flagship_cashiers(rows)
+    assert (result.status, result.reason, result.day) == ("pass", "flagship_cashiers", 79)
+
+
+def test_walk_supply_runway_hold_does_not_excuse_a_dry_day():
+    rows = [_checkpoint_boot(day=68), _held_cashiers(68), _flagship_spend(day=68, sales=0)]
+    result = _walk_flagship_cashiers(rows + [_day_rolled(69)] + _cashier_days(69, 75))
+    assert (result.status, result.reason, result.day) == ("fail", "flagship_sales_hold", 68)
 
 
 def _walk_flagship_sales(lines: list[str]):

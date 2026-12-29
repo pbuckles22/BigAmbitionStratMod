@@ -20,7 +20,7 @@ Document your real gate in `AGENT_HANDOFF.md` and `TEST_PLAN.md`, then treat it 
 
 Scheme: `MAJOR.EPIC.COUNTER` plus optional `.FIX`. The counter is ships inside the epic, not the story id. Never go backwards. See [doc/VERSIONING.md](doc/VERSIONING.md).
 
-Current public tip: **1.25.33** (marketing peak from `hourReports`, evidence, and live miss counters). Next: **10.6a.4j** flagship cashier staffing + register scaling. Docs-only DREAM cement does not bump the public version. Open ladder: [doc/requirements/strategy/00_northstar.md](doc/requirements/strategy/00_northstar.md). Ledger log lines in `script/statement_ledger.py` stay **1.2.2**. When an epic runs after a higher-numbered epic, the **EPIC** segment is `max(shipped_epic) + 1` (see [doc/VERSIONING.md](doc/VERSIONING.md)).
+Current public tip: **1.25.34** (flagship cashier staffing, projected demand, and the `supply_runway` gate). Next: **10.6a.4d** factory raw cap vs Available. Docs-only DREAM cement does not bump the public version. Open ladder: [doc/requirements/strategy/00_northstar.md](doc/requirements/strategy/00_northstar.md). Ledger log lines in `script/statement_ledger.py` stay **1.2.2**. When an epic runs after a higher-numbered epic, the **EPIC** segment is `max(shipped_epic) + 1` (see [doc/VERSIONING.md](doc/VERSIONING.md)).
 
 This product cuts epic releases: yes, a GitHub Release on SWAT after that close is on `main`. Do not upload to a store until a product doc says it is distributable. Local `+BUILD` stays gitignored in `build_number.txt`.
 

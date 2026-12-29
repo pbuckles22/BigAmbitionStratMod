@@ -83,6 +83,7 @@ Customer-store health uses two counters. HQ, factory, and hubs are excluded.
 
 - `mktMissFloor`: promotion below the **97%+** cliff **and** actual peak `< ceil(0.90 × usable)`. `health.check` fails when this is `> 0`.
 - `mktMissCap`: promotion below the cliff **and** actual peak `< min(fitted, building)`. This is a warning / DREAM field, not the fail gate.
+- `skip=supply_runway` (**10.6a.4j**): a store held on `reason=supply_runway` while its pre-sized Monday import is pending logs `marketing.usable ... miss=false skip=supply_runway` and does not count toward `mktMissFloor`. The skip ends on the day that import's Tuesday truck is due. It is fixed when the hold starts and does not extend.
 - A **95%** screen may be logged as information. It does not replace `Marketing.Cliff = 97`.
 
 On the **1.25.32** Day 90 audit, `mktMissFloor=1` (5th Avenue 57) and `mktMissCap=3` (5th Avenue 57, 21 Broadway, Gym 15). Gym 15 peak **29** vs floor **27** is not a start miss.
@@ -128,6 +129,8 @@ Load-day sales stay distinct from Day 2+ pass. Missing samples are not PASS.
 Stage 2–4 store shelf target stays Smart Delivery `ceil(7 × 1.15 × daily)`. Import Hub buy cover stays `ceil(8.25 × daily)`. Do not stack a 28-hour multiplier on those targets. Monday `08:00` inbound is Tuesday `02:00` truck supply; detail lives in **04**.
 
 Demand used for cover skips closed days and tags stockout-censored opens so a dry morning does not shrink the next buy.
+
+**Step-change projection evidence (10.6a.4j).** When `DemandProjection` uncensors or scales burn (`projBurn > rawBurn`), the decision line (`restock.ordered`, `contract.bridge`, `route.refreshed`) carries `rawBurn`, `projBurn`, and `scaleReason=censored|capacity|marketing`. The fields are domain-agnostic. `restock.ordered` sums the rows of its family. `route.refreshed` records an in-place spoke target change (`from`, `target`). The sizing law lives in [04](04_logistics_and_factories.md) Rule 7.
 
 ---
 

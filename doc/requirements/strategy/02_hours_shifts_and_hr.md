@@ -70,6 +70,7 @@ A rigid 8-hour cutter on a 19h or 24h **staffed** window produces **56h Critical
 1. **Cleaners:** one contiguous **6h** (up to 8h) inside the open block, Mon–Sat typical. Add a second cleaner only if DirtSpots > 0 two mornings running.
 2. **Guards:** when theft > **TheftMax** (1% of sales), match the **station** window (1 FT on 1-shift; 2 FT on 14h), not the cleaner window.
 3. **Multi-station:** cover register #1 all open hours; staff #2/#3 only when yesterday customers(h) > 0.85 × Register1Cap.
+4. **Supply runway:** add hours or registers on an importer-supplied store only when stock covers the expanded burn to the next post-import truck. Otherwise keep current seats and pre-size the import. Detail: [04](04_logistics_and_factories.md) Rule 7.
 
 ---
 
@@ -86,4 +87,4 @@ Production and validation soaks run with **needs.held** and **staff.held** OFF (
 | Office / factory amenity | Desk, chair, fridge, couch, cooler, uniform | Buy amenity or toggle uniform; full-amenity blueprints | Never ignore factory break-room needs |
 | HR coverage overflow | TotalStaff / Sum(HrCaps) ≥ **0.90**, or unboundHr > 0 | Order next HR; peer-bind HRs; every HR on a workstation row | Never evaluate one HR cap in isolation |
 
-Prefer FT hires **without** Free Weekends / 4-Day Week / 5-Day Week / Max 40 Hours on 48h and 49h slots. Combined HR occupancy stays **0.90**. **10.5b.1** shipped a 95% trigger; the live search is already 90% on the current tip. **10.5-hq-scale** reads `CalculateMaxAssignableEmployees()` instead of a hardcoded HrSpan of 25, and ships Headhunter and extra desks. HrPolicy write path: **14.10** (blocked by **7.9**).
+Prefer FT hires **without** Free Weekends / 4-Day Week / 5-Day Week / Max 40 Hours on 48h and 49h slots. On seven-day 49h flagship cashier seats (**10.6a.4j**) these demands are rejected in both hiring and scheduling. A sole cashier with one of them works only their allowed days until replaced. Shift-time demands go to a fitting window, swapping a flexible teammate when needed. Build 3682 windows: mornings 6–10, afternoons 14–16, evenings 18–22, nights 22–04. Combined HR occupancy stays **0.90**. **10.5b.1** shipped a 95% trigger; the live search is already 90% on the current tip. **10.5-hq-scale** reads `CalculateMaxAssignableEmployees()` instead of a hardcoded HrSpan of 25, and ships Headhunter and extra desks. HrPolicy write path: **14.10** (blocked by **7.9**).

@@ -23,7 +23,11 @@ namespace ChaoticCEO
             foreach (var building in current.BuildingRegistrations)
             {
                 var store = building as BuildingRegistration;
-                if (store == null || !store.RentedByPlayer || store.temporarilyClosed)
+                // 10.6a.4j: the flagship crew planner staffs its own placed registers.
+                if (store == null
+                    || !store.RentedByPlayer
+                    || store.temporarilyClosed
+                    || FlagshipOpenBridge.IsFlagship(store))
                 {
                     continue;
                 }

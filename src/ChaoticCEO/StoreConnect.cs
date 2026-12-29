@@ -194,6 +194,70 @@ namespace ChaoticCEO
             return Rank(links, profits);
         }
 
+        // Doctrine 04 Rules 3 and 7: an existing spoke takes the current target
+        // even while its hub is short. Spokes this cycle already moves are skipped.
+        public static IReadOnlyList<StoreLink> Refresh(
+            IReadOnlyList<StoreLink>? current,
+            IReadOnlyList<GoodsNeed>? needs,
+            IReadOnlyList<DailyUnits>? sales,
+            IReadOnlyList<StoreLink>? moving = null)
+        {
+            var rows = new List<StoreLink>();
+            var history = sales ?? Array.Empty<DailyUnits>();
+            var skip = new HashSet<string>();
+            foreach (var link in moving ?? Array.Empty<StoreLink>())
+            {
+                if (link != null)
+                {
+                    skip.Add(Key(link.Store, link.Item));
+                }
+            }
+
+            var wanted = new HashSet<string>();
+            foreach (var need in needs ?? Array.Empty<GoodsNeed>())
+            {
+                if (need != null)
+                {
+                    wanted.Add(Key(need.Store, need.Item));
+                }
+            }
+
+            foreach (var spoke in current ?? Array.Empty<StoreLink>())
+            {
+                if (spoke == null || spoke.Warehouse.Length == 0)
+                {
+                    continue;
+                }
+
+                var key = Key(spoke.Store, spoke.Item);
+                if (!wanted.Contains(key) || skip.Contains(key))
+                {
+                    continue;
+                }
+
+                var target = SmartTarget(Daily(spoke.Store, spoke.Item, history));
+                if (target > 0 && target != spoke.Target)
+                {
+                    rows.Add(new StoreLink(spoke.Store, spoke.Warehouse, spoke.Item, TypedHub.DeliveryCall, "", target));
+                }
+            }
+
+            return rows;
+        }
+
+        public static string RefreshLine(int day, int hour, StoreLink link, int before, string evidence)
+        {
+            return "route.refreshed version=" + LoadLog.Version
+                + " day=" + day.ToString(CultureInfo.InvariantCulture)
+                + " hour=" + hour.ToString(CultureInfo.InvariantCulture)
+                + " store=" + link.Store
+                + " warehouse=" + link.Warehouse
+                + " item=" + link.Item
+                + " from=" + before.ToString(CultureInfo.InvariantCulture)
+                + " target=" + link.Target.ToString(CultureInfo.InvariantCulture)
+                + (evidence ?? "");
+        }
+
         public static IReadOnlyList<StoreLink> Rank(
             IReadOnlyList<StoreLink>? links,
             IReadOnlyList<StoreProfit>? profits)

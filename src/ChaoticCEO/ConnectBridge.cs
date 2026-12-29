@@ -75,6 +75,87 @@ namespace ChaoticCEO
             }
         }
 
+        // Doctrine 04 Rule 3: rewrite targets on spokes that stay where they are.
+        public static void Refresh(
+            string localAppData,
+            GameInstance current,
+            IReadOnlyList<GoodsNeed> needs,
+            IReadOnlyList<DailyUnits> sales,
+            IReadOnlyList<StoreLink>? moving)
+        {
+            if (current?.logisticsManagerPlans == null || !StoreConnect.WritesLive || !WarehouseBound(current))
+            {
+                return;
+            }
+
+            try
+            {
+                var spokes = new List<StoreLink>();
+                var before = new Dictionary<string, int>();
+                foreach (var plan in current.logisticsManagerPlans)
+                {
+                    if (plan?.destinations == null
+                        || plan.isFactory
+                        || plan.targetAddress == null
+                        || string.IsNullOrEmpty(plan.assignedEmployeeId))
+                    {
+                        continue;
+                    }
+
+                    var home = FindWarehouse(current, plan.targetAddress);
+                    if (home == null)
+                    {
+                        continue;
+                    }
+
+                    var key = Restock.DumpWarehouse(home.businessTypeName, home.BusinessName, home.StreetName, home.StreetNumber);
+                    foreach (var destination in plan.destinations)
+                    {
+                        if (destination?.deliveryTargetAddress == null || destination.stockTargets == null)
+                        {
+                            continue;
+                        }
+
+                        var store = Place(destination.deliveryTargetAddress);
+                        foreach (var row in destination.stockTargets)
+                        {
+                            if (row != null && !string.IsNullOrEmpty(row.itemName))
+                            {
+                                spokes.Add(new StoreLink(store, key, row.itemName, "", "", row.targetAmount));
+                                before[store + "\n" + row.itemName] = row.targetAmount;
+                            }
+                        }
+                    }
+                }
+
+                var refreshed = StoreConnect.Refresh(spokes, needs, sales, moving);
+                if (refreshed.Count == 0)
+                {
+                    return;
+                }
+
+                var path = LoadLog.CeoLogPath(localAppData);
+                foreach (var link in refreshed)
+                {
+                    Apply(current, link);
+                    var line = StoreConnect.RefreshLine(
+                        current.Day,
+                        current.Hour,
+                        link,
+                        before[link.Store + "\n" + link.Item],
+                        DemandProjection.Evidence(sales, link.Store, link.Item));
+                    LoadLog.AppendRaw(path, line + Environment.NewLine);
+                }
+
+                RankPlans(current);
+                SaveGameManager.MarkChange();
+            }
+            catch (Exception ex)
+            {
+                CrashTrace.Seen(ex, "ConnectBridge.Refresh.1", "");
+            }
+        }
+
         public static IReadOnlyList<StoreLink> DropFeeds(
             GameInstance current,
             IReadOnlyList<StoreLink>? drops)

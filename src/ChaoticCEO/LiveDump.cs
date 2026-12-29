@@ -9,7 +9,7 @@ using Vehicles.VehicleTypes;
 
 namespace ChaoticCEO
 {
-    public static class LiveDump
+    public static partial class LiveDump
     {
         public static string Dump(string localAppData)
         {
@@ -289,7 +289,8 @@ namespace ChaoticCEO
 
             var needs = new List<GoodsNeed>();
             var sales = new List<DailyUnits>();
-            ReadStores(current, needs, sales);
+            QueueBeforeSupply(current);
+            ReadProjected(current, needs, sales);
             var profits = ConnectBridge.Profits(current);
             var holds = Holds(current);
             var plans = Plans(current);
@@ -297,6 +298,7 @@ namespace ChaoticCEO
             var fridges = ReadFridges(current);
             var links = StoreConnect.Connect(GameApi.Live(), plans, holds, needs, sales, profits, fridges);
             links = RebalanceTypedHubs(current, links, holds, sales, plans, fridges);
+            RefreshSpokes(localAppData, current, needs, sales, links);
             ConnectBridge.Live(localAppData, current, links);
             var drops = ShortFeedDrops(current, holds, sales);
             var paused = ConnectBridge.DropFeeds(current, drops);
@@ -441,7 +443,7 @@ namespace ChaoticCEO
 
             var needs = new List<GoodsNeed>();
             var sales = new List<DailyUnits>();
-            ReadStores(current, needs, sales);
+            ReadProjected(current, needs, sales);
             var shelves = new Dictionary<string, int>();
             var holds = Holds(current, shelves);
             var plans = Plans(current);
@@ -1090,6 +1092,15 @@ namespace ChaoticCEO
         {
             var current = SaveGameManager.Current;
             if (current != null
+                && current.Hour != FlagshipOpen.StartHour
+                && !string.IsNullOrEmpty(localAppData)
+                && !Autopilot.DryRun
+                && InCity())
+            {
+                FlagshipOpenBridge.RetryCashiers(localAppData, current);
+            }
+
+            if (current != null
                 && FlagshipOpen.SkipBizCover(
                     current.Hour,
                     FlagshipOpen.AlreadyLatched(localAppData, current.Day)))
@@ -1117,6 +1128,7 @@ namespace ChaoticCEO
             var line = FlagshipOpenBridge.Live(localAppData, current, latchHour);
             if (FlagshipOpen.MayLatch(latchHour, FlagshipOpen.StartHour))
             {
+                BridgeAfterTruck(localAppData, current);
                 LogPaperBagState(localAppData, current, "open");
                 StockTraceBridge.Live(localAppData, current, "open", latchHour);
             }
@@ -1143,6 +1155,7 @@ namespace ChaoticCEO
                 return;
             }
 
+            WatchDemand(localAppData, current);
             if (current.Day != HourClockLastDay)
             {
                 HourClockLastDay = current.Day;
@@ -3392,6 +3405,8 @@ namespace ChaoticCEO
                 }
             }
 
+            TrackRunwayHolds(current, owned, pending);
+
             var dueStop = Marketing.NextStop(owned, GameApi.Live());
             if (dueStop.Stopped)
             {
@@ -3689,15 +3704,16 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                facts.Add(
-                    MarketingBridge.FactsLive(
+                var store = MarketingBridge.FactsLive(
                         street,
                         number,
                         Marketing.DoorOpen(row.Open, row.ScheduledOpen),
                         row.Staffed,
                         MarketingBridge.HasCampaign(street, number),
                         row.Customers,
-                        row.Revenue));
+                        row.Revenue);
+                AttachRunway(store, street, number);
+                facts.Add(store);
             }
 
             return facts;
@@ -3922,7 +3938,8 @@ namespace ChaoticCEO
             string localAppData,
             GameInstance current,
             IReadOnlyList<WarehouseHold> holds,
-            IReadOnlyList<DailyUnits> sales)
+            IReadOnlyList<DailyUnits> sales,
+            string phase = "restock")
         {
             if (current?.BuildingRegistrations == null || string.IsNullOrEmpty(localAppData))
             {
@@ -3981,7 +3998,8 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                if (!TypedHub.NeedWholesalerBridge(importOnHand, typedOnHand, daily, shelfBags))
+                var days = DemandProjection.RunwayDays(current.Day, current.Hour);
+                if (!TypedHub.NeedWholesalerBridge(importOnHand, typedOnHand, daily, shelfBags, days))
                 {
                     continue;
                 }
@@ -4009,10 +4027,12 @@ namespace ChaoticCEO
                     "contract.bridge version=" + LoadLog.Version
                         + " day=" + current.Day.ToString(CultureInfo.InvariantCulture)
                         + " hour=" + current.Hour.ToString(CultureInfo.InvariantCulture)
-                        + " phase=restock store=" + place
+                        + " phase=" + phase + " store=" + place
                         + " item=" + Wholesaler.PaperBag
                         + " importOnHand=" + importOnHand.ToString(CultureInfo.InvariantCulture)
                         + " typedOnHand=" + typedOnHand.ToString(CultureInfo.InvariantCulture)
+                        + " days=" + days.ToString(CultureInfo.InvariantCulture)
+                        + DemandProjection.Evidence(sales, place, Wholesaler.PaperBag)
                         + Environment.NewLine);
             }
         }
@@ -6249,19 +6269,7 @@ namespace ChaoticCEO
                             continue;
                         }
 
-                        var quote = Marketing.QuoteSite(
-                            store.Open,
-                            store.Staffed,
-                            store.AlreadyActive,
-                            store.SquareMeters,
-                            store.Traffic,
-                            store.ReachMultiplier,
-                            store.Strength,
-                            store.Peak,
-                            store.UsableCap,
-                            store.Customers,
-                            store.Revenue,
-                            store.PromotionBase);
+                        var quote = Marketing.QuoteFor(store);
                         marketingCost = quote.Cost;
                         marketingGain = quote.Gain;
                         break;

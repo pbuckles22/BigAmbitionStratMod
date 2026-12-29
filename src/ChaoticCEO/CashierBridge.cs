@@ -135,6 +135,12 @@ namespace ChaoticCEO
             try
             {
                 var existing = RegisterEmployee(registration);
+                if (existing != null && FlagshipOpenBridge.IsFlagship(registration))
+                {
+                    // The flagship crew planner owns these shifts.
+                    return true;
+                }
+
                 var station = Station(registration);
                 if (existing != null && station == null)
                 {
@@ -314,6 +320,15 @@ namespace ChaoticCEO
                 {
                     reason = plan.Reason;
                     return false;
+                }
+
+                if (FlagshipOpenBridge.IsFlagship(registration)
+                    && !plan.Hire
+                    && UsableRosterCashier(FindEmployee(plan.EmployeeId)))
+                {
+                    // Keep the two-shift crew; WriteOpenDays would collapse it to one seat.
+                    employeeId = plan.EmployeeId;
+                    return true;
                 }
 
                 Purge(registration, plan);
@@ -1135,6 +1150,9 @@ namespace ChaoticCEO
             }
 
             var fullTimeOnly = AgencyHire.FullTimeOnly(Cashier.Skill);
+            var flagship = FlagshipOpenBridge.IsFlagship(registration);
+            EmployeeInstance? best = null;
+            var bestRank = int.MaxValue;
             foreach (var candidate in current.CandidateEmployeeInstances)
             {
                 if (candidate == null || string.IsNullOrEmpty(candidate.id))
@@ -1153,10 +1171,27 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                return candidate;
+                if (!flagship)
+                {
+                    return candidate;
+                }
+
+                // Doctrine 02: prefer a candidate whose demands fit the 49h seats.
+                // An unfit one is the last resort so the register still opens.
+                var rank = FlagshipOpen.BootstrapRank(candidate.demands);
+                rank = rank < 0 ? int.MaxValue - 1 : rank;
+                if (rank < bestRank)
+                {
+                    best = candidate;
+                    bestRank = rank;
+                    if (rank == 0)
+                    {
+                        break;
+                    }
+                }
             }
 
-            return null;
+            return best;
         }
 
         private static IReadOnlyList<string> SeatOne(

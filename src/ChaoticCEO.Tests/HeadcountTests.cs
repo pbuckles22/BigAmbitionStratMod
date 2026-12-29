@@ -7,6 +7,42 @@ namespace ChaoticCEO.Tests
     public class HeadcountTests
     {
         [Fact]
+        public void Headcount_extra_protects_all_kept_cashier_seats_from_cleaner_drop()
+        {
+            // Harvest: 1.25.34 days 74-78 dropped four of six flagship cashiers nightly.
+            const string store = "ba:street_fifthavenue 57";
+            var split = new List<HeadcountSeat>();
+            var legacy = new List<HeadcountSeat>();
+            for (var i = 0; i < 6; i++)
+            {
+                var start = i % 2 == 0 ? 8 : 15;
+                var id = "c" + i;
+                var seat = new HeadcountSeat(id, Cashier.Skill, 15m, true, store, FlagshipOpen.SeatLabel("reg" + (i / 2), start, start + 7));
+                var label = start + "-" + (start + 7);
+                split.Add(seat);
+                split.Add(new HeadcountSeat(id, Cleaner.Skill, 15m, true, store, label, otherDuty: true));
+                legacy.Add(seat);
+                legacy.Add(new HeadcountSeat(id, Cleaner.Skill, 15m, true, store, label));
+            }
+
+            split.Add(new HeadcountSeat("guard", Cleaner.Skill, 15m, true, store, "8-15", otherDuty: true));
+            split.Add(new HeadcountSeat("cleaner", Cleaner.Skill, 12m, true, store, "10-16"));
+            legacy.Add(new HeadcountSeat("cleaner", Cleaner.Skill, 12m, true, store, "10-16"));
+
+            var cashier = Headcount.Cashier(74, split, 2);
+            var cleaner = Headcount.Cleaner(cashier, split, 2);
+            Assert.Equal(6, cashier.Kept.Count);
+            Assert.Equal(1, cleaner.Count);
+            Assert.Empty(Headcount.Extra(cashier, cleaner));
+
+            // Even when the cleaner tally still lists them, every kept cashier is protected.
+            var oldCashier = Headcount.Cashier(74, legacy, 2);
+            var oldCleaner = Headcount.Cleaner(oldCashier, legacy, 2);
+            Assert.Equal(4, oldCleaner.Drop.Count);
+            Assert.Empty(Headcount.Extra(oldCashier, oldCleaner));
+        }
+
+        [Fact]
         public void Headcount_one_cashier_and_one_cleaner_hires_nobody()
         {
             var plan = Headcount.Decide(new[]

@@ -33,7 +33,7 @@ namespace ChaoticCEO
         public int Bags { get; }
     }
 
-    public static class FlagshipOpen
+    public static partial class FlagshipOpen
     {
         public static IReadOnlyList<StaffShift> TodayShifts(
             IReadOnlyList<DayStaffShift>? week,
@@ -103,6 +103,7 @@ namespace ChaoticCEO
             return employeeExists && employeeAvailable && stationReturnedEmployee;
         }
 
+        // Single-seat bootstrap check. The two-shift crew is planned by PlanCashiers.
         public static bool FlagshipScheduleValid(
             int staffedRegisters,
             int startHour,
@@ -359,6 +360,7 @@ namespace ChaoticCEO
         {
             Opened.Clear();
             OpenSeeded.Clear();
+            MarketingMiss.Reset();
         }
 
         public static bool SkipBizCover(int hour, bool alreadyLatched)

@@ -34,7 +34,8 @@ namespace ChaoticCEO
                 return null;
             }
 
-            var roster = Read(current);
+            FlagshipOpenBridge.RememberServed(current);
+            var roster = Read(current, splitDuty: true);
             var day = Headcount.Open(current.Day, watch.Day);
             var keep = KeepCount(current);
             var cashier = Headcount.Cashier(day, roster, keep);
@@ -168,7 +169,9 @@ namespace ChaoticCEO
             LoadLog.NoteOnce(path, line);
         }
 
-        private static List<HeadcountSeat> Read(GameInstance current)
+        // splitDuty keeps cashiers, guards, and desk staff out of the nightly
+        // cleaner tally. Blocks and Find still see the whole roster.
+        private static List<HeadcountSeat> Read(GameInstance current, bool splitDuty = false)
         {
             var seats = new List<HeadcountSeat>();
             if (current.EmployeeInstances == null)
@@ -200,12 +203,25 @@ namespace ChaoticCEO
                     var building = Building(employee);
                     if (employee.HasSkill(Cashier.Skill))
                     {
-                        seats.Add(new HeadcountSeat(employee.id, Cashier.Skill, hourly, scheduled, building));
+                        seats.Add(new HeadcountSeat(
+                            employee.id,
+                            Cashier.Skill,
+                            hourly,
+                            scheduled,
+                            building,
+                            scheduled ? FlagshipOpenBridge.CashierSeatLabel(employee) : ""));
                     }
 
                     if (employee.HasSkill(Cleaner.Skill))
                     {
-                        seats.Add(new HeadcountSeat(employee.id, Cleaner.Skill, hourly, scheduled, building, ShiftOf(employee)));
+                        seats.Add(new HeadcountSeat(
+                            employee.id,
+                            Cleaner.Skill,
+                            hourly,
+                            scheduled,
+                            building,
+                            ShiftOf(employee),
+                            splitDuty && scheduled && OtherDuty(employee)));
                     }
                 }
                 catch (System.Exception ex)
@@ -215,6 +231,56 @@ namespace ChaoticCEO
             }
 
             return seats;
+        }
+
+        private static bool OtherDuty(EmployeeInstance employee)
+        {
+            var address = employee.assignedAddress;
+            if (address == null || string.IsNullOrEmpty(address.streetName))
+            {
+                return false;
+            }
+
+            var store = BuildingHelper.GetBuildingRegistration(address);
+            if (store?.scheduleDays == null)
+            {
+                return false;
+            }
+
+            var other = false;
+            foreach (var day in store.scheduleDays)
+            {
+                if (day?.workShifts == null)
+                {
+                    continue;
+                }
+
+                foreach (var shift in day.workShifts)
+                {
+                    if (shift == null || shift.employeeId != employee.id)
+                    {
+                        continue;
+                    }
+
+                    var itemName = "";
+                    if (store.itemInstances != null
+                        && !string.IsNullOrEmpty(shift.itemInstanceId)
+                        && store.itemInstances.TryGetValue(shift.itemInstanceId, out var item)
+                        && item != null)
+                    {
+                        itemName = item.itemName ?? "";
+                    }
+
+                    if (RemoteOps.ShiftKind(itemName, shift.type == WorkShiftType.Cleaning) == StaffShift.Cleaner)
+                    {
+                        return false;
+                    }
+
+                    other = true;
+                }
+            }
+
+            return other;
         }
 
         private static string Building(EmployeeInstance employee)

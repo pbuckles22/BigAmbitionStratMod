@@ -126,6 +126,8 @@ namespace ChaoticCEO
 
         public const string Workforce = "workforce";
 
+        public const string Pool = "pool";
+
         public const string FullTimeDemand = "ba:jobdemand_fulltime";
 
         public const string PartTimeDemand = "ba:jobdemand_parttime";
@@ -368,6 +370,14 @@ namespace ChaoticCEO
             return line;
         }
 
+        // Doctrine 07 law 1: a hire from the candidate pool with no open campaign is still logged.
+        public static string PoolHired(int day, string? street, int number, string? skill, string? seat, string? employee)
+        {
+            var pick = new AgencyPick(
+                true, 0, 0, 1, day, 0, Pool, skill ?? "", "batch", street ?? "", number, HireCall, "", "", "");
+            return Hired(pick, day, string.IsNullOrEmpty(seat) ? "batch" : seat, employee);
+        }
+
         public static bool Pending(
             IEnumerable<string>? lines,
             string street,
@@ -432,6 +442,11 @@ namespace ChaoticCEO
 
                 if (raw.StartsWith("agency.hired ", StringComparison.Ordinal))
                 {
+                    if (raw.IndexOf(" agency=" + Pool + " ", StringComparison.Ordinal) >= 0)
+                    {
+                        continue;
+                    }
+
                     var key = SkillKey(Fields(raw));
                     for (var i = 0; i < ordered.Count; i++)
                     {

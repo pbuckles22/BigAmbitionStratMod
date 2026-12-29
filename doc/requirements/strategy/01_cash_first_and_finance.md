@@ -66,6 +66,7 @@ Promotion efficiency uses live building area and traffic. Prefer lease-hunting (
 2. Peak hourly customers sit below **90%** of usable capacity. Usable capacity is live fitted `customerCapacity` unless a store proves register or fixture cap is tighter. Peak is yesterday completed visits from `hourReports`. Spawn demand is legal only when no completed `hourReports` exist, tagged `peakSrc=spawn_fallback`. Hold when `peak >= floor90`. Detail: [07_analytics_and_monitoring.md](07_analytics_and_monitoring.md) / **10.6a.4i**.
 3. Projected incremental gross profit exceeds **2 ×** daily campaign cost (**MarketingCover** = 0.50).
 4. Pick the cheapest mix that reaches the **97%+** cliff (do not overpay the last 2–3% for exact 100% when a cheaper cliff exists).
+5. **Supply runway (10.6a.4j).** Before a new campaign on a goods store with importer-only (non-wholesaler) SKUs, require `storeOnHand + hubOnHand ≥ projectedPostMarketingDaily × daysUntilPostImportTruck` for each such SKU. After today's `02:00` truck, `storeOnHand` alone must also cover today's projected burn. If short, hold with `reason=supply_runway` (logging `onHand`, `need`, `days`, `lift`) and pass the queued `targetPromo` to `DemandProjection`, so the next Monday `08:00` import is pre-sized and the campaign unlocks on the Tuesday `02:00` truck. This is a start gate only. Detail: [04](04_logistics_and_factories.md) Rule 7.
 
 Never launch a campaign on a zero-sales / unstaffed store-day.
 

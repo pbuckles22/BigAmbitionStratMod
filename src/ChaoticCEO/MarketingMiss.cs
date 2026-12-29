@@ -47,8 +47,10 @@ namespace ChaoticCEO
             string peakSrc,
             int staffedRegisters = 0,
             string street = "",
-            int number = 0)
+            int number = 0,
+            string closed = "")
         {
+            Closed = closed ?? "";
             BusinessType = businessType ?? "";
             Promo = promo;
             Peak = peak;
@@ -78,6 +80,8 @@ namespace ChaoticCEO
 
         public int Number { get; }
 
+        public string Closed { get; }
+
         public int Usable
         {
             get
@@ -104,6 +108,59 @@ namespace ChaoticCEO
     // mktMissCap is the under-capacity screen and does not fail the night check.
     public static class MarketingMiss
     {
+        private static readonly Dictionary<string, int> Served =
+            new Dictionary<string, int>(StringComparer.Ordinal);
+
+        // 10.6a.4j. Doctrine 01 never launches on a closed store-day, and the day
+        // after a scheduled closure has no completed visits to judge.
+        public static string ClosedSkip(bool openToday, bool openYesterday)
+        {
+            if (!openToday)
+            {
+                return "closed_today";
+            }
+
+            return openYesterday ? "" : "closed_yesterday";
+        }
+
+        // Doctrine 07: a campaign waiting on its pre-sized import is not a miss
+        // until that import's truck has arrived.
+        public static string RunwaySkip(string? closed, int queuedPromo, int untilDay, int day)
+        {
+            if (!string.IsNullOrEmpty(closed))
+            {
+                return closed!;
+            }
+
+            return queuedPromo > 0 && day < untilDay ? DemandProjection.SupplyRunwayReason : "";
+        }
+
+        // The weekly schedule is rewritten before the night check reads it, so
+        // keep the capacity that actually served that day's visits.
+        public static void RememberServed(string? place, int day, int cap)
+        {
+            var key = ServedKey(place, day);
+            if (!Served.ContainsKey(key))
+            {
+                Served[key] = cap;
+            }
+        }
+
+        public static int ServedCap(string? place, int day, int live)
+        {
+            return Served.TryGetValue(ServedKey(place, day), out var cap) ? cap : live;
+        }
+
+        public static void Reset()
+        {
+            Served.Clear();
+        }
+
+        private static string ServedKey(string? place, int day)
+        {
+            return (place ?? "") + "\n" + Text(day);
+        }
+
         public static bool CustomerStore(string? businessType)
         {
             return businessType != BusinessTypes.Headquarters
@@ -187,7 +244,7 @@ namespace ChaoticCEO
 
             foreach (var store in stores)
             {
-                if (!Counted(store))
+                if (!Counted(store) || store.Closed.Length > 0)
                 {
                     continue;
                 }
@@ -222,6 +279,9 @@ namespace ChaoticCEO
                 return "";
             }
 
+            var skipped = store.Closed.Length > 0;
+            miss = miss && !skipped;
+
             var line = "marketing.usable version=" + LoadLog.Version
                 + " day=" + Text(day)
                 + " street=" + store.Street
@@ -232,7 +292,8 @@ namespace ChaoticCEO
                 + " usable=" + Text(usable)
                 + " staffed=" + Text(store.StaffedRegisters)
                 + " fitted=" + Text(store.Fitted)
-                + " miss=" + (miss ? "true" : "false");
+                + " miss=" + (miss ? "true" : "false")
+                + (skipped ? " skip=" + store.Closed : "");
             if (!string.IsNullOrEmpty(localAppData))
             {
                 LoadLog.NoteOnce(LoadLog.CeoLogPath(localAppData), line);

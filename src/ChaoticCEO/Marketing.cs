@@ -22,8 +22,10 @@ namespace ChaoticCEO
             int promo = 0,
             int fitted = 0,
             decimal heldCost = 0m,
-            decimal heldGain = 0m)
+            decimal heldGain = 0m,
+            RunwayVerdict? runway = null)
         {
+            Runway = runway;
             HeldCost = heldCost;
             HeldGain = heldGain;
             Started = started;
@@ -71,6 +73,8 @@ namespace ChaoticCEO
         public decimal HeldCost { get; }
 
         public decimal HeldGain { get; }
+
+        public RunwayVerdict? Runway { get; }
     }
 
     public sealed class MarketingQuote
@@ -81,8 +85,10 @@ namespace ChaoticCEO
             decimal gain,
             string type = "",
             decimal heldCost = 0m,
-            decimal heldGain = 0m)
+            decimal heldGain = 0m,
+            RunwayVerdict? runway = null)
         {
+            Runway = runway;
             HeldCost = heldCost;
             HeldGain = heldGain;
             Reason = reason ?? "";
@@ -103,6 +109,8 @@ namespace ChaoticCEO
         public decimal HeldCost { get; }
 
         public decimal HeldGain { get; }
+
+        public RunwayVerdict? Runway { get; }
     }
 
     public sealed class MarketingMix
@@ -200,6 +208,8 @@ namespace ChaoticCEO
         public int SpawnPeak { get; }
 
         public int Promo { get; }
+
+        public SupplyRunway? Runway { get; set; }
 
         public string Place
         {
@@ -401,6 +411,12 @@ namespace ChaoticCEO
 
         private static string CoverEvidence(MarketingStartPick pick)
         {
+            if (pick.Reason == DemandProjection.SupplyRunwayReason && pick.Runway != null)
+            {
+                return pick.Runway.Evidence
+                    + " targetPromo=" + pick.Runway.TargetPromo.ToString(CultureInfo.InvariantCulture);
+            }
+
             if (pick.Reason != "cover")
             {
                 return "";
@@ -569,7 +585,8 @@ namespace ChaoticCEO
             int usableCap,
             int customers,
             decimal revenue,
-            decimal promotionBase)
+            decimal promotionBase,
+            SupplyRunway? runway = null)
         {
             var gate = Gate(open, staffed);
             if (gate != Allowed)
@@ -599,7 +616,32 @@ namespace ChaoticCEO
                 return new MarketingQuote("cover", 0m, 0m, mix.Types, mix.DailyCost, gain);
             }
 
+            // Doctrine 01 gate 5: importer-only stock must last to the post-import truck.
+            var verdict = runway?.ForPromo(mix.Promotion);
+            if (verdict != null && !verdict.Covered)
+            {
+                return new MarketingQuote(DemandProjection.SupplyRunwayReason, 0m, 0m, mix.Types, runway: verdict);
+            }
+
             return new MarketingQuote(Allowed, mix.DailyCost, gain, mix.Types);
+        }
+
+        public static MarketingQuote QuoteFor(MarketingStoreFacts store)
+        {
+            return QuoteSite(
+                store.Open,
+                store.Staffed,
+                store.AlreadyActive,
+                store.SquareMeters,
+                store.Traffic,
+                store.ReachMultiplier,
+                store.Strength,
+                store.Peak,
+                store.UsableCap,
+                store.Customers,
+                store.Revenue,
+                store.PromotionBase,
+                store.Runway);
         }
 
         public static MarketingQuote QuoteKeep(
@@ -654,7 +696,8 @@ namespace ChaoticCEO
             decimal promotionBase,
             string peakSrc = "",
             int spawnPeak = 0,
-            int promo = 0)
+            int promo = 0,
+            SupplyRunway? runway = null)
         {
             // A missing loan does not skip the gate. G1 then G3 still decide.
             _ = hasLoan;
@@ -670,7 +713,8 @@ namespace ChaoticCEO
                 usableCap,
                 customers,
                 revenue,
-                promotionBase);
+                promotionBase,
+                runway);
             var place = street ?? "";
             var floor90 = MarketingPeak.Floor90(usableCap);
             var src = peakSrc ?? "";
@@ -696,7 +740,8 @@ namespace ChaoticCEO
                     promo,
                     usableCap,
                     quote.HeldCost,
-                    quote.HeldGain);
+                    quote.HeldGain,
+                    quote.Runway);
             }
 
             var call = api == null ? "" : api.Call("marketing start");
@@ -759,7 +804,8 @@ namespace ChaoticCEO
                     store.PromotionBase,
                     store.PeakSrc,
                     store.SpawnPeak,
-                    store.Promo);
+                    store.Promo,
+                    store.Runway);
                 if (pick.Started)
                 {
                     return pick;

@@ -16,8 +16,16 @@ namespace ChaoticCEO
         {
         }
 
-        public HeadcountSeat(string id, string skill, decimal hourly, bool scheduled, string building, string shift)
+        public HeadcountSeat(
+            string id,
+            string skill,
+            decimal hourly,
+            bool scheduled,
+            string building,
+            string shift,
+            bool otherDuty = false)
         {
+            OtherDuty = otherDuty;
             Id = id ?? "";
             Skill = skill ?? "";
             Hourly = hourly;
@@ -37,12 +45,23 @@ namespace ChaoticCEO
         public string Building { get; }
 
         public string Shift { get; }
+
+        // Scheduled on a station outside this role, such as a cashier or guard
+        // who also has the cleaning skill.
+        public bool OtherDuty { get; }
     }
 
     public sealed class HeadcountRole
     {
-        public HeadcountRole(int day, int count, bool hire, string keep, IReadOnlyList<string> drop)
+        public HeadcountRole(
+            int day,
+            int count,
+            bool hire,
+            string keep,
+            IReadOnlyList<string> drop,
+            IReadOnlyList<string>? kept = null)
         {
+            Kept = kept ?? new string[0];
             Day = day;
             Count = count;
             Hire = hire;
@@ -57,6 +76,9 @@ namespace ChaoticCEO
         public bool Hire { get; }
 
         public string Keep { get; }
+
+        // Every employee this role keeps, across buildings and shifts.
+        public IReadOnlyList<string> Kept { get; }
 
         public IReadOnlyList<string> Drop { get; }
     }
@@ -121,6 +143,19 @@ namespace ChaoticCEO
                 keep.Add(cleaner.Keep);
             }
 
+            foreach (var role in new[] { cashier, cleaner })
+            {
+                if (role == null)
+                {
+                    continue;
+                }
+
+                foreach (var id in role.Kept)
+                {
+                    keep.Add(id);
+                }
+            }
+
             var drop = new List<string>();
             AddExtra(drop, keep, cashier);
             AddExtra(drop, keep, cleaner);
@@ -155,12 +190,21 @@ namespace ChaoticCEO
             }
 
             var seats = new List<HeadcountSeat>();
+            var keptAll = new List<string>();
+            var staffedElsewhere = new HashSet<string>(System.StringComparer.Ordinal);
             if (roster != null)
             {
                 foreach (var seat in roster)
                 {
                     if (seat != null && seat.Skill == skill)
                     {
+                        if (seat.OtherDuty)
+                        {
+                            keptAll.Add(seat.Id);
+                            staffedElsewhere.Add(seat.Building);
+                            continue;
+                        }
+
                         seats.Add(seat);
                     }
                 }
@@ -171,9 +215,23 @@ namespace ChaoticCEO
             var drop = new List<string>();
             foreach (var group in Groups(seats))
             {
+                if (staffedElsewhere.Contains(group[0].Building) && !group.Exists(seat => seat.Scheduled))
+                {
+                    // Idle spares beside staff on other duty stay surplus.
+                    foreach (var seat in group)
+                    {
+                        if (day > 0 && seat.Id.Length > 0)
+                        {
+                            drop.Add(seat.Id);
+                        }
+                    }
+
+                    continue;
+                }
+
                 if (SplitShifts(group))
                 {
-                    KeepShifts(day, group, drop, ref keep, ref best);
+                    KeepShifts(day, group, drop, keptAll, ref keep, ref best);
                     continue;
                 }
 
@@ -194,6 +252,11 @@ namespace ChaoticCEO
 
                 if (day <= 0 || group.Count < 2 || local == null)
                 {
+                    if (day > 0 && local != null && local.Id.Length > 0)
+                    {
+                        keptAll.Add(local.Id);
+                    }
+
                     continue;
                 }
 
@@ -219,6 +282,7 @@ namespace ChaoticCEO
                     }
                 }
 
+                keptAll.AddRange(kept);
                 foreach (var seat in group)
                 {
                     if (seat.Id.Length > 0 && !kept.Contains(seat.Id))
@@ -228,7 +292,7 @@ namespace ChaoticCEO
                 }
             }
 
-            return new HeadcountRole(day, seats.Count, day > 0 && seats.Count == 0, day > 0 ? keep : "", drop);
+            return new HeadcountRole(day, seats.Count, day > 0 && seats.Count == 0, day > 0 ? keep : "", drop, keptAll);
         }
 
         private static bool SplitShifts(List<HeadcountSeat> group)
@@ -248,6 +312,7 @@ namespace ChaoticCEO
             int day,
             List<HeadcountSeat> group,
             List<string> drop,
+            List<string> keptAll,
             ref string keep,
             ref HeadcountSeat? best)
         {
@@ -262,6 +327,11 @@ namespace ChaoticCEO
                 var ownShift = seat.Scheduled && seat.Shift.Length > 0 && kept.Add(seat.Shift);
                 if (ownShift)
                 {
+                    if (day > 0 && seat.Id.Length > 0)
+                    {
+                        keptAll.Add(seat.Id);
+                    }
+
                     if (best == null || Prefer(seat, best))
                     {
                         best = seat;

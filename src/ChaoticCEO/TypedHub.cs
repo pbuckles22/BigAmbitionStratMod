@@ -289,11 +289,13 @@ namespace ChaoticCEO
             int importOnHand,
             int typedOnHand,
             int daily,
-            int shelfBags)
+            int shelfBags,
+            int daysUntilSupply = 1)
         {
             var burn = daily > 0 ? daily : 1;
-            // Canon 04 law 5: attach while the shelf will hit 0 before the next truck.
-            if (shelfBags >= burn)
+            // Canon 04 law 5: attach while the shelf will hit 0 before the next
+            // post-import 02:00 truck.
+            if (shelfBags >= burn * Math.Max(1, daysUntilSupply))
             {
                 return false;
             }

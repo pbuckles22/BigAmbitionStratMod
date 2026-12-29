@@ -814,7 +814,7 @@ def _score_marketing_g1_g3(body: str, pending_or_miss, hit) -> CheckResult:
     roi = [
         (line_no, day, fields)
         for line_no, day, fields in _event_hits(body, "marketing.held")
-        if fields.get("reason") in ("capacity", "cliff", "cover")
+        if fields.get("reason") in ("capacity", "cliff", "cover", "supply_runway")
     ]
     finished = finished_day(body)
     for line_no, day, fields in starts:

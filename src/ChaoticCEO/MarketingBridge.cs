@@ -61,6 +61,7 @@ namespace ChaoticCEO
 
             try
             {
+                LiveDump.ObserveDemand(registration);
                 if (registration.marketingCampaigns == null)
                 {
                     registration.marketingCampaigns = new List<MarketingCampaign>();
@@ -97,6 +98,7 @@ namespace ChaoticCEO
 
                 GameEvent.Invoke(GameIds.EventNewMarketing);
                 BusinessHelper.UpdatePromotion(registration);
+                LiveDump.ObserveDemand(registration);
                 SaveGameManager.MarkChange();
                 return true;
             }
@@ -254,9 +256,15 @@ namespace ChaoticCEO
                     fitted,
                     buildingCap,
                     peak.PeakSrc,
-                    peak.HasCompletedHistory ? StaffedRegisterCap(registration, current.Day - 1) : 0,
+                    peak.HasCompletedHistory
+                        ? MarketingMiss.ServedCap(
+                            Place(registration),
+                            current.Day - 1,
+                            StaffedRegisterCap(registration, current.Day - 1))
+                        : 0,
                     registration.StreetName ?? "",
-                    registration.StreetNumber);
+                    registration.StreetNumber,
+                    LiveDump.RunwaySkip(registration, ClosedSkip(registration, current.Day), current.Day));
                 stores.Add(store);
                 MarketingMiss.Record(localAppData, store, current.Day);
             }
@@ -279,8 +287,10 @@ namespace ChaoticCEO
 
             try
             {
+                LiveDump.ObserveDemand(registration);
                 registration.marketingCampaigns.Clear();
                 BusinessHelper.UpdatePromotion(registration);
+                LiveDump.ObserveDemand(registration);
                 SaveGameManager.MarkChange();
                 return true;
             }
@@ -413,6 +423,111 @@ namespace ChaoticCEO
             }
 
             return peak;
+        }
+
+        internal static void RememberServed(BuildingRegistration registration, int day)
+        {
+            MarketingMiss.RememberServed(Place(registration), day, StaffedRegisterCap(registration, day));
+        }
+
+        internal static bool HasRegisters(BuildingRegistration registration)
+        {
+            return Registers(registration).Count > 0;
+        }
+
+        internal static StoreSetup SetupOn(BuildingRegistration registration, int day)
+        {
+            var promo = Promotion(registration);
+            var shifts = new List<RegisterShift>();
+            var open = 24;
+            var close = 0;
+            var weekday = TimeHelper.GetDayOfWeek(day);
+            foreach (var schedule in registration.scheduleDays ?? new List<ScheduleDay>())
+            {
+                if (schedule == null || schedule.day != weekday || !schedule.isOpen)
+                {
+                    continue;
+                }
+
+                foreach (var slot in schedule.openingHourSlots ?? new List<OpeningHourSlot>())
+                {
+                    if (slot != null)
+                    {
+                        open = Math.Min(open, slot.startingHour);
+                        close = Math.Max(close, slot.endingHour);
+                    }
+                }
+
+                foreach (var shift in schedule.workShifts ?? new List<WorkShift>())
+                {
+                    if (shift != null)
+                    {
+                        shifts.Add(new RegisterShift(shift.itemInstanceId, shift.employeeId, shift.startingHour, shift.endingHour));
+                    }
+                }
+            }
+
+            return DemandProjection.SetupOf(
+                Registers(registration),
+                shifts,
+                registration.customerCapacity,
+                promo,
+                close > open ? open : 0,
+                close > open ? close : 0);
+        }
+
+        private static List<RegisterSeat> Registers(BuildingRegistration registration)
+        {
+            var registers = new List<RegisterSeat>();
+            if (registration.itemInstances == null)
+            {
+                return registers;
+            }
+
+            foreach (var item in registration.itemInstances.Values)
+            {
+                if (item?.ItemCached != null
+                    && item.ItemCached.addedCustomersPerHour > 0
+                    && ItemTypeBridge.IsPointOfSale(item))
+                {
+                    registers.Add(new RegisterSeat(item.id, item.ItemCached.addedCustomersPerHour));
+                }
+            }
+
+            return registers;
+        }
+
+        private static string Place(BuildingRegistration registration)
+        {
+            return (registration.StreetName ?? "") + " " + registration.StreetNumber;
+        }
+
+        private static string ClosedSkip(BuildingRegistration registration, int day)
+        {
+            if (registration.scheduleDays == null || day <= 1)
+            {
+                return "";
+            }
+
+            var today = TimeHelper.GetDayOfWeek(day);
+            var yesterday = TimeHelper.GetDayOfWeek(day - 1);
+            var anyOpen = false;
+            var openToday = false;
+            var openYesterday = false;
+            foreach (var schedule in registration.scheduleDays)
+            {
+                if (schedule == null || !schedule.isOpen)
+                {
+                    continue;
+                }
+
+                anyOpen = true;
+                openToday |= schedule.day == today;
+                openYesterday |= schedule.day == yesterday;
+            }
+
+            // A store with no open weekday is not on a scheduled day off.
+            return anyOpen ? MarketingMiss.ClosedSkip(openToday, openYesterday) : "";
         }
 
         // GetItemsSortedByCapacity(requireEmployee) only reads the current hour of

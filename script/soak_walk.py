@@ -34,7 +34,7 @@ SafeDistricts = {
     "ba:neighborhood_thehamptons",
     "the hamptons",
 }
-MarketingHolds = {"capacity", "cliff", "cover"}
+MarketingHolds = {"capacity", "cliff", "cover", "supply_runway"}
 
 
 def _load_judge():
@@ -233,6 +233,9 @@ def scan_alarms(
             )
             if weekly > 49 or overtime_count > 0 or (staffed_gym and span > 14):
                 overtime = True
+
+        if line.startswith("retail.cashiers ") and _num(fields, "weekly") > 49:
+            overtime = True
 
         if line.startswith("shift.planned "):
             span = int(_num(fields, "to") - _num(fields, "from"))
@@ -572,6 +575,14 @@ def walk_log(
     loan_taken_day = 0
     capex_denied_day = 0
     capex_retry_day = 0
+    cashier_cover_seen = False
+    cashier_covered = False
+    cashier_ready_day = 0
+    cashier_holds: list[WalkStep] = []
+
+    def _cashier_hold(reason: str, on_day: int) -> None:
+        if not any(step.name == reason and step.day == on_day for step in cashier_holds):
+            cashier_holds.append(WalkStep(reason, "fail", on_day))
 
     for raw in (body or "").splitlines():
         line = raw.strip()
@@ -583,7 +594,28 @@ def walk_log(
             clock_day = day
         if day and first_clock_day == 0 and not line.startswith("routes.written "):
             first_clock_day = day
+        if line.startswith("retail.cashiers "):
+            cashier_covered = fields.get("cover") == "8-22" and _num(fields, "shifts") >= 2
+            cashier_cover_seen = cashier_cover_seen or cashier_covered
+            scaled = _num(fields, "registers") >= 2 or _num(fields, "wanted") == 1
+            if cashier_covered and scaled and not cashier_ready_day:
+                cashier_ready_day = day
+                if until_reason == "flagship_cashiers":
+                    steps.append(WalkStep(
+                        "flagship_cashiers",
+                        "pass",
+                        day,
+                        f"cover=8-22 registers={fields.get('registers', '')} verdict_day={day + 7}",
+                    ))
+            continue
+        if cashier_ready_day and day > cashier_ready_day:
+            if line.startswith("retail.open ") and _num(fields, "totalBags") <= 0:
+                _cashier_hold("flagship_bags_hold", day)
+            if line.startswith("health.check ") and fields.get("reason") == "marketing_miss":
+                _cashier_hold("flagship_marketing_hold", day)
         if line.startswith("day.rolled ") and day:
+            if cashier_cover_seen and not cashier_covered:
+                _cashier_hold("flagship_cover_hold", day - 1)
             finished_day = day
             if raw_stock_day and day > raw_stock_day and day not in raw_stocked_days and not hold_fail:
                 hold_fail = "factory_raw_hold"
@@ -600,6 +632,8 @@ def walk_log(
                 sales = float(fields.get("sales", "") or 0)
             except (TypeError, ValueError):
                 sales = 0.0
+            if kind == "retail" and sales <= 0:
+                _cashier_hold("flagship_sales_hold", day)
             if kind == "retail" and sales <= 0 and not flagship_sales_hold:
                 flagship_sales_hold = True
                 flagship_sales_hold_day = day
@@ -1611,6 +1645,8 @@ def walk_log(
                 insert_at = index + 1
         steps.insert(insert_at, sales_step)
 
+    if until_reason == "flagship_cashiers":
+        steps.extend(cashier_holds)
     lines = [_step_line(step) for step in steps] + tick_warns
     soak_day = clock_day or parsed.max_day
 
@@ -1744,6 +1780,19 @@ def walk_log(
             return finish("fail", "missing_factory_staffed")
         if judged.status == "pass":
             return finish("pending", "waiting_for_factory_staffed")
+    if until_reason == "flagship_cashiers":
+        # day.rolled names the new day. Seven finished days cross a weekend and a Monday.
+        # Holds print at once; the verdict waits so the whole re-check week is observed.
+        cashier_until = until_day if until_day > 40 else 90
+        week_done = bool(cashier_ready_day) and finished_day >= cashier_ready_day + 7
+        expired = soak_day > cashier_until or finished_day >= cashier_until
+        if cashier_holds and (week_done or expired):
+            return finish("fail", cashier_holds[0].name, cashier_holds[0].day or soak_day)
+        if week_done:
+            return finish("pass", "flagship_cashiers", cashier_ready_day + 7)
+        if expired:
+            return finish("fail", "missing_flagship_cashiers")
+        return finish("pending", "waiting_for_flagship_cashiers")
     want_flagship_sales = until_reason == "flagship_sales"
     if want_flagship_sales:
         if flagship_sales_hold and judged.status == "pass":

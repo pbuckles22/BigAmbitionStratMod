@@ -20,8 +20,9 @@ namespace ChaoticCEO
 
     public sealed class DailyUnits
     {
-        public DailyUnits(string store, string item, int day, int units, bool open = true)
+        public DailyUnits(string store, string item, int day, int units, bool open = true, DemandEstimate? estimate = null)
         {
+            Estimate = estimate;
             Store = store ?? "";
             Item = item ?? "";
             Day = day;
@@ -38,6 +39,9 @@ namespace ChaoticCEO
         public int Units { get; }
 
         public bool Open { get; }
+
+        // Set when DemandProjection raised Units above the raw sales day.
+        public DemandEstimate? Estimate { get; }
     }
 
     public sealed class SaleTick

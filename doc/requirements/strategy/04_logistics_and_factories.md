@@ -79,6 +79,15 @@ Vanilla clocks stay in engine code. `GetNextDeliveryDay()` returns next Monday. 
 
 **Rule 6 — One logistics canon.** Stage 1 formulas above plus Rules 1–5 live in this file. Factory order, hub topology, and story IDs in the sections below stay.
 
+**Rule 7 — Step-change and uncensored demand (10.6a.4j).** Never size supply from raw, stockout-censored, or pre-expansion sales. Every supply consumer (wholesaler bridge, `StoreConnect` spoke targets, `Restock` weekly imports, and hub feeds) reads `DemandProjection.ProjectedDaily(...)` in place of raw single-day `LatestSales`.
+
+1. **Stockout uncensoring.** An open day is censored when it ended at `0` units of the SKU or `0` paper bags, or served fewer hours than scheduled. Extrapolate it as `ceil(sold × scheduledHours / servedHours)` and floor it at the most recent uncensored open day. A dry day never shrinks the next order. `hourReports` omit quiet hours, so served hours end early only on a stockout day.
+2. **Schedule and capacity scaling.** When planned open hours or staffed register-hours exceed the baseline day's, scale burn by that ratio, bounded by building and register throughput. The ratio is never below `1`.
+3. **Marketing lift.** For an active campaign, or one queued behind `supply_runway`, multiply burn by `(promotionBase + 0.75 × targetPromo / 100) / (promotionBase + 0.75 × baselinePromo / 100)`, never below `1`.
+4. **Rule 3 and law 5 every cycle.** Refresh `stockTarget` on existing spokes even when the hub is `reason=short`. Evaluate `TypedHub.NeedWholesalerBridge` over the full horizon to the next post-import `02:00` truck, at `00:00` and again after the truck at `08:00`.
+
+**Expansion waits for stock.** Adding staffed hours or registers uses the same runway test as [01](01_cash_first_and_finance.md) gate 5. When importer-only stock cannot carry the expanded burn to the next post-import truck, keep the current seats, log `reason=supply_runway`, and size the next Monday import for the queued expansion. Expand once the stock is there. After today's `02:00` truck has left, the shelf alone must cover today's expanded burn. The hold never excuses a dry or zero-sales day.
+
 ---
 
 ## Factory strategy

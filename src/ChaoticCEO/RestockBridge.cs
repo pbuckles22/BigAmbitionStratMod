@@ -163,7 +163,7 @@ namespace ChaoticCEO
             LastOnHand[order.Warehouse] = FamilyOnHand(warehouse, order.Family);
             if (OrderedOnce.Add(order.Warehouse + "\n" + current.Day.ToString(CultureInfo.InvariantCulture)))
             {
-                Record(localAppData, Restock.Line(current.Day, order));
+                Record(localAppData, Restock.Line(current.Day, order) + DemandProjection.FamilyEvidence(sales, order.Family));
             }
         }
 
@@ -229,7 +229,7 @@ namespace ChaoticCEO
                             level.Warehouse,
                             level.Family,
                             Restock.Cover(level.Daily),
-                            "refresh"));
+                            "refresh") + DemandProjection.FamilyEvidence(sales, level.Family));
                 }
             }
         }
@@ -425,7 +425,8 @@ namespace ChaoticCEO
                             "durables",
                             amount,
                             GameApi.Live().Call("purchasing plan"),
-                            GameApi.Live().Call("importer order"))));
+                            GameApi.Live().Call("importer order")))
+                        + DemandProjection.FamilyEvidence(sales, "durables"));
             }
         }
 
