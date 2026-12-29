@@ -7,7 +7,7 @@ namespace ChaoticCEO
 {
     public static class LoadLog
     {
-        public const string Version = "1.25.34";
+        public const string Version = "1.25.35";
         public const string PinnedBuild = "3682";
         public const string ModId = "ChaoticCEO";
         public const int HistoryLimit = 200;
@@ -284,6 +284,7 @@ namespace ChaoticCEO
             PaidSurvival.Reset();
             FlagshipOpen.Reset();
             RetailSecurity.Reset();
+            FactoryRawCap.Reset();
             Win.Forget(current);
             Telemetry.Forget(current);
             WarehouseFill.Reset();

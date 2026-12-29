@@ -14,8 +14,16 @@ namespace ChaoticCEO
             int gemsAmount,
             int bandsAmount,
             decimal invoice,
-            string cap)
+            string cap,
+            decimal available = 0m,
+            decimal need = 0m,
+            decimal reserve = 0m,
+            string rawCapBy = FactoryRawCap.NoCap)
         {
+            Available = available;
+            Need = need;
+            Reserve = reserve;
+            RawCapBy = rawCapBy ?? FactoryRawCap.NoCap;
             Target = target;
             GemsBuy = gemsBuy;
             BandsBuy = bandsBuy;
@@ -38,6 +46,14 @@ namespace ChaoticCEO
         public decimal Invoice { get; }
 
         public string Cap { get; }
+
+        public decimal Available { get; }
+
+        public decimal Need { get; }
+
+        public decimal Reserve { get; }
+
+        public string RawCapBy { get; }
     }
 
     // 10.6a.3. After the Factory lot rents, load ElectronicsFactory (Jewelry lives
@@ -314,16 +330,20 @@ namespace ChaoticCEO
             var gemsBuy = gemsNeed;
             var bandsBuy = bandsNeed;
             var invoice = InvoiceOf(gemsBuy, bandsBuy, gemsUnit, bandsUnit);
-            var affordable = Money.Available(cash, dailyCost, otherPending);
+            var need = invoice;
+            var available = Money.Available(cash, dailyCost, otherPending);
+            var affordable = available;
             if (affordable < 0m)
             {
                 affordable = 0m;
             }
 
             var cap = "";
+            var rawCapBy = FactoryRawCap.NoCap;
             if (invoice > affordable)
             {
                 cap = "cash";
+                rawCapBy = FactoryRawCap.CashReserve;
                 CapBuys(
                     gemsNeed,
                     bandsNeed,
@@ -342,6 +362,7 @@ namespace ChaoticCEO
                 bandsBuy = 0;
                 invoice = 0m;
                 cap = "cash";
+                rawCapBy = FactoryRawCap.MinOrder;
             }
 
             if (gemsNeed + bandsNeed > 0 && gemsBuy == 0 && bandsBuy == 0)
@@ -358,7 +379,11 @@ namespace ChaoticCEO
                 gemsHave + gemsBuy,
                 bandsHave + bandsBuy,
                 invoice,
-                cap);
+                cap,
+                available,
+                need,
+                Money.Reserve(dailyCost),
+                rawCapBy);
         }
 
         public static string RawOrderLine(
@@ -387,36 +412,6 @@ namespace ChaoticCEO
                 + " cash=" + cash.ToString(CultureInfo.InvariantCulture)
                 + " cap=" + (cap ?? "")
                 + " call=" + RawCountCall;
-        }
-
-        public static string RecordRaw(
-            string? localAppData,
-            int day,
-            string street,
-            int number,
-            int target,
-            int gemsOnHand,
-            int bandsOnHand,
-            int gemsAmount,
-            int bandsAmount,
-            decimal invoice,
-            decimal cash,
-            string cap)
-        {
-            return Append(
-                localAppData,
-                RawOrderLine(
-                    day,
-                    street,
-                    number,
-                    target,
-                    gemsOnHand,
-                    bandsOnHand,
-                    gemsAmount,
-                    bandsAmount,
-                    invoice,
-                    cash,
-                    cap));
         }
 
         public static decimal Price(decimal layout, decimal sold)

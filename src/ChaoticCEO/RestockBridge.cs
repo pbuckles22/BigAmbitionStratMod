@@ -19,7 +19,7 @@ namespace ChaoticCEO
         private static readonly HashSet<string> ContractOnce = new HashSet<string>();
         private static readonly HashSet<string> HeldContractOnce = new HashSet<string>();
 
-        public static decimal PendingDue(GameInstance? current, ImportPartnership? skip = null)
+        public static decimal PendingDue(GameInstance? current)
         {
             if (current?.importPartnerships == null)
             {
@@ -29,7 +29,7 @@ namespace ChaoticCEO
             var total = 0m;
             foreach (var partnership in current.importPartnerships)
             {
-                if (partnership == null || !partnership.isActive || partnership == skip)
+                if (partnership == null || !partnership.isActive)
                 {
                     continue;
                 }

@@ -425,6 +425,144 @@ def _sales_judgment(
     return judged
 
 
+def _monday(day: int) -> int:
+    # Game day 1 is a Monday.
+    return day - (day - 1) % 7
+
+
+def _finite(fields: dict[str, str], key: str) -> float | None:
+    try:
+        value = float(fields[key])
+    except (KeyError, ValueError):
+        return None
+    return value if value == value and abs(value) != float("inf") else None
+
+
+def _clip_proven(fields: dict[str, str]) -> bool:
+    avail, need, reserve = (_finite(fields, key) for key in ("avail", "need", "reserve"))
+    if avail is None or need is None or reserve is None or need <= 0 or reserve < 0:
+        return False
+    if fields.get("rawCapBy") != "cash_reserve":
+        return True
+    total = _finite(fields, "needTotal") if "needTotal" in fields else need
+    return total is not None and total > avail
+
+
+def score_raw_cap(body: str) -> tuple[str, str, int, list[str]]:
+    """10.6a.4d hold. Returns (status, reason, day, warnings).
+
+    Cash stays at or above reserve every day. Raw stock is required after each
+    Monday delivery and on Tuesday. A Wednesday-Sunday stockout is excused only
+    when that week's final buy was clipped by cash_reserve with evidence.
+    """
+    stocked: set[int] = set()
+    dry: set[int] = set()
+    read: set[int] = set()
+    audited: set[int] = set()
+    final_cap: dict[int, str] = {}
+    clips: dict[tuple[int, str], dict[str, str]] = {}
+    stalls: list[int] = []
+    first_stock = staffed = produced = finished = 0
+    last_units = last_units_day = 0
+
+    for raw in (body or "").splitlines():
+        line = raw.strip()
+        if not line.startswith(("factory.", "audit.summary ", "day.rolled ")):
+            continue
+        fields = _fields(line)
+        day = _day(fields)
+        if day <= 0:
+            continue
+        due = int(_num(fields, "due"))
+        cap = fields.get("rawCapBy", "")
+        if line.startswith("day.rolled "):
+            finished = max(finished, day - 1)
+        elif line.startswith("audit.summary "):
+            if fields.get("cashBelowReserve") == "1":
+                return "fail", "cash_below_reserve", day, []
+            if fields.get("cashBelowReserve") == "0":
+                audited.add(day)
+        elif line.startswith("factory.staffed "):
+            staffed = staffed or day
+        elif line.startswith("factory.produced "):
+            units = int(_num(fields, "units"))
+            if produced and (units <= 0 or (day > last_units_day and units <= last_units)):
+                stalls.append(day)
+            if units > 0:
+                produced = produced or day
+                last_units, last_units_day = units, day
+        elif line.startswith("factory.raw.capped "):
+            if not _clip_proven(fields):
+                return "fail", "factory_raw_evidence", day, []
+            clips[(due, cap)] = fields
+        elif line.startswith("factory.raw.ordered "):
+            if due:
+                final_cap[due] = cap
+            if due == day:
+                continue  # Monday before the 08:00 delivery.
+            read.add(day)
+            if _num(fields, "gemsOnHand") > 0 and _num(fields, "bandsOnHand") > 0:
+                stocked.add(day)
+                first_stock = first_stock or day
+            else:
+                dry.add(day)
+
+    def excuse(day: int) -> dict[str, str] | None:
+        monday = _monday(day)
+        if final_cap.get(monday) != "cash_reserve":
+            return None
+        return clips.get((monday, "cash_reserve"))
+
+    for due in sorted(final_cap):
+        cap = final_cap[due]
+        if due <= finished and cap != "none" and (due, cap) not in clips:
+            return "fail", "factory_raw_evidence", due, []
+
+    if not first_stock:
+        return "pending", "waiting_for_factory_raw_cap", 0, []
+
+    verdict = 0
+    if staffed and produced:
+        verdict = _monday(max(first_stock, staffed, produced)) + 8
+    last = min(finished, verdict) if verdict else finished
+    warns: list[str] = []
+    starved_weeks: set[int] = set()
+    for day in range(first_stock, last + 1):
+        if day not in audited:
+            return "fail", "missing_cash_audit", day, warns
+        if (day - 1) % 7 < 2 or day not in read:
+            if day not in stocked:
+                return "fail", "factory_raw_hold", day, warns
+            continue
+        if day not in dry:
+            continue
+        clip = excuse(day)
+        if clip is None:
+            if day not in stocked:
+                return "fail", "factory_raw_hold", day, warns
+            continue
+        starved_weeks.add(_monday(day))
+        running = bool(staffed) and staffed <= day
+        warns.append(
+            f"soak.walk warn=factory_raw_starved day={day} buyDay={_monday(day)} rawCapBy=cash_reserve "
+            f"avail={clip['avail']} need={clip.get('needTotal', clip['need'])} reserve={clip['reserve']} "
+            f"staffed={'true' if running else 'false'} "
+            f"followup={'doctrine01_loan_review' if running else 'none'}"
+        )
+
+    for day in stalls:
+        # A stall read at the start of `day` describes the day before.
+        # factory.produced is written before day.rolled, so wait until that day is scored.
+        if day - 1 > last:
+            continue
+        if _monday(day - 1) not in starved_weeks:
+            return "fail", "factory_produce_hold", day, warns
+
+    if verdict and last >= verdict - 1 and verdict in audited and verdict in stocked:
+        return "pass", "factory_raw_cap", verdict, warns
+    return "pending", "waiting_for_factory_raw_cap", 0, warns
+
+
 def walk_log(
     text: str,
     day_limit: int = 6,
@@ -579,6 +717,7 @@ def walk_log(
     cashier_covered = False
     cashier_ready_day = 0
     cashier_holds: list[WalkStep] = []
+    want_raw_cap = until_reason == "factory_raw_cap"
 
     def _cashier_hold(reason: str, on_day: int) -> None:
         if not any(step.name == reason and step.day == on_day for step in cashier_holds):
@@ -617,7 +756,7 @@ def walk_log(
             if cashier_cover_seen and not cashier_covered:
                 _cashier_hold("flagship_cover_hold", day - 1)
             finished_day = day
-            if raw_stock_day and day > raw_stock_day and day not in raw_stocked_days and not hold_fail:
+            if raw_stock_day and day > raw_stock_day and day not in raw_stocked_days and not hold_fail and not want_raw_cap:
                 hold_fail = "factory_raw_hold"
                 hold_fail_day = day
             if retail_guarded and not hold_fail:
@@ -1130,6 +1269,7 @@ def walk_log(
                     and day > produce_hold_day
                     and units <= produce_hold_units
                     and not hold_fail
+                    and not want_raw_cap
                 ):
                     hold_fail = "factory_produce_hold"
                     hold_fail_day = day
@@ -1138,7 +1278,7 @@ def walk_log(
                 produce_hold_units = units
             else:
                 factory_zero_produced = True
-                if factory_produced and not hold_fail:
+                if factory_produced and not hold_fail and not want_raw_cap:
                     hold_fail = "factory_produce_hold"
                     hold_fail_day = day
             steps.append(
@@ -1648,6 +1788,10 @@ def walk_log(
     if until_reason == "flagship_cashiers":
         steps.extend(cashier_holds)
     lines = [_step_line(step) for step in steps] + tick_warns
+    raw_cap = ("pending", "", 0, [])
+    if want_raw_cap:
+        raw_cap = score_raw_cap(body)
+        lines += raw_cap[3]
     soak_day = clock_day or parsed.max_day
 
     def _past_until() -> bool:
@@ -1802,7 +1946,7 @@ def walk_log(
             return finish("pass", "flagship_sales", flagship_sales_until)
         if judged.status == "pass":
             return finish("pending", "waiting_for_flagship_sales")
-    want_factory_raw = until_reason == "factory_raw"
+    want_factory_raw = until_reason == "factory_raw" or want_raw_cap
     if want_factory_raw:
         if hold_fail and judged.status == "pass":
             return finish("fail", hold_fail, hold_fail_day or soak_day)
@@ -1820,7 +1964,9 @@ def walk_log(
             return finish("fail", "factory_raw_stale", factory_raw_day or soak_day)
         if factory_raw_overcash:
             return finish("fail", "factory_raw_overcash", factory_raw_day or soak_day)
-        if (
+        if want_raw_cap and raw_cap[0] == "fail":
+            return finish("fail", raw_cap[1], raw_cap[2] or soak_day)
+        if (not want_raw_cap or raw_cap[0] == "pass") and (
             factory_diploma
             and factory_rented
             and factory_fitted
@@ -1830,8 +1976,14 @@ def walk_log(
             and factory_raw_sized
             and factory_raw_stocked
         ):
+            if want_raw_cap:
+                return finish("pass", "factory_raw_cap", raw_cap[2])
             return finish("pass", "factory_raw", factory_raw_day or factory_produce_day or soak_day)
         factory_raw_until = until_day if until_day > 40 else 100
+        if want_raw_cap:
+            if soak_day > factory_raw_until or finished_day >= factory_raw_until:
+                return finish("fail", "missing_factory_raw_cap")
+            return finish("pending", "waiting_for_factory_raw_cap")
         if soak_day > factory_raw_until or finished_day >= factory_raw_until:
             if factory_staffed and not factory_produced:
                 return finish("fail", "missing_factory_produced")

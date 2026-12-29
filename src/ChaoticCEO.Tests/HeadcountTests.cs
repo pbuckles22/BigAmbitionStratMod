@@ -9,7 +9,7 @@ namespace ChaoticCEO.Tests
         [Fact]
         public void Headcount_extra_protects_all_kept_cashier_seats_from_cleaner_drop()
         {
-            // Harvest: 1.25.34 days 74-78 dropped four of six flagship cashiers nightly.
+            // Harvest: 1.25.35 days 74-78 dropped four of six flagship cashiers nightly.
             const string store = "ba:street_fifthavenue 57";
             var split = new List<HeadcountSeat>();
             var legacy = new List<HeadcountSeat>();

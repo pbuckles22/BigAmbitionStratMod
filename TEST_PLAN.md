@@ -2639,18 +2639,30 @@ Known limits: The expansion hold can release early on a quiet day (`TECH_DEBT.md
 
 Public **1.25.35**. Cap factory raw buys against `Money.Available` (Cash − 7-day Reserve − pending Monday invoices) so Monday 08:00 cannot leave cash under reserve. Live **1.25.27** day 85 invoice `729466` left cash `27667.69`; day 86 `cashBelowReserve=1`. Print T1 clip evidence: `avail`, `need`, `reserve`, `rawCapBy`. Chain: `weekly raw cover → Available cap → Monday cash stays at or above reserve → clip evidence`. Soak from `cp_04_wh_retail`.
 
-1. **Where you are:** Load Game, Wanda Tocco, `cp_04_wh_retail`. Watchers must already be waiting.
-2. **What you should see:** After Monday 08:00, factory pallets still hold gems and bands, and `audit.summary` keeps `cashBelowReserve=0`.
+Doctrine [01](doc/requirements/strategy/01_cash_first_and_finance.md) + [04](doc/requirements/strategy/04_logistics_and_factories.md) + [07](doc/requirements/strategy/07_analytics_and_monitoring.md). Cause: Monday's reserve came from Sunday's costs, when offices were closed ($28,780 on day 85 against $172,200 on day 86). The raw buy now uses the costliest of the last seven days. Other pending includes other lines on the same Pier 7 contract. A full week costs about $1.27M and the business spares about $600k, so midweek stockouts caused by the cash cap are excused with a warning (accepted 2026-12-29).
+
+Tier 1: `FactoryRawCapTests` (`SizeRawOrder_counts_pending_pier7_invoice`, `Chain_weekly_raw_cover_available_cap_monday_cash_then_clip_evidence`, `Chain_funded_week_buys_full_cover_without_clip_evidence`, `Chain_second_pier7_invoice_clips_an_otherwise_funded_week`, `Harvest_1_25_27_day_85_sunday_reserve_no_longer_sets_the_buy`), `test_walk_raw_cap_*`, `test_harvest_live_1_25_34_day_79_breach_fails_raw_cap`, `test_chain_cli_weekly_raw_cover_cap_then_reserve_holds`. special case: reading live import contracts and writing the order needs the running game.
+
+1. **Where you are:** `Load Game → Wanda Tocco → cp_04_wh_retail`. Watchers must already be waiting.
+2. **What you should see:** After each Monday 08:00 delivery and on Tuesday, the 46 4th Street factory holds gems and metal bands. Cash stays above the reserve every day. Materials may run out between Wednesday and Sunday when the cash cap limited that week's buy.
 3. **Steps:**
    1. Start the watchers first:
       `python script/Judge-Soak.py --expect-version 1.25.35 --day-limit 6 --from-checkpoint cp_04_wh_retail --watch`
-      `python script/Walk-Soak.py --expect-version 1.25.35 --strict-nocheats --from-checkpoint cp_04_wh_retail --until-reason factory_raw --until-day 100 --watch`
-   2. Then `Load Game → Wanda Tocco → cp_04_wh_retail`.
-   3. Skip through the next Monday after the factory is producing, then two more days.
-4. **PASS if** Judge-Soak prints `soak.judge status=pass reason=sales`, Walk-Soak holds factory raws > 0 across that Monday, `cashBelowReserve=0` on every day after the factory buy, and Check-SoakWall exits 0. **FAIL if** Monday payment leaves cash under reserve, raws hit 0, or Walk-Soak latches the first stocked morning and ignores a later empty pallet.
-5. Evidence: `factory.raw.ordered` (`invoice`, `cash`, `cap`); clip line with `avail`, `need`, `reserve`, `rawCapBy`; `audit.summary cashBelowReserve`; Monday `gemsOnHand` / `bandsOnHand`.
+      `python script/Walk-Soak.py --expect-version 1.25.35 --strict-nocheats --from-checkpoint cp_04_wh_retail --until-reason factory_raw_cap --until-day 100 --watch`
+   2. Restart the game so it loads the new build, then `Load Game → Wanda Tocco → cp_04_wh_retail`.
+   3. Skip until Walk-Soak gives its verdict.
+4. **PASS if** Judge-Soak passes, Walk-Soak prints `status=pass reason=factory_raw_cap`, and Check-SoakWall exits 0. **FAIL if** cash falls below reserve on any day, materials are missing after Monday delivery or on Tuesday, a later stockout has no cash-cap evidence for that week, or clip evidence is missing.
+5. Evidence: `factory.raw.capped` (`item`, `due`, `avail`, `need`, `needTotal`, `reserve`, `pending`, `rawCapBy`, `debt`, `loanPayDay`); `factory.raw.ordered` (`due`, `rawCapBy`, `gemsOnHand`, `bandsOnHand`); `audit.summary cashBelowReserve`; `soak.walk warn=factory_raw_starved`. `followup=doctrine01_loan_review` marks a staffed factory starved by the cap.
 6. Version marker: `mod.loaded version=1.25.35`.
-7. **Stop at: Walk-Soak factory-raw hold through the next Monday (fail ceiling day 100).** Hub monitor stays **10.6a.4h**. DREAM sidecars stay **10.6d.3**.
+7. **Stop at: `reason=factory_raw_cap`** or the Walk-Soak fail verdict, on the Tuesday after the next Monday following first production (expected day 93; fail ceiling day 100). This slice is partial: hub monitor stays **10.6a.4h**, factory→hub stays **10.6a.5**.
+
+**First live run FAIL:** `soak.walk status=fail reason=factory_produce_hold day=89 sales=36990.0 version=1.25.35`. Cash held on both Tuesdays (day 79 $331,063 against $202,020; day 86 $349,807 against $220,632) and the wall passed at mean 11.97. Walk-Soak judged a production stall written before `day.rolled`, ahead of scoring the excused stockout. **Fix (same version, Walk-Soak only):** stalls wait until the prior day is scored, and the warning's `need` is the total for both materials. Regression: `test_harvest_live_1_25_35_raw_cap_stall_logged_before_day_rolled_stays_pending`, `test_walk_raw_cap_still_fails_early_logged_stall_once_the_day_closes`.
+
+**Rescore of the same run:** The cap checks passed at the verdict point (`soak.walk status=pass reason=factory_raw_cap day=93 sales=36990.0 version=1.25.35`). Tuesday cash against reserve: day 79 $331,063 / $202,020; day 86 $349,807 / $220,632; day 93 $362,721 / $239,532. The **1.25.34** run fell below reserve on all three. Staffed starvation on days 88–91 (`avail=418120`, `need=1388865`) raised `followup=doctrine01_loan_review`. Two lines later the day 92 tick of 2,785 ms (1,623 ms in `Roll.SpendDump`, which this story did not change) failed the walk: `soak.walk status=fail reason=alarm_tick day=94 sales=36990.0 version=1.25.35`. `Check-SoakWall` passed at mean 12.55. Regression: `test_harvest_live_1_25_35_cp04_day92_spend_dump_tick_fails_raw_cap_walk`.
+
+**Human + Judge PASS 2026-12-29 (CMPH, rerun):** `Load Game → Wanda Tocco → cp_04_wh_retail`. `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.25.35`; `soak.walk status=pass reason=factory_raw_cap day=93 sales=36990.0 version=1.25.35`; `Check-SoakWall` `status=pass reason=wall n=24 mean=12.36 max=13.39`. Tuesday cash against reserve: day 79 $333,412 / $201,583; day 86 $348,660 / $219,650; day 93 $363,770 / $237,286. Monday deliveries were 149, 1,531, and 2,011 pairs. Staffed starvation on days 88–91 (`avail=423352`, `need=1352868`) again raised `followup=doctrine01_loan_review`. The day 92 tick took 1,120 ms. Gate: `dotnet test` 2798/2798; pytest 568 passed / 12 skipped; Release `1.25.35+1711`, 0 warnings. **Stop at: factory_raw_cap.**
+
+Known limits: A first delivery under about 480 pairs can run out before Tuesday if workers are already on shift. Hub restock still checks only that cash covers its invoice; the factory buy yields to it. `pallet_space`, `burn_cap`, and `debt_limit` have no live rule yet. The warning counts the factory as staffed only once the full crew is in place (`TECH_DEBT.md`).
 
 ## Story 10.6a.4e - Flagship open-day sales
 

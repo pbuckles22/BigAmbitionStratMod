@@ -228,19 +228,29 @@ namespace ChaoticCEO
                     }
                 }
 
-                var cash = (decimal)current.Money;
-                var sized = FactoryFit.SizeRawOrder(
-                    jewelry,
-                    FactoryFit.RecipeBurnPerHour,
-                    hours,
-                    gemsOnHand,
-                    bandsOnHand,
-                    gemsUnit,
-                    bandsUnit,
-                    cash,
-                    LiveDump.Operating(current),
-                    RestockBridge.PendingDue(current, partnership),
-                    FactoryFit.MinOrderValue);
+                var locked = !DeliveryHelper.CanModifyContract(partnership.nextDeliveryDay) && partnership.isActive;
+                var input = new RawCapInput
+                {
+                    Today = current.Day,
+                    Hour = current.Hour,
+                    DueDay = locked ? partnership.nextDeliveryDay : DeliveryHelper.GetNextDeliveryDay(),
+                    ContractId = partnership.id ?? "",
+                    Street = factory.StreetName ?? "",
+                    Number = factory.StreetNumber,
+                    Stations = jewelry,
+                    OpenHoursPerWeek = hours,
+                    GemsOnHand = gemsOnHand,
+                    BandsOnHand = bandsOnHand,
+                    GemsUnit = gemsUnit,
+                    BandsUnit = bandsUnit,
+                    Cash = (decimal)current.Money,
+                    Days = LiveDump.Days(current),
+                    UnassignedWages = UnassignedWages(current),
+                    Loans = BankLoanBridge.LiveLoans(),
+                    Invoices = Invoices(current, partnership),
+                };
+                var plan = FactoryRawCap.Plan(input);
+                var sized = plan.Order;
 
                 var assigned = 0;
                 foreach (var product in partnership.products)
@@ -263,21 +273,9 @@ namespace ChaoticCEO
                 }
 
                 partnership.isTarget = true;
-                FactoryFit.RecordRaw(
-                    localAppData,
-                    current.Day,
-                    factory.StreetName ?? "",
-                    factory.StreetNumber,
-                    sized.Target,
-                    gemsOnHand,
-                    bandsOnHand,
-                    sized.GemsAmount,
-                    sized.BandsAmount,
-                    sized.Invoice,
-                    cash,
-                    sized.Cap);
+                FactoryRawCap.Record(localAppData, input, plan);
 
-                if (!DeliveryHelper.CanModifyContract(partnership.nextDeliveryDay) && partnership.isActive)
+                if (locked)
                 {
                     SaveGameManager.MarkChange();
                     return;
@@ -287,13 +285,72 @@ namespace ChaoticCEO
                 // PurchasingAgentPlanUI.StartOrder writes isActive and nextDeliveryDay
                 // (.decompiled/.../PurchasingAgentPlanUI.cs:235-256).
                 partnership.isActive = true;
-                partnership.nextDeliveryDay = DeliveryHelper.GetNextDeliveryDay();
+                partnership.nextDeliveryDay = input.DueDay;
                 SaveGameManager.MarkChange();
             }
             catch (Exception ex)
             {
                 CrashTrace.Seen(ex, "FactoryFitBridge.EnsureRaw.1", localAppData ?? "");
             }
+        }
+
+        private static List<RawInvoice> Invoices(GameInstance current, ImportPartnership own)
+        {
+            var rows = new List<RawInvoice>();
+            foreach (var other in current.importPartnerships)
+            {
+                if (other == null)
+                {
+                    continue;
+                }
+
+                if (other == own)
+                {
+                    var kept = new List<RawInvoiceLine>();
+                    foreach (var product in own.products)
+                    {
+                        // Same filter as ImportPartnership.NextDeliveryTotal.
+                        if (product == null
+                            || product.amount <= 0
+                            || FactoryFit.IsRawSku(product.itemName)
+                            || ProductMarketHelper.IsProductInMarketEvent(product.itemName, MarketEventType.ProductBackorder))
+                        {
+                            continue;
+                        }
+
+                        kept.Add(new RawInvoiceLine(product.itemName, (decimal)own.GetImportProductTotalPrice(product)));
+                    }
+
+                    rows.Add(new RawInvoice(own.id ?? "", own.nextDeliveryDay, 0m, own.isActive, kept));
+                    continue;
+                }
+
+                if (other.isActive && Money.DueWithin48Hours(current.Day, other.nextDeliveryDay, 1m) > 0m)
+                {
+                    rows.Add(new RawInvoice(other.id ?? "", other.nextDeliveryDay, (decimal)other.NextDeliveryTotal));
+                }
+            }
+
+            return rows;
+        }
+
+        private static Dictionary<int, decimal> UnassignedWages(GameInstance current)
+        {
+            var wages = new Dictionary<int, decimal>();
+            if (current.financialSummaries == null)
+            {
+                return wages;
+            }
+
+            foreach (var summary in current.financialSummaries)
+            {
+                if (summary != null && summary.dayNumber >= current.Day - Money.ReserveDays)
+                {
+                    wages[summary.dayNumber] = (decimal)summary.totalUnassignedStaffWages;
+                }
+            }
+
+            return wages;
         }
 
         public static void CountForFit(

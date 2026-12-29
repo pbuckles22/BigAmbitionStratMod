@@ -120,6 +120,8 @@ Register each factory warehouse as business type **Factory**. I1–I3 for starte
 
 When the buy is clipped, T1 evidence prints `avail`, `need`, `reserve`, and `rawCapBy`. Map today's `cap=cash` to `cash_reserve` only when reserve / `Money.Available` binds. `rawCapBy` values: `none`, `cash_reserve`, `pallet_space`, `burn_cap`, `mov`, `debt_limit`. Leave `debt_limit` unused until a loan path refuses on bank headroom. Join keys stay `ba:street_*` and `ba:itemname_*`. Grain: [07](07_analytics_and_monitoring.md).
 
+Accepted **2026-12-29** for **10.6a.4d**: that breach came from sizing Monday's reserve on Sunday's costs while offices were closed (reserve `28780` on day 85, `172200` on day 86). The raw buy takes the costliest of the last seven completed days as its daily cost. Other pending covers every other import invoice due within 48h, including other lines on the same Pier 7 contract; only the raw lines being resized are left out. A clipped target allows for stock burned before 08:00. Walk-Soak `factory_raw_cap` requires `cashBelowReserve=0` every day and raws > 0 after Monday delivery and on Tuesday. A Wednesday–Sunday stockout is excused only when that week's final buy logged `rawCapBy=cash_reserve` with `avail`, `need`, and `reserve`, and it prints `warn=factory_raw_starved`.
+
 No `LoanPolicy` rewrite and no sidecar files land on **10.6a.4d**. Revisit a working-capital loan only if those logs show `cash_reserve` starving a staffed factory.
 
 ### Export guardrails

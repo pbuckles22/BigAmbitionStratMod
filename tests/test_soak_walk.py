@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.25.34"
+VERSION = "1.25.35"
 
 
 def _intro() -> str:
@@ -7473,3 +7473,223 @@ def test_chain_cli_flagship_sales_fails_when_open_day_sales_are_zero(tmp_path: P
     )
     assert code != 0
 
+
+
+# 10.6a.4d. Days 85 and 92 are Mondays.
+_CAP_STOCK = {85: 1500, 86: 1000, 87: 300, 88: 0, 89: 0, 90: 0, 91: 0, 92: 1557, 93: 1077}
+
+
+def _cap_order(day: int, due: int, stock: int, reason: str = "cash_reserve") -> str:
+    line = _factory_raw(day=day, gems_on_hand=stock, bands_on_hand=stock, gems_amount=1557, bands_amount=1557)
+    return f"{line} due={due} rawCapBy={reason}"
+
+
+def _cap_clip(day: int, due: int, reason: str = "cash_reserve") -> str:
+    return (
+        f"factory.raw.capped version={VERSION} day={day} street=ba:street_fourthstreet number=46 "
+        f"item=ba:itemname_uncutgemsexpensive due={due} avail=392536 need=635040 needTotal=1270080 "
+        f"reserve=253197 pending=175263 rawCapBy={reason} needUnits=5040 buy=1557 invoice=196182 "
+        f"debt=0 loanPayDay=0 suppressed=0"
+    )
+
+
+def _cap_week(end=93, stock=None, reason="cash_reserve", clip=True, below=0, staffed=87):
+    stock = {**_CAP_STOCK, **(stock or {})}
+    rows = [_checkpoint_boot(day=68), _factory_course(), _factory_rented(), _factory_fitted(), _pier7_bound()]
+    units = 0
+    for day in range(85, end + 1):
+        monday = day - (day - 1) % 7
+        if day == monday:
+            rows.append(_cap_order(day, day, 0, reason))
+            if clip:
+                rows.append(_cap_clip(day, day, reason))
+        rows.append(_flagship_guarded(day=day))
+        rows.append(_day_rolled(day))
+        rows.append(_audit_reserve(day=day, cash_below=1 if day == below else 0))
+        rows.append(_cap_order(day, monday + 7, stock[day], reason))
+        if clip:
+            rows.append(_cap_clip(day, monday + 7, reason))
+        if day >= staffed:
+            units += 100 if day == staffed or stock.get(day - 1, 0) > 0 else 0
+            rows.append(_factory_staffed(day=day))
+            rows.append(_factory_produced(day=day, units=units))
+    return rows
+
+
+def _walk_cap(lines):
+    return walk.walk_log(
+        "\n".join(lines),
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_raw_cap",
+        until_day=100,
+    )
+
+
+def _starved(result):
+    return [line for line in result.lines if line.startswith("soak.walk warn=factory_raw_starved ")]
+
+
+def test_walk_raw_cap_waits_through_the_next_monday():
+    result = _walk_cap(_cap_week(end=92))
+    assert (result.status, result.reason) == ("pending", "waiting_for_factory_raw_cap")
+
+
+def test_walk_raw_cap_excuses_midweek_stockout_with_warning():
+    result = _walk_cap(_cap_week())
+    assert (result.status, result.reason, result.day) == ("pass", "factory_raw_cap", 93)
+    warns = _starved(result)
+    assert len(warns) == 4
+    assert warns[0] == (
+        "soak.walk warn=factory_raw_starved day=88 buyDay=85 rawCapBy=cash_reserve "
+        "avail=392536 need=1270080 reserve=253197 staffed=true followup=doctrine01_loan_review"
+    )
+
+
+def test_harvest_live_1_25_35_raw_cap_stall_logged_before_day_rolled_stays_pending():
+    """Harvest: 2026-12-29 Wanda Tocco cp_04 1.25.35.
+
+    factory.produced day=89 (units flat at 1199) was written before day.rolled
+    day=89, so the watcher judged the stall before scoring the dry day 88.
+    """
+    lines = _cap_week(end=88) + [
+        "factory.raw.ordered version=1.25.35 day=89 street=ba:street_fourthstreet number=46 target=5040 "
+        "gemsOnHand=0 bandsOnHand=0 gemsAmount=1609 bandsAmount=1609 invoice=432592.596918258 "
+        "cash=683929.6 cap=cash call=Helpers.BuildingHelper.CountResourcesInPallets due=92 rawCapBy=cash_reserve",
+        _factory_produced(day=89, units=200),
+    ]
+    result = _walk_cap(lines)
+    assert (result.status, result.reason) == ("pending", "waiting_for_factory_raw_cap")
+    result = _walk_cap(lines + [_flagship_guarded(day=89), _day_rolled(89)])
+    assert (result.status, result.reason) == ("pending", "waiting_for_factory_raw_cap")
+    assert "day=88 buyDay=85" in _starved(result)[0]
+
+
+def test_walk_raw_cap_still_fails_early_logged_stall_once_the_day_closes():
+    full = {day: 3000 for day in _CAP_STOCK}
+    lines = _cap_week(end=88, stock=full) + [_factory_produced(day=89, units=200), _flagship_guarded(day=89), _day_rolled(89)]
+    result = _walk_cap(lines)
+    assert (result.status, result.reason, result.day) == ("fail", "factory_produce_hold", 89)
+
+
+def test_walk_raw_cap_marks_unstaffed_stockout_without_loan_followup():
+    result = _walk_cap(_cap_week(staffed=89))
+    assert result.status == "pass"
+    assert _starved(result)[0].endswith("staffed=false followup=none")
+    assert _starved(result)[1].endswith("staffed=true followup=doctrine01_loan_review")
+
+
+def test_walk_raw_cap_warns_when_stock_runs_out_during_the_day():
+    lines = _cap_week(end=87) + [_cap_order(87, 92, 0), _flagship_guarded(day=88), _day_rolled(88)]
+    result = _walk_cap(lines)
+    assert result.status == "pending"
+    assert "day=87 buyDay=85" in _starved(result)[0]
+
+
+def test_walk_raw_cap_fails_cash_below_reserve_at_once():
+    result = _walk_cap(_cap_week(end=86, below=86))
+    assert (result.status, result.reason, result.day) == ("fail", "cash_below_reserve", 86)
+
+
+def test_walk_raw_cap_fails_empty_tuesday_even_when_capped():
+    result = _walk_cap(_cap_week(stock={86: 0}))
+    assert (result.status, result.reason, result.day) == ("fail", "factory_raw_hold", 86)
+
+
+def test_walk_raw_cap_fails_when_monday_delivery_brings_nothing():
+    lines = [
+        line.replace("gemsOnHand=0 bandsOnHand=0", "gemsOnHand=50 bandsOnHand=50")
+        if "day=92 " in line and "due=92 " in line else line
+        for line in _cap_week(stock={92: 0})
+    ]
+    result = _walk_cap(lines)
+    assert (result.status, result.reason, result.day) == ("fail", "factory_raw_hold", 92)
+
+
+def test_walk_raw_cap_fails_midweek_stockout_after_uncapped_buy():
+    result = _walk_cap(_cap_week(reason="none", clip=False))
+    assert (result.status, result.reason, result.day) == ("fail", "factory_raw_hold", 88)
+
+
+def test_walk_raw_cap_fails_midweek_stockout_for_another_cap_reason():
+    result = _walk_cap(_cap_week(reason="mov"))
+    assert (result.status, result.reason, result.day) == ("fail", "factory_raw_hold", 88)
+
+
+def test_walk_raw_cap_ignores_an_early_cap_that_was_later_lifted():
+    lines = _cap_week(reason="none", clip=False)
+    lines[5:5] = [_cap_order(84, 85, 0), _cap_clip(84, 85)]
+    result = _walk_cap(lines)
+    assert (result.status, result.reason, result.day) == ("fail", "factory_raw_hold", 88)
+
+
+def test_walk_raw_cap_does_not_reuse_next_weeks_cap():
+    lines = [
+        line.replace("rawCapBy=cash_reserve", "rawCapBy=none") if "due=85 " in line else line
+        for line in _cap_week()
+    ]
+    result = _walk_cap(lines)
+    assert (result.status, result.reason, result.day) == ("fail", "factory_raw_hold", 88)
+
+
+def test_walk_raw_cap_fails_cap_without_evidence():
+    result = _walk_cap(_cap_week(clip=False))
+    assert (result.status, result.reason) == ("fail", "factory_raw_evidence")
+    broken = [line.replace(" reserve=253197", "") for line in _cap_week()]
+    assert _walk_cap(broken).reason == "factory_raw_evidence"
+    funded = [line.replace("avail=392536", "avail=2000000") for line in _cap_week()]
+    assert _walk_cap(funded).reason == "factory_raw_evidence"
+
+
+def test_walk_raw_cap_fails_production_stall_while_stocked():
+    full = {day: 3000 for day in _CAP_STOCK}
+    lines = _cap_week(stock=full, reason="none", clip=False)
+    assert _walk_cap(lines).status == "pass"
+    assert _starved(_walk_cap(lines)) == []
+    stalled = [line.replace("units=300", "units=200") if "factory.produced" in line else line for line in lines]
+    result = _walk_cap(stalled)
+    assert (result.status, result.reason, result.day) == ("fail", "factory_produce_hold", 89)
+
+
+def test_walk_raw_cap_fails_missing_audit_and_keeps_sales_hold():
+    lines = [line for line in _cap_week() if not (line.startswith("audit.summary") and "day=89 " in line)]
+    result = _walk_cap(lines)
+    assert (result.status, result.reason, result.day) == ("fail", "missing_cash_audit", 89)
+    result = _walk_cap(_cap_week(end=88) + [_flagship_spend(day=88, sales=0)])
+    assert (result.status, result.reason) == ("fail", "flagship_sales_hold")
+
+
+def test_walk_raw_cap_expires_without_a_factory():
+    result = _walk_cap([_checkpoint_boot(day=68), _day_rolled(100)])
+    assert (result.status, result.reason) == ("fail", "missing_factory_raw_cap")
+
+
+def test_harvest_live_1_25_34_day_79_breach_fails_raw_cap():
+    """Harvest: 2026-12-29 Wanda Tocco cp_04 1.25.34. A Sunday-based reserve breached on Tuesday 79."""
+    result = _walk_cap([
+        _checkpoint_boot(day=68),
+        _factory_raw(day=78, gems_amount=733, bands_amount=733, invoice=201724.5, cash=586504.1),
+        _audit_reserve(day=78, cash_below=0),
+        _factory_raw(day=78, gems_on_hand=733, bands_on_hand=733, gems_amount=733, bands_amount=733,
+                     invoice=0.0, cash=74706.38),
+        _day_rolled(79),
+        _audit_reserve(day=79, cash_below=1),
+    ])
+    assert (result.status, result.reason, result.day) == ("fail", "cash_below_reserve", 79)
+
+
+def test_chain_cli_weekly_raw_cover_cap_then_reserve_holds(tmp_path: Path):
+    """Chain: weekly raw cover → Available cap → Monday cash stays at or above reserve → clip evidence.
+
+    Winner when a capped week runs dry on Thursday: factory_raw_cap. The older
+    factory_raw hold still fails the same log.
+    """
+    lines = _cap_week()
+    assert _walk_factory_raw(lines).reason == "factory_raw_hold"
+    log_path = tmp_path / "ceo.log"
+    log_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    code = cli.main([
+        "--log", str(log_path), "--expect-version", VERSION, "--from-checkpoint", "cp_04_wh_retail",
+        "--until-reason", "factory_raw_cap", "--until-day", "100",
+    ])
+    assert code == 0

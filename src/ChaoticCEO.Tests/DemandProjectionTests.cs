@@ -24,7 +24,7 @@ public class DemandProjectionTests
     [Fact]
     public void DemandProjection_uncensors_stockout_day_and_never_shrinks_below_prior_open_day()
     {
-        // Harvest: 1.25.34 day 67 sold 129 bags; day 68 sold 68 in 3h and ran dry.
+        // Harvest: 1.25.35 day 67 sold 129 bags; day 68 sold 68 in 3h and ran dry.
         var days = new[] { new DemandDay(67, 129, 7, false, OneShift), new DemandDay(68, 68, 3, true, OneShift) };
         var estimate = DemandProjection.ProjectedDaily(days, TwoShifts, Base);
 
@@ -119,7 +119,7 @@ public class DemandProjectionTests
     public void Chain_cp04_day69_step_change_bridges_bags_and_upsizes_monday_garment_import()
     {
         // Chain: cp_04 load → two-shift cover → stockout day → projected burn → bag bridge → Monday import
-        // Harvest: 1.25.34 days 67-69 at 57 5th Ave.
+        // Harvest: 1.25.35 days 67-69 at 57 5th Ave.
         // Winner on day 69: the projected burn bridges bags where raw 68 did not.
         var memory = new DemandMemory();
         memory.Observe(Place, 67, OneShift);
@@ -210,7 +210,7 @@ public class DemandProjectionTests
     [Fact]
     public void Marketing_holds_on_supply_runway_when_midweek_stock_cannot_cover_lift_until_post_import_truck()
     {
-        // Harvest: 1.25.34 day 73, 195 sold, 426 on the shelf and 261 in Import Hub.
+        // Harvest: 1.25.35 day 73, 195 sold, 426 on the shelf and 261 in Import Hub.
         var dir = Path.Combine(Path.GetTempPath(), "runway-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         try
