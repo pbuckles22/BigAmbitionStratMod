@@ -106,7 +106,7 @@ Soak from `cp_04_wh_retail` after Phase 0, unless the row is phase close.
 3. **10.6a.3** — landed **1.25.25**. One Jewelry line plus pallet shelves, Expensive Jewelry recipe, Pier 7 raw bind, and Tier 1 `factory-stamp`.
 4. **10.6a.4** — landed **1.25.26**. 24/7 factory shifts, HR-train workers toward 100%, skill curve confirmed, jewelry units produced.
 5. **10.6a.4i** — marketing peak from yesterday `hourReports`, evidence on held/started lines, live `mktMissFloor` / `mktMissCap`. Next after the **1.25.32** tip.
-6. **10.6a.4d** — factory raw cap vs Available.
+6. **10.6a.4d** — factory raw cap vs Available, with T1 clip evidence (`avail`, `need`, `reserve`, `rawCapBy`).
 7. **10.6a.4h** — hub stock monitor. StockTrace stays on `ceo.log`.
 8. **10.6d.1** — audit live logs against **07**.
 9. **10.6d.2** — archive / compact / clean legacy logs.

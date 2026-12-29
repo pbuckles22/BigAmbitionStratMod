@@ -2,9 +2,9 @@
 
 **Canon:** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) outrank this file on conflict. Index: [INDEX.md](INDEX.md). Logistics clocks and cover live in [04_logistics_and_factories.md](04_logistics_and_factories.md). Marketing gates live in [01_cash_first_and_finance.md](01_cash_first_and_finance.md). Soak PASS doctrine stays in [TEST_PLAN.md](../../../TEST_PLAN.md) and [06_soak_milestones_and_copilot.md](06_soak_milestones_and_copilot.md).
 
-**Stories:** **10.6a.4g** (clock, `openHour` latch, StockTrace grain), **10.6a.4i** (marketing peak + evidence), **10.6a.4h** (hub monitor), **10.6d.1–.3** (DREAM audit, cleanup, upgrade), **10.7d.1** (offline M1–M11 view). Later stories inherit this file.
+**Stories:** **10.6a.4g** (clock, `openHour` latch, StockTrace grain), **10.6a.4i** (marketing peak + evidence), **10.6a.4d** (factory raw Available cap + clip evidence), **10.6a.4h** (hub monitor), **10.6d.1–.3** (DREAM audit, cleanup, upgrade), **10.7d.1** (offline M1–M11 view). Later stories inherit this file.
 
-**Accepted 2026-12-28** from the dropzone analytics pack, then updated the same day from the DREAM logging answers. Production `manual_clear` and an extra 28-hour cover multiplier stay rejected. A second prose runtime log stays rejected.
+**Accepted 2026-12-28** from the dropzone analytics pack, then updated the same day from the DREAM logging answers. **Accepted 2026-12-29** loan / working-capital telemetry answers add `*.capped` evidence. Production `manual_clear` and an extra 28-hour cover multiplier stay rejected. A second prose runtime log stays rejected. Sacred **07** stays this file.
 
 Every autonomous decision is explainable from `%LocalAppData%\ChaoticCEO\ceo.log`. After **10.6d.3**, atomic SKU rows may live in `trace/` while decision lines stay on `ceo.log`. Units and cash stay conserved. Failures are visible before a store opens dry. Capture stays inside the `Check-SoakWall` budget.
 
@@ -52,12 +52,24 @@ Through Phase D, StockTrace grain stays on `ceo.log`. After **10.6a.4h**, the up
 
 ## Evidence and health laws
 
-1. **No verdict without evidence.** Every `*.held`, `*.skipped`, `*.denied`, `*.canceled`, or `*.missed` line prints the left-hand and right-hand values of the predicate. Marketing lands first on **10.6a.4i**. Other domains follow as they are touched.
+1. **No verdict without evidence.** Every `*.held`, `*.skipped`, `*.capped`, `*.denied`, `*.canceled`, or `*.missed` line prints the left-hand and right-hand values of the predicate. Marketing lands first on **10.6a.4i**. Factory raw clip evidence lands on **10.6a.4d**. Other domains follow as they are touched.
 2. **No stubbed zero.** An unwired health metric emits `na` or `unwired`. Hardcoded `0` is a defect.
 3. **Tag derived vs authoritative sources.** When a proxy sits beside ground truth, log both and tag `peakSrc=`.
 4. **Dedup decision lines only.** Within one in-game day, emit `(event, store, reason)` once and count repeats as `suppressed=N`. StockTrace still writes the full phase snapshot, including explicit zeroes.
 5. **Do not rewrite every existing `ceo.log` line** on the first marketing story. Add evidence fields on touched lines. Full `schema=` / `run_id=` / `ts_utc=` join keys land on new T2 / T3 files in the upgrade story.
-6. Dropzone example rows, including `district=midtown` for Clothing Store 57 and placeholder spawn arrays, are schema shapes only. They are not live facts.
+6. Dropzone example rows, including `district=midtown` for Clothing Store 57, placeholder spawn arrays, and illustrative `$510,000` jewelry-machine figures, are schema shapes only. They are not live facts.
+
+---
+
+## Factory raw and loan telemetry
+
+Join keys stay `ba:street_*` and `ba:itemname_*` (`ba:street_fourthstreet 46`, `ba:itemname_uncutgemsexpensive`). Display names are metadata.
+
+**10.6a.4d** writes T1 only. When a factory raw buy is clipped, print `avail`, `need`, `reserve`, and `rawCapBy`, plus live `debt` and `loanPayDay` when those reads exist. `rawCapBy` is one of `none`, `cash_reserve`, `pallet_space`, `burn_cap`, `mov`, `debt_limit`. Map today's `cap=cash` to `cash_reserve` only when reserve / `Money.Available` binds. Leave `debt_limit` unused until a loan path refuses on bank headroom.
+
+`loan.skipped` with `reason=`, live payments, and reserve lands when the loan path is next touched. Until then keep `loan.taken` / `capex.held`.
+
+T2 `money.eval`, additive `telemetry.csv` debt / reserve columns, and `dream_decisions.jsonl` `raw_capped` / `loan_skipped` rows wait for **10.6d.3**. DREAM may later join Day `d` throttles against `d+1` / `d+7` margin vs interest. It does not write the Brain.
 
 ---
 
@@ -169,8 +181,8 @@ Audit order after the upgrade: T3 summaries, then T1 `ceo.log`, then T2 trace, t
 ## Staged rollout
 
 1. **10.6a.4g:** `openHour` latch, hour/zero rows, exact `02:00`/`08:00` hooks, `restock.ordered` split, post-`DropFeeds` `routes.csv` refresh, asymmetric failover, temporary vanilla wholesaler bridge.
-2. **10.6a.4e** re-soak landed. Next is **10.6a.4i** marketing peak + evidence, then **10.6a.4d**, then **10.6a.4h** hub monitor. **4h** writes the foreign-SKU bug file offline from `ceo.log` and rebalances only if the data proves a move. StockTrace stays on `ceo.log` through **4h**.
-3. After **10.6a.4h**: **10.6d.1** audit live logs against this file; **10.6d.2** archive / compact / clean legacy logs; **10.6d.3** LogRouter, 7-day T2 purge, `store_daily.csv`, Judge-Soak evidence gates, offline DREAM loader. Then **10.6a.5**.
+2. **10.6a.4e** re-soak landed. Next is **10.6a.4i** marketing peak + evidence, then **10.6a.4d** factory raw Available cap plus T1 clip evidence, then **10.6a.4h** hub monitor. **4h** writes the foreign-SKU bug file offline from `ceo.log` and rebalances only if the data proves a move. StockTrace stays on `ceo.log` through **4h**.
+3. After **10.6a.4h**: **10.6d.1** audit live logs against this file; **10.6d.2** archive / compact / clean legacy logs; **10.6d.3** LogRouter, 7-day T2 purge, `store_daily.csv`, additive `telemetry.csv` debt / reserve columns, `money.eval`, Judge-Soak evidence gates, offline DREAM loader. Then **10.6a.5**.
 4. Later: `decision_id`, offline mass-balance residual, five-state judge, `Check-SupplyTrace.py` as a gate.
 
 Do not log per-frame. Do not hardcode flagship paper-bag stream names. Do not remint `cp_04` for the inherited Gym Hub pile. Docs-only cement of this file does not bump the public version.

@@ -2560,6 +2560,23 @@ Public tip stays **1.25.32**. Sacred **07** is updated in place. `ceo.log` stays
 
 **Docs PASS 2026-12-29** on **1.25.32**. Sacred **07**, north-star Next **10.6a.4i**, ladder **4i → 4d → 4h → 10.6d**, and public tip **1.25.32** match. Gate: `dotnet test` 2727/2727; pytest 531 passed / 12 skipped; Release `1.25.32+1694`, 0 warnings. **Stop at: 0 days.**
 
+## Docs-only loan / working-capital fold - 2026-12-29
+
+Public tip stays **1.25.32**. Accepted A1-c and B3-a. Rule T2 stays in force. Factory raw clips on `Money.Available`. `*.capped` joins the **07** evidence law. **10.6a.4i** stays next.
+
+1. **Where you are:** this repo, docs only. Do not start the game.
+2. **What you should see:** [01](doc/requirements/strategy/01_cash_first_and_finance.md) keeps Tier 0 never-borrow and lump-sum payoff. [04](doc/requirements/strategy/04_logistics_and_factories.md) keeps Monday **08:00** and the Available raw cap. [07](doc/requirements/strategy/07_analytics_and_monitoring.md) adds `*.capped` and `rawCapBy`. [strategy.md](doc/requirements/strategy.md) §8 matches. North-star Next is **10.6a.4i**.
+3. **Steps:**
+   1. Open `doc/requirements/strategy/01_cash_first_and_finance.md`, `04_logistics_and_factories.md`, `07_analytics_and_monitoring.md`, and `doc/requirements/strategy.md` §8.
+   2. Open `PM_PLAN.md` and confirm **10.6a.4d** still follows **10.6a.4i**.
+   3. Confirm public version is still **1.25.32**.
+4. **PASS if** T2 stays in force, factory raw stays on Available, `*.capped` is in **07**, and the public version did not move. **FAIL if** Tier 0 may borrow now, LoanCover was replaced, or **10.6a.4d** jumped ahead of **10.6a.4i**.
+5. Evidence: none. Docs only.
+6. Version marker: public tip stays **1.25.32**.
+7. **Stop at: 0 days.** Next product story is **10.6a.4i**.
+
+**Docs PASS 2026-12-29** on **1.25.32**. T2 stays in force, factory raw stays on `Money.Available`, `*.capped` is in **07**, **10.6a.4d** still follows **10.6a.4i**, and public tip **1.25.32** matches. Gate: `dotnet test` 2727/2727; pytest 531 passed / 12 skipped; Release `1.25.32+1696`, 0 warnings. **Stop at: 0 days.**
+
 ## Story 10.6a.4i - Marketing peak and evidence
 
 Public **1.25.33**. Read marketing peak from yesterday completed `hourReports`. Spawn demand is legal only when no completed `hourReports` exist, tagged `peakSrc=spawn_fallback`. Print left-hand and right-hand values on `marketing.held` / `marketing.started`. Wire live `mktMissFloor` and `mktMissCap`. Fail `health.check` when `mktMissFloor > 0`. Keep `Marketing.Cliff = 97` and hold when `peak >= floor90`. Live **1.25.32** Day 90: 5th Avenue 57 promo 43, fitted 75, actual peak 19, `marketing.held reason=capacity`, `mkt=0`. Chain: `hourReports peak → 90% floor → marketing start or hold with evidence → live mktMissFloor`. Soak from `cp_04_wh_retail`.
@@ -2579,7 +2596,7 @@ Public **1.25.33**. Read marketing peak from yesterday completed `hourReports`. 
 
 ## Story 10.6a.4d - Factory raw cap against Available
 
-Public **1.25.34**. Cap factory raw buys against `Money.Available` (Cash − 7-day Reserve − pending Monday invoices) so Monday 08:00 cannot leave cash under reserve. Live **1.25.27** day 85 invoice `729466` left cash `27667.69`; day 86 `cashBelowReserve=1`. Chain: `weekly raw cover → Available cap → Monday cash stays at or above reserve`. Soak from `cp_04_wh_retail`.
+Public **1.25.34**. Cap factory raw buys against `Money.Available` (Cash − 7-day Reserve − pending Monday invoices) so Monday 08:00 cannot leave cash under reserve. Live **1.25.27** day 85 invoice `729466` left cash `27667.69`; day 86 `cashBelowReserve=1`. Print T1 clip evidence: `avail`, `need`, `reserve`, `rawCapBy`. Chain: `weekly raw cover → Available cap → Monday cash stays at or above reserve → clip evidence`. Soak from `cp_04_wh_retail`.
 
 1. **Where you are:** Load Game, Wanda Tocco, `cp_04_wh_retail`. Watchers must already be waiting.
 2. **What you should see:** After Monday 08:00, factory pallets still hold gems and bands, and `audit.summary` keeps `cashBelowReserve=0`.
@@ -2590,7 +2607,7 @@ Public **1.25.34**. Cap factory raw buys against `Money.Available` (Cash − 7-d
    2. Then `Load Game → Wanda Tocco → cp_04_wh_retail`.
    3. Skip through the next Monday after the factory is producing, then two more days.
 4. **PASS if** Judge-Soak prints `soak.judge status=pass reason=sales`, Walk-Soak holds factory raws > 0 across that Monday, `cashBelowReserve=0` on every day after the factory buy, and Check-SoakWall exits 0. **FAIL if** Monday payment leaves cash under reserve, raws hit 0, or Walk-Soak latches the first stocked morning and ignores a later empty pallet.
-5. Evidence: `factory.raw.ordered` (`invoice`, `cash`, `cap`); `audit.summary cashBelowReserve`; Monday `gemsOnHand` / `bandsOnHand`.
+5. Evidence: `factory.raw.ordered` (`invoice`, `cash`, `cap`); clip line with `avail`, `need`, `reserve`, `rawCapBy`; `audit.summary cashBelowReserve`; Monday `gemsOnHand` / `bandsOnHand`.
 6. Version marker: `mod.loaded version=1.25.34`.
 7. **Stop at: Walk-Soak factory-raw hold through the next Monday (fail ceiling day 100).** Hub monitor stays **10.6a.4h**. DREAM sidecars stay **10.6d.3**.
 

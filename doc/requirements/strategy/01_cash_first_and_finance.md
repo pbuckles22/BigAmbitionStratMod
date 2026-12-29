@@ -2,9 +2,11 @@
 
 **Canon:** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) outrank this file on conflict. One-sentence locks live in [strategy.md](../strategy.md). Index: [INDEX.md](INDEX.md).
 
-**Stories:** **10.5-cash.1–.11**, **10.5-cash.1a–.1d**, **10.5-cash.13**, **10.5-cash.16–.19**, **10.5-capex.1–.2**, **10.6a.4i**. Tax-shield timing detail also **14.11**. Fluid pricing detail: [05_pricing_and_monopoly.md](05_pricing_and_monopoly.md).
+**Stories:** **10.5-cash.1–.11**, **10.5-cash.1a–.1d**, **10.5-cash.13**, **10.5-cash.16–.19**, **10.5-capex.1–.2**, **10.6a.4i**, **10.6a.4d**. Tax-shield timing detail also **14.11**. Fluid pricing detail: [05_pricing_and_monopoly.md](05_pricing_and_monopoly.md). Factory raw cash lock: [04_logistics_and_factories.md](04_logistics_and_factories.md). Cap evidence: [07_analytics_and_monitoring.md](07_analytics_and_monitoring.md).
 
-**Calibration:** Community dollar tables are targets until a story locks them with a Tier 1 test.
+**Calibration:** Community dollar tables are targets until a story locks them with a Tier 1 test. Per-bank rates, terms, and max-loan dollars stay calibration until a live offer or recorded `BankSettings` read locks them.
+
+**Accepted 2026-12-29** from the transient dropzone notes `loans_working_capital_reserve_roi_strategy.md` and `loan_capital_roi_answers.md`. Those files stay transient. A1-c and B3-a are accepted.
 
 ---
 
@@ -86,21 +88,38 @@ Then site-score the next lot ([03_expansion_squatting_rivals.md](03_expansion_sq
 
 ## Loans (flat interest)
 
-1.0 charges daily interest on the **original principal** until the note hits $0. Partial extra repayments burn liquidity without cutting daily interest.
+Cash-first means maximize net daily cash velocity. Borrow for proven high-ROI uses. Never borrow for an unfixed loss leak or long-payback real estate.
 
-- Prefer **Vantander Bank** (lower rate, higher limits after steady income) over **Jensen Capital** after Store #1.
+Build 3682 charges daily interest on the **original** `loan.totalAmount` until the note hits $0. A partial extra repayment cuts `remainingAmount` only. `RecalculateLoanPayments` still uses original principal. Daily cash hit is `dailyInterest + min(dailyPayment, remainingAmount)`. Minimum principal is `Max(5, Floor(50% of standard daily principal))`. There is no live negative-interest charge on idle cash.
+
+- Prefer **Vantander Bank** (lower rate, higher limits after steady income) over **Jensen Capital** after Store #1. Use live `BankLoan.MaxBorrowable`. Community rate tables stay calibration.
 - Score the next lot and size **Full-CAPEX Need** = Deposit + FitOut + SeedStock + 3d wages **before** the liquid-cash reject. A 30-cap gym is a choice when cash or a Full-CAPEX loan covers that need, bounded by **LoanCover**.
 - Size loans as that Full-CAPEX Need for the next 30-cap gym after Store #1. HQ and the Week-2 Law Firm reuse the same helper in Phase B.
 - Stage 1: if **SelfFundDays** = 2 of projected daily profit cover the shortfall, wait. Otherwise take one Full-CAPEX lump.
 - Stage 2–3 growth borrowing follows Rules T1–T3 below. A second note is allowed only for a Tier 1–3 shortfall under those gates.
-- Take the lump only when cumulative daily loan payments stay ≤ **LoanCover** = 50% of projected daily profit.
+- Take the lump only when cumulative daily loan payments stay ≤ **LoanCover** = 50% of projected daily profit. Do not replace that shipped gate with a stressed DSCR band.
 - Take Jensen only when Vantander cannot cover the **full** shortfall. Do not take a partial loan.
+- Never borrow to fund an unstaffed store, a severely underpriced SKU (for example `$8.00` gym cover), or a dead billboard.
 - A freshly borrowed Full-CAPEX target spend is exempt from **DaySpend** = 25%.
-- Keep minimum payments while expansion ROIC beats idle cash.
-- Call `PayOffLoan` only as a **100% lump sum** when Available − Reserve ≥ remaining principal and no higher-ROI store/HQ/warehouse is queued. After Rules T1–T3, that queue is Tiers 1–3 with no pending item. Pending import invoices live inside Reserve once; do not subtract them beside Reserve.
-- Refinance a Jensen note once Vantander opens when that is cheaper. **Deferred:** no open story owns this. Do not reopen **10.5-cash.10** for it.
+- Keep minimum payments while expansion ROIC beats idle cash. A later optional check of whether live notes already sit at the Build 3682 50% minimum-principal floor stays off **10.6a.4i** and **10.6a.4d**.
+- Call `PayOffLoan` only as a **100% lump sum** when Available − Reserve ≥ remaining principal and no higher-ROI store/HQ/warehouse is queued. After Rules T1–T3, that queue is Tiers 1–3 with no pending item. Pending import invoices live inside Reserve once; do not subtract them beside Reserve. Partial extra repayments stay off.
+- Refinance a Jensen note once Vantander opens when that is cheaper. **Deferred:** no open story owns this. Do not reopen **10.5-cash.10** or **10.5-cash.11** for it.
 
-`cost.read` must include live loan daily payments (`loan=` must not stay 0 while payments hit cash).
+`cost.read` must include live loan daily payments (`loan=` must not stay 0 while payments hit cash). `loan.skipped` with `reason=`, live payments, and reserve lands when the loan path is next touched. Until then keep `loan.taken` / `capex.held`.
+
+Payback days in community notes stay calibration until a story locks a number with a Tier 1 test.
+
+---
+
+## Working capital and factory raw
+
+Factory raw buys and Monday **08:00** imports clip on `Money.Available` (cash − 7-day reserve − other pending). They do not use `Money.SpendRoom`. **DaySpend** = 25% stays a discretionary CapEx haircut. Future restock paths stay off that haircut.
+
+Importer cash cancel is Monday **08:00** (`ImportPartnership.DoAllDeliveries` / `ChangeMoneySafe`). **02:00** is factory and warehouse truck dispatch.
+
+**10.6a.4d** keeps that Available cap so Monday **08:00** can pay and cash stays at or above reserve. Live **1.25.27** day 85 Pier 7 invoice `729466` left cash `27667.69`; day 86 `cashBelowReserve=1`. The story logs the clip with `avail`, `need`, `reserve`, and `rawCapBy`. Detail: [04](04_logistics_and_factories.md) and [07](07_analytics_and_monitoring.md).
+
+**Rule T2 stays in force.** Tier 0 continuity spend, including raw buys and Monday **08:00** imports, never borrows. Revisit a working-capital loan only if **10.6a.4d** logs show `rawCapBy=cash_reserve` starving a staffed factory. That later story, if opened, gets a new id, keeps SelfFundDays / LoanCover / Vantander-first / full-shortfall gates, and does not jump ahead of **10.6a.4h** unless that starvation is proven.
 
 ---
 
@@ -167,7 +186,7 @@ A loan may be requested for a **Tier 1, Tier 2, or Tier 3** shortfall (`Shortfal
 1. **Exceeds Self-Fund Patience:** `Shortfall > RollingNetDailyProfit * SelfFundDays` (`SelfFundDays = 2`). If 2 days of organic profit cover it, do not borrow—hold and wait.
 2. **Cumulative Debt Service Cap:** `(ExistingDailyLoanPayments + NewLoanDailyPayment) <= RollingNetDailyProfit * LoanCover` (`LoanCover = 0.50m`).
 3. **Bank Headroom Exists:** Query Build 3682 bank offers (`BankLoan.MaxBorrowable`): prefer **Vantander Bank** first; use **Jensen Capital** (or a second bank slot if Build 3682 permits multiple active notes) only when Vantander cannot cover the shortfall. **10.5-capex.2** records whether Build 3682 allows a second live note before code lifts `HasLoan()`.
-4. **Never Borrow for Operating Loss or Upgrades:** Tier 0, Tier 4 (truck upgrades), Tier 5 (squats/real estate), and Tier 6 never trigger a loan.
+4. **Never Borrow for Operating Loss or Upgrades:** Tier 0 (including raw buys and Monday 08:00 imports), Tier 4 (truck upgrades), Tier 5 (squats/real estate), and Tier 6 never trigger a loan. Never borrow for an unstaffed store, a severely underpriced SKU, or a dead billboard.
 
 ### Rule T3 — Clash / Loan-Denied Fallback (`CapExHold`)
 

@@ -2,7 +2,9 @@
 
 **Canon:** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) outrank this file on conflict. Index: [INDEX.md](INDEX.md). Observability grain lives in [07_analytics_and_monitoring.md](07_analytics_and_monitoring.md). Stage 1 burn math is absorbed below; [logistics_stocking_strategy_1_5x_buffer_2_open_day_moving_average.md](logistics_stocking_strategy_1_5x_buffer_2_open_day_moving_average.md) is history.
 
-**Stories:** **10.5e.1–.5**, **10.5f.1–.5**, **10.5-rb.1–.3**, **10.6a–c**.
+**Stories:** **10.5e.1–.5**, **10.5f.1–.5**, **10.5-rb.1–.3**, **10.6a–c**. Factory raw Available cap and clip evidence: **10.6a.4d**.
+
+**Accepted 2026-12-29** from the loan / working-capital answers. Dropzone files stay transient.
 
 ---
 
@@ -56,7 +58,7 @@ Order T1 from General US Trucks (1 7th Ave) with $5,000 warehouse delivery (~2h)
 ### Five operational laws
 
 1. **Smart Delivery:** recurring 7-day burn × **1.15** top-ups; order Target − WarehouseOnHand. Do not stack a 28-hour multiplier on top of `7 × 1.15` or Import Hub **8.25**.
-2. **Monday 08:00 cash & shelf lock:** Importers charge 100% of invoice and verify free pallet slots at 08:00 on arrival — $1 short cancels the week. Pending import invoices due within 48h live inside `Money.Reserve` once; do not subtract them a second time beside Reserve.
+2. **Monday 08:00 cash & shelf lock:** Importers charge 100% of invoice and verify free pallet slots at 08:00 on arrival — $1 short cancels the week. That cancel clock is **08:00**, not **02:00**. Pending import invoices due within 48h live inside `Money.Reserve` once; do not subtract them a second time beside Reserve. Factory raw buys and those Monday imports clip on `Money.Available`, not `Money.SpendRoom`. **DaySpend** = 25% stays a CapEx haircut. Tier 0 never borrows for that continuity spend.
 3. **Rank destinations highest-profit first:** LM delivers Stop 1→8; Midtown / Hamptons / Lower Manhattan flagships first.
 4. **Split high-volume SKUs across importers;** suppress bullwhip — do not rewrite targets every morning during 2–3 day hub-fill lag.
 5. **Zero-downtime handover:** never remove a store’s Wholesaler line until its hub holds ≥ **RefillDays** (**7**) of physical stock on an active truck route. A temporary vanilla wholesaler bridge may re-attach only while every eligible hub has `< 1` day usable stock before the next `02:00` truck and the shelf will hit `0` before the next post-import `02:00` cycle. Drop that bridge again when the assigned hub holds `DropReady` / `RefillDays`.
@@ -102,6 +104,14 @@ Default order is **Expensive Jewelry → Electronics → Expensive Clothing**. C
 4. **Cinema snacks are imported** (Popcorn, Cotton Candy, Slushie) for 1¢ starvation attacks. Manufacture them only if multi-cinema ownership hits importer volume caps. A snack line is not an early factory.
 
 Register each factory warehouse as business type **Factory**. I1–I3 for starters; P/Q Industry City for multi-line. Pack machines densely with clear aisles; amenity corner (fridge, couch, cooler, cleaning). Staff 24/7 with 4 FT × 6h = 42h/wk.
+
+### Factory raw cash lock (**10.6a.4d**)
+
+`FactoryFit.SizeRawOrder` sizes the weekly buy from recipe burn × scheduled open hours minus on-hand, then clips to `Money.Available`. **10.6a.4d** keeps that clip so Monday **08:00** cannot leave cash under reserve. Live **1.25.27** day 85 Pier 7 invoice `729466` left cash `27667.69`; day 86 `cashBelowReserve=1`.
+
+When the buy is clipped, T1 evidence prints `avail`, `need`, `reserve`, and `rawCapBy`. Map today's `cap=cash` to `cash_reserve` only when reserve / `Money.Available` binds. `rawCapBy` values: `none`, `cash_reserve`, `pallet_space`, `burn_cap`, `mov`, `debt_limit`. Leave `debt_limit` unused until a loan path refuses on bank headroom. Join keys stay `ba:street_*` and `ba:itemname_*`. Grain: [07](07_analytics_and_monitoring.md).
+
+No `LoanPolicy` rewrite and no sidecar files land on **10.6a.4d**. Revisit a working-capital loan only if those logs show `cash_reserve` starving a staffed factory.
 
 ### Export guardrails
 
