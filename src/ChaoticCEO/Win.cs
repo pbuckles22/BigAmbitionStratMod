@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 
@@ -7,6 +8,8 @@ namespace ChaoticCEO
     public static class Win
     {
         private static decimal? _approved;
+        private static readonly HashSet<string> Logged =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         public static decimal Milestone => _approved ?? TopBar.WinNetWorth;
 
@@ -25,14 +28,45 @@ namespace ChaoticCEO
             return netWorth >= Milestone;
         }
 
+        public static void Reset()
+        {
+            Logged.Clear();
+        }
+
+        public static void Forget(string? path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                return;
+            }
+
+            Logged.Remove(path);
+        }
+
         public static bool AlreadyLogged(string? path)
         {
-            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            if (string.IsNullOrWhiteSpace(path))
             {
                 return false;
             }
 
-            return LoadLog.ReadAllText(path).IndexOf("win.reached ", StringComparison.Ordinal) >= 0;
+            if (Logged.Contains(path))
+            {
+                return true;
+            }
+
+            if (!File.Exists(path))
+            {
+                return false;
+            }
+
+            if (LoadLog.ReadAllText(path).IndexOf("win.reached ", StringComparison.Ordinal) < 0)
+            {
+                return false;
+            }
+
+            Logged.Add(path);
+            return true;
         }
 
         public static string Line(int day, decimal netWorth)
@@ -63,6 +97,7 @@ namespace ChaoticCEO
             }
 
             LoadLog.AppendRaw(path, line + Environment.NewLine + trail + Environment.NewLine);
+            Logged.Add(path);
             return line;
         }
     }

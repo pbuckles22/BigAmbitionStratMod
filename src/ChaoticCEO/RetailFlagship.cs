@@ -182,6 +182,30 @@ namespace ChaoticCEO
             return owned && StorageFloor(size) > 0 && !Fitted(size, storageCount, interior);
         }
 
+        public static bool MayClear(int showcase, int totalBags, int interior)
+        {
+            // An operating fitted store keeps its stock. First stamp of an
+            // unfinished lot may still Clear even if a few units are present.
+            if (interior >= InteriorFloor && (showcase > 0 || totalBags > 0))
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        public static bool MayRestamp(
+            bool owned,
+            string? size,
+            int storageCount,
+            int interior,
+            int showcase,
+            int totalBags)
+        {
+            return ShouldFit(owned, size, storageCount, interior)
+                && MayClear(showcase, totalBags, interior);
+        }
+
         public static bool SkipStarterFitOut(string? type, string? size, int capacity)
         {
             return string.Equals(type, Type, StringComparison.OrdinalIgnoreCase)
@@ -260,9 +284,11 @@ namespace ChaoticCEO
             decimal cash,
             decimal reserve,
             decimal layoutPrice,
-            decimal sold)
+            decimal sold,
+            int showcase = 0,
+            int totalBags = 0)
         {
-            return ShouldFit(owned, size, storageCount, interior)
+            return MayRestamp(owned, size, storageCount, interior, showcase, totalBags)
                 && Afford(Price(layoutPrice, sold), cash, reserve);
         }
 
@@ -500,19 +526,7 @@ namespace ChaoticCEO
             }
 
             var path = LoadLog.CeoLogPath(localAppData);
-            if (File.Exists(path))
-            {
-                foreach (var existing in LoadLog.ReadAllLines(path))
-                {
-                    if (existing == line)
-                    {
-                        return line;
-                    }
-                }
-            }
-
-            Directory.CreateDirectory(Path.GetDirectoryName(path) ?? localAppData);
-            LoadLog.AppendRaw(path, line + Environment.NewLine);
+            LoadLog.NoteOnce(path, line);
             return line;
         }
     }

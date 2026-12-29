@@ -916,6 +916,28 @@ namespace ChaoticCEO
             return total;
         }
 
+        public static int ClothingOrderDaily(string item, IReadOnlyList<DailyUnits>? sales)
+        {
+            var store = SkuDaily(item, sales);
+            if (store <= 0)
+            {
+                return 0;
+            }
+
+            return store + store;
+        }
+
+        public static string? HoldFamily(string? item)
+        {
+            var name = item ?? "";
+            if (name == Wholesaler.PaperBag)
+            {
+                return "durables";
+            }
+
+            return Advisor.CargoFamily(name);
+        }
+
         public static IReadOnlyList<RestockOrder> Order(ApiNote? api, IReadOnlyList<WarehouseLevel>? levels)
         {
             var assign = api == null ? "" : api.Call("purchasing plan");
@@ -957,13 +979,19 @@ namespace ChaoticCEO
 
         public static string Line(int day, RestockOrder order)
         {
-            return "restock.ordered version=" + LoadLog.Version
-                + " day=" + day.ToString(CultureInfo.InvariantCulture)
-                + " warehouse=" + order.Warehouse
-                + " family=" + order.Family
-                + " amount=" + order.Amount.ToString(CultureInfo.InvariantCulture)
+            return OrderedLine(day, order.Warehouse, order.Family, order.Amount, "start")
                 + " assign=" + order.Assign
                 + " start=" + order.Start;
+        }
+
+        public static string OrderedLine(int day, string warehouse, string family, int amount, string kind)
+        {
+            return "restock.ordered version=" + LoadLog.Version
+                + " day=" + day.ToString(CultureInfo.InvariantCulture)
+                + " warehouse=" + (warehouse ?? "")
+                + " family=" + (family ?? "")
+                + " amount=" + amount.ToString(CultureInfo.InvariantCulture)
+                + " kind=" + (kind ?? "");
         }
 
         public static string DrainLine(int day, WarehouseDrain drain, string assign)
@@ -1009,6 +1037,29 @@ namespace ChaoticCEO
                 + " warehouse=" + (warehouse ?? "")
                 + " amount=" + amount.ToString(CultureInfo.InvariantCulture)
                 + " call=Entities.ImportPartnership.DoDeliveries";
+        }
+
+        public static string ContractLine(
+            int day,
+            string warehouse,
+            string family,
+            bool active,
+            int next,
+            bool modify,
+            int paperbag,
+            string assigned,
+            string when)
+        {
+            return "restock.contract version=" + LoadLog.Version
+                + " day=" + day.ToString(CultureInfo.InvariantCulture)
+                + " warehouse=" + (warehouse ?? "")
+                + " family=" + (family ?? "")
+                + " active=" + (active ? "true" : "false")
+                + " next=" + next.ToString(CultureInfo.InvariantCulture)
+                + " modify=" + (modify ? "true" : "false")
+                + " paperbag=" + paperbag.ToString(CultureInfo.InvariantCulture)
+                + " assigned=" + (assigned ?? "")
+                + StockTrace.Grain(StockTrace.HourForPhase(when), when);
         }
 
         private sealed class Bin
@@ -1071,7 +1122,7 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                var family = Advisor.CargoFamily(hold.Item);
+                var family = HoldFamily(hold.Item);
                 if (string.IsNullOrEmpty(family) || family == "unknown" || hold.Amount <= 0)
                 {
                     continue;

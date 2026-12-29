@@ -233,25 +233,7 @@ namespace ChaoticCEO
                 + " where=" + where.Replace(" ", "_")
                 + " why=" + (string.IsNullOrWhiteSpace(why) ? "stage1_gym" : why.Replace(" ", "_"));
             var path = LoadLog.CeoLogPath(localAppData);
-            if (File.Exists(path))
-            {
-                foreach (var existing in LoadLog.ReadAllLines(path))
-                {
-                    if (existing == line)
-                    {
-                        CeoLedger.Ingest(line);
-                        return line;
-                    }
-                }
-            }
-
-            var directory = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            LoadLog.AppendRaw(path, line + Environment.NewLine);
+            LoadLog.NoteOnce(path, line);
             CeoLedger.Ingest(line);
             return line;
         }

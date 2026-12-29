@@ -1,6 +1,6 @@
 <!-- CANON: product bible. Every Brain / Open / Where / Price / War decision walks from this file. Source: doc/gemini/dropzone/Big Ambitions Start-to-Finish Strategy.md (text-normalized). Pair with MOD_PLAN_AUDIT.md for engineering redlines. Story order: strategy/00_northstar.md. -->
 
-**Canon lock (2026-12-16).** These sentences outrank any older paragraph in this file that still disagrees. Execution order is [strategy/00_northstar.md](strategy/00_northstar.md).
+**Canon lock (2026-12-16; logistics cover 2026-12-28).** These sentences outrank any older paragraph in this file that still disagrees. Execution order is [strategy/00_northstar.md](strategy/00_northstar.md).
 
 1. Kill order is **Ingrid Schneider → Thierry Laurent Moreau → Jessica Johnson → Huang Guo**. One war at a time.
 2. Peacetime prices are **FluidPricing** at `day.rolled` (`UseNativePricingManager = false`). War prices are a bounded override at $0.01–$1, cleared on surrender with a +25–30% snapback. A district Pricing Manager does not own peacetime.
@@ -8,6 +8,7 @@
 4. Factory order is **Expensive Jewelry → Electronics → Expensive Clothing**. Import cinema snacks. Factory Worker skill raises output; HR-train toward 100% (confirm the curve on **10.6a.1** / **10.6a.4**).
 5. Auto-export peacetime overflow only while export price beats raw plus wage. **Pause exports during any Special war.**
 6. Stage-1 gyms stop at **Stage1GymCap = 3** (hard max 4), one per district, then the Week-2 Law Firm / Office leap.
+7. Stage 2–4 store delivery cover is Smart Delivery **7 × 1.15** daily burn. Import Hub buy cover is **8.25** days. The older Phase 4 **2-day** store / **3-week** warehouse buffer is history and does not override [strategy/04_logistics_and_factories.md](strategy/04_logistics_and_factories.md).
 
 # **Big Ambitions 1.0 Start-to-Win Playbook: Northwoods' Foundation, Charlie Pryor's Refinements, and a Full Override of Cursor's Draft**
 

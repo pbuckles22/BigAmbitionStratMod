@@ -14,6 +14,11 @@ namespace ChaoticCEO
     {
         public static string? Live(string localAppData, GameInstance current)
         {
+            return Live(localAppData, current, current == null ? -1 : current.Hour);
+        }
+
+        public static string? Live(string localAppData, GameInstance current, int hour)
+        {
             if (current?.BuildingRegistrations == null || string.IsNullOrEmpty(localAppData))
             {
                 return null;
@@ -37,13 +42,13 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                last = Cover(localAppData, current.Day, store) ?? last;
+                last = Cover(localAppData, current.Day, hour, store) ?? last;
             }
 
             return last;
         }
 
-        private static string? Cover(string localAppData, int day, BuildingRegistration store)
+        private static string? Cover(string localAppData, int day, int hour, BuildingRegistration store)
         {
             try
             {
@@ -68,7 +73,9 @@ namespace ChaoticCEO
                     Hours(today),
                     LivePrice(store),
                     bags.RegBags,
-                    bags.TotalBags);
+                    bags.TotalBags,
+                    hour,
+                    OpenHour(today));
 
                 if (!FlagshipOpen.NeedsRemoteRestaff(true, openToday, cashier, scheduleValid))
                 {
@@ -399,6 +406,24 @@ namespace ChaoticCEO
             }
 
             return total;
+        }
+
+        private static int OpenHour(ScheduleDay? today)
+        {
+            if (today?.openingHourSlots == null)
+            {
+                return FlagshipOpen.StartHour;
+            }
+
+            foreach (var slot in today.openingHourSlots)
+            {
+                if (slot != null)
+                {
+                    return slot.startingHour;
+                }
+            }
+
+            return FlagshipOpen.StartHour;
         }
 
         private static string Hours(ScheduleDay? today)

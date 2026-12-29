@@ -9,6 +9,12 @@ namespace ChaoticCEO
     // 10.5e.5 picks Dash / Courier / Freight Truck T1 from driver skill.
     public static class WarehouseFill
     {
+        private static readonly object Gate = new object();
+        private static readonly Dictionary<string, string> Filled =
+            new Dictionary<string, string>(StringComparer.Ordinal);
+        private static readonly HashSet<string> Seeded =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         public const string VehicleType = "ba:vehicletype_freighttruckt1";
 
         public const string StoreStreet = "ba:street_seventhavenue";
@@ -135,22 +141,80 @@ namespace ChaoticCEO
             }
 
             var path = LoadLog.CeoLogPath(localAppData);
-            if (File.Exists(path))
+            var key = path + "\n" + (warehouse ?? "") + "\n" + slot.ToString(CultureInfo.InvariantCulture);
+            lock (Gate)
             {
-                var warehouseToken = " warehouse=" + (warehouse ?? "") + " slot=";
-                var slotToken = " slot=" + slot.ToString(CultureInfo.InvariantCulture) + " ";
-                foreach (var existing in LoadLog.ReadAllLines(path))
+                if (Filled.TryGetValue(key, out var cached))
                 {
-                    if (existing.StartsWith("slot.filled ", StringComparison.Ordinal)
-                        && existing.Contains(warehouseToken)
-                        && existing.Contains(slotToken))
-                    {
-                        return existing;
-                    }
+                    return cached;
+                }
+
+                SeedFilled(path);
+                if (Filled.TryGetValue(key, out cached))
+                {
+                    return cached;
                 }
             }
 
-            return Append(localAppData, line);
+            var written = Append(localAppData, line);
+            lock (Gate)
+            {
+                Filled[key] = written;
+            }
+
+            return written;
+        }
+
+        public static void Reset()
+        {
+            lock (Gate)
+            {
+                Filled.Clear();
+                Seeded.Clear();
+            }
+        }
+
+        private static void SeedFilled(string path)
+        {
+            if (!Seeded.Add(path) || !File.Exists(path))
+            {
+                return;
+            }
+
+            foreach (var existing in LoadLog.ReadAllLines(path))
+            {
+                if (!existing.StartsWith("slot.filled ", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var warehouse = Field(existing, "warehouse");
+                var slot = Field(existing, "slot");
+                if (warehouse.Length == 0 || slot.Length == 0)
+                {
+                    continue;
+                }
+
+                var filledKey = path + "\n" + warehouse + "\n" + slot;
+                if (!Filled.ContainsKey(filledKey))
+                {
+                    Filled[filledKey] = existing;
+                }
+            }
+        }
+
+        private static string Field(string line, string key)
+        {
+            var token = " " + key + "=";
+            var start = line.IndexOf(token, StringComparison.Ordinal);
+            if (start < 0)
+            {
+                return "";
+            }
+
+            start += token.Length;
+            var end = line.IndexOf(' ', start);
+            return end < 0 ? line.Substring(start) : line.Substring(start, end - start);
         }
 
         public static string Miss(string? localAppData, int day, string reason)
@@ -166,19 +230,7 @@ namespace ChaoticCEO
             }
 
             var path = LoadLog.CeoLogPath(localAppData);
-            if (File.Exists(path))
-            {
-                foreach (var existing in LoadLog.ReadAllLines(path))
-                {
-                    if (existing == line)
-                    {
-                        return line;
-                    }
-                }
-            }
-
-            Directory.CreateDirectory(Path.GetDirectoryName(path) ?? localAppData);
-            LoadLog.AppendRaw(path, line + Environment.NewLine);
+            LoadLog.NoteOnce(path, line);
             return line;
         }
     }

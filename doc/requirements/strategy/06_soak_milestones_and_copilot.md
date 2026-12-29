@@ -6,6 +6,8 @@
 
 ChaoticCEO does **not** depend on BigCopilot at runtime. BigCopilot is an optional independent audit oracle beside soaks.
 
+`retail.open` latches only at store open (`hour == openHour`, e.g. `08:00` for flagship retail) after the `02:00` warehouse truck has settled. A load-day `soak.judge` sales line is a checkpoint, not Day 2+ PASS. Observability grain: [07_analytics_and_monitoring.md](07_analytics_and_monitoring.md).
+
 ---
 
 ## Forensic defect audit (1.24.3.12 vs 1.24.3.11)

@@ -486,25 +486,11 @@ namespace ChaoticCEO
             }
 
             var path = LoadLog.CeoLogPath(localAppData);
-            if (File.Exists(path))
+            if (LoadLog.NoteOnce(path, line))
             {
-                foreach (var existing in LoadLog.ReadAllLines(path))
-                {
-                    if (existing == line)
-                    {
-                        return line;
-                    }
-                }
+                CrashTrace.Note(line.StartsWith("agency.hired ", StringComparison.Ordinal) ? "agency.hired" : "agency.held", "");
             }
 
-            var directory = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            LoadLog.AppendRaw(path, line + Environment.NewLine);
-            CrashTrace.Note(line.StartsWith("agency.hired ", StringComparison.Ordinal) ? "agency.hired" : "agency.held", "");
             return line;
         }
 

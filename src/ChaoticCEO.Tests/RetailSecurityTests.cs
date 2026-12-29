@@ -239,6 +239,91 @@ public class RetailSecurityTests
     }
 
     [Fact]
+    public void RetailSecurity_record_keeps_the_guarded_line_after_the_log_is_cleared()
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-guard-cache-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var written = RetailSecurity.Record(
+                dir.FullName,
+                42,
+                "ba:street_fifthavenue",
+                57,
+                BusinessTypes.ClothingStore,
+                guards: 2,
+                shifts: 2,
+                skill: 100,
+                lockers: 2,
+                stage: 2);
+            var path = LoadLog.CeoLogPath(dir.FullName);
+            LoadLog.WriteAllText(path, "");
+            var again = RetailSecurity.Record(
+                dir.FullName,
+                42,
+                "ba:street_fifthavenue",
+                57,
+                BusinessTypes.ClothingStore,
+                guards: 2,
+                shifts: 2,
+                skill: 100,
+                lockers: 2,
+                stage: 2);
+            Assert.Equal(written, again);
+            Assert.Equal("", LoadLog.ReadAllText(path));
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void RetailSecurity_record_does_not_reread_the_log_on_the_next_day()
+    {
+        // Harvest: 2026-12-28 Wanda Tocco cp_04 1.25.31.9 continue wall.
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-guard-reread-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            RetailSecurity.Record(
+                dir.FullName,
+                78,
+                "ba:street_fifthavenue",
+                57,
+                BusinessTypes.ClothingStore,
+                guards: 2,
+                shifts: 2,
+                skill: 100,
+                lockers: 2,
+                stage: 2);
+            var path = LoadLog.CeoLogPath(dir.FullName);
+            LoadLog.AppendRaw(
+                path,
+                "retail.guarded version=" + LoadLog.Version
+                    + " day=79 street=ba:street_fifthavenue number=57 type=" + BusinessTypes.ClothingStore
+                    + " guards=1 shifts=1 skill=100 lockers=2 call=planted"
+                    + Environment.NewLine);
+            var next = RetailSecurity.Record(
+                dir.FullName,
+                79,
+                "ba:street_fifthavenue",
+                57,
+                BusinessTypes.ClothingStore,
+                guards: 2,
+                shifts: 2,
+                skill: 100,
+                lockers: 2,
+                stage: 2);
+            Assert.Contains(" day=79", next);
+            Assert.Contains(" guards=2", next);
+            Assert.DoesNotContain(" guards=1 ", next);
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
     public void RetailSecurity_records_retail_guarded_each_day_when_cover_stays_trained()
     {
         var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-guard-day-" + Guid.NewGuid().ToString("N")));

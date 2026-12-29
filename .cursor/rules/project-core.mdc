@@ -15,8 +15,8 @@ alwaysApply: true
 - **Checkpoint saves:** Write each `cp_*` file once. Never overwrite an existing checkpoint in place. See [checkpoint-saves.mdc](checkpoint-saves.mdc).
 
 ## Sacred Strategy Doctrine
-Numbered files in `doc/requirements/strategy/` (`INDEX.md`, `00_northstar.md`, `01`–`06`) are sacred operating doctrine. `00_northstar.md` is the execution bible (which story is next). Stories changing Open, Where, Price, Hours, Marketing, Loans, HR, Logistics, or War must cite and implement the numbered file—never invent conflicting rules.
-- **Precedence:** (1) `START_TO_WIN.md` → (2) `MOD_PLAN_AUDIT.md` → (3) `strategy/00_northstar.md` (story order) → (4) `strategy/INDEX.md` + `01`–`06` → (5) `strategy.md` → (6) older unnumbered notes (history only).
+Numbered files in `doc/requirements/strategy/` (`INDEX.md`, `00_northstar.md`, `01`–`07`) are sacred operating doctrine. `00_northstar.md` is the execution bible (which story is next). Stories changing Open, Where, Price, Hours, Marketing, Loans, HR, Logistics, Analytics, or War must cite and implement the numbered file—never invent conflicting rules.
+- **Precedence:** (1) `START_TO_WIN.md` → (2) `MOD_PLAN_AUDIT.md` → (3) `strategy/00_northstar.md` (story order) → (4) `strategy/INDEX.md` + `01`–`07` → (5) `strategy.md` → (6) older unnumbered notes (history only).
 - `doc/gemini/` and `dropzone/` are transient, never canon. Community dollar tables are calibration until locked by a Tier 1 test.
 
 ## Shell Reflection Constraint (Allowlist Hygiene)
@@ -28,3 +28,4 @@ Numbered files in `doc/requirements/strategy/` (`INDEX.md`, `00_northstar.md`, `
 - **Tier 2 continue logs, `Walk-Soak`, or soak regression classification:** Load `soak-protocol` skill.
 - **Epic close (`SWAT` or final-story `CMPH`):** Load `epic-close-swat` skill.
 - **`gemini this` / `repo to text` / `saved game to text` / `save map`:** Load `gemini-handoff` skill.
+- **`repo to text`:** Never dump two full copies of the repo. On a feature branch run `script/Export-GeminiSnapshot.ps1` for **4** files, each `<= 250 KB`, including `00_BRANCH_DELTA.diff`. On `main`, or if they say **do only main**, run `script/Export-GeminiSnapshot.ps1 -OnlyMain`.

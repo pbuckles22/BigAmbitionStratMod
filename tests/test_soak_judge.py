@@ -561,11 +561,11 @@ def test_phase_sums_still_leave_skipActive_as_the_wall():
         "panelMs=0 panelN=0 introMs=0 introN=0 scanMs=40 scanN=2"
     )
     lines = [
-        "mod.loaded version=1.25.30 build=3682",
-        "intro.started version=1.25.30 day=1 call=Intro.IntroCharacterCustomizer.StartGame",
-        "time.advanced version=1.25.30 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+        "mod.loaded version=1.25.31.10 build=3682",
+        "intro.started version=1.25.31.10 day=1 call=Intro.IntroCharacterCustomizer.StartGame",
+        "time.advanced version=1.25.31.10 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
         (
-            "spend.store version=1.25.30 day=2 street=ba:street_seventhavenue number=15 "
+            "spend.store version=1.25.31.10 day=2 street=ba:street_seventhavenue number=15 "
             "kind=retail sales=900 goods=100 wages=0 rent=87 marketing=0 theft=0 "
             "license=0 ongoing=87 profit=713 check=713 gap=0"
         ),
@@ -579,7 +579,7 @@ def test_phase_sums_still_leave_skipActive_as_the_wall():
     assert parsed.perf_summaries[0]["skipActive"] == "14.0"
     samples = judge.day2_plus_wall_samples(parsed)
     assert samples == [14.0, 14.0, 14.0]
-    result = judge.judge_parsed(parsed, day_limit=6, expect_version="1.25.30")
+    result = judge.judge_parsed(parsed, day_limit=6, expect_version="1.25.31.10")
     assert result.status == "fail"
     assert result.reason == "slow_clock"
 
@@ -596,13 +596,13 @@ def test_continue_wall_mean_is_reported_and_does_not_fail():
     """Days 51–52: wall mean over 13 is the game. Our tick did not jump. Roll stayed under 2s."""
     log = "\n".join(
         [
-            "mod.loaded version=1.25.30 build=3682",
-            "time.advanced version=1.25.30 day=51 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
-            "staff.held version=1.25.30 day=51 employees=47 raised=1 aged=0 complaints=0 poach=0 sick=0",
+            "mod.loaded version=1.25.31.10 build=3682",
+            "time.advanced version=1.25.31.10 day=51 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+            "staff.held version=1.25.31.10 day=51 employees=47 raised=1 aged=0 complaints=0 poach=0 sick=0",
             _perf(51, 13.92, 11, 3700, 1090),
-            "staff.held version=1.25.30 day=52 employees=47 raised=1 aged=0 complaints=0 poach=0 sick=0",
+            "staff.held version=1.25.31.10 day=52 employees=47 raised=1 aged=0 complaints=0 poach=0 sick=0",
             _perf(52, 15.72, 468, 3076, 1090),
-            "staff.held version=1.25.30 day=53 employees=47 raised=1 aged=0 complaints=0 poach=0 sick=0",
+            "staff.held version=1.25.31.10 day=53 employees=47 raised=1 aged=0 complaints=0 poach=0 sick=0",
             _perf(53, 13.03, 506, 3295, 1191),
         ]
     )
@@ -623,8 +623,8 @@ def test_continue_wall_mean_is_reported_and_does_not_fail():
 def test_continue_roll_over_two_seconds_fails():
     log = "\n".join(
         [
-            "mod.loaded version=1.25.30 build=3682",
-            "staff.held version=1.25.30 day=55 employees=51 raised=0 aged=0 complaints=0 poach=0 sick=0",
+            "mod.loaded version=1.25.31.10 build=3682",
+            "staff.held version=1.25.31.10 day=55 employees=51 raised=0 aged=0 complaints=0 poach=0 sick=0",
             _perf(55, 16.07, 13, 4296, 2500),
         ]
     )
@@ -637,10 +637,10 @@ def test_continue_roll_over_two_seconds_fails():
 def test_continue_tick_jump_without_growth_fails():
     log = "\n".join(
         [
-            "mod.loaded version=1.25.30 build=3682",
-            "staff.held version=1.25.30 day=56 employees=51 raised=0 aged=0 complaints=0 poach=0 sick=0",
+            "mod.loaded version=1.25.31.10 build=3682",
+            "staff.held version=1.25.31.10 day=56 employees=51 raised=0 aged=0 complaints=0 poach=0 sick=0",
             _perf(56, 12.98, 14, 4150, 1100),
-            "staff.held version=1.25.30 day=57 employees=51 raised=0 aged=0 complaints=0 poach=0 sick=0",
+            "staff.held version=1.25.31.10 day=57 employees=51 raised=0 aged=0 complaints=0 poach=0 sick=0",
             _perf(57, 15.67, 14, 5600, 1100),
         ]
     )
@@ -653,21 +653,21 @@ def test_continue_tick_jump_without_growth_fails():
 def test_continue_tick_jump_is_allowed_when_staff_or_a_building_grows():
     hired = "\n".join(
         [
-            "mod.loaded version=1.25.30 build=3682",
-            "staff.held version=1.25.30 day=54 employees=47 raised=0 aged=0 complaints=0 poach=0 sick=0",
+            "mod.loaded version=1.25.31.10 build=3682",
+            "staff.held version=1.25.31.10 day=54 employees=47 raised=0 aged=0 complaints=0 poach=0 sick=0",
             _perf(54, 13.44, 500, 3600, 1100),
-            "staff.held version=1.25.30 day=55 employees=51 raised=0 aged=0 complaints=0 poach=0 sick=0",
+            "staff.held version=1.25.31.10 day=55 employees=51 raised=0 aged=0 complaints=0 poach=0 sick=0",
             _perf(55, 14.00, 500, 5200, 1100),
         ]
     )
     assert judge.continue_clock(judge.parse_log(hired)).status == "pass"
     rented = "\n".join(
         [
-            "mod.loaded version=1.25.30 build=3682",
-            "staff.held version=1.25.30 day=57 employees=51 raised=0 aged=0 complaints=0 poach=0 sick=0",
+            "mod.loaded version=1.25.31.10 build=3682",
+            "staff.held version=1.25.31.10 day=57 employees=51 raised=0 aged=0 complaints=0 poach=0 sick=0",
             _perf(57, 13.00, 100, 3000, 1100),
-            "building.rented version=1.25.30 day=58 street=ba:street_ninthavenue number=26 call=Helpers.BuildingHelper.RentBuilding",
-            "staff.held version=1.25.30 day=58 employees=51 raised=0 aged=0 complaints=0 poach=0 sick=0",
+            "building.rented version=1.25.31.10 day=58 street=ba:street_ninthavenue number=26 call=Helpers.BuildingHelper.RentBuilding",
+            "staff.held version=1.25.31.10 day=58 employees=51 raised=0 aged=0 complaints=0 poach=0 sick=0",
             _perf(58, 15.74, 100, 4500, 1100),
         ]
     )
@@ -677,9 +677,9 @@ def test_continue_tick_jump_is_allowed_when_staff_or_a_building_grows():
 def test_continue_partial_day_and_a_slow_rate_stay_out_of_the_wall_mean():
     partial = "\n".join(
         [
-            "mod.loaded version=1.25.30 build=3682",
+            "mod.loaded version=1.25.31.10 build=3682",
             _perf(50, 3.26, 298, 935, 5000, held=72.13),
-            "staff.held version=1.25.30 day=51 employees=47 raised=0 aged=0 complaints=0 poach=0 sick=0",
+            "staff.held version=1.25.31.10 day=51 employees=47 raised=0 aged=0 complaints=0 poach=0 sick=0",
             _perf(51, 13.92, 11, 3700, 1090),
         ]
     )
@@ -688,16 +688,16 @@ def test_continue_partial_day_and_a_slow_rate_stay_out_of_the_wall_mean():
     assert clock.reason == "tick"
     slow = "\n".join(
         [
-            "mod.loaded version=1.25.30 build=3682",
-            "time.advanced version=1.25.30 day=2 span=365d rate=40 reason=frame call=Timemachine.TimeMachine.SkipTime",
+            "mod.loaded version=1.25.31.10 build=3682",
+            "time.advanced version=1.25.31.10 day=2 span=365d rate=40 reason=frame call=Timemachine.TimeMachine.SkipTime",
             _perf(2, 12.0, 10, 800, 400),
         ]
     )
     assert judge.continue_clock(judge.parse_log(slow)).reason == "slow_clock"
     idle = "\n".join(
         [
-            "mod.loaded version=1.25.30 build=3682",
-            "time.idle version=1.25.30 day=3 reason=slow",
+            "mod.loaded version=1.25.31.10 build=3682",
+            "time.idle version=1.25.31.10 day=3 reason=slow",
             _perf(3, 12.0, 10, 800, 400),
         ]
     )
@@ -707,11 +707,11 @@ def test_continue_partial_day_and_a_slow_rate_stay_out_of_the_wall_mean():
 def test_chain_perf_sums_to_continue_log_clock():
     # Chain: mod.loaded → perf.summary phase sums → continue log clock, wall mean reported
     lines = [
-        "mod.loaded version=1.25.30 build=3682",
-        "time.advanced version=1.25.30 day=51 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
-        "staff.held version=1.25.30 day=51 employees=47 raised=1 aged=0 complaints=0 poach=0 sick=0",
+        "mod.loaded version=1.25.31.10 build=3682",
+        "time.advanced version=1.25.31.10 day=51 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+        "staff.held version=1.25.31.10 day=51 employees=47 raised=1 aged=0 complaints=0 poach=0 sick=0",
         _perf(51, 13.92, 11, 3700, 1090),
-        "staff.held version=1.25.30 day=52 employees=47 raised=1 aged=0 complaints=0 poach=0 sick=0",
+        "staff.held version=1.25.31.10 day=52 employees=47 raised=1 aged=0 complaints=0 poach=0 sick=0",
         _perf(52, 15.72, 468, 3076, 1090),
     ]
     parsed = judge.parse_log("\n".join(lines))
@@ -943,16 +943,16 @@ spend.store version=1.21.2.3.1 day=2 street=ba:street_seventhavenue number=15 ki
 
 def test_checkpoint_load_sales_without_intro_passes():
     log = """
-mod.loaded version=1.25.30 build=3682
-spend.store version=1.25.30 day=19 street=ba:street_seventhavenue number=15 kind=retail sales=3684.4 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
+mod.loaded version=1.25.31.10 build=3682
+spend.store version=1.25.31.10 day=19 street=ba:street_seventhavenue number=15 kind=retail sales=3684.4 goods=366 wages=0 rent=0 marketing=100 theft=0 license=0 ongoing=100 profit=937 check=937 gap=0
 """.strip()
-    blocked = judge.judge_log(log, day_limit=6, expect_version="1.25.30")
+    blocked = judge.judge_log(log, day_limit=6, expect_version="1.25.31.10")
     assert blocked.status == "fail"
     assert blocked.reason == "intro_start"
     result = judge.judge_log(
         log,
         day_limit=6,
-        expect_version="1.25.30",
+        expect_version="1.25.31.10",
         from_checkpoint=True,
     )
     assert result.status == "pass"
@@ -963,15 +963,15 @@ spend.store version=1.25.30 day=19 street=ba:street_seventhavenue number=15 kind
 def test_harvest_live_1_25_6_checkpoint_day23_no_sales_stays_pending():
     """Harvest: 1.25.10 cp_03 load day 23 before the first dump stays pending past calendar day 6."""
     log = """
-mod.loaded version=1.25.30 build=3682
-needs.read version=1.25.30 day=23 energy=100 hunger=88.99 happiness=100 energyOff=false happinessOff=false
-crash.caught version=1.25.30 where=RentBridge.Live.1 type=NullReferenceException slug=UNHANDLED day=23 payload=- trail=TryAdvanceWarehouseDaytime message=nre
-warehouse.missed version=1.25.30 day=23 reason=rent
+mod.loaded version=1.25.31.10 build=3682
+needs.read version=1.25.31.10 day=23 energy=100 hunger=88.99 happiness=100 energyOff=false happinessOff=false
+crash.caught version=1.25.31.10 where=RentBridge.Live.1 type=NullReferenceException slug=UNHANDLED day=23 payload=- trail=TryAdvanceWarehouseDaytime message=nre
+warehouse.missed version=1.25.31.10 day=23 reason=rent
 """.strip()
     result = judge.judge_log(
         log,
         day_limit=6,
-        expect_version="1.25.30",
+        expect_version="1.25.31.10",
         from_checkpoint=True,
     )
     assert result.status == "pending"
@@ -983,13 +983,13 @@ warehouse.missed version=1.25.30 day=23 reason=rent
 def test_harvest_live_1_25_6_checkpoint_day24_needs_read_stays_pending():
     """Harvest: 1.25.10 cp_03 load day 24 needs.read must not fail no_sales on day-limit 6."""
     log = """
-mod.loaded version=1.25.30 build=3682
-needs.read version=1.25.30 day=24 energy=86.57 hunger=94.95 happiness=100 energyOff=false happinessOff=false
+mod.loaded version=1.25.31.10 build=3682
+needs.read version=1.25.31.10 day=24 energy=86.57 hunger=94.95 happiness=100 energyOff=false happinessOff=false
 """.strip()
     result = judge.judge_log(
         log,
         day_limit=6,
-        expect_version="1.25.30",
+        expect_version="1.25.31.10",
         from_checkpoint=True,
     )
     assert result.status == "pending"
@@ -1000,14 +1000,14 @@ needs.read version=1.25.30 day=24 energy=86.57 hunger=94.95 happiness=100 energy
 
 def test_checkpoint_load_day29_without_sales_stays_pending():
     log = """
-mod.loaded version=1.25.30 build=3682
-needs.read version=1.25.30 day=24 energy=86.57 hunger=94.95 happiness=100 energyOff=false happinessOff=false
-needs.read version=1.25.30 day=29 energy=86.57 hunger=94.95 happiness=100 energyOff=false happinessOff=false
+mod.loaded version=1.25.31.10 build=3682
+needs.read version=1.25.31.10 day=24 energy=86.57 hunger=94.95 happiness=100 energyOff=false happinessOff=false
+needs.read version=1.25.31.10 day=29 energy=86.57 hunger=94.95 happiness=100 energyOff=false happinessOff=false
 """.strip()
     result = judge.judge_log(
         log,
         day_limit=6,
-        expect_version="1.25.30",
+        expect_version="1.25.31.10",
         from_checkpoint=True,
     )
     assert result.status == "pending"
@@ -1017,14 +1017,14 @@ needs.read version=1.25.30 day=29 energy=86.57 hunger=94.95 happiness=100 energy
 
 def test_checkpoint_load_fails_no_sales_six_days_after_the_load_day():
     log = """
-mod.loaded version=1.25.30 build=3682
-needs.read version=1.25.30 day=24 energy=86.57 hunger=94.95 happiness=100 energyOff=false happinessOff=false
-needs.read version=1.25.30 day=30 energy=86.57 hunger=94.95 happiness=100 energyOff=false happinessOff=false
+mod.loaded version=1.25.31.10 build=3682
+needs.read version=1.25.31.10 day=24 energy=86.57 hunger=94.95 happiness=100 energyOff=false happinessOff=false
+needs.read version=1.25.31.10 day=30 energy=86.57 hunger=94.95 happiness=100 energyOff=false happinessOff=false
 """.strip()
     result = judge.judge_log(
         log,
         day_limit=6,
-        expect_version="1.25.30",
+        expect_version="1.25.31.10",
         from_checkpoint=True,
     )
     assert result.status == "fail"
@@ -1036,22 +1036,22 @@ needs.read version=1.25.30 day=30 energy=86.57 hunger=94.95 happiness=100 energy
 def test_chain_checkpoint_day24_waits_then_sales_passes():
     # Chain: checkpoint load → day past 6 → sales dump → judge
     boot = """
-mod.loaded version=1.25.30 build=3682
-needs.read version=1.25.30 day=24 energy=86.57 hunger=94.95 happiness=100 energyOff=false happinessOff=false
+mod.loaded version=1.25.31.10 build=3682
+needs.read version=1.25.31.10 day=24 energy=86.57 hunger=94.95 happiness=100 energyOff=false happinessOff=false
 """.strip()
     waiting = judge.judge_log(
         boot,
         day_limit=6,
-        expect_version="1.25.30",
+        expect_version="1.25.31.10",
         from_checkpoint=True,
     )
     assert waiting.status == "pending"
     assert waiting.reason == "waiting_for_sales"
-    sold = boot + "\nspend.store version=1.25.30 day=24 street=ba:street_seventhavenue number=22 kind=service sales=7976.54 goods=0 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=7976.54 check=7976.54 gap=0"
+    sold = boot + "\nspend.store version=1.25.31.10 day=24 street=ba:street_seventhavenue number=22 kind=service sales=7976.54 goods=0 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=7976.54 check=7976.54 gap=0"
     result = judge.judge_log(
         sold,
         day_limit=6,
-        expect_version="1.25.30",
+        expect_version="1.25.31.10",
         from_checkpoint=True,
     )
     assert result.status == "pass"
@@ -1069,11 +1069,11 @@ _LIVE_CHECKPOINT_LOAD_WALL = (
 
 def _checkpoint_wall_log(*perf_lines: str) -> str:
     rows = [
-        "mod.loaded version=1.25.30 build=3682",
-        "needs.read version=1.25.30 day=24 energy=86.57 hunger=94.95 happiness=100 energyOff=false happinessOff=false",
-        "time.advanced version=1.25.30 day=24 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+        "mod.loaded version=1.25.31.10 build=3682",
+        "needs.read version=1.25.31.10 day=24 energy=86.57 hunger=94.95 happiness=100 energyOff=false happinessOff=false",
+        "time.advanced version=1.25.31.10 day=24 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
         (
-            "spend.store version=1.25.30 day=24 street=ba:street_tenthavenue number=12 "
+            "spend.store version=1.25.31.10 day=24 street=ba:street_tenthavenue number=12 "
             "kind=service sales=11148.57 goods=0 wages=0 rent=0 marketing=0 theft=0 "
             "license=0 ongoing=0 profit=11148.57 check=11148.57 gap=0"
         ),
@@ -1101,7 +1101,7 @@ def test_harvest_live_1_25_6_checkpoint_load_day_wall_sample_is_excluded():
     result = judge.judge_log(
         log,
         day_limit=6,
-        expect_version="1.25.30",
+        expect_version="1.25.31.10",
         from_checkpoint=True,
     )
     assert result.status == "pass"
@@ -1120,7 +1120,7 @@ def test_harvest_live_1_25_6_checkpoint_n3_including_load_day_does_not_fail_slow
     result = judge.judge_log(
         log,
         day_limit=6,
-        expect_version="1.25.30",
+        expect_version="1.25.31.10",
         from_checkpoint=True,
     )
     assert result.status == "pass"
@@ -1164,7 +1164,7 @@ def test_chain_checkpoint_load_sales_then_post_load_wall_check(tmp_path):
     judged = judge.judge_log(
         log,
         day_limit=6,
-        expect_version="1.25.30",
+        expect_version="1.25.31.10",
         from_checkpoint=True,
     )
     assert judged.status == "pass"
@@ -1183,7 +1183,7 @@ def test_chain_checkpoint_load_sales_then_post_load_wall_check(tmp_path):
     assert spec.loader is not None
     spec.loader.exec_module(module)
     code = module.main(
-        ["--log", str(path), "--expect-version", "1.25.30", "--from-checkpoint"]
+        ["--log", str(path), "--expect-version", "1.25.31.10", "--from-checkpoint"]
     )
     assert code == 0
     report = judge.format_wall_report(parsed, from_checkpoint=True)
@@ -1222,15 +1222,15 @@ _LIVE_ALDO_DAY23 = (
 def _aldo_checkpoint_wall_log() -> str:
     return "\n".join(
         [
-            "mod.loaded version=1.25.30 build=3682",
-            "needs.read version=1.25.30 day=19 energy=86.16 hunger=86.72 happiness=100 energyOff=false happinessOff=false",
-            "time.advanced version=1.25.30 day=19 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+            "mod.loaded version=1.25.31.10 build=3682",
+            "needs.read version=1.25.31.10 day=19 energy=86.16 hunger=86.72 happiness=100 energyOff=false happinessOff=false",
+            "time.advanced version=1.25.31.10 day=19 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
             (
-                "warehouse.rented version=1.25.30 day=19 street=ba:street_twentythirdstreet "
+                "warehouse.rented version=1.25.31.10 day=19 street=ba:street_twentythirdstreet "
                 "number=11 size=I1 bays=2 call=Helpers.BuildingHelper.RentBuilding"
             ),
             (
-                "spend.store version=1.25.30 day=19 street=ba:street_twentyfirststreet number=21 "
+                "spend.store version=1.25.31.10 day=19 street=ba:street_twentyfirststreet number=21 "
                 "kind=service sales=10935.54 goods=0 wages=51.4834 rent=88 marketing=0 theft=0 "
                 "license=0 ongoing=139.4834 profit=10796.06 check=10796.0566 gap=0.0034"
             ),
@@ -1278,7 +1278,7 @@ def test_chain_aldo_checkpoint_warehouse_then_wall_slow_clock(tmp_path):
     judged = judge.judge_log(
         log,
         day_limit=6,
-        expect_version="1.25.30",
+        expect_version="1.25.31.10",
         from_checkpoint=True,
     )
     assert judged.max_sales == 10935.54
@@ -1298,7 +1298,7 @@ def test_chain_aldo_checkpoint_warehouse_then_wall_slow_clock(tmp_path):
     assert spec.loader is not None
     spec.loader.exec_module(module)
     code = module.main(
-        ["--log", str(path), "--expect-version", "1.25.30", "--from-checkpoint"]
+        ["--log", str(path), "--expect-version", "1.25.31.10", "--from-checkpoint"]
     )
     assert code == 1
     report = judge.format_wall_report(parsed, from_checkpoint=True)
@@ -1313,11 +1313,11 @@ def test_harvest_live_1_25_6_checkpoint_n3_mean_13_20_fails_slow_clock():
     """Harvest: 1.25.10 cp_03 reload n=3 mean=13.20 fails checkpoint wall slow_clock."""
     log = "\n".join(
         [
-            "mod.loaded version=1.25.30 build=3682",
-            "needs.read version=1.25.30 day=20 energy=88.08 hunger=91.22 happiness=100 energyOff=false happinessOff=false",
-            "time.advanced version=1.25.30 day=20 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+            "mod.loaded version=1.25.31.10 build=3682",
+            "needs.read version=1.25.31.10 day=20 energy=88.08 hunger=91.22 happiness=100 energyOff=false happinessOff=false",
+            "time.advanced version=1.25.31.10 day=20 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
             (
-                "spend.store version=1.25.30 day=20 street=ba:street_twentyfirststreet number=21 "
+                "spend.store version=1.25.31.10 day=20 street=ba:street_twentyfirststreet number=21 "
                 "kind=service sales=11432.61 goods=0 wages=52.0891 rent=88 marketing=0 theft=0 "
                 "license=0 ongoing=140.0891 profit=11292.52 check=11292.5209 gap=-0.0009"
             ),
@@ -1358,7 +1358,7 @@ def test_harvest_live_1_25_6_checkpoint_n3_mean_13_20_fails_slow_clock():
     judged = judge.judge_log(
         log,
         day_limit=6,
-        expect_version="1.25.30",
+        expect_version="1.25.31.10",
         from_checkpoint=True,
     )
     assert judged.status == "fail"
@@ -1369,15 +1369,15 @@ def test_harvest_live_1_25_6_mary_brewer_checkpoint_n4_mean_13_36_fails_slow_clo
     """Harvest: 1.25.10 Mary Brewer cp_03 post-load n=4 mean=13.36 fails slow_clock."""
     log = "\n".join(
         [
-            "mod.loaded version=1.25.30 build=3682",
-            "needs.read version=1.25.30 day=1129 energy=91.27 hunger=87.21 happiness=90 energyOff=false happinessOff=false",
-            "time.advanced version=1.25.30 day=1129 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+            "mod.loaded version=1.25.31.10 build=3682",
+            "needs.read version=1.25.31.10 day=1129 energy=91.27 hunger=87.21 happiness=90 energyOff=false happinessOff=false",
+            "time.advanced version=1.25.31.10 day=1129 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
             (
-                "warehouse.rented version=1.25.30 day=1129 street=ba:street_twentythirdstreet "
+                "warehouse.rented version=1.25.31.10 day=1129 street=ba:street_twentythirdstreet "
                 "number=11 size=I1 bays=2 call=Helpers.BuildingHelper.RentBuilding"
             ),
             (
-                "spend.store version=1.25.30 day=1129 street=ba:street_broadwaystreet number=12 "
+                "spend.store version=1.25.31.10 day=1129 street=ba:street_broadwaystreet number=12 "
                 "kind=cost sales=58773 goods=0 wages=22097.88 rent=297 marketing=3250 theft=0 "
                 "license=0 ongoing=25644.88 profit=33128.12 check=33128.12 gap=0"
             ),
@@ -1431,15 +1431,15 @@ def test_harvest_live_1_25_6_mary_brewer_checkpoint_n48_mean_13_57_fails_slow_cl
         15.66, 12.89, 16.05, 12.95, 12.73, 13.34, 12.58, 12.98,
     ]
     lines = [
-        "mod.loaded version=1.25.30 build=3682",
-        "needs.read version=1.25.30 day=1129 energy=91.27 hunger=87.21 happiness=90 energyOff=false happinessOff=false",
-        "time.advanced version=1.25.30 day=1129 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+        "mod.loaded version=1.25.31.10 build=3682",
+        "needs.read version=1.25.31.10 day=1129 energy=91.27 hunger=87.21 happiness=90 energyOff=false happinessOff=false",
+        "time.advanced version=1.25.31.10 day=1129 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
         (
-            "warehouse.rented version=1.25.30 day=1129 street=ba:street_twentythirdstreet "
+            "warehouse.rented version=1.25.31.10 day=1129 street=ba:street_twentythirdstreet "
             "number=11 size=I1 bays=2 call=Helpers.BuildingHelper.RentBuilding"
         ),
         (
-            "spend.store version=1.25.30 day=1129 street=ba:street_broadwaystreet number=12 "
+            "spend.store version=1.25.31.10 day=1129 street=ba:street_broadwaystreet number=12 "
             "kind=cost sales=58773 goods=0 wages=22097.88 rent=297 marketing=3250 theft=0 "
             "license=0 ongoing=25644.88 profit=33128.12 check=33128.12 gap=0"
         ),
@@ -1562,15 +1562,15 @@ def test_route_forecast_day_does_not_fail_autopilot_absent():
     """
     # Chain: mod.loaded → routes.written forecast → day.rolled day=2 → still waiting for sales
     log = """
-mod.loaded version=1.25.30 build=3682
-intro.started version=1.25.30 day=1 call=Intro.IntroCharacterCustomizer.StartGame
-intro.continued version=1.25.30 day=1 call=Intro.IntroToGameTransition.Continue
-time.advanced version=1.25.30 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
-spend.store version=1.25.30 day=1 street=ba:street_thirdstreet number=35 kind=service sales=0 goods=0 wages=0 rent=23 marketing=0 theft=0 license=0 ongoing=23 profit=-23 check=-23 gap=0
-routes.written version=1.25.30 routes=2 warehouses=0 warehouse=ba:street_firststreet 37 destination=ba:street_thirdstreet 35 item=ba:itemname_energydrink day=3
-day.rolled version=1.25.30 day=2
+mod.loaded version=1.25.31.10 build=3682
+intro.started version=1.25.31.10 day=1 call=Intro.IntroCharacterCustomizer.StartGame
+intro.continued version=1.25.31.10 day=1 call=Intro.IntroToGameTransition.Continue
+time.advanced version=1.25.31.10 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
+spend.store version=1.25.31.10 day=1 street=ba:street_thirdstreet number=35 kind=service sales=0 goods=0 wages=0 rent=23 marketing=0 theft=0 license=0 ongoing=23 profit=-23 check=-23 gap=0
+routes.written version=1.25.31.10 routes=2 warehouses=0 warehouse=ba:street_firststreet 37 destination=ba:street_thirdstreet 35 item=ba:itemname_energydrink day=3
+day.rolled version=1.25.31.10 day=2
 """.strip()
-    result = judge.judge_log(log, day_limit=6, expect_version="1.25.30")
+    result = judge.judge_log(log, day_limit=6, expect_version="1.25.31.10")
     assert result.status == "pending"
     assert result.reason == "waiting_for_sales"
 
@@ -1582,14 +1582,14 @@ def test_selling_store_with_no_autopilot_day_fails_as_autopilot_absent():
     Sales alone passed the judge. From 1.24.2.18 a roll past day 2 with no autopilot.day line fails.
     """
     log = """
-mod.loaded version=1.25.30 build=3750
-intro.started version=1.25.30 day=1 call=Intro.IntroCharacterCustomizer.StartGame
-intro.continued version=1.25.30 day=1 call=Intro.IntroToGameTransition.Continue
-time.advanced version=1.25.30 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
-spend.store version=1.25.30 day=2 street=ba:street_seventhavenue number=20 kind=service sales=1688 goods=0 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=1524 check=1524 gap=0
-day.rolled version=1.25.30 day=3
+mod.loaded version=1.25.31.10 build=3750
+intro.started version=1.25.31.10 day=1 call=Intro.IntroCharacterCustomizer.StartGame
+intro.continued version=1.25.31.10 day=1 call=Intro.IntroToGameTransition.Continue
+time.advanced version=1.25.31.10 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
+spend.store version=1.25.31.10 day=2 street=ba:street_seventhavenue number=20 kind=service sales=1688 goods=0 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=1524 check=1524 gap=0
+day.rolled version=1.25.31.10 day=3
 """.strip()
-    result = judge.judge_log(log, day_limit=6, expect_version="1.25.30")
+    result = judge.judge_log(log, day_limit=6, expect_version="1.25.31.10")
     assert result.status == "fail"
     assert result.reason == "autopilot_absent"
     line = judge.format_judgment(result)
@@ -1603,16 +1603,16 @@ def test_harvest_live_1_25_6_checkpoint_watch_day_rolled_before_autopilot_stays_
     Watch mode must stay pending until that roll closes.
     """
     log = """
-mod.loaded version=1.25.30 build=3682
-needs.read version=1.25.30 day=21 energy=93.12 hunger=100 happiness=100 energyOff=false happinessOff=false
-time.advanced version=1.25.30 day=21 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
-spend.store version=1.25.30 day=21 street=ba:street_twentyfirststreet number=21 kind=service sales=11432.61 goods=0 wages=52.6927 rent=88 marketing=0 theft=0 license=0 ongoing=140.6927 profit=11291.92 check=11291.9173 gap=0.0027
-day.rolled version=1.25.30 day=22
+mod.loaded version=1.25.31.10 build=3682
+needs.read version=1.25.31.10 day=21 energy=93.12 hunger=100 happiness=100 energyOff=false happinessOff=false
+time.advanced version=1.25.31.10 day=21 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
+spend.store version=1.25.31.10 day=21 street=ba:street_twentyfirststreet number=21 kind=service sales=11432.61 goods=0 wages=52.6927 rent=88 marketing=0 theft=0 license=0 ongoing=140.6927 profit=11291.92 check=11291.9173 gap=0.0027
+day.rolled version=1.25.31.10 day=22
 """.strip()
     watched = judge.judge_log(
         log,
         day_limit=6,
-        expect_version="1.25.30",
+        expect_version="1.25.31.10",
         require_boot=True,
         from_checkpoint=True,
     )
@@ -1621,7 +1621,7 @@ day.rolled version=1.25.30 day=22
     closed = judge.judge_log(
         log + "\nperf.summary day=21 skipActive=15.73 skipHeld=116.74 toggles=1 hitches=419 top=BizTick topMaxMs=1364.1 fastMs=49325.73 fastN=166 bizMs=1610.24 bizN=5 rollMs=342.42 rollN=1 panelMs=4.04 panelN=1 introMs=48340.87 introN=282 scanMs=47921.38 scanN=289",
         day_limit=6,
-        expect_version="1.25.30",
+        expect_version="1.25.31.10",
         require_boot=True,
         from_checkpoint=True,
     )
@@ -1632,24 +1632,24 @@ day.rolled version=1.25.30 day=22
 def test_chain_checkpoint_watch_waits_for_autopilot_day_then_sales():
     """Chain: mod.loaded → checkpoint load → day.rolled → autopilot.day → sales."""
     partial = """
-mod.loaded version=1.25.30 build=3682
-needs.read version=1.25.30 day=21 energy=93.12 hunger=100 happiness=100 energyOff=false happinessOff=false
-spend.store version=1.25.30 day=21 street=ba:street_twentyfirststreet number=21 kind=service sales=11432.61 goods=0 wages=52.6927 rent=88 marketing=0 theft=0 license=0 ongoing=140.6927 profit=11291.92 check=11291.9173 gap=0.0027
-day.rolled version=1.25.30 day=22
+mod.loaded version=1.25.31.10 build=3682
+needs.read version=1.25.31.10 day=21 energy=93.12 hunger=100 happiness=100 energyOff=false happinessOff=false
+spend.store version=1.25.31.10 day=21 street=ba:street_twentyfirststreet number=21 kind=service sales=11432.61 goods=0 wages=52.6927 rent=88 marketing=0 theft=0 license=0 ongoing=140.6927 profit=11291.92 check=11291.9173 gap=0.0027
+day.rolled version=1.25.31.10 day=22
 """.strip()
     waiting = judge.judge_log(
         partial,
         day_limit=6,
-        expect_version="1.25.30",
+        expect_version="1.25.31.10",
         require_boot=True,
         from_checkpoint=True,
     )
     assert waiting.status == "pending"
     assert waiting.reason == "waiting_for_sales"
     done = judge.judge_log(
-        partial + "\nautopilot.day version=1.25.30 day=22 ran=true",
+        partial + "\nautopilot.day version=1.25.31.10 day=22 ran=true",
         day_limit=6,
-        expect_version="1.25.30",
+        expect_version="1.25.31.10",
         require_boot=True,
         from_checkpoint=True,
     )
@@ -1660,15 +1660,15 @@ day.rolled version=1.25.30 day=22
 
 def test_selling_store_with_autopilot_day_passes_sales():
     log = """
-mod.loaded version=1.25.30 build=3750
-intro.started version=1.25.30 day=1 call=Intro.IntroCharacterCustomizer.StartGame
-intro.continued version=1.25.30 day=1 call=Intro.IntroToGameTransition.Continue
-time.advanced version=1.25.30 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
-spend.store version=1.25.30 day=2 street=ba:street_seventhavenue number=20 kind=service sales=1688 goods=0 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=1524 check=1524 gap=0
-autopilot.day version=1.25.30 day=2 ran=true
-day.rolled version=1.25.30 day=3
+mod.loaded version=1.25.31.10 build=3750
+intro.started version=1.25.31.10 day=1 call=Intro.IntroCharacterCustomizer.StartGame
+intro.continued version=1.25.31.10 day=1 call=Intro.IntroToGameTransition.Continue
+time.advanced version=1.25.31.10 day=1 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime
+spend.store version=1.25.31.10 day=2 street=ba:street_seventhavenue number=20 kind=service sales=1688 goods=0 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=1524 check=1524 gap=0
+autopilot.day version=1.25.31.10 day=2 ran=true
+day.rolled version=1.25.31.10 day=3
 """.strip()
-    result = judge.judge_log(log, day_limit=6, expect_version="1.25.30")
+    result = judge.judge_log(log, day_limit=6, expect_version="1.25.31.10")
     assert result.status == "pass"
     assert result.reason == "sales"
 
@@ -1721,7 +1721,7 @@ def test_harvest_live_1_25_2_1_law_firm_g5_proof_is_not_alarm_g5_hold():
     assert spec.loader is not None
     sys.modules["soak_walk_harvest_g5"] = walk
     spec.loader.exec_module(walk)
-    version = "1.25.30"
+    version = "1.25.31.10"
     log = "\n".join(
         [
             f"mod.loaded version={version} build=3682",
@@ -1748,7 +1748,7 @@ def test_harvest_live_1_25_2_1_stall_remedy_g3_fails_regress():
     assert spec.loader is not None
     sys.modules["soak_regress_harvest_g3"] = regress
     spec.loader.exec_module(regress)
-    version = "1.25.30"
+    version = "1.25.31.10"
     log = "\n".join(
         [
             f"mod.loaded version={version} build=3682",
@@ -1867,7 +1867,7 @@ def test_harvest_live_1_25_19_retail_rent_then_stamp_cash_fails_walk():
     assert spec.loader is not None
     sys.modules["soak_walk_harvest_retail_cash"] = walk
     spec.loader.exec_module(walk)
-    version = "1.25.30"
+    version = "1.25.31.10"
     log = "\n".join(
         [
             f"mod.loaded version={version} build=3682",
@@ -1898,11 +1898,11 @@ def _live_1_25_21_checkpoint_n40_wall_log() -> str:
         16.06, 12.36, 13.13, 13.38, 16.01, 12.71, 13.52, 16.04, 12.44, 12.74,
     ]
     rows = [
-        "mod.loaded version=1.25.30 build=3682",
-        "needs.read version=1.25.30 day=23 energy=86.57 hunger=94.95 happiness=100 energyOff=false happinessOff=false",
-        "time.advanced version=1.25.30 day=23 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+        "mod.loaded version=1.25.31.10 build=3682",
+        "needs.read version=1.25.31.10 day=23 energy=86.57 hunger=94.95 happiness=100 energyOff=false happinessOff=false",
+        "time.advanced version=1.25.31.10 day=23 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
         (
-            "spend.store version=1.25.30 day=23 street=ba:street_fifthavenue number=23 "
+            "spend.store version=1.25.31.10 day=23 street=ba:street_fifthavenue number=23 "
             "kind=service sales=12510.34 goods=0 wages=0 rent=0 marketing=0 theft=0 "
             "license=0 ongoing=0 profit=11041.8 check=11041.8 gap=0"
         ),
@@ -1946,7 +1946,7 @@ def test_chain_barbara_checkpoint_sales_then_wall_slow_clock():
     judged = judge.judge_log(
         _live_1_25_21_checkpoint_n40_wall_log(),
         day_limit=6,
-        expect_version="1.25.30",
+        expect_version="1.25.31.10",
         from_checkpoint=True,
     )
     assert judged.status == "fail"
@@ -1959,11 +1959,11 @@ def test_chain_barbara_checkpoint_sales_then_wall_slow_clock():
 def _live_1_25_22_checkpoint_n5_wall_log() -> str:
     samples_in = [13.28, 12.69, 12.97, 13.99, 14.04]
     rows = [
-        "mod.loaded version=1.25.30 build=3682",
-        "needs.read version=1.25.30 day=23 energy=90.43 hunger=100 happiness=100 energyOff=false happinessOff=false",
-        "time.advanced version=1.25.30 day=23 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+        "mod.loaded version=1.25.31.10 build=3682",
+        "needs.read version=1.25.31.10 day=23 energy=90.43 hunger=100 happiness=100 energyOff=false happinessOff=false",
+        "time.advanced version=1.25.31.10 day=23 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
         (
-            "spend.store version=1.25.30 day=23 street=ba:street_fifthavenue number=23 "
+            "spend.store version=1.25.31.10 day=23 street=ba:street_fifthavenue number=23 "
             "kind=service sales=12516.9 goods=0 wages=0 rent=0 marketing=0 theft=0 "
             "license=0 ongoing=0 profit=12269.36 check=12269.36 gap=0"
         ),
@@ -2003,7 +2003,7 @@ def test_chain_barbara_1_25_22_checkpoint_sales_then_wall_slow_clock():
     judged = judge.judge_log(
         _live_1_25_22_checkpoint_n5_wall_log(),
         day_limit=6,
-        expect_version="1.25.30",
+        expect_version="1.25.31.10",
         from_checkpoint=True,
     )
     assert judged.status == "fail"
@@ -2011,3 +2011,342 @@ def test_chain_barbara_1_25_22_checkpoint_sales_then_wall_slow_clock():
     wall = judge.wall_check(parsed, from_checkpoint=True)
     assert wall.status == "fail"
     assert wall.reason == "slow_clock"
+
+
+def test_harvest_live_1_25_31_1_checkpoint_sales_pass_does_not_hide_flagship_bag_zero():
+    """Harvest: 2026-12-28 Wanda Tocco cp_04 1.25.31.1. Judge sales pass is the load-day checkpoint."""
+    log = """
+mod.loaded version=1.25.31.1 build=3682
+spend.store version=1.25.31.1 day=68 street=ba:street_fifthavenue number=57 kind=retail sales=36990 goods=0 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=0 check=0 gap=0
+retail.open version=1.25.31.1 day=68 street=ba:street_fifthavenue number=57 requirements=true showcase=561 cashier=false hours=8-22 price=0 regBags=70 totalBags=70
+retail.open version=1.25.31.1 day=69 street=ba:street_fifthavenue number=57 requirements=true showcase=404 cashier=true hours=8-22 price=0 regBags=0 totalBags=0
+supply.forecast version=1.25.31.1 day=69 store=ba:street_fifthavenue 57 warehouse=Import Hub 11 23rd Street, Industry City item=ba:itemname_paperbag reason=short buffer=483
+store.connected version=1.25.31.1 day=70 store=ba:street_fifthavenue 57 warehouse=Clothingstore Hub 7 12th Street, Lower Manhattan item=ba:itemname_paperbag add=UI.Smartphone.Apps.BizMan.LogisticsManagers.LogisticsManagerPlanUI.AddDestination drop= target=942
+retail.open version=1.25.31.1 day=71 street=ba:street_fifthavenue number=57 requirements=true showcase=748 cashier=true hours=8-22 price=0 regBags=0 totalBags=0
+retail.open version=1.25.31.1 day=72 street=ba:street_fifthavenue number=57 requirements=true showcase=687 cashier=true hours=8-22 price=0 regBags=0 totalBags=0
+""".strip()
+    judged = judge.judge_log(
+        log,
+        day_limit=6,
+        expect_version="1.25.31.1",
+        from_checkpoint=True,
+    )
+    assert judged.status == "pass"
+    assert judged.reason == "sales"
+    assert judged.max_sales == 36990
+    assert "totalBags=0" in log
+    assert "reason=short buffer=483" in log
+    assert "target=942" in log
+
+
+def test_harvest_live_1_25_31_1_paused_feed_still_dry_day_69_and_71():
+    """Harvest: 2026-12-28 Wanda Tocco cp_04 second 1.25.31.1 soak. Feed pause did not keep morning bags."""
+    log = """
+mod.loaded version=1.25.31.1 build=3682
+spend.store version=1.25.31.1 day=68 street=ba:street_fifthavenue number=57 kind=retail sales=36990 goods=0 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=0 check=0 gap=0
+retail.open version=1.25.31.1 day=68 street=ba:street_fifthavenue number=57 requirements=true showcase=561 cashier=false hours=8-22 price=0 regBags=70 totalBags=70
+retail.open version=1.25.31.1 day=69 street=ba:street_fifthavenue number=57 requirements=true showcase=385 cashier=true hours=8-22 price=0 regBags=0 totalBags=0
+supply.forecast version=1.25.31.1 day=69 store=ba:street_fifthavenue 57 warehouse=Import Hub 11 23rd Street, Industry City item=ba:itemname_paperbag reason=short buffer=483
+hub.feed.paused version=1.25.31.1 day=69 store=ba:street_twelfthstreet 7 warehouse=Import Hub 11 23rd Street, Industry City item=ba:itemname_paperbag reason=short
+spend.store version=1.25.31.1 day=69 street=ba:street_fifthavenue number=57 kind=retail sales=13890 goods=0 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=0 check=0 gap=0
+restock.ordered version=1.25.31.1 day=69 warehouse=Import Hub 11 23rd Street, Industry City family=durables amount=3482 assign=UI.Smartphone.Apps.BizMan.PurchasingAgent.PurchasingAgentProductCellView.ChangeAssignedWarehouse start=UI.Smartphone.Apps.BizMan.PurchasingAgent.PurchasingAgentPlanUI.StartOrder
+retail.open version=1.25.31.1 day=70 street=ba:street_fifthavenue number=57 requirements=true showcase=900 cashier=true hours=8-22 price=0 regBags=81 totalBags=81
+supply.forecast version=1.25.31.1 day=70 store=ba:street_fifthavenue 57 warehouse=Clothingstore Hub 7 12th Street, Lower Manhattan item=ba:itemname_paperbag reason=noplan buffer=826
+store.connected version=1.25.31.1 day=70 store=ba:street_fifthavenue 57 warehouse=Import Hub 11 23rd Street, Industry City item=ba:itemname_paperbag add=UI.Smartphone.Apps.BizMan.LogisticsManagers.LogisticsManagerPlanUI.AddDestination drop= target=950
+spend.store version=1.25.31.1 day=70 street=ba:street_fifthavenue number=57 kind=retail sales=9188 goods=0 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=0 check=0 gap=0
+restock.ordered version=1.25.31.1 day=70 warehouse=Import Hub 11 23rd Street, Industry City family=durables amount=6040 assign=UI.Smartphone.Apps.BizMan.PurchasingAgent.PurchasingAgentProductCellView.ChangeAssignedWarehouse start=UI.Smartphone.Apps.BizMan.PurchasingAgent.PurchasingAgentPlanUI.StartOrder
+retail.open version=1.25.31.1 day=71 street=ba:street_fifthavenue number=57 requirements=true showcase=685 cashier=true hours=8-22 price=0 regBags=0 totalBags=0
+supply.forecast version=1.25.31.1 day=71 store=ba:street_fifthavenue 57 warehouse=Clothingstore Hub 7 12th Street, Lower Manhattan item=ba:itemname_paperbag reason=noplan buffer=560
+""".strip()
+    judged = judge.judge_log(
+        log,
+        day_limit=6,
+        expect_version="1.25.31.1",
+        from_checkpoint=True,
+    )
+    assert judged.status == "pass"
+    assert judged.reason == "sales"
+    assert judged.max_sales == 36990
+    assert "totalBags=0" in log
+    assert "hub.feed.paused" in log
+    assert "amount=3482" in log
+    assert "amount=6040" in log
+    assert "target=950" in log
+    assert "reason=noplan buffer=826" in log
+
+
+def test_harvest_live_1_25_31_2_import_hub_bags_returned_while_registers_stayed_zero():
+    """Harvest: 2026-12-28 Wanda Tocco cp_04 1.25.31.2. Import Hub paper bags returned on day 72 while registers stayed at 0."""
+    log = """
+mod.loaded version=1.25.31.2 build=3682
+spend.store version=1.25.31.2 day=68 street=ba:street_fifthavenue number=57 kind=retail sales=36990 goods=0 wages=0 rent=0 marketing=0 theft=0 license=0 ongoing=0 profit=0 check=0 gap=0
+retail.open version=1.25.31.2 day=68 street=ba:street_fifthavenue number=57 requirements=true showcase=561 cashier=false hours=8-22 price=0 regBags=70 totalBags=70
+hub.paperbag version=1.25.31.2 day=69 warehouse=Import Hub 11 23rd Street, Industry City amount=207 when=open
+retail.open version=1.25.31.2 day=69 street=ba:street_fifthavenue number=57 requirements=true showcase=396 cashier=true hours=8-22 price=0 regBags=0 totalBags=0
+retail.open version=1.25.31.2 day=71 street=ba:street_fifthavenue number=57 requirements=true showcase=653 cashier=true hours=8-22 price=0 regBags=0 totalBags=0
+spend.store version=1.25.31.2 day=71 street=ba:street_fifthavenue number=57 kind=retail sales=0 goods=0 wages=405.686 rent=453 marketing=0 theft=865.7609 license=0 ongoing=1724.4469 profit=-1724.447 check=-1724.4469 gap=-0.0001
+hub.paperbag version=1.25.31.2 day=72 warehouse=Import Hub 11 23rd Street, Industry City amount=1898 when=open
+retail.open version=1.25.31.2 day=72 street=ba:street_fifthavenue number=57 requirements=true showcase=603 cashier=true hours=8-22 price=0 regBags=0 totalBags=0
+import.delivered version=1.25.31.2 day=72 warehouse=Import Hub 11 23rd Street, Industry City amount=6367 call=Entities.ImportPartnership.DoDeliveries
+restock.contract version=1.25.31.2 day=72 warehouse=Import Hub 11 23rd Street, Industry City family=clothing active=true next=78 modify=true paperbag=1898 assigned=Import Hub 11 23rd Street, Industry City when=open
+""".strip()
+    judged = judge.judge_log(
+        log,
+        day_limit=6,
+        expect_version="1.25.31.2",
+        from_checkpoint=True,
+    )
+    assert judged.status == "pass"
+    assert judged.reason == "sales"
+    assert judged.max_sales == 36990
+    assert "totalBags=0" in log
+    assert "amount=1898" in log
+    assert "amount=6367" in log
+    assert "hub.stock" not in log
+    assert "import.sku.delivered" not in log
+    assert "store.register" not in log
+
+
+def test_harvest_live_1_25_31_3_open_bags_zero_while_hub_still_holds_paperbags():
+    """Harvest: 2026-12-28 Wanda Tocco cp_04 1.25.31.3. Day 69 and 71 opened dry while Import Hub still held bags or waited on next=71."""
+    log = """
+mod.loaded version=1.25.31.3 build=3682
+spend.store version=1.25.31.3 day=68 street=ba:street_fifthavenue number=57 kind=retail sales=7551 goods=2445.935 wages=398.2387 rent=453 marketing=0 theft=579.9326 license=0 ongoing=1431.1713 profit=3673.894 check=3673.8937 gap=0.0003
+retail.open version=1.25.31.3 day=68 street=ba:street_fifthavenue number=57 requirements=true showcase=561 cashier=false hours=8-22 price=0 regBags=70 totalBags=70
+hub.stock version=1.25.31.3 day=69 warehouse=Import Hub 11 23rd Street, Industry City item=ba:itemname_paperbag amount=207 when=open
+store.stock version=1.25.31.3 day=69 store=ba:street_fifthavenue 57 item=ba:itemname_paperbag amount=0 when=open
+store.register version=1.25.31.3 day=69 store=ba:street_fifthavenue 57 register=QEjlYyMwXk+H14mLmd1s6A== bags=0 when=open
+retail.open version=1.25.31.3 day=69 street=ba:street_fifthavenue number=57 requirements=true showcase=394 cashier=true hours=8-22 price=0 regBags=0 totalBags=0
+stock.delta version=1.25.31.3 day=69 place=ba:street_fifthavenue 57 item=ba:itemname_paperbag before=70 after=0 delta=-70 when=open
+retail.open version=1.25.31.3 day=71 street=ba:street_fifthavenue number=57 requirements=true showcase=671 cashier=true hours=8-22 price=0 regBags=0 totalBags=0
+spend.store version=1.25.31.3 day=71 street=ba:street_fifthavenue number=57 kind=retail sales=0 goods=0 wages=405.6856 rent=453 marketing=0 theft=1043.537 license=0 ongoing=1902.2226 profit=-1902.223 check=-1902.2226 gap=-0.0004
+retail.open version=1.25.31.3 day=72 street=ba:street_fifthavenue number=57 requirements=true showcase=610 cashier=true hours=8-22 price=0 regBags=0 totalBags=0
+store.register version=1.25.31.3 day=72 store=ba:street_fifthavenue 57 register=QEjlYyMwXk+H14mLmd1s6A== bags=1000 when=open
+store.stock version=1.25.31.3 day=72 store=ba:street_fifthavenue 57 item=ba:itemname_paperbag amount=1039 when=open
+import.sku.delivered version=1.25.31.3 day=72 warehouse=Import Hub 11 23rd Street, Industry City item=ba:itemname_paperbag amount=668 call=Entities.ImportPartnership.DoDeliveries
+""".strip()
+    judged = judge.judge_log(
+        log,
+        day_limit=6,
+        expect_version="1.25.31.3",
+        from_checkpoint=True,
+    )
+    assert judged.status == "pass"
+    assert judged.reason == "sales"
+    assert "totalBags=0" in log
+    assert "amount=207" in log
+    assert "delta=-70" in log
+    assert "sales=0" in log
+    assert "bags=1000" in log
+    assert "item=ba:itemname_paperbag amount=668" in log
+
+
+def test_harvest_live_1_25_31_5_shelf_trim_restamp_wiped_bags_and_day74_open_miss():
+    """Harvest: 2026-12-28 Wanda Tocco cp_04 1.25.31.5. Days 71-72 restamp wiped bags; day 74 sold with no retail.open."""
+    log = """
+mod.loaded version=1.25.31.5 build=3682
+shelf.keep version=1.25.31.5 day=71 street=ba:street_fifthavenue number=57 boxes=0 need=0 keep=0 placed=12 cargo=0 pending=0 have=12 shipping=0 spareSeats=false
+shelf.sold version=1.25.31.5 day=71 street=ba:street_fifthavenue number=57 where=cargo amount=11 price=13200 keep=0 haveAfter=1 call=ICargoHolder.RemoveFromCargo+GameManager.ChangeMoneySafe
+retail.fitted version=1.25.31.5 day=71 street=ba:street_fifthavenue number=57 size=M1 design=Competitive storage=12 interior=100 call=BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet
+retail.open version=1.25.31.5 day=71 hour=8 street=ba:street_fifthavenue number=57 requirements=true showcase=0 cashier=true hours=8-22 price=0 regBags=1000 totalBags=1200
+spend.store version=1.25.31.5 day=71 street=ba:street_fifthavenue number=57 kind=retail sales=0 goods=0 wages=191.4915 rent=453 marketing=0 theft=1.0584 license=0 ongoing=645.5499 profit=-645.5499 check=-645.5499 gap=0
+shelf.keep version=1.25.31.5 day=72 street=ba:street_fifthavenue number=57 boxes=0 need=0 keep=0 placed=12 cargo=0 pending=0 have=12 shipping=0 spareSeats=false
+retail.fitted version=1.25.31.5 day=72 street=ba:street_fifthavenue number=57 size=M1 design=Competitive storage=12 interior=100 call=BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet
+stock.delta version=1.25.31.5 day=72 hour=8 phase=import place=ba:street_fifthavenue 57 item=ba:itemname_paperbag before=1191 after=0 delta=-1191
+retail.open version=1.25.31.5 day=72 hour=8 street=ba:street_fifthavenue number=57 requirements=true showcase=0 cashier=true hours=8-22 price=0 regBags=0 totalBags=0
+spend.store version=1.25.31.5 day=72 street=ba:street_fifthavenue number=57 kind=retail sales=0 goods=0 wages=193.9801 rent=453 marketing=0 theft=0 license=0 ongoing=646.9801 profit=-646.9801 check=-646.9801 gap=0
+spend.store version=1.25.31.5 day=74 street=ba:street_fifthavenue number=57 kind=retail sales=13959 goods=3774.286 wages=343.0045 rent=453 marketing=0 theft=729.7767 license=0 ongoing=1525.7812 profit=8658.933 check=8658.9328 gap=0.0002
+""".strip()
+    judged = judge.judge_log(
+        log,
+        day_limit=6,
+        expect_version="1.25.31.5",
+        from_checkpoint=True,
+    )
+    assert judged.status == "pass"
+    assert judged.reason == "sales"
+    assert "keep=0 placed=12" in log
+    assert "retail.fitted" in log
+    assert "delta=-1191" in log
+    assert "sales=0" in log
+    assert "day=74" in log
+    assert "retail.open version=1.25.31.5 day=74" not in log
+    assert "sales=13959" in log
+
+
+def test_harvest_live_1_25_31_6_checkpoint_wall_mean_13_18_fails_slow_clock():
+    """Harvest: 2026-12-28 Wanda Tocco cp_04 1.25.31.6. Sales passed; Day 2+ mean 13.18 failed slow_clock."""
+    log = "\n".join(
+        [
+            "mod.loaded version=1.25.31.6 build=3682",
+            "run.manifest version=1.25.31.6 dirty=false checkpoint=cp_04_wh_retail loadDay=68 inherited=inherited_orphan gym_hub_paperbag=9",
+            "spend.store version=1.25.31.6 day=68 street=ba:street_fifthavenue number=57 kind=retail sales=7343 goods=0 wages=0 rent=453 marketing=0 theft=0 license=0 ongoing=453 profit=6890 check=6890 gap=0",
+            "perf.summary day=68 skipActive=12.74 skipHeld=107.96 toggles=1 hitches=400 top=BizTick topMaxMs=1181.87",
+            "perf.summary day=69 skipActive=12.57 skipHeld=0 toggles=0 hitches=235 top=BizTick topMaxMs=741.18",
+            "perf.summary day=70 skipActive=12.67 skipHeld=0 toggles=0 hitches=250 top=BizTick topMaxMs=1653.4",
+            "perf.summary day=71 skipActive=15.58 skipHeld=0 toggles=0 hitches=149 top=BizTick topMaxMs=1116",
+            "perf.summary day=72 skipActive=12.84 skipHeld=0 toggles=0 hitches=180 top=BizTick topMaxMs=774.9",
+            "perf.summary day=73 skipActive=12.85 skipHeld=0 toggles=0 hitches=234 top=BizTick topMaxMs=872.09",
+            "perf.summary day=74 skipActive=12.56 skipHeld=0 toggles=0 hitches=153 top=BizTick topMaxMs=907.63",
+            "time.advanced version=1.25.31.6 day=74 span=6d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+        ]
+    )
+    parsed = judge.parse_log(log)
+    samples = judge.day2_plus_wall_samples(parsed, from_checkpoint=True)
+    assert samples == [12.57, 12.67, 15.58, 12.84, 12.85, 12.56]
+    assert judge.mean(samples) > judge.MaxDayWallSec
+    judged = judge.judge_log(
+        log,
+        day_limit=6,
+        expect_version="1.25.31.6",
+        from_checkpoint=True,
+    )
+    assert judged.status == "fail"
+    assert judged.reason == "slow_clock"
+    wall = judge.wall_check(parsed, from_checkpoint=True)
+    assert wall.status == "fail"
+    assert wall.reason == "slow_clock"
+    report = judge.format_wall_report(parsed, from_checkpoint=True)
+    assert "n=6" in report
+    assert "mean=13.18" in report
+    assert "samples=12.57,12.67,15.58,12.84,12.85,12.56" in report
+
+
+def test_harvest_live_1_25_31_7_continue_wall_mean_13_38_fails_slow_clock():
+    """Harvest: 2026-12-28 Wanda Tocco cp_04 1.25.31.7. Ship window passed; continue mean 13.38 failed slow_clock."""
+    log = "\n".join(
+        [
+            "mod.loaded version=1.25.31.7 build=3682",
+            "run.manifest version=1.25.31.7 dirty=false checkpoint=cp_04_wh_retail loadDay=68 inherited=inherited_orphan gym_hub_paperbag=9",
+            "spend.store version=1.25.31.7 day=68 street=ba:street_fifthavenue number=57 kind=retail sales=7347 goods=0 wages=0 rent=453 marketing=0 theft=0 license=0 ongoing=453 profit=6894 check=6894 gap=0",
+            "perf.summary day=68 skipActive=12.74 skipHeld=107.96 toggles=1 hitches=400 top=BizTick topMaxMs=1181.87",
+            "perf.summary day=69 skipActive=12.74 skipHeld=0 toggles=0 hitches=266 top=BizTick topMaxMs=1155.26",
+            "perf.summary day=70 skipActive=12.78 skipHeld=0 toggles=0 hitches=243 top=BizTick topMaxMs=1442.1",
+            "perf.summary day=71 skipActive=12.95 skipHeld=0 toggles=0 hitches=95 top=BizTick topMaxMs=1072.17",
+            "perf.summary day=72 skipActive=12.62 skipHeld=0 toggles=0 hitches=196 top=BizTick topMaxMs=713.11",
+            "perf.summary day=73 skipActive=12.79 skipHeld=0 toggles=0 hitches=188 top=BizTick topMaxMs=1080.83",
+            "perf.summary day=74 skipActive=12.9 skipHeld=0 toggles=0 hitches=67 top=BizTick topMaxMs=852.92",
+            "perf.summary day=75 skipActive=12.78 skipHeld=0 toggles=0 hitches=190 top=BizTick topMaxMs=1001.83",
+            "perf.summary day=76 skipActive=12.62 skipHeld=0 toggles=0 hitches=186 top=BizTick topMaxMs=952.26",
+            "perf.summary day=77 skipActive=13.13 skipHeld=0 toggles=0 hitches=171 top=BizTick topMaxMs=918.41",
+            "perf.summary day=78 skipActive=15.58 skipHeld=0 toggles=0 hitches=288 top=BizTick topMaxMs=1106.23",
+            "perf.summary day=79 skipActive=12.38 skipHeld=0 toggles=0 hitches=140 top=BizTick topMaxMs=1131.96",
+            "perf.summary day=80 skipActive=12.64 skipHeld=0 toggles=0 hitches=89 top=BizTick topMaxMs=1099.44",
+            "perf.summary day=81 skipActive=13.28 skipHeld=0 toggles=0 hitches=267 top=BizTick topMaxMs=1146.75",
+            "perf.summary day=82 skipActive=15.95 skipHeld=0 toggles=0 hitches=242 top=BizTick topMaxMs=1336.19",
+            "perf.summary day=83 skipActive=12.78 skipHeld=0 toggles=0 hitches=83 top=BizTick topMaxMs=1422.11",
+            "perf.summary day=84 skipActive=16.08 skipHeld=0 toggles=0 hitches=238 top=BizTick topMaxMs=1242.82",
+            "time.advanced version=1.25.31.7 day=84 span=16d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+        ]
+    )
+    parsed = judge.parse_log(log)
+    samples = judge.day2_plus_wall_samples(parsed, from_checkpoint=True)
+    assert samples == [12.74, 12.78, 12.95, 12.62, 12.79, 12.9, 12.78, 12.62, 13.13, 15.58, 12.38, 12.64, 13.28, 15.95, 12.78, 16.08]
+    assert judge.mean(samples) > judge.MaxDayWallSec
+    judged = judge.judge_log(
+        log,
+        day_limit=6,
+        expect_version="1.25.31.7",
+        from_checkpoint=True,
+    )
+    assert judged.status == "fail"
+    assert judged.reason == "slow_clock"
+    wall = judge.wall_check(parsed, from_checkpoint=True)
+    assert wall.status == "fail"
+    assert wall.reason == "slow_clock"
+    report = judge.format_wall_report(parsed, from_checkpoint=True)
+    assert "n=16" in report
+    assert "mean=13.38" in report
+    assert "samples=12.74,12.78,12.95,12.62,12.79,12.9,12.78,12.62,13.13,15.58,12.38,12.64,13.28,15.95,12.78,16.08" in report
+
+
+def test_harvest_live_1_25_31_8_continue_wall_mean_13_01_fails_slow_clock():
+    """Harvest: 2026-12-28 Wanda Tocco cp_04 1.25.31.8. Ship window passed; continue mean 13.01 failed slow_clock."""
+    log = "\n".join(
+        [
+            "mod.loaded version=1.25.31.8 build=3682",
+            "run.manifest version=1.25.31.8 dirty=false checkpoint=cp_04_wh_retail loadDay=68 inherited=inherited_orphan gym_hub_paperbag=9",
+            "spend.store version=1.25.31.8 day=68 street=ba:street_fifthavenue number=57 kind=retail sales=6942 goods=0 wages=0 rent=453 marketing=0 theft=0 license=0 ongoing=453 profit=6489 check=6489 gap=0",
+            "perf.summary day=68 skipActive=12.49 skipHeld=85.54 toggles=1 hitches=357 top=BizTick topMaxMs=1129.81",
+            "perf.summary day=69 skipActive=12.89 skipHeld=0 toggles=0 hitches=235 top=BizTick topMaxMs=635.59",
+            "perf.summary day=70 skipActive=12.83 skipHeld=0 toggles=0 hitches=212 top=BizTick topMaxMs=1650.42",
+            "perf.summary day=71 skipActive=12.64 skipHeld=0 toggles=0 hitches=57 top=BizTick topMaxMs=1033.17",
+            "perf.summary day=72 skipActive=13.07 skipHeld=0 toggles=0 hitches=242 top=BizTick topMaxMs=773.02",
+            "perf.summary day=73 skipActive=12.5 skipHeld=0 toggles=0 hitches=251 top=BizTick topMaxMs=827.06",
+            "perf.summary day=74 skipActive=12.85 skipHeld=0 toggles=0 hitches=104 top=BizTick topMaxMs=1313.96",
+            "perf.summary day=75 skipActive=12.45 skipHeld=0 toggles=0 hitches=225 top=BizTick topMaxMs=865.92",
+            "perf.summary day=76 skipActive=12.5 skipHeld=0 toggles=0 hitches=189 top=BizTick topMaxMs=1159.84",
+            "perf.summary day=77 skipActive=13.41 skipHeld=0 toggles=0 hitches=191 top=BizTick topMaxMs=951.95",
+            "perf.summary day=78 skipActive=12.54 skipHeld=0 toggles=0 hitches=229 top=BizTick topMaxMs=1100.77",
+            "perf.summary day=79 skipActive=15.41 skipHeld=0 toggles=0 hitches=189 top=BizTick topMaxMs=1135.1",
+            "time.advanced version=1.25.31.8 day=79 span=11d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+        ]
+    )
+    parsed = judge.parse_log(log)
+    samples = judge.day2_plus_wall_samples(parsed, from_checkpoint=True)
+    assert samples == [12.89, 12.83, 12.64, 13.07, 12.5, 12.85, 12.45, 12.5, 13.41, 12.54, 15.41]
+    assert judge.mean(samples) > judge.MaxDayWallSec
+    judged = judge.judge_log(
+        log,
+        day_limit=6,
+        expect_version="1.25.31.8",
+        from_checkpoint=True,
+    )
+    assert judged.status == "fail"
+    assert judged.reason == "slow_clock"
+    wall = judge.wall_check(parsed, from_checkpoint=True)
+    assert wall.status == "fail"
+    assert wall.reason == "slow_clock"
+    report = judge.format_wall_report(parsed, from_checkpoint=True)
+    assert "n=11" in report
+    assert "mean=13.01" in report
+    assert "samples=12.89,12.83,12.64,13.07,12.5,12.85,12.45,12.5,13.41,12.54,15.41" in report
+
+
+def test_harvest_live_1_25_31_9_continue_wall_mean_13_15_fails_slow_clock():
+    """Harvest: 2026-12-28 Wanda Tocco cp_04 1.25.31.9. Bags held; continue mean 13.15 failed slow_clock."""
+    log = "\n".join(
+        [
+            "mod.loaded version=1.25.31.9 build=3682",
+            "run.manifest version=1.25.31.9 dirty=false checkpoint=cp_04_wh_retail loadDay=68 inherited=inherited_orphan gym_hub_paperbag=9",
+            "spend.store version=1.25.31.9 day=68 street=ba:street_fifthavenue number=57 kind=retail sales=7388 goods=0 wages=0 rent=453 marketing=0 theft=0 license=0 ongoing=453 profit=6935 check=6935 gap=0",
+            "perf.summary day=68 skipActive=12.59 skipHeld=102.45 toggles=1 hitches=380 top=FastTick topMaxMs=1068.81",
+            "perf.summary day=69 skipActive=12.97 skipHeld=0 toggles=0 hitches=274 top=BizTick topMaxMs=986.9",
+            "perf.summary day=70 skipActive=13.06 skipHeld=0 toggles=0 hitches=236 top=BizTick topMaxMs=1918.62",
+            "perf.summary day=71 skipActive=13.11 skipHeld=0 toggles=0 hitches=105 top=BizTick topMaxMs=1028.28",
+            "perf.summary day=72 skipActive=12.6 skipHeld=0 toggles=0 hitches=165 top=BizTick topMaxMs=1052.71",
+            "perf.summary day=73 skipActive=12.57 skipHeld=0 toggles=0 hitches=229 top=BizTick topMaxMs=773.86",
+            "perf.summary day=74 skipActive=12.82 skipHeld=0 toggles=0 hitches=187 top=BizTick topMaxMs=817.95",
+            "perf.summary day=75 skipActive=12.72 skipHeld=0 toggles=0 hitches=161 top=BizTick topMaxMs=840.06",
+            "perf.summary day=76 skipActive=12.47 skipHeld=0 toggles=0 hitches=228 top=BizTick topMaxMs=1334.28",
+            "perf.summary day=77 skipActive=15.64 skipHeld=0 toggles=0 hitches=197 top=BizTick topMaxMs=1255.16",
+            "perf.summary day=78 skipActive=15.58 skipHeld=0 toggles=0 hitches=228 top=BizTick topMaxMs=997.8",
+            "perf.summary day=79 skipActive=12.73 skipHeld=0 toggles=0 hitches=231 top=BizTick topMaxMs=1000.95",
+            "perf.summary day=80 skipActive=12.86 skipHeld=0 toggles=0 hitches=110 top=BizTick topMaxMs=1154.92",
+            "perf.summary day=81 skipActive=13.25 skipHeld=0 toggles=0 hitches=199 top=BizTick topMaxMs=990.36",
+            "perf.summary day=82 skipActive=12.62 skipHeld=0 toggles=0 hitches=211 top=BizTick topMaxMs=1058.1",
+            "perf.summary day=83 skipActive=12.66 skipHeld=0 toggles=0 hitches=105 top=BizTick topMaxMs=1571.74",
+            "perf.summary day=84 skipActive=12.92 skipHeld=0 toggles=0 hitches=160 top=BizTick topMaxMs=1106.9",
+            "perf.summary day=85 skipActive=12.96 skipHeld=0 toggles=0 hitches=260 top=BizTick topMaxMs=1154.81",
+            "time.advanced version=1.25.31.9 day=85 span=17d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+        ]
+    )
+    parsed = judge.parse_log(log)
+    samples = judge.day2_plus_wall_samples(parsed, from_checkpoint=True)
+    assert samples == [12.97, 13.06, 13.11, 12.6, 12.57, 12.82, 12.72, 12.47, 15.64, 15.58, 12.73, 12.86, 13.25, 12.62, 12.66, 12.92, 12.96]
+    assert judge.mean(samples) > judge.MaxDayWallSec
+    judged = judge.judge_log(
+        log,
+        day_limit=6,
+        expect_version="1.25.31.9",
+        from_checkpoint=True,
+    )
+    assert judged.status == "fail"
+    assert judged.reason == "slow_clock"
+    wall = judge.wall_check(parsed, from_checkpoint=True)
+    assert wall.status == "fail"
+    assert wall.reason == "slow_clock"
+    report = judge.format_wall_report(parsed, from_checkpoint=True)
+    assert "n=17" in report
+    assert "mean=13.15" in report
+    assert "samples=12.97,13.06,13.11,12.6,12.57,12.82,12.72,12.47,15.64,15.58,12.73,12.86,13.25,12.62,12.66,12.92,12.96" in report

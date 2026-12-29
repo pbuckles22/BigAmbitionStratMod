@@ -342,21 +342,7 @@ namespace ChaoticCEO
                 }
             }
 
-            var path = LoadLog.CeoLogPath(localAppData);
-            if (!File.Exists(path))
-            {
-                return false;
-            }
-
-            foreach (var existing in LoadLog.ReadAllLines(path))
-            {
-                if (existing == line)
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return LoadLog.HasLine(LoadLog.CeoLogPath(localAppData), line);
         }
 
         private static void Note(string localAppData, string line)

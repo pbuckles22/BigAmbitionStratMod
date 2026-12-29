@@ -106,6 +106,11 @@ namespace ChaoticCEO
             return !cleaningShift && hasCashierSkill;
         }
 
+        public static bool NeedRegisterFind(bool playerInside)
+        {
+            return SceneCache.NeedSceneFind(playerInside);
+        }
+
         public static string RegisterType(string? customerType)
         {
             if (customerType == "SelfService" || customerType == "CinemaTheater")
@@ -253,19 +258,9 @@ namespace ChaoticCEO
         private static string AppendOnce(string localAppData, string line)
         {
             var path = LoadLog.CeoLogPath(localAppData ?? "");
-            if (File.Exists(path))
-            {
-                foreach (var existing in LoadLog.ReadAllLines(path))
-                {
-                    if (existing == line)
-                    {
-                        CeoLedger.Ingest(line);
-                        return line;
-                    }
-                }
-            }
-
-            return Append(localAppData ?? "", line);
+            LoadLog.NoteOnce(path, line);
+            CeoLedger.Ingest(line);
+            return line;
         }
 
         private static string Append(string localAppData, string line)

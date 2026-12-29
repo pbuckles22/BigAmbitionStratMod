@@ -348,6 +348,17 @@ namespace ChaoticCEO
                 return null;
             }
 
+            var inside = StarterBridge.Inside(
+                new BuildingRent(
+                    registration.StreetName ?? "",
+                    registration.StreetNumber,
+                    true,
+                    ""));
+            if (!Cashier.NeedRegisterFind(inside))
+            {
+                return null;
+            }
+
             CashRegisterController? match = null;
             CashRegisterController? only = null;
             var count = 0;

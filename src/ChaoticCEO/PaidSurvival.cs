@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 
@@ -54,6 +55,18 @@ namespace ChaoticCEO
         public const string FoodItem = "ba:itemname_pizza";
 
         public const string HappinessModifier = "ba:happinessmodifier_walked_in_the_park";
+
+        private static readonly Dictionary<string, string> NeedsRead =
+            new Dictionary<string, string>(StringComparer.Ordinal);
+
+        private static readonly HashSet<string> NeedsSeeded =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        public static void Reset()
+        {
+            NeedsRead.Clear();
+            NeedsSeeded.Clear();
+        }
 
         public static bool Due(PlayerNeeds? now)
         {
@@ -132,6 +145,19 @@ namespace ChaoticCEO
                 return "";
             }
 
+            var path = LoadLog.CeoLogPath(localAppData ?? "");
+            var key = path + "\n" + day.ToString(CultureInfo.InvariantCulture);
+            if (NeedsRead.TryGetValue(key, out var cached))
+            {
+                return cached;
+            }
+
+            SeedNeeds(path);
+            if (NeedsRead.TryGetValue(key, out cached))
+            {
+                return cached;
+            }
+
             var line = "needs.read version=" + LoadLog.Version
                 + " day=" + day.ToString(CultureInfo.InvariantCulture)
                 + " energy=" + now.Energy.ToString("0.##", CultureInfo.InvariantCulture)
@@ -139,19 +165,6 @@ namespace ChaoticCEO
                 + " happiness=" + now.Happiness.ToString("0.##", CultureInfo.InvariantCulture)
                 + " energyOff=" + (now.EnergyOff ? "true" : "false")
                 + " happinessOff=" + (now.HappinessOff ? "true" : "false");
-            var path = LoadLog.CeoLogPath(localAppData ?? "");
-            if (File.Exists(path))
-            {
-                foreach (var existing in LoadLog.ReadAllLines(path))
-                {
-                    if (existing.StartsWith("needs.read ", StringComparison.Ordinal)
-                        && existing.IndexOf(" day=" + day.ToString(CultureInfo.InvariantCulture) + " ", StringComparison.Ordinal) >= 0)
-                    {
-                        return existing;
-                    }
-                }
-            }
-
             var directory = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(directory))
             {
@@ -159,7 +172,46 @@ namespace ChaoticCEO
             }
 
             LoadLog.AppendRaw(path, line + System.Environment.NewLine);
+            NeedsRead[key] = line;
             return line;
+        }
+
+        private static void SeedNeeds(string path)
+        {
+            if (!NeedsSeeded.Add(path) || !File.Exists(path))
+            {
+                return;
+            }
+
+            foreach (var existing in LoadLog.ReadAllLines(path))
+            {
+                if (!existing.StartsWith("needs.read ", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var day = Field(existing, "day");
+                if (day.Length == 0)
+                {
+                    continue;
+                }
+
+                NeedsRead[path + "\n" + day] = existing;
+            }
+        }
+
+        private static string Field(string line, string key)
+        {
+            var token = " " + key + "=";
+            var start = line.IndexOf(token, StringComparison.Ordinal);
+            if (start < 0)
+            {
+                return "";
+            }
+
+            start += token.Length;
+            var end = line.IndexOf(' ', start);
+            return end < 0 ? line.Substring(start) : line.Substring(start, end - start);
         }
 
         public static string Record(string localAppData, SurvivalPick? pick, int day)
@@ -188,24 +240,7 @@ namespace ChaoticCEO
         private static string AppendOnce(string localAppData, string line)
         {
             var path = LoadLog.CeoLogPath(localAppData ?? "");
-            if (File.Exists(path))
-            {
-                foreach (var existing in LoadLog.ReadAllLines(path))
-                {
-                    if (existing == line)
-                    {
-                        return line;
-                    }
-                }
-            }
-
-            var directory = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            LoadLog.AppendRaw(path, line + System.Environment.NewLine);
+            LoadLog.NoteOnce(path, line);
             return line;
         }
     }

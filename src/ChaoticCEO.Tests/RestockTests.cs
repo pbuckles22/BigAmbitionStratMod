@@ -542,7 +542,7 @@ public class RestockTests
         var line = Assert.Single(written);
         Assert.Equal(
             "restock.ordered version=" + LoadLog.Version
-                + " day=1016 warehouse=W12 family=food amount=33 assign=" + ran.Api.Call("purchasing plan")
+                + " day=1016 warehouse=W12 family=food amount=33 kind=start assign=" + ran.Api.Call("purchasing plan")
                 + " start=" + ran.Api.Call("importer order"),
             line);
         Assert.Empty(again);
@@ -632,10 +632,10 @@ public class RestockTests
                 "warehouse.overflow version=" + LoadLog.Version
                     + " day=1016 family=food home=W1 second=W13 reason=short",
                 "restock.ordered version=" + LoadLog.Version
-                    + " day=1016 warehouse=W12 family=durables amount=50 assign=" + ran.Api.Call("purchasing plan")
+                    + " day=1016 warehouse=W12 family=durables amount=50 kind=start assign=" + ran.Api.Call("purchasing plan")
                     + " start=" + ran.Api.Call("importer order"),
                 "restock.ordered version=" + LoadLog.Version
-                    + " day=1016 warehouse=W13 family=food amount=33 assign=" + ran.Api.Call("purchasing plan")
+                    + " day=1016 warehouse=W13 family=food amount=33 kind=start assign=" + ran.Api.Call("purchasing plan")
                     + " start=" + ran.Api.Call("importer order"),
             },
             written);

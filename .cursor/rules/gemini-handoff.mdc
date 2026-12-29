@@ -1,0 +1,21 @@
+---
+description: Gemini pack triggers, zero-truncation split scope, and upload budget
+alwaysApply: true
+---
+
+# Gemini handoff
+
+Load the `gemini-handoff` skill for **gemini this**, **repo to text**, **saved game to text**, and **save map**.
+
+## Hard Upload Budget (Zero-Truncation)
+- **Max files per upload:** `10` total at `doc/gemini/` root (including screenshots; leave `10 - N` slots when attaching `N` images).
+- **Max size per single text file:** **`250 KB`** (Gemini Web silently truncates single `.txt`/`.md` files past ~350–400 KB).
+- **Max combined text per prompt:** **`1,000 KB` (1.0 MB)** across all attached text files.
+- **Always exclude:** `.decompiled/`, `.cursor/`, `.github/`, `.pytest_cache/`, `.vscode/`, `bin/`, `obj/`, `TestResults/`, `doc/handoff/`, `doc/gemini/`, and binary/log/save files (`*.log`, `*.csv`, `*.sqlite`, `*.bin`, `*.hsg`, `*.dll`, `*.zip`).
+
+## `repo to text` Scope (Replaces Dual-Repo Dumps)
+- **Never dump two full copies of the repo** (`main` + current branch).
+- On a **feature branch**: run `script/Export-GeminiSnapshot.ps1` to emit **4 files**, each `<= 250 KB`: `00_BRANCH_DELTA.diff`, `00_INDEX_AND_STATUS.txt`, `01_PROD_CODE.txt`, `02_SCRIPTS_AND_DOCS.txt`. `src/ChaoticCEO/` is packed first inside the prod file, never last in the pack.
+- On **`main`** or if the user says **do only main**: run `script/Export-GeminiSnapshot.ps1 -OnlyMain` to emit `main` once in those same `<= 250 KB` files (no diff file).
+- Tests (`src/ChaoticCEO.Tests/`, `tests/`) are excluded from full dumps by default unless the user asks for tests (`-IncludeTests`).
+- **Pre-upload gate:** print a `File | KB` table before handing off. Fail if any text file exceeds `250 KB`, total text exceeds `1,000 KB`, or `src/ChaoticCEO/` is missing.

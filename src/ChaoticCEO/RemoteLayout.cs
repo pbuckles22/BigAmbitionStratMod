@@ -41,19 +41,7 @@ namespace ChaoticCEO
                 System.IO.Directory.CreateDirectory(directory);
             }
 
-            if (System.IO.File.Exists(path))
-            {
-                foreach (var existing in LoadLog.ReadAllLines(path))
-                {
-                    if (existing == line)
-                    {
-                        CeoLedger.Ingest(line);
-                        return line;
-                    }
-                }
-            }
-
-            LoadLog.AppendRaw(path, line + System.Environment.NewLine);
+            LoadLog.NoteOnce(path, line);
             CeoLedger.Ingest(line);
             return line;
         }

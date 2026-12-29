@@ -93,25 +93,11 @@ namespace ChaoticCEO
             }
 
             var path = LoadLog.CeoLogPath(localAppData);
-            if (File.Exists(path))
+            if (LoadLog.NoteOnce(path, enrolled.Line))
             {
-                foreach (var existing in LoadLog.ReadAllLines(path))
-                {
-                    if (existing == enrolled.Line)
-                    {
-                        return enrolled.Line;
-                    }
-                }
+                CrashTrace.Note("course.taken", enrolled.Course);
             }
 
-            var directory = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            LoadLog.AppendRaw(path, enrolled.Line + System.Environment.NewLine);
-            CrashTrace.Note("course.taken", enrolled.Course);
             return enrolled.Line;
         }
     }

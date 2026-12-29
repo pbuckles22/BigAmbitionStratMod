@@ -1767,6 +1767,34 @@ public class MarketingTests
             stationRequired: false);
     }
 
+    [Fact]
+    public void Marketing_record_held_keeps_the_first_line_after_the_log_is_cleared()
+    {
+        var pick = new MarketingStartPick(
+            started: false,
+            street: "ba:street_fifthavenue",
+            number: 57,
+            type: "",
+            dailyCost: 0m,
+            call: "",
+            reason: "g1");
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-marketing-cache-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var written = Marketing.RecordHeld(dir.FullName, pick, 71);
+            var path = LoadLog.CeoLogPath(dir.FullName);
+            LoadLog.WriteAllText(path, "");
+            var again = Marketing.RecordHeld(dir.FullName, pick, 71);
+            Assert.Contains("marketing.held ", written);
+            Assert.Equal(written, again);
+            Assert.Equal("", LoadLog.ReadAllText(path));
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
     private static RunFacts QuietRun(decimal marketingCost, decimal marketingGain, decimal taxDue = 0m)
     {
         return new RunFacts(

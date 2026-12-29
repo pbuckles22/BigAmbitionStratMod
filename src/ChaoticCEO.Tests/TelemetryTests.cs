@@ -289,6 +289,30 @@ public class TelemetryTests
         LoadLog.WriteAllText(path, body);
     }
 
+    [Fact]
+    public void Telemetry_record_does_not_reread_the_log_on_the_same_day()
+    {
+        // Harvest: 2026-12-28 Wanda Tocco cp_04 1.25.31.9 continue wall.
+        using var dir = new TempTelemetry();
+        Seed(
+            dir.Path,
+            "audit.summary version=x day=85 unconnected=1 emptySlots=2 dry=3 mixed=1 unstaffed=4 missingPlans=5 cashBelowReserve=6 pinMismatch=0 bareLeases=0 healed=1\n");
+        var bar = TopBar.Line(85, 1000m, 20m, 7m, 1, true, 1);
+        var health = "Stores supplied unconnected=9  Slots filled emptySlots=8  Plans present missingPlans=7  Last heal healed=1 action=connect";
+        var controls = Controls.Row(autopilot: true, dryRun: false);
+        Telemetry.Reset();
+        var first = Telemetry.Record(dir.Path, bar, health, controls);
+        LoadLog.AppendRaw(
+            LoadLog.CeoLogPath(dir.Path),
+            "audit.summary version=x day=85 unconnected=1 emptySlots=2 dry=99 mixed=1 unstaffed=4 missingPlans=5 cashBelowReserve=6 pinMismatch=0 bareLeases=0 healed=1\n");
+        var second = Telemetry.Record(dir.Path, bar, health, controls);
+        var cells = LoadLog.ReadAllLines(Telemetry.CsvPath(dir.Path))[1].Split(',');
+        Assert.Contains("telemetry.written ", first);
+        Assert.Equal("", second);
+        Assert.Equal("3", cells[7]);
+        Assert.NotEqual("99", cells[7]);
+    }
+
     private sealed class TempTelemetry : IDisposable
     {
         public TempTelemetry()

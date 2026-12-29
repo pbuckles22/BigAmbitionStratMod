@@ -261,6 +261,21 @@ namespace ChaoticCEO
         }
 
         /// <summary>
+        /// Keep at least the building storage-shelf floor. An M1 clothing
+        /// flagship holds 12 even when clothing sits on showcases and need is 0.
+        /// </summary>
+        public static int KeepFloor(int keep, int minStorageFloor)
+        {
+            var value = keep < 0 ? 0 : keep;
+            if (minStorageFloor <= 0)
+            {
+                return value;
+            }
+
+            return value > minStorageFloor ? value : minStorageFloor;
+        }
+
+        /// <summary>
         /// Placed + cargo + pending trucks + shelves already in the shipping area.
         /// A shelf in shipping is owned. It is not another purchase.
         /// </summary>

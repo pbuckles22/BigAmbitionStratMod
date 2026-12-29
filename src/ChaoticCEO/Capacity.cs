@@ -58,7 +58,9 @@ namespace ChaoticCEO
                 + " street=" + pick.Street
                 + " number=" + pick.Number.ToString(CultureInfo.InvariantCulture)
                 + " call=" + pick.Call;
-            return AppendOnce(localAppData, line);
+            var written = AppendOnce(localAppData, line);
+            CapacityBridge.Remember(localAppData, pick.Street, pick.Number);
+            return written;
         }
 
         public static string Miss(string localAppData, CapacityPick? pick, int day)
@@ -79,24 +81,7 @@ namespace ChaoticCEO
         private static string AppendOnce(string localAppData, string line)
         {
             var path = LoadLog.CeoLogPath(localAppData ?? "");
-            if (File.Exists(path))
-            {
-                foreach (var existing in LoadLog.ReadAllLines(path))
-                {
-                    if (existing == line)
-                    {
-                        return line;
-                    }
-                }
-            }
-
-            var directory = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            LoadLog.AppendRaw(path, line + System.Environment.NewLine);
+            LoadLog.NoteOnce(path, line);
             return line;
         }
 

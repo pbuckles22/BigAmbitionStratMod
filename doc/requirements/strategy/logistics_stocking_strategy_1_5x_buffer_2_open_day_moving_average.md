@@ -1,6 +1,6 @@
 # Logistics & Stocking Strategy — Stage 1 Door Delivery to Stage 4 Rebalancing (Exhaustive Engineering Spec)
 
-> **SUPERSEDED on conflict (2026-12-12):** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) + numbered docs in [INDEX.md](INDEX.md) are canon. This note remains the Stage 1 burn/line detail until a numbered stocking doc absorbs it; hub topology yields to [04_logistics_and_factories.md](04_logistics_and_factories.md).
+> **SUPERSEDED on conflict (2026-12-12; Stage 1 absorbed 2026-12-28):** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) + numbered docs in [INDEX.md](INDEX.md) are canon. Stage 1 burn/line formulas now live in [04_logistics_and_factories.md](04_logistics_and_factories.md). This note is history.
 
 ## 1. Executive Logistics Path & The `1.16.7.7` Forensic Post-Mortem
 

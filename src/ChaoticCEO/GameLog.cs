@@ -121,8 +121,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            LoadLog.Close(path);
-            File.WriteAllText(
+            LoadLog.WriteAllText(
                 path,
                 LoadLog.Line(LoadLog.PinnedBuild) + Environment.NewLine + opened + Environment.NewLine);
             NamedBlock.Forget(path);

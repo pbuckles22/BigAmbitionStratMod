@@ -7,7 +7,7 @@ namespace ChaoticCEO
 {
     public static class LoadLog
     {
-        public const string Version = "1.25.30";
+        public const string Version = "1.25.31.10";
         public const string PinnedBuild = "3682";
         public const string ModId = "ChaoticCEO";
         public const int HistoryLimit = 200;
@@ -18,6 +18,10 @@ namespace ChaoticCEO
         private static readonly object WriteGate = new object();
         private static readonly Dictionary<string, StreamWriter> Writers =
             new Dictionary<string, StreamWriter>(StringComparer.OrdinalIgnoreCase);
+        private static readonly Dictionary<string, string> Texts =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private static readonly Dictionary<string, string[]> Lines =
+            new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
 
         public static string Line(string build)
         {
@@ -70,6 +74,10 @@ namespace ChaoticCEO
                 var writer = Writer(path);
                 writer.Write(text);
                 writer.Flush();
+                if (CachePath(path))
+                {
+                    RememberText(path, text, append: true);
+                }
             }
         }
 
@@ -77,6 +85,16 @@ namespace ChaoticCEO
         {
             Close(path);
             File.WriteAllText(path, contents);
+            if (CachePath(path))
+            {
+                lock (WriteGate)
+                {
+                    RememberText(path, contents ?? "", append: false);
+                }
+            }
+
+            Telemetry.Forget(path);
+            Win.Forget(path);
         }
 
         public static void Close(string? path)
@@ -94,6 +112,27 @@ namespace ChaoticCEO
 
         public static string ReadAllText(string path)
         {
+            var key = TextKey(path);
+            if (CachePath(path))
+            {
+                lock (WriteGate)
+                {
+                    if (Texts.TryGetValue(key, out var cached) && cached != null)
+                    {
+                        return cached;
+                    }
+
+                    var loaded = ReadDisk(path);
+                    Texts[key] = loaded;
+                    return loaded;
+                }
+            }
+
+            return ReadDisk(path);
+        }
+
+        private static string ReadDisk(string path)
+        {
             using var stream = new FileStream(
                 path,
                 FileMode.Open,
@@ -105,10 +144,31 @@ namespace ChaoticCEO
 
         public static string[] ReadAllLines(string path)
         {
+            var key = TextKey(path);
+            if (CachePath(path))
+            {
+                lock (WriteGate)
+                {
+                    if (Lines.TryGetValue(key, out var held) && held != null)
+                    {
+                        return held;
+                    }
+                }
+            }
+
             var text = ReadAllText(path);
             if (text.Length == 0)
             {
-                return Array.Empty<string>();
+                var empty = Array.Empty<string>();
+                if (CachePath(path))
+                {
+                    lock (WriteGate)
+                    {
+                        Lines[key] = empty;
+                    }
+                }
+
+                return empty;
             }
 
             var lines = new List<string>();
@@ -139,7 +199,16 @@ namespace ChaoticCEO
                 // File.ReadAllLines drops the trailing empty line after a final newline.
             }
 
-            return lines.ToArray();
+            var split = lines.ToArray();
+            if (CachePath(path))
+            {
+                lock (WriteGate)
+                {
+                    Lines[key] = split;
+                }
+            }
+
+            return split;
         }
 
         public static void CloseUnder(string? root)
@@ -199,12 +268,48 @@ namespace ChaoticCEO
 
             Close(current);
             File.WriteAllText(current, line + Environment.NewLine);
+            if (CachePath(current))
+            {
+                lock (WriteGate)
+                {
+                    RememberText(current, line + Environment.NewLine, append: false);
+                }
+            }
+
             NamedBlock.Forget(current);
             ForgetNotes(current);
             PurchasingStaffBridge.ForgetCatalog();
             CeoLedger.Clear();
             DeliveryPad.Forget(current);
+            PaidSurvival.Reset();
+            FlagshipOpen.Reset();
+            RetailSecurity.Reset();
+            Win.Forget(current);
+            Telemetry.Forget(current);
+            WarehouseFill.Reset();
+            VehicleTier.Reset();
+            RegisterScale.Reset();
+            CapacityBridge.Reset();
             return line;
+        }
+
+        public static bool HasLine(string? path, string? line)
+        {
+            if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(line))
+            {
+                return false;
+            }
+
+            lock (NoteGate)
+            {
+                if (!Notes.TryGetValue(path, out var seen))
+                {
+                    seen = ReadNoteSet(path);
+                    Notes[path] = seen;
+                }
+
+                return seen.Contains(line);
+            }
         }
 
         public static bool NoteOnce(string? path, string? line)
@@ -407,6 +512,33 @@ namespace ChaoticCEO
         public static string InstallDll(string modsLocalRoot)
         {
             return Path.Combine(modsLocalRoot, ModId, ModId + ".dll");
+        }
+
+        private static string TextKey(string path)
+        {
+            return Path.GetFullPath(path);
+        }
+
+        private static bool CachePath(string path)
+        {
+            return !string.IsNullOrEmpty(path)
+                && path.EndsWith("ceo.log", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static void RememberText(string path, string text, bool append)
+        {
+            var key = TextKey(path);
+            Lines.Remove(key);
+            if (append && Texts.TryGetValue(key, out var held) && held != null)
+            {
+                Texts[key] = held + (text ?? "");
+                return;
+            }
+
+            if (!append)
+            {
+                Texts[key] = text ?? "";
+            }
         }
 
         private static StreamWriter Writer(string path)

@@ -580,6 +580,41 @@ namespace ChaoticCEO
         }
 
         /// <summary>
+        /// NY Distro Inc at firststreet 37 stocks ba:itemname_paperbag.
+        /// Clothing SKUs stay importer/factory; this offer is the paper-bag bridge only.
+        /// </summary>
+        public static IReadOnlyList<WholesalerOffer> ClothingPaperBagOffers()
+        {
+            return new[]
+            {
+                new WholesalerOffer(BusinessTypes.ClothingStore, "ba:street_firststreet 37"),
+            };
+        }
+
+        public static StarterPick ClothingPaperBagPick(ApiNote? api)
+        {
+            var call = api == null ? "" : api.Call("wholesaler contract");
+            return new StarterPick(
+                BusinessTypes.ClothingStore,
+                "ClothingPaperBag",
+                "Flagship clothing",
+                call.Length > 0,
+                call,
+                8,
+                22);
+        }
+
+        public static IReadOnlyList<string> BridgeCatalog(string? businessType, bool paperBagOnly)
+        {
+            if (paperBagOnly)
+            {
+                return new[] { PaperBag };
+            }
+
+            return Catalog(businessType);
+        }
+
+        /// <summary>
         /// Sellable stock tokens from StreamingAssets GiftShop/*/GiftShopWholesalers.json.
         /// </summary>
         public static IReadOnlyList<string> GiftShopWholesalersStock()
@@ -823,25 +858,7 @@ namespace ChaoticCEO
                 + " wholesale=" + pick.Wholesale
                 + " call=" + pick.Call;
             var path = LoadLog.CeoLogPath(localAppData ?? "");
-            if (File.Exists(path))
-            {
-                foreach (var existing in LoadLog.ReadAllLines(path))
-                {
-                    if (existing == line)
-                    {
-                        CeoLedger.Ingest(line);
-                        return line;
-                    }
-                }
-            }
-
-            var directory = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            LoadLog.AppendRaw(path, line + System.Environment.NewLine);
+            LoadLog.NoteOnce(path, line);
             CeoLedger.Ingest(line);
             return line;
         }

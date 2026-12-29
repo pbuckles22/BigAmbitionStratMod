@@ -253,6 +253,17 @@ public class PerfProbeTests
     }
 
     [Fact]
+    public void Chain_outside_skip_skips_register_find_then_reuses_cashier_line()
+    {
+        // Chain: CSV hub parse → hub paper-bag stock → flagship register bags > 0.
+        Assert.False(SceneCache.NeedSceneFind(playerInside: false));
+        Assert.False(Cashier.NeedRegisterFind(playerInside: false));
+        Assert.True(Cashier.NeedRegisterFind(playerInside: true));
+        Assert.True(SceneCache.NeedFind(hasLiveRef: false));
+        Assert.False(SceneCache.NeedFind(hasLiveRef: true));
+    }
+
+    [Fact]
     public void StoreFixtures_outside_store_skips_the_scene_fallback()
     {
         Assert.False(StoreFixtures.NeedSceneFallback(playerInside: false, named: false));

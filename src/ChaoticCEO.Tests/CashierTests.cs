@@ -231,4 +231,103 @@ public class CashierTests
             Directory.Delete(dir.FullName, true);
         }
     }
+
+    [Fact]
+    public void Cashier_record_keeps_the_hire_line_after_the_log_is_cleared()
+    {
+        var api = GameApi.Live();
+        var rent = new BuildingRent("ba:street_seventhavenue", 26, true, api.Call("rent"));
+        var layout = Starter.Choose(Starter.StageOne(), alreadyOpen: false, api);
+        var signed = Wholesaler.Sign(rent, layout, Wholesaler.StageOne(), alreadySigned: false, api);
+        var hired = Cashier.Hire(rent, layout, signed, alreadyHired: false, api);
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-cashier-cache-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var written = Cashier.Record(dir.FullName, hired, 1);
+            var path = LoadLog.CeoLogPath(dir.FullName);
+            LoadLog.WriteAllText(path, "");
+            var again = Cashier.Record(dir.FullName, hired, 1);
+            Assert.Equal(written, again);
+            Assert.Equal("", LoadLog.ReadAllText(path));
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void Cashier_record_does_not_reread_the_log_on_the_next_day()
+    {
+        // Harvest: 2026-12-28 Wanda Tocco cp_04 1.25.31.9 continue wall.
+        var api = GameApi.Live();
+        var rent = new BuildingRent("ba:street_seventhavenue", 26, true, api.Call("rent"));
+        var layout = Starter.Choose(Starter.StageOne(), alreadyOpen: false, api);
+        var signed = Wholesaler.Sign(rent, layout, Wholesaler.StageOne(), alreadySigned: false, api);
+        var hired = Cashier.Hire(rent, layout, signed, alreadyHired: false, api);
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-cashier-reread-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            Cashier.Record(dir.FullName, hired, 78);
+            var path = LoadLog.CeoLogPath(dir.FullName);
+            LoadLog.AppendRaw(
+                path,
+                "hire.cashier version=" + LoadLog.Version
+                    + " day=79 street=ba:street_seventhavenue number=26 role=Cashier skill=planted"
+                    + " type=SelfServiceEmployee call=planted stationCall=planted"
+                    + Environment.NewLine);
+            var next = Cashier.Record(dir.FullName, hired, 79);
+            Assert.Contains(" day=79", next);
+            Assert.Contains(" skill=" + Cashier.Skill, next);
+            Assert.DoesNotContain(" skill=planted", next);
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void Cashier_outside_store_does_not_need_a_register_find()
+    {
+        Assert.False(Cashier.NeedRegisterFind(playerInside: false));
+        Assert.True(Cashier.NeedRegisterFind(playerInside: true));
+        Assert.Equal(SceneCache.NeedSceneFind(false), Cashier.NeedRegisterFind(false));
+    }
+
+    [Fact]
+    public void Chain_csv_hub_parse_then_cashier_record_keeps_the_first_hire_line()
+    {
+        // Chain: CSV hub parse → hub paper-bag stock → flagship register bags > 0.
+        var api = GameApi.Live();
+        var rent = new BuildingRent("ba:street_fifthavenue", 57, true, api.Call("rent"));
+        var layout = Starter.Choose(Starter.StageOne(), alreadyOpen: false, api);
+        var signed = Wholesaler.Sign(rent, layout, Wholesaler.StageOne(), alreadySigned: false, api);
+        var hired = Cashier.Hire(rent, layout, signed, alreadyHired: false, api);
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-cashier-chain-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            RouteDump.Write(
+                dir.FullName,
+                new[] { new DeliveryStop("Import Hub 11 23rd Street, Industry City", "ba:street_fifthavenue 57", "ba:itemname_paperbag", null, "") },
+                new[] { new WarehouseHold("Import Hub 11 23rd Street, Industry City", "ba:street_twentythirdstreet", 11, "ba:itemname_paperbag", 1947) });
+            var parsed = Supply.Stock(RouteDump.WarehousesPath(dir.FullName));
+            var bags = Assert.Single(parsed, hold => hold.Item == "ba:itemname_paperbag");
+            Assert.Equal(1947, bags.Amount);
+            Assert.False(Cashier.NeedRegisterFind(playerInside: false));
+
+            var written = Cashier.Record(dir.FullName, hired, 71);
+            var path = LoadLog.CeoLogPath(dir.FullName);
+            LoadLog.WriteAllText(path, "");
+            var again = Cashier.Record(dir.FullName, hired, 71);
+            Assert.Equal(written, again);
+            Assert.Contains("hire.cashier ", written);
+            Assert.Contains(" number=57", written);
+            Assert.Equal("", LoadLog.ReadAllText(path));
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
 }

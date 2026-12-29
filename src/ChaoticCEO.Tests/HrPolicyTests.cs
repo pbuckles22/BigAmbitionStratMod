@@ -5,6 +5,7 @@ using Xunit;
 
 namespace ChaoticCEO.Tests;
 
+[Collection(nameof(CeoLedgerState))]
 public class HrPolicyTests
 {
     [Fact]
@@ -219,6 +220,28 @@ public class HrPolicyTests
             Assert.Contains(" call=" + pick.Call, written);
             Assert.Equal(written, again);
             Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("insurance.contacted ")));
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void HrPolicy_record_keeps_the_insurance_line_after_the_log_is_cleared()
+    {
+        var api = GameApi.Live();
+        var pick = HrPolicy.Decide(
+            true, true, 10, 2, InsuranceTier.None, 40f, 20, false, false, api);
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-ins-cache-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var written = HrPolicy.Record(dir.FullName, pick, 18);
+            var path = LoadLog.CeoLogPath(dir.FullName);
+            LoadLog.WriteAllText(path, "");
+            var again = HrPolicy.Record(dir.FullName, pick, 18);
+            Assert.Equal(written, again);
+            Assert.Equal("", LoadLog.ReadAllText(path));
         }
         finally
         {
@@ -606,6 +629,235 @@ public class HrPolicyTests
         Assert.True(on);
         Assert.False(HrPolicy.On(InsuranceTier.None, InsuranceTier.Bronze));
         Assert.True(HrPolicy.On(InsuranceTier.Gold, InsuranceTier.Bronze));
+    }
+
+    [Fact]
+    public void PaidSurvival_record_needs_keeps_the_first_line_after_the_log_is_cleared()
+    {
+        PaidSurvival.Reset();
+        var now = new PlayerNeeds(50f, 100f, 100f, energyOff: false, happinessOff: false);
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-needs-cache-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var written = PaidSurvival.RecordNeeds(dir.FullName, now, 78);
+            var path = LoadLog.CeoLogPath(dir.FullName);
+            LoadLog.WriteAllText(path, "");
+            var again = PaidSurvival.RecordNeeds(dir.FullName, now, 78);
+            Assert.Equal(written, again);
+            Assert.Equal("", LoadLog.ReadAllText(path));
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+            PaidSurvival.Reset();
+        }
+    }
+
+    [Fact]
+    public void PaidSurvival_record_needs_writes_the_next_day_after_the_cache()
+    {
+        PaidSurvival.Reset();
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-needs-next-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var day78 = PaidSurvival.RecordNeeds(
+                dir.FullName,
+                new PlayerNeeds(50f, 100f, 100f, energyOff: false, happinessOff: false),
+                78);
+            var day79 = PaidSurvival.RecordNeeds(
+                dir.FullName,
+                new PlayerNeeds(22f, 40f, 70f, false, false),
+                79);
+            Assert.Contains(" day=78", day78);
+            Assert.Contains(" day=79", day79);
+            Assert.Contains(" energy=22", day79);
+            Assert.Equal(2, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("needs.read ")));
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+            PaidSurvival.Reset();
+        }
+    }
+
+    [Fact]
+    public void Chain_needs_read_then_fast_tick_keeps_the_first_line()
+    {
+        // Chain: skip needs → living spend → needs.read → FastTick second read keeps the first line
+        PaidSurvival.Reset();
+        var api = GameApi.Live();
+        var morning = new PlayerNeeds(40.61f, 17.8f, 50f, energyOff: false, happinessOff: false);
+        var pick = PaidSurvival.Decide(morning, cash: 500m, api);
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-needs-chain-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var seen = PaidSurvival.RecordNeeds(dir.FullName, morning, 13);
+            var path = LoadLog.CeoLogPath(dir.FullName);
+            LoadLog.WriteAllText(path, "");
+            var again = PaidSurvival.RecordNeeds(dir.FullName, morning, 13);
+            Assert.Equal("Helpers.EnergyHelper.AddEnergySpender", api.Call("living spend"));
+            Assert.Contains(" hunger=17.8", seen);
+            Assert.True(pick.Ate);
+            Assert.Equal(seen, again);
+            Assert.Equal("", LoadLog.ReadAllText(path));
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+            PaidSurvival.Reset();
+        }
+    }
+
+    [Fact]
+    public void Chain_needs_read_cache_then_next_day_writes_a_new_line()
+    {
+        // Chain: skip needs → living spend → needs.read → FastTick cache → next day needs.read
+        PaidSurvival.Reset();
+        var api = GameApi.Live();
+        var morning = new PlayerNeeds(40.61f, 17.8f, 50f, energyOff: false, happinessOff: false);
+        var pick = PaidSurvival.Decide(morning, cash: 500m, api);
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-needs-chain-next-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var seen = PaidSurvival.RecordNeeds(dir.FullName, morning, 13);
+            var again = PaidSurvival.RecordNeeds(dir.FullName, morning, 13);
+            var next = PaidSurvival.RecordNeeds(
+                dir.FullName,
+                new PlayerNeeds(38f, 16f, 48f, energyOff: false, happinessOff: false),
+                14);
+            Assert.Equal("Helpers.EnergyHelper.AddEnergySpender", api.Call("living spend"));
+            Assert.True(pick.Ate);
+            Assert.Equal(seen, again);
+            Assert.Contains(" day=14", next);
+            Assert.Contains(" hunger=16", next);
+            Assert.Equal(2, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("needs.read ")));
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+            PaidSurvival.Reset();
+        }
+    }
+
+    [Fact]
+    public void PaidSurvival_record_needs_does_not_reread_the_log_on_the_next_day()
+    {
+        // Harvest: 2026-12-28 Wanda Tocco cp_04 1.25.31.8 continue wall.
+        // Day D+1 cache miss re-read the growing ceo.log.
+        PaidSurvival.Reset();
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-needs-reread-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            PaidSurvival.RecordNeeds(
+                dir.FullName,
+                new PlayerNeeds(50f, 100f, 100f, energyOff: false, happinessOff: false),
+                78);
+            var path = LoadLog.CeoLogPath(dir.FullName);
+            LoadLog.AppendRaw(
+                path,
+                "needs.read version=" + LoadLog.Version
+                    + " day=79 energy=1 hunger=1 happiness=1 energyOff=false happinessOff=false"
+                    + Environment.NewLine);
+            var day79 = PaidSurvival.RecordNeeds(
+                dir.FullName,
+                new PlayerNeeds(22f, 40f, 70f, false, false),
+                79);
+            Assert.Contains(" day=79", day79);
+            Assert.Contains(" energy=22", day79);
+            Assert.DoesNotContain(" energy=1 ", day79);
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+            PaidSurvival.Reset();
+        }
+    }
+
+    [Fact]
+    public void PaidSurvival_record_keeps_the_paid_line_after_the_log_is_cleared()
+    {
+        PaidSurvival.Reset();
+        var api = GameApi.Live();
+        var pick = PaidSurvival.Decide(new PlayerNeeds(100f, 100f, 40f, true, true), cash: 200m, api);
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-surv-cache-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var written = PaidSurvival.Record(dir.FullName, pick, 18);
+            var path = LoadLog.CeoLogPath(dir.FullName);
+            LoadLog.WriteAllText(path, "");
+            var again = PaidSurvival.Record(dir.FullName, pick, 18);
+            Assert.Equal(written, again);
+            Assert.Equal("", LoadLog.ReadAllText(path));
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+            PaidSurvival.Reset();
+        }
+    }
+
+    [Fact]
+    public void Chain_needs_read_then_next_day_does_not_take_a_planted_log_line()
+    {
+        // Chain: skip needs → needs.read day D → next day needs.read ignores a later disk plant
+        PaidSurvival.Reset();
+        var api = GameApi.Live();
+        var morning = new PlayerNeeds(40.61f, 17.8f, 50f, energyOff: false, happinessOff: false);
+        var pick = PaidSurvival.Decide(morning, cash: 500m, api);
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-needs-chain-reread-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var seen = PaidSurvival.RecordNeeds(dir.FullName, morning, 13);
+            var path = LoadLog.CeoLogPath(dir.FullName);
+            LoadLog.AppendRaw(
+                path,
+                "needs.read version=" + LoadLog.Version
+                    + " day=14 energy=1 hunger=1 happiness=1 energyOff=false happinessOff=false"
+                    + Environment.NewLine);
+            var next = PaidSurvival.RecordNeeds(
+                dir.FullName,
+                new PlayerNeeds(38f, 16f, 48f, energyOff: false, happinessOff: false),
+                14);
+            Assert.Equal("Helpers.EnergyHelper.AddEnergySpender", api.Call("living spend"));
+            Assert.True(pick.Ate);
+            Assert.Contains(" day=13", seen);
+            Assert.Contains(" day=14", next);
+            Assert.Contains(" hunger=16", next);
+            Assert.DoesNotContain(" hunger=1 ", next);
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+            PaidSurvival.Reset();
+        }
+    }
+
+    [Fact]
+    public void Chain_start_session_clears_needs_cache_then_writes_a_new_first_line()
+    {
+        // Chain: StartSession → needs.read → StartSession wipes log and cache → needs.read writes again
+        PaidSurvival.Reset();
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-needs-session-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var first = PaidSurvival.RecordNeeds(
+                dir.FullName,
+                new PlayerNeeds(50f, 100f, 100f, energyOff: false, happinessOff: false),
+                78);
+            LoadLog.StartSession(dir.FullName);
+            var again = PaidSurvival.RecordNeeds(
+                dir.FullName,
+                new PlayerNeeds(22f, 40f, 70f, false, false),
+                78);
+            Assert.Contains(" energy=50", first);
+            Assert.Contains(" energy=22", again);
+            Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("needs.read ")));
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+            PaidSurvival.Reset();
+        }
     }
 
     private static string Field(string line, string key)

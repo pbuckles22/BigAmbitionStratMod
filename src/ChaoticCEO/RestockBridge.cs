@@ -16,6 +16,8 @@ namespace ChaoticCEO
         private static readonly Dictionary<string, int> LastOnHand = new Dictionary<string, int>();
         private static readonly HashSet<string> OrderedOnce = new HashSet<string>();
         private static readonly HashSet<string> DeliveredOnce = new HashSet<string>();
+        private static readonly HashSet<string> ContractOnce = new HashSet<string>();
+        private static readonly HashSet<string> HeldContractOnce = new HashSet<string>();
 
         public static decimal PendingDue(GameInstance? current, ImportPartnership? skip = null)
         {
@@ -61,10 +63,12 @@ namespace ChaoticCEO
                 }
 
                 NoteDeliveries(localAppData, current, levels);
+                StockTraceBridge.NoteImportSkus(localAppData, current);
+                LogClothingContract(localAppData, current, levels, "restock");
                 var orders = Restock.Order(GameApi.Live(), levels);
                 if (orders.Count == 0)
                 {
-                    RefreshActive(current, levels, sales, needs);
+                    RefreshActive(localAppData, current, levels, sales, needs);
                     PlaceClothing(localAppData, current, levels, sales, needs);
                     return;
                 }
@@ -114,6 +118,7 @@ namespace ChaoticCEO
 
             if (!DeliveryHelper.CanModifyContract(partnership.nextDeliveryDay) && partnership.isActive)
             {
+                LogHeldContract(localAppData, current.Day, order.Warehouse);
                 return;
             }
 
@@ -146,6 +151,7 @@ namespace ChaoticCEO
                 partnership.isTarget = previousTarget;
                 partnership.isRepeatingOrder = previousRepeat;
                 Record(localAppData, Restock.HeldLine(current.Day, order.Warehouse, gate.Reason));
+                Record(localAppData, Restock.OrderedLine(current.Day, order.Warehouse, order.Family, 0, "held"));
                 return;
             }
 
@@ -162,6 +168,7 @@ namespace ChaoticCEO
         }
 
         private static void RefreshActive(
+            string? localAppData,
             GameInstance current,
             IReadOnlyList<WarehouseLevel> levels,
             IReadOnlyList<DailyUnits>? sales,
@@ -198,12 +205,32 @@ namespace ChaoticCEO
                     needs);
                 if (assigned.Count == 0)
                 {
+                    if (!string.IsNullOrEmpty(localAppData)
+                        && OrderedOnce.Add(level.Warehouse + "\nzeroed\n" + current.Day.ToString(CultureInfo.InvariantCulture)))
+                    {
+                        Record(
+                            localAppData,
+                            Restock.OrderedLine(current.Day, level.Warehouse, level.Family, 0, "zeroed"));
+                    }
+
                     continue;
                 }
 
                 partnership.isTarget = true;
                 partnership.isRepeatingOrder = true;
                 SaveGameManager.MarkChange();
+                if (!string.IsNullOrEmpty(localAppData)
+                    && OrderedOnce.Add(level.Warehouse + "\nrefresh\n" + current.Day.ToString(CultureInfo.InvariantCulture)))
+                {
+                    Record(
+                        localAppData,
+                        Restock.OrderedLine(
+                            current.Day,
+                            level.Warehouse,
+                            level.Family,
+                            Restock.Cover(level.Daily),
+                            "refresh"));
+                }
             }
         }
 
@@ -339,6 +366,7 @@ namespace ChaoticCEO
 
             if (!DeliveryHelper.CanModifyContract(partnership.nextDeliveryDay) && partnership.isActive)
             {
+                LogHeldContract(localAppData, current.Day, home.Warehouse);
                 return;
             }
 
@@ -460,7 +488,7 @@ namespace ChaoticCEO
                     continue;
                 }
 
-                var skuDaily = Restock.SkuDaily(product.itemName, sales);
+                var skuDaily = Restock.ClothingOrderDaily(product.itemName, sales);
                 var cover = Restock.OpeningCover(product.itemName, skuDaily);
                 product.amount = cover > 0 ? cover : Restock.Cover(Wholesaler.OpeningDailyGuess);
                 product.assignedWarehouse = warehouse.Address;
@@ -587,6 +615,11 @@ namespace ChaoticCEO
                 }
 
                 var skuDaily = Restock.SkuDaily(product.itemName, sales);
+                if (Restock.NeedsClothing(needs) && IsClothingSku(product.itemName))
+                {
+                    skuDaily = Restock.ClothingOrderDaily(product.itemName, sales);
+                }
+
                 var cover = Restock.OpeningCover(product.itemName, skuDaily);
                 product.amount = cover > 0 ? cover : fallbackAmount;
                 product.assignedWarehouse = warehouse.Address;
@@ -676,7 +709,7 @@ namespace ChaoticCEO
                         continue;
                     }
 
-                    if (family.Length == 0 || Advisor.CargoFamily(cargo.itemName) == family)
+                    if (family.Length == 0 || Restock.HoldFamily(cargo.itemName) == family)
                     {
                         total += BuildingHelper.CountResourcesInPallets(warehouse.Address, cargo.itemName);
                     }
@@ -712,6 +745,20 @@ namespace ChaoticCEO
             return free;
         }
 
+        private static bool IsClothingSku(string? itemName)
+        {
+            var name = itemName ?? "";
+            foreach (var item in Wholesaler.Catalog(BusinessTypes.ClothingStore))
+            {
+                if (item == name)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private static int BoxSize(string itemName)
         {
             try
@@ -727,6 +774,122 @@ namespace ChaoticCEO
             }
 
             return Restock.PalletBoxes;
+        }
+
+        public static void LogClothingContract(
+            string? localAppData,
+            GameInstance current,
+            string warehouse,
+            string when)
+        {
+            if (current == null || string.IsNullOrEmpty(localAppData) || string.IsNullOrEmpty(warehouse))
+            {
+                return;
+            }
+
+            var key = warehouse + "\n" + current.Day.ToString(CultureInfo.InvariantCulture) + "\n" + (when ?? "");
+            if (!ContractOnce.Add(key))
+            {
+                return;
+            }
+
+            var partnership = FindClothingPartnership(current);
+            if (partnership == null)
+            {
+                Record(localAppData, Restock.HeldLine(current.Day, warehouse, "importer"));
+                return;
+            }
+
+            var paperbag = 0;
+            var assigned = "";
+            if (partnership.products != null)
+            {
+                foreach (var product in partnership.products)
+                {
+                    if (product == null || product.itemName != Wholesaler.PaperBag)
+                    {
+                        continue;
+                    }
+
+                    paperbag = product.amount;
+                    assigned = AssignedWarehouseName(current, product.assignedWarehouse);
+                    break;
+                }
+            }
+
+            Record(
+                localAppData,
+                Restock.ContractLine(
+                    current.Day,
+                    warehouse,
+                    "clothing",
+                    partnership.isActive,
+                    partnership.nextDeliveryDay,
+                    DeliveryHelper.CanModifyContract(partnership.nextDeliveryDay),
+                    paperbag,
+                    assigned,
+                    when ?? ""));
+        }
+
+        private static void LogClothingContract(
+            string localAppData,
+            GameInstance current,
+            IReadOnlyList<WarehouseLevel> levels,
+            string when)
+        {
+            var warehouse = "";
+            if (levels != null)
+            {
+                foreach (var level in levels)
+                {
+                    if (level != null && level.Warehouse.Length > 0)
+                    {
+                        warehouse = level.Warehouse;
+                        break;
+                    }
+                }
+            }
+
+            LogClothingContract(localAppData, current, warehouse, when);
+        }
+
+        private static void LogHeldContract(string localAppData, int day, string warehouse)
+        {
+            var key = (warehouse ?? "") + "\n" + day.ToString(CultureInfo.InvariantCulture);
+            if (!HeldContractOnce.Add(key))
+            {
+                return;
+            }
+
+            Record(localAppData, Restock.HeldLine(day, warehouse ?? "", "contract"));
+        }
+
+        private static string AssignedWarehouseName(GameInstance current, Address? address)
+        {
+            if (current.BuildingRegistrations == null || address == null)
+            {
+                return "";
+            }
+
+            foreach (var building in current.BuildingRegistrations)
+            {
+                var registration = building as BuildingRegistration;
+                if (registration == null
+                    || registration.StreetName != address.streetName
+                    || registration.StreetNumber != address.streetNumber)
+                {
+                    continue;
+                }
+
+                var key = Restock.DumpWarehouse(
+                    registration.businessTypeName,
+                    registration.BusinessName,
+                    registration.StreetName,
+                    registration.StreetNumber);
+                return key.Length > 0 ? key : Place(registration);
+            }
+
+            return (address.streetName ?? "") + " " + address.streetNumber.ToString(CultureInfo.InvariantCulture);
         }
 
         private static string Place(BuildingRegistration warehouse)

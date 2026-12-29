@@ -142,25 +142,7 @@ namespace ChaoticCEO
                 + " number=" + rent.Number.ToString(CultureInfo.InvariantCulture)
                 + " call=" + rent.Call;
             var path = LoadLog.CeoLogPath(localAppData ?? "");
-            if (File.Exists(path))
-            {
-                foreach (var existing in LoadLog.ReadAllLines(path))
-                {
-                    if (existing == line)
-                    {
-                        CeoLedger.Ingest(line);
-                        return line;
-                    }
-                }
-            }
-
-            var directory = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            LoadLog.AppendRaw(path, line + System.Environment.NewLine);
+            LoadLog.NoteOnce(path, line);
             CeoLedger.Ingest(line);
             return line;
         }

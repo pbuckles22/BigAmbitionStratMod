@@ -154,8 +154,8 @@ public class CsvParseTests
         // Harvest: 2026-12-27 Wanda Tocco cp_04 1.25.29+1645.
         // supply.forecast logged warehouse= for flagship paper bags after
         // store.connected named Clothingstore Hub.
-        var forecast = "supply.forecast version=1.25.30 day=71 store=ba:street_fifthavenue 57 warehouse= item=ba:itemname_paperbag reason=noplan buffer=672";
-        var connected = "store.connected version=1.25.30 day=69 store=ba:street_fifthavenue 57 warehouse=Clothingstore Hub 7 12th Street, Lower Manhattan item=ba:itemname_paperbag add=UI.Smartphone.Apps.BizMan.LogisticsManagers.LogisticsManagerPlanUI.AddDestination drop= target=564";
+        var forecast = "supply.forecast version=1.25.29 day=71 store=ba:street_fifthavenue 57 warehouse= item=ba:itemname_paperbag reason=noplan buffer=672";
+        var connected = "store.connected version=1.25.29 day=69 store=ba:street_fifthavenue 57 warehouse=Clothingstore Hub 7 12th Street, Lower Manhattan item=ba:itemname_paperbag add=UI.Smartphone.Apps.BizMan.LogisticsManagers.LogisticsManagerPlanUI.AddDestination drop= target=564";
         Assert.Contains("warehouse= item=ba:itemname_paperbag", forecast);
         Assert.Contains(ClothingHub, connected);
         Assert.Contains("reason=noplan", forecast);

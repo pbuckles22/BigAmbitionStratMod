@@ -278,6 +278,32 @@ namespace ChaoticCEO.Tests
             Assert.Contains("gift-b", cleaner.Drop);
         }
 
+        [Fact]
+        public void Headcount_record_keeps_the_held_line_after_the_log_is_cleared()
+        {
+            var roster = new[]
+            {
+                Seat("cashier", Cashier.Skill, 12m, scheduled: true),
+                Seat("cleaner", Cleaner.Skill, 8m, scheduled: true),
+            };
+            var cashier = Headcount.Cashier(71, roster);
+            var cleaner = Headcount.Cleaner(cashier, roster);
+            var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-headcount-cache-" + System.Guid.NewGuid().ToString("N")));
+            try
+            {
+                var written = Headcount.Record(dir.FullName, cashier, cleaner);
+                var path = LoadLog.CeoLogPath(dir.FullName);
+                LoadLog.WriteAllText(path, "");
+                var again = Headcount.Record(dir.FullName, cashier, cleaner);
+                Assert.Equal(written, again);
+                Assert.Equal("", LoadLog.ReadAllText(path));
+            }
+            finally
+            {
+                dir.Delete(true);
+            }
+        }
+
         private static HeadcountSeat Seat(string id, string skill, decimal hourly, bool scheduled, string building = "", string shift = "")
         {
             return new HeadcountSeat(id, skill, hourly, scheduled, building, shift);

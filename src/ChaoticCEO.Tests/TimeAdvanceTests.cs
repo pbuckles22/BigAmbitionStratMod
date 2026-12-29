@@ -190,6 +190,27 @@ public class TimeAdvanceTests
     }
 
     [Fact]
+    public void TimeAdvance_record_care_keeps_the_first_line_after_the_log_is_cleared()
+    {
+        var api = GameApi.Live();
+        var care = TimeAdvance.Care(new PlayerNeeds(10f, 5f, 90f, true, true), api);
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-time-cache-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var written = TimeAdvance.RecordCare(dir.FullName, care, 1);
+            var path = LoadLog.CeoLogPath(dir.FullName);
+            LoadLog.WriteAllText(path, "");
+            var again = TimeAdvance.RecordCare(dir.FullName, care, 1);
+            Assert.Equal(written, again);
+            Assert.Equal("", LoadLog.ReadAllText(path));
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
     public void TimeAdvance_refuses_a_skip_at_the_floor_and_a_second_skip()
     {
         var api = GameApi.Live();

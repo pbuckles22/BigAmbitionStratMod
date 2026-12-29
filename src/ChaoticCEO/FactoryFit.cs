@@ -590,19 +590,7 @@ namespace ChaoticCEO
             }
 
             var path = LoadLog.CeoLogPath(localAppData);
-            if (File.Exists(path))
-            {
-                foreach (var existing in LoadLog.ReadAllLines(path))
-                {
-                    if (existing == line)
-                    {
-                        return line;
-                    }
-                }
-            }
-
-            Directory.CreateDirectory(Path.GetDirectoryName(path) ?? localAppData);
-            LoadLog.AppendRaw(path, line + Environment.NewLine);
+            LoadLog.NoteOnce(path, line);
             return line;
         }
     }

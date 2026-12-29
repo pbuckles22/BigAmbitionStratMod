@@ -59,22 +59,29 @@ namespace ChaoticCEO
 
                 if (storage < RetailFlagship.StorageFloor(size))
                 {
-                    var finishDue = FinishPrice();
-                    var stampDue = CompetitivePrice();
-                    if (!RetailFlagship.Afford(stampDue + finishDue, cash, reserve))
+                    if (!RetailFlagship.MayClear(ShowcaseStock(store), TotalBags(store), interior))
                     {
-                        reason = "cash";
-                        return false;
+                        reason = "stocked";
                     }
-
-                    if (!Stamp(store, cash, reserve, out reason))
+                    else
                     {
-                        return false;
-                    }
+                        var finishDue = FinishPrice();
+                        var stampDue = CompetitivePrice();
+                        if (!RetailFlagship.Afford(stampDue + finishDue, cash, reserve))
+                        {
+                            reason = "cash";
+                            return false;
+                        }
 
-                    cash = SaveGameManager.Current != null
-                        ? (decimal)SaveGameManager.Current.Money
-                        : cash;
+                        if (!Stamp(store, cash, reserve, out reason))
+                        {
+                            return false;
+                        }
+
+                        cash = SaveGameManager.Current != null
+                            ? (decimal)SaveGameManager.Current.Money
+                            : cash;
+                    }
                 }
 
                 storage = CountStorage(store);
@@ -278,15 +285,24 @@ namespace ChaoticCEO
             var layoutPrice = (decimal)set.GetValuation();
             var sold = Sold(store);
             var price = RetailFlagship.Price(layoutPrice, sold);
+            var interior = Score(store);
+            if (!RetailFlagship.MayClear(ShowcaseStock(store), TotalBags(store), interior))
+            {
+                reason = "stocked";
+                return false;
+            }
+
             if (!RetailFlagship.ShouldStamp(
                 owned: true,
                 SizeOf(store),
                 CountStorage(store),
-                Score(store),
+                interior,
                 cash,
                 reserve,
                 layoutPrice,
-                sold))
+                sold,
+                ShowcaseStock(store),
+                TotalBags(store)))
             {
                 reason = "cash";
                 return false;
@@ -526,6 +542,64 @@ namespace ChaoticCEO
             }
 
             return sold;
+        }
+
+        private static int ShowcaseStock(BuildingRegistration store)
+        {
+            var total = 0;
+            if (store.itemInstances == null)
+            {
+                return total;
+            }
+
+            foreach (var item in store.itemInstances.Values)
+            {
+                if (item?.ItemCached == null
+                    || (item.ItemCached.type & ItemType.ShowcaseShelf) == 0)
+                {
+                    continue;
+                }
+
+                var stock = item.GetStockInstance();
+                if (stock != null && stock.amount > 0)
+                {
+                    total += stock.amount;
+                }
+            }
+
+            return total;
+        }
+
+        private static int TotalBags(BuildingRegistration store)
+        {
+            var total = 0;
+            if (store.itemInstances == null)
+            {
+                return total;
+            }
+
+            foreach (var item in store.itemInstances.Values)
+            {
+                if (item == null)
+                {
+                    continue;
+                }
+
+                if (!ItemTypeBridge.IsPointOfSale(item)
+                    && (item.itemName == null
+                        || item.itemName.IndexOf("cashregister", StringComparison.OrdinalIgnoreCase) < 0))
+                {
+                    continue;
+                }
+
+                var stock = item.GetStockInstance();
+                if (stock != null && stock.amount > 0)
+                {
+                    total += stock.amount;
+                }
+            }
+
+            return total;
         }
 
         private static void Clear(BuildingRegistration store)

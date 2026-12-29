@@ -63,7 +63,7 @@ These left the backlog because a story now has the exit.
 
 (Isolated + workaround + revisit trigger. No story.)
 
-- **Canon docs (2026-12-16):** Numbered strategy `01`–`06` and [00_northstar.md](doc/requirements/strategy/00_northstar.md) are the operating doctrine. Product win stays four Special Rivals in [START_TO_WIN.md](doc/requirements/START_TO_WIN.md). The unnumbered notes under `doc/requirements/strategy/` stay as history. They are not open rewrite work.
+- **Canon docs (2026-12-16; `07` added 2026-12-28):** Numbered strategy `01`–`07` and [00_northstar.md](doc/requirements/strategy/00_northstar.md) are the operating doctrine. Product win stays four Special Rivals in [START_TO_WIN.md](doc/requirements/START_TO_WIN.md). The unnumbered notes under `doc/requirements/strategy/` stay as history. They are not open rewrite work.
 - **Option C hire gate:** The paid course runner shipped on **18.9** / **1.21.13.5**. Advisor/1x still does not auto-complete. **18.10** / **1.21.14** charges the recruitment-screen fee and waits out the search. Story Mode still does not visit the agency in person.
 - **Needs / Staff / Sick holds in production:** Quarantined on **10.5-cash.15** / **1.24.3.46** behind `DevTestHarness.Enabled`. `--strict-nocheats` fails the walk on `needs.held` or `staff.held`. Paid survival and HR insurance stay **7.9 + 14.10**.
 - **Grey text crawl:** Closed **18.2b.6** / **1.21.11**. One Skip, then `durationBetween=0` logged `intro.skipped`, then one Continue. Sales PASS 2026-12-08. InstantClose stays out.

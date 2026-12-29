@@ -248,12 +248,64 @@ namespace ChaoticCEO
                 return typed;
             }
 
-            if (importOnHand == 0 && typedOnHand > 0 && (fridge < 0 || fridge >= Wholesaler.CoverOpenDays * (daily > 0 ? daily : 1)))
+            // Gym drinks may stay on a thin gym hub when Import Hub is empty.
+            if (businessType == BusinessTypes.Gym
+                && importOnHand == 0
+                && typedOnHand > 0
+                && (fridge < 0 || fridge >= Wholesaler.CoverOpenDays * (daily > 0 ? daily : 1)))
+            {
+                return typed;
+            }
+
+            // Canon 04 Rule 2: emergency failover when Import Hub is below one day
+            // and the typed hub holds at least one day. A 9-bag remnant stays blocked.
+            if (EmergencyFailover(importOnHand, typedOnHand, daily))
             {
                 return typed;
             }
 
             return hub;
+        }
+
+        public static bool EmergencyFailover(int importOnHand, int typedOnHand, int daily)
+        {
+            if (importOnHand < 0)
+            {
+                return false;
+            }
+
+            var burn = daily > 0 ? daily : 1;
+            var import = importOnHand;
+            if (import >= burn)
+            {
+                return false;
+            }
+
+            var need = burn > import ? burn : import;
+            return typedOnHand >= need;
+        }
+
+        public static bool NeedWholesalerBridge(
+            int importOnHand,
+            int typedOnHand,
+            int daily,
+            int shelfBags)
+        {
+            var burn = daily > 0 ? daily : 1;
+            // Canon 04 law 5: attach while the shelf will hit 0 before the next truck.
+            if (shelfBags >= burn)
+            {
+                return false;
+            }
+
+            var import = importOnHand < 0 ? 0 : importOnHand;
+            var typed = typedOnHand < 0 ? 0 : typedOnHand;
+            return import < burn && typed < burn;
+        }
+
+        public static bool DropWholesalerBridge(int onHand, int daily)
+        {
+            return FeedReady(onHand, daily);
         }
 
         public static StoreLink? SpokeLink(
@@ -282,6 +334,85 @@ namespace ChaoticCEO
                 DeliveryCall,
                 "",
                 StoreConnect.SmartTarget(daily > 0 ? daily : 1));
+        }
+
+        public static bool FeedReady(int onHand, int daily)
+        {
+            var burn = daily > 0 ? daily : 1;
+            return onHand >= Supply.RefillDays * burn;
+        }
+
+        public static bool KeepFeed(int importOnHand, int daily)
+        {
+            return FeedReady(importOnHand, daily);
+        }
+
+        public static StoreLink? FeedDrop(
+            string? typedHub,
+            string? importHub,
+            string? item,
+            int importOnHand,
+            int daily)
+        {
+            if (KeepFeed(importOnHand, daily))
+            {
+                return null;
+            }
+
+            var typed = typedHub ?? "";
+            var hub = importHub ?? "";
+            var sku = item ?? "";
+            if (typed.Length == 0 || hub.Length == 0 || sku.Length == 0)
+            {
+                return null;
+            }
+
+            return new StoreLink(typed, hub, sku, DeliveryCall, DeliveryCall, 0);
+        }
+
+        public static bool ShouldFeed(string? businessType, string? item)
+        {
+            var sku = item ?? "";
+            if (sku.Length == 0)
+            {
+                return false;
+            }
+
+            foreach (var offer in Wholesaler.Catalog(businessType))
+            {
+                if (offer == sku)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public static int FeedDaily(string? businessType, string? item, int typeBurn)
+        {
+            if (typeBurn > 0)
+            {
+                return typeBurn;
+            }
+
+            if (!ShouldFeed(businessType, item))
+            {
+                return 0;
+            }
+
+            return StoreConnect.OpeningDaily(item, 0);
+        }
+
+        public static bool PaperBagSource(string? warehouse)
+        {
+            var type = TypeFromHubName(warehouse);
+            if (type.Length == 0)
+            {
+                return true;
+            }
+
+            return ShouldFeed(type, Wholesaler.PaperBag);
         }
 
         public static StoreLink FeedLink(string? typedHub, string? importHub, string? item, int daily)

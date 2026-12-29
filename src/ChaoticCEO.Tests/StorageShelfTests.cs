@@ -802,6 +802,27 @@ public class StorageShelfTests
     }
 
     [Fact]
+    public void KeepFloor_m1_flagship_holds_twelve_when_need_is_zero()
+    {
+        // Harvest: 1.25.31.5 day 71/72 5th Avenue 57 boxes=0 need=0 keep=0 placed=12,
+        // then shelf.sold wiped the M1 storage floor and the restamp cleared stock.
+        var keep = StorageShelf.KeepFloor(
+            StorageShelf.KeepTarget(need: 0, roomCanSpare: false, placed: 12),
+            RetailFlagship.StorageFloorM1);
+        Assert.Equal(12, keep);
+        var sell = StorageShelf.DecideSell(
+            StorageShelf.Excess(StorageShelf.Have(placed: 12, cargo: 0, pending: 0), keep),
+            cargo: 0,
+            emptyPlaced: 12,
+            stockedPlaced: 0,
+            placed: 12,
+            keep);
+        Assert.Equal(0, sell.Cargo);
+        Assert.Equal(0, sell.EmptyPlaced);
+        Assert.Equal(0, StorageShelf.KeepFloor(StorageShelf.KeepTarget(0, true), 0));
+    }
+
+    [Fact]
     public void Excess_counts_cargo_and_placed_above_keep()
     {
         Assert.Equal(34, StorageShelf.Excess(have: StorageShelf.Have(placed: 4, cargo: 32, pending: 0), keep: 2));

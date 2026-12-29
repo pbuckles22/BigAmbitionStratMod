@@ -30,6 +30,11 @@ namespace ChaoticCEO
 
         public static bool Live(WholesalerPick? pick, string businessType)
         {
+            return Live(pick, businessType, paperBagOnly: false);
+        }
+
+        public static bool Live(WholesalerPick? pick, string businessType, bool paperBagOnly)
+        {
             if (pick == null || !pick.Signed || pick.Wholesale.Length == 0 || pick.Street.Length == 0 || pick.Number <= 0)
             {
                 return false;
@@ -63,7 +68,7 @@ namespace ChaoticCEO
                     if (existing.businessAddress.streetName == pick.Street
                         && existing.businessAddress.streetNumber == pick.Number)
                     {
-                        return EnsureItems(existing, businessType);
+                        return EnsureItems(existing, businessType, paperBagOnly);
                     }
                 }
 
@@ -78,7 +83,7 @@ namespace ChaoticCEO
                     wholesaleAddress = new Address(wholesaleStreet, wholesaleNumber),
                     businessAddress = new Address(pick.Street, pick.Number),
                     deliveryFee = Wholesaler.ContractDeliveryFee(wholesaleSettings?.deliveryFee),
-                    items = Items(businessType),
+                    items = Items(businessType, paperBagOnly),
                 };
                 current.DeliveryContracts.Add(contract);
                 GameEvent.Invoke(GameIds.EventNewDeliveryContract);
@@ -390,7 +395,9 @@ namespace ChaoticCEO
             var need = StorageShelf.NeedShelves(boxesNeeded, spacesNeeded, placedCap);
             var placedCount = StorageShelfBridge.PlacedCount(building);
             var spareSeats = StorageShelfBridge.CanSpare(building, need);
-            var keep = StorageShelf.KeepTarget(need, spareSeats, placedCount);
+            var keep = StorageShelf.KeepFloor(
+                StorageShelf.KeepTarget(need, spareSeats, placedCount),
+                FlagshipStorageFloor(building));
             var cargo = StorageShelfBridge.BoxedCount(building);
             var shipping = StorageShelfBridge.ShippingCount(building);
             pendingAmount = PendingShelfAmount(current, street, number);
@@ -618,7 +625,9 @@ namespace ChaoticCEO
 
             var needShelves = StorageShelf.NeedShelves(boxesNeeded, spacesNeeded: 0, placedCap: 0);
             var placedNow = StorageShelfBridge.PlacedCount(building);
-            var keep = StorageShelf.KeepTarget(needShelves, StorageShelfBridge.CanSpare(building, needShelves), placedNow);
+            var keep = StorageShelf.KeepFloor(
+                StorageShelf.KeepTarget(needShelves, StorageShelfBridge.CanSpare(building, needShelves), placedNow),
+                FlagshipStorageFloor(building));
             var need = StorageShelf.NeedLine(
                 day,
                 street,
@@ -1450,7 +1459,7 @@ namespace ChaoticCEO
             LoadLog.AppendRaw(path, line + System.Environment.NewLine);
         }
 
-        private static bool EnsureItems(DeliveryContract contract, string businessType)
+        private static bool EnsureItems(DeliveryContract contract, string businessType, bool paperBagOnly)
         {
             if (contract.items == null)
             {
@@ -1463,7 +1472,7 @@ namespace ChaoticCEO
             }
 
             var changed = false;
-            foreach (var name in Catalog(businessType))
+            foreach (var name in Wholesaler.BridgeCatalog(businessType, paperBagOnly))
             {
                 var have = false;
                 foreach (var row in contract.items)
@@ -1497,10 +1506,10 @@ namespace ChaoticCEO
             return true;
         }
 
-        private static List<DeliveryContractItem> Items(string businessType)
+        private static List<DeliveryContractItem> Items(string businessType, bool paperBagOnly)
         {
             var items = new List<DeliveryContractItem>();
-            foreach (var name in Catalog(businessType))
+            foreach (var name in Wholesaler.BridgeCatalog(businessType, paperBagOnly))
             {
                 var opening = Wholesaler.Cover(name, currentDay: 1, nextDeliveryDay: 2, days: null);
                 items.Add(new DeliveryContractItem
@@ -1511,11 +1520,6 @@ namespace ChaoticCEO
             }
 
             return items;
-        }
-
-        private static IReadOnlyList<string> Catalog(string businessType)
-        {
-            return Wholesaler.Catalog(businessType);
         }
 
         private static bool Split(string place, out string street, out int number)
@@ -1799,6 +1803,17 @@ namespace ChaoticCEO
             }
 
             return false;
+        }
+
+        private static int FlagshipStorageFloor(BuildingRegistration? building)
+        {
+            if (building == null
+                || building.businessTypeName != RetailFlagship.Type)
+            {
+                return 0;
+            }
+
+            return RetailFlagship.StorageFloor(RetailFlagshipBridge.SizeOf(building));
         }
     }
 }

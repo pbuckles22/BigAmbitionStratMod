@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 
@@ -9,6 +10,12 @@ namespace ChaoticCEO
     // Warehouse.CanDriverOperateVehicle uses >=. Recruitment rolls up to 50.
     public static class VehicleTier
     {
+        private static readonly object Gate = new object();
+        private static readonly Dictionary<string, string> Once =
+            new Dictionary<string, string>(StringComparer.Ordinal);
+        private static readonly HashSet<string> Seeded =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         public const string Dash = "ba:vehicletype_mersaididash";
 
         public const string Courier = "ba:vehicletype_deliverytruck";
@@ -324,24 +331,99 @@ namespace ChaoticCEO
             }
 
             var path = LoadLog.CeoLogPath(localAppData);
-            if (File.Exists(path))
+            var key = path + "\n" + prefix + "\n" + (warehouse ?? "") + "\n"
+                + slot.ToString(CultureInfo.InvariantCulture) + "\n"
+                + day.ToString(CultureInfo.InvariantCulture);
+            lock (Gate)
             {
-                var warehouseToken = " warehouse=" + (warehouse ?? "") + " slot=";
-                var slotToken = " slot=" + slot.ToString(CultureInfo.InvariantCulture) + " ";
-                var dayToken = day > 0 ? " day=" + day.ToString(CultureInfo.InvariantCulture) + " " : "";
-                foreach (var existing in LoadLog.ReadAllLines(path))
+                if (Once.TryGetValue(key, out var cached))
                 {
-                    if (existing.StartsWith(prefix, StringComparison.Ordinal)
-                        && existing.Contains(warehouseToken)
-                        && existing.Contains(slotToken)
-                        && (dayToken.Length == 0 || existing.Contains(dayToken)))
-                    {
-                        return existing;
-                    }
+                    return cached;
+                }
+
+                SeedOnce(path);
+                if (Once.TryGetValue(key, out cached))
+                {
+                    return cached;
                 }
             }
 
-            return Append(localAppData, line);
+            var written = Append(localAppData, line);
+            lock (Gate)
+            {
+                Once[key] = written;
+            }
+
+            return written;
+        }
+
+        public static void Reset()
+        {
+            lock (Gate)
+            {
+                Once.Clear();
+                Seeded.Clear();
+            }
+        }
+
+        private static void SeedOnce(string path)
+        {
+            if (!Seeded.Add(path) || !File.Exists(path))
+            {
+                return;
+            }
+
+            foreach (var existing in LoadLog.ReadAllLines(path))
+            {
+                var prefix = Prefix(existing);
+                if (prefix.Length == 0)
+                {
+                    continue;
+                }
+
+                var warehouse = Field(existing, "warehouse");
+                var slot = Field(existing, "slot");
+                var day = Field(existing, "day");
+                if (warehouse.Length == 0 || slot.Length == 0)
+                {
+                    continue;
+                }
+
+                var anyDay = path + "\n" + prefix + "\n" + warehouse + "\n" + slot + "\n0";
+                if (!Once.ContainsKey(anyDay))
+                {
+                    Once[anyDay] = existing;
+                }
+
+                if (day.Length > 0)
+                {
+                    var keyed = path + "\n" + prefix + "\n" + warehouse + "\n" + slot + "\n" + day;
+                    if (!Once.ContainsKey(keyed))
+                    {
+                        Once[keyed] = existing;
+                    }
+                }
+            }
+        }
+
+        private static string Prefix(string line)
+        {
+            var cut = line.IndexOf(' ');
+            return cut < 0 ? "" : line.Substring(0, cut + 1);
+        }
+
+        private static string Field(string line, string key)
+        {
+            var token = " " + key + "=";
+            var start = line.IndexOf(token, StringComparison.Ordinal);
+            if (start < 0)
+            {
+                return "";
+            }
+
+            start += token.Length;
+            var end = line.IndexOf(' ', start);
+            return end < 0 ? line.Substring(start) : line.Substring(start, end - start);
         }
 
         private static string Append(string? localAppData, string line)
@@ -352,19 +434,7 @@ namespace ChaoticCEO
             }
 
             var path = LoadLog.CeoLogPath(localAppData);
-            if (File.Exists(path))
-            {
-                foreach (var existing in LoadLog.ReadAllLines(path))
-                {
-                    if (existing == line)
-                    {
-                        return line;
-                    }
-                }
-            }
-
-            Directory.CreateDirectory(Path.GetDirectoryName(path) ?? localAppData);
-            LoadLog.AppendRaw(path, line + Environment.NewLine);
+            LoadLog.NoteOnce(path, line);
             return line;
         }
     }

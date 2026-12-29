@@ -65,6 +65,7 @@ namespace ChaoticCEO
                     Apply(current, link);
                 }
 
+                PruneForeignFeeds(current);
                 RankPlans(current);
                 SaveGameManager.MarkChange();
             }
@@ -72,6 +73,92 @@ namespace ChaoticCEO
             {
                 CrashTrace.Seen(ex, "ConnectBridge.Live.1", "");
             }
+        }
+
+        public static IReadOnlyList<StoreLink> DropFeeds(
+            GameInstance current,
+            IReadOnlyList<StoreLink>? drops)
+        {
+            var removed = new List<StoreLink>();
+            if (current == null || drops == null || drops.Count == 0)
+            {
+                return removed;
+            }
+
+            if (!StoreConnect.WritesLive || !WarehouseBound(current))
+            {
+                return removed;
+            }
+
+            try
+            {
+                foreach (var drop in drops)
+                {
+                    if (drop == null || drop.Store.Length == 0 || drop.Warehouse.Length == 0 || drop.Item.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    if (DropFeed(current, drop))
+                    {
+                        removed.Add(drop);
+                    }
+                }
+
+                PruneForeignFeeds(current);
+                SaveGameManager.MarkChange();
+            }
+            catch (Exception ex)
+            {
+                CrashTrace.Seen(ex, "ConnectBridge.DropFeeds.1", "");
+            }
+
+            return removed;
+        }
+
+        private static bool DropFeed(GameInstance current, StoreLink drop)
+        {
+            var plan = PlanFor(current, drop.Warehouse);
+            if (plan == null)
+            {
+                return false;
+            }
+
+            Split(drop.Store, out var street, out var number);
+            if (street.Length == 0 || number <= 0)
+            {
+                return false;
+            }
+
+            MoveFromOtherPlans(current, plan, street, number, drop.Item);
+            var destination = Destination(plan, street, number);
+            if (destination?.stockTargets == null)
+            {
+                return false;
+            }
+
+            var had = false;
+            foreach (var row in destination.stockTargets)
+            {
+                if (row != null && row.itemName == drop.Item)
+                {
+                    had = true;
+                    break;
+                }
+            }
+
+            if (!had)
+            {
+                return false;
+            }
+
+            DropPlanItem(destination, drop.Item);
+            if (destination.stockTargets.Count == 0)
+            {
+                plan.destinations?.Remove(destination);
+            }
+
+            return true;
         }
 
         private static void Apply(GameInstance current, StoreLink link)
@@ -143,6 +230,11 @@ namespace ChaoticCEO
             destination.stockTargets.Add(new ItemAmountTarget(item, amount));
         }
 
+        public static void DropStoreItem(GameInstance current, string street, int number, string item)
+        {
+            DropItem(current, street, number, item);
+        }
+
         private static void DropItem(GameInstance current, string street, int number, string item)
         {
             if (current.DeliveryContracts == null)
@@ -187,6 +279,70 @@ namespace ChaoticCEO
             {
                 contract.Remove();
             }
+        }
+
+        private static void PruneForeignFeeds(GameInstance current)
+        {
+            if (current.logisticsManagerPlans == null)
+            {
+                return;
+            }
+
+            foreach (var plan in current.logisticsManagerPlans)
+            {
+                if (plan?.destinations == null)
+                {
+                    continue;
+                }
+
+                for (var index = plan.destinations.Count - 1; index >= 0; index--)
+                {
+                    var destination = plan.destinations[index];
+                    if (destination?.deliveryTargetAddress == null)
+                    {
+                        continue;
+                    }
+
+                    var building = FindWarehouse(current, destination.deliveryTargetAddress);
+                    if (building == null)
+                    {
+                        continue;
+                    }
+
+                    var type = TypedHub.TypeFromHubName(building.BusinessName);
+                    if (type.Length == 0 || destination.stockTargets == null)
+                    {
+                        continue;
+                    }
+
+                    for (var row = destination.stockTargets.Count - 1; row >= 0; row--)
+                    {
+                        var target = destination.stockTargets[row];
+                        if (target == null || TypedHub.ShouldFeed(type, target.itemName))
+                        {
+                            continue;
+                        }
+
+                        destination.stockTargets.RemoveAt(row);
+                    }
+
+                    if (destination.stockTargets.Count == 0)
+                    {
+                        plan.destinations.RemoveAt(index);
+                    }
+                }
+            }
+        }
+
+        public static void SettleAfterDrop(GameInstance current)
+        {
+            if (current == null)
+            {
+                return;
+            }
+
+            RankPlans(current);
+            SaveGameManager.MarkChange();
         }
 
         private static void RankPlans(GameInstance current)

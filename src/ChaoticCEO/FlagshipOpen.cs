@@ -154,6 +154,67 @@ namespace ChaoticCEO
 
         public const int EndHour = 15;
 
+        public static bool MayLatch(int hour, int openHour)
+        {
+            return hour == openHour;
+        }
+
+        public static IReadOnlyList<string> ClockPhases(int hour)
+        {
+            if (hour == 2)
+            {
+                return new[] { "truck" };
+            }
+
+            if (hour == StartHour)
+            {
+                return new[] { "import", "open" };
+            }
+
+            if (hour == 22)
+            {
+                return new[] { "close" };
+            }
+
+            return Array.Empty<string>();
+        }
+
+        public static IReadOnlyList<int> ClockCatchHours(int lastHour, int currentHour)
+        {
+            if (currentHour < 0)
+            {
+                return Array.Empty<int>();
+            }
+
+            if (lastHour < 0)
+            {
+                return ClockPhases(currentHour).Count > 0
+                    ? new[] { currentHour }
+                    : Array.Empty<int>();
+            }
+
+            if (currentHour <= lastHour)
+            {
+                return Array.Empty<int>();
+            }
+
+            var hours = new List<int>();
+            for (var hour = lastHour + 1; hour <= currentHour; hour++)
+            {
+                if (ClockPhases(hour).Count > 0)
+                {
+                    hours.Add(hour);
+                }
+            }
+
+            return hours;
+        }
+
+        public static int LatchHour(int currentHour, int caughtHour)
+        {
+            return caughtHour >= 0 ? caughtHour : currentHour;
+        }
+
         public static bool HourOnShift(int currentHour, int startHour, int endHour)
         {
             return currentHour >= startHour && currentHour < endHour;
@@ -253,10 +314,12 @@ namespace ChaoticCEO
             string? hours,
             decimal price,
             int regBags = 0,
-            int totalBags = 0)
+            int totalBags = 0,
+            int hour = 8)
         {
             return "retail.open version=" + LoadLog.Version
                 + " day=" + day.ToString(CultureInfo.InvariantCulture)
+                + " hour=" + hour.ToString(CultureInfo.InvariantCulture)
                 + " street=" + (street ?? "")
                 + " number=" + number.ToString(CultureInfo.InvariantCulture)
                 + " requirements=" + (requirements ? "true" : "false")
@@ -266,6 +329,44 @@ namespace ChaoticCEO
                 + " price=" + price.ToString(CultureInfo.InvariantCulture)
                 + " regBags=" + (regBags < 0 ? 0 : regBags).ToString(CultureInfo.InvariantCulture)
                 + " totalBags=" + (totalBags < 0 ? 0 : totalBags).ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static readonly Dictionary<string, string> Opened =
+            new Dictionary<string, string>(StringComparer.Ordinal);
+
+        private static readonly HashSet<string> OpenSeeded =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        public static void Reset()
+        {
+            Opened.Clear();
+            OpenSeeded.Clear();
+        }
+
+        public static bool SkipBizCover(int hour, bool alreadyLatched)
+        {
+            return alreadyLatched || hour != StartHour;
+        }
+
+        public static bool AlreadyLatched(string localAppData, int day)
+        {
+            if (string.IsNullOrEmpty(localAppData) || day <= 0)
+            {
+                return false;
+            }
+
+            var path = LoadLog.CeoLogPath(localAppData);
+            SeedOpened(path);
+            var prefix = path + "\n" + day.ToString(CultureInfo.InvariantCulture) + "\n";
+            foreach (var key in Opened.Keys)
+            {
+                if (key.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public static string Record(
@@ -279,8 +380,15 @@ namespace ChaoticCEO
             string? hours,
             decimal price,
             int regBags = 0,
-            int totalBags = 0)
+            int totalBags = 0,
+            int hour = 8,
+            int openHour = 8)
         {
+            if (!MayLatch(hour, openHour))
+            {
+                return "";
+            }
+
             var line = OpenLine(
                 day,
                 street,
@@ -291,30 +399,73 @@ namespace ChaoticCEO
                 hours,
                 price,
                 regBags,
-                totalBags);
+                totalBags,
+                hour);
             if (string.IsNullOrEmpty(localAppData))
             {
                 return line;
             }
 
             var path = LoadLog.CeoLogPath(localAppData);
-            if (File.Exists(path))
+            var key = path + "\n"
+                + day.ToString(CultureInfo.InvariantCulture) + "\n"
+                + (street ?? "") + "\n"
+                + number.ToString(CultureInfo.InvariantCulture);
+            if (Opened.TryGetValue(key, out var cached))
             {
-                foreach (var prior in LoadLog.ReadAllLines(path))
-                {
-                    if (prior.StartsWith("retail.open ", StringComparison.Ordinal)
-                        && prior.IndexOf(" day=" + day.ToString(CultureInfo.InvariantCulture) + " ", StringComparison.Ordinal) >= 0
-                        && prior.IndexOf(" street=" + street + " ", StringComparison.Ordinal) >= 0
-                        && prior.IndexOf(" number=" + number.ToString(CultureInfo.InvariantCulture) + " ", StringComparison.Ordinal) >= 0)
-                    {
-                        return prior;
-                    }
-                }
+                return cached;
+            }
+
+            SeedOpened(path);
+            if (Opened.TryGetValue(key, out cached))
+            {
+                return cached;
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(path) ?? localAppData);
             LoadLog.AppendRaw(path, line + Environment.NewLine);
+            Opened[key] = line;
             return line;
+        }
+
+        private static void SeedOpened(string path)
+        {
+            if (!OpenSeeded.Add(path) || !File.Exists(path))
+            {
+                return;
+            }
+
+            foreach (var prior in LoadLog.ReadAllLines(path))
+            {
+                if (!prior.StartsWith("retail.open ", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var day = Field(prior, "day");
+                var street = Field(prior, "street");
+                var number = Field(prior, "number");
+                if (day.Length == 0 || street.Length == 0 || number.Length == 0)
+                {
+                    continue;
+                }
+
+                Opened[path + "\n" + day + "\n" + street + "\n" + number] = prior;
+            }
+        }
+
+        private static string Field(string line, string key)
+        {
+            var token = " " + key + "=";
+            var start = line.IndexOf(token, StringComparison.Ordinal);
+            if (start < 0)
+            {
+                return "";
+            }
+
+            start += token.Length;
+            var end = line.IndexOf(' ', start);
+            return end < 0 ? line.Substring(start) : line.Substring(start, end - start);
         }
     }
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 
@@ -9,6 +10,12 @@ namespace ChaoticCEO
     // still has customer room. Stage 1 does not add it.
     public static class RegisterScale
     {
+        private static readonly object Gate = new object();
+        private static readonly Dictionary<string, string> Added =
+            new Dictionary<string, string>(StringComparer.Ordinal);
+        private static readonly HashSet<string> Seeded =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         public const decimal Busy = 0.85m;
 
         public const int SmallCap = 20;
@@ -143,22 +150,81 @@ namespace ChaoticCEO
             }
 
             var path = LoadLog.CeoLogPath(localAppData);
-            if (File.Exists(path))
+            var key = path + "\n" + (street ?? "") + "\n" + number.ToString(CultureInfo.InvariantCulture);
+            lock (Gate)
             {
-                foreach (var prior in LoadLog.ReadAllLines(path))
+                if (Added.TryGetValue(key, out var cached))
                 {
-                    if (prior.StartsWith("register.added ", StringComparison.Ordinal)
-                        && prior.IndexOf(" street=" + street + " ", StringComparison.Ordinal) >= 0
-                        && prior.IndexOf(" number=" + number.ToString(CultureInfo.InvariantCulture) + " ", StringComparison.Ordinal) >= 0)
-                    {
-                        return prior;
-                    }
+                    return cached;
+                }
+
+                SeedAdded(path);
+                if (Added.TryGetValue(key, out cached))
+                {
+                    return cached;
                 }
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(path) ?? localAppData);
             LoadLog.AppendRaw(path, line + Environment.NewLine);
+            lock (Gate)
+            {
+                Added[key] = line;
+            }
+
             return line;
+        }
+
+        public static void Reset()
+        {
+            lock (Gate)
+            {
+                Added.Clear();
+                Seeded.Clear();
+            }
+        }
+
+        private static void SeedAdded(string path)
+        {
+            if (!Seeded.Add(path) || !File.Exists(path))
+            {
+                return;
+            }
+
+            foreach (var prior in LoadLog.ReadAllLines(path))
+            {
+                if (!prior.StartsWith("register.added ", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var street = Field(prior, "street");
+                var number = Field(prior, "number");
+                if (street.Length == 0 || number.Length == 0)
+                {
+                    continue;
+                }
+
+                var addedKey = path + "\n" + street + "\n" + number;
+                if (!Added.ContainsKey(addedKey))
+                {
+                    Added[addedKey] = prior;
+                }
+            }
+        }
+
+        private static string Field(string line, string key)
+        {
+            var token = " " + key + "=";
+            var start = line.IndexOf(token, StringComparison.Ordinal);
+            if (start < 0)
+            {
+                return "";
+            }
+
+            start += token.Length;
+            var end = line.IndexOf(' ', start);
+            return end < 0 ? line.Substring(start) : line.Substring(start, end - start);
         }
     }
 }

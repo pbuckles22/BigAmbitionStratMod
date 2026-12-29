@@ -166,6 +166,7 @@ namespace ChaoticCEO
                 CrashTrace.Guard("HoldNeeds", pulse, () => LiveDump.HoldNeeds(_needs, _localAppData));
                 CrashTrace.Guard("StaffHold", pulse, () => StaffHoldBridge.Hold(_staff, _localAppData));
                 CrashTrace.Guard("TryTime", pulse, () => LiveDump.TryTime(_time, _localAppData));
+                CrashTrace.Guard("HourClock", pulse, () => LiveDump.TryHourClock(_localAppData));
                 if (day > 0 && _daytimeHqDay != day && CourseRun.IsSchoolOpen(CurrentHour()))
                 {
                     _daytimeHqDay = day;

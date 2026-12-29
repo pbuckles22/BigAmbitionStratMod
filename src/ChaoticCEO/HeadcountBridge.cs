@@ -165,24 +165,7 @@ namespace ChaoticCEO
                 + " day=" + day.ToString(System.Globalization.CultureInfo.InvariantCulture)
                 + " left=" + left.ToString(System.Globalization.CultureInfo.InvariantCulture);
             var path = LoadLog.CeoLogPath(localAppData);
-            if (System.IO.File.Exists(path))
-            {
-                foreach (var existing in LoadLog.ReadAllLines(path))
-                {
-                    if (existing == line)
-                    {
-                        return;
-                    }
-                }
-            }
-
-            var directory = System.IO.Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(directory))
-            {
-                System.IO.Directory.CreateDirectory(directory);
-            }
-
-            LoadLog.AppendRaw(path, line + System.Environment.NewLine);
+            LoadLog.NoteOnce(path, line);
         }
 
         private static List<HeadcountSeat> Read(GameInstance current)

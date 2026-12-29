@@ -145,6 +145,34 @@ public class RetailFlagshipTests
     }
 
     [Fact]
+    public void MayRestamp_refuses_clear_when_flagship_is_stocked()
+    {
+        // Harvest: 1.25.31.5 day 72 restamp ran after registers held 1,191 bags
+        // and showcases were stocked, because storage had been sold below 12.
+        Assert.True(RetailFlagship.ShouldFit(
+            owned: true,
+            size: "M1",
+            storageCount: 1,
+            interior: 100));
+        Assert.False(RetailFlagship.MayRestamp(
+            owned: true,
+            size: "M1",
+            storageCount: 1,
+            interior: 100,
+            showcase: 451,
+            totalBags: 1191));
+        Assert.False(RetailFlagship.MayClear(showcase: 451, totalBags: 0, interior: 100));
+        Assert.False(RetailFlagship.MayClear(showcase: 0, totalBags: 1191, interior: 100));
+        Assert.True(RetailFlagship.MayRestamp(
+            owned: true,
+            size: "M1",
+            storageCount: 0,
+            interior: 0,
+            showcase: 0,
+            totalBags: 0));
+    }
+
+    [Fact]
     public void RetailFlagship_closed_m1_is_not_a_g1_stall()
     {
         // Harvest: 1.25.21 cp_03 day 43. Closed 5th Avenue 57 wrote

@@ -555,18 +555,77 @@ namespace ChaoticCEO
                 return new Verdict("wholesaler", "", 0);
             }
 
+            var dry = PlanWarehouse(need, piles, stops);
+            var dryOnHand = 0;
+            if (dry != null)
+            {
+                foreach (var pile in piles)
+                {
+                    if (pile != null && pile.Matches(dry))
+                    {
+                        dryOnHand = pile.Amount;
+                    }
+                }
+            }
+            if (hub != null
+                && TypedHub.TypeFromHubName(hub.Name).Length > 0
+                && TypedHub.EmergencyFailover(dryOnHand, hub.Amount, burn))
+            {
+                return new Verdict("noplan", hub.Name, target);
+            }
+
+            if (dry != null
+                && TypedHub.TypeFromHubName(dry).Length == 0
+                && (hub == null
+                    || (TypedHub.TypeFromHubName(hub.Name).Length > 0
+                        && !TypedHub.RebalanceReady(hub.Amount, burn))))
+            {
+                return new Verdict("dry", dry, target);
+            }
+
             if (hub != null)
             {
                 return new Verdict("noplan", hub.Name, target);
             }
 
-            var dry = PlanWarehouse(need, piles, stops);
             if (dry != null)
             {
                 return new Verdict("dry", dry, target);
             }
 
             return new Verdict("noplan", "", target);
+        }
+
+        public static string PaperBagLine(int day, string warehouse, int amount, string when)
+        {
+            return "hub.paperbag version=" + LoadLog.Version
+                + " day=" + day.ToString(CultureInfo.InvariantCulture)
+                + StockTrace.Grain(StockTrace.HourForPhase(when), when)
+                + " warehouse=" + (warehouse ?? "")
+                + " amount=" + amount.ToString(CultureInfo.InvariantCulture);
+        }
+
+        public static string SpokeLine(
+            int day,
+            string store,
+            string warehouse,
+            string item,
+            int target,
+            int rank,
+            int importBags,
+            int clothingBags,
+            string when)
+        {
+            return "store.spoke version=" + LoadLog.Version
+                + " day=" + day.ToString(CultureInfo.InvariantCulture)
+                + " store=" + (store ?? "")
+                + " warehouse=" + (warehouse ?? "")
+                + " item=" + (item ?? "")
+                + " target=" + target.ToString(CultureInfo.InvariantCulture)
+                + " rank=" + rank.ToString(CultureInfo.InvariantCulture)
+                + " importBags=" + importBags.ToString(CultureInfo.InvariantCulture)
+                + " clothingBags=" + clothingBags.ToString(CultureInfo.InvariantCulture)
+                + StockTrace.Grain(StockTrace.HourForPhase(when), when);
         }
 
         private static bool SoldAny(IReadOnlyList<SaleTick>? ticks, string item)
@@ -690,7 +749,7 @@ namespace ChaoticCEO
                 var cargo = familyAmounts[name];
                 if (paperBag)
                 {
-                    if (!PaperBagHub(cargo))
+                    if (!PaperBagHub(cargo) || !TypedHub.PaperBagSource(name))
                     {
                         continue;
                     }

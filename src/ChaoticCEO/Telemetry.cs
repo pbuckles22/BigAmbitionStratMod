@@ -11,16 +11,53 @@ namespace ChaoticCEO
     {
         public const string Header = "day,cash,netWorth,profit,stage,unconnected,emptySlots,dry,mixed,unstaffed,missingPlans,cashBelowReserve,pinMismatch,healed,actions,spendBlocked,namedBlocks,repeatedBlocks,silentNoops,partialMutations,crashes,breakerTrips,rollbackPaths,cashGapAlerts,forensicAnomalies";
 
+        private static readonly Dictionary<string, string> Logs =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private static readonly Dictionary<string, string> LogDays =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
         public static string CsvPath(string localAppData)
         {
             return Path.Combine(localAppData ?? "", LoadLog.ModId, "telemetry.csv");
+        }
+
+        public static void Reset()
+        {
+            Logs.Clear();
+            LogDays.Clear();
+        }
+
+        public static void Forget(string? logPath)
+        {
+            if (string.IsNullOrEmpty(logPath))
+            {
+                return;
+            }
+
+            Logs.Remove(logPath);
+            LogDays.Remove(logPath);
+        }
+
+        private static string ReadLog(string logPath, string day)
+        {
+            if (Logs.TryGetValue(logPath, out var cached)
+                && LogDays.TryGetValue(logPath, out var heldDay)
+                && heldDay == day)
+            {
+                return cached;
+            }
+
+            var text = File.Exists(logPath) ? LoadLog.ReadAllText(logPath) : "";
+            Logs[logPath] = text;
+            LogDays[logPath] = day ?? "";
+            return text;
         }
 
         public static string Record(string localAppData, string? bar, string? health, string? controls)
         {
             var day = After(bar, "Day ");
             var logPath = LoadLog.CeoLogPath(localAppData ?? "");
-            var log = File.Exists(logPath) ? LoadLog.ReadAllText(logPath) : "";
+            var log = ReadLog(logPath, day);
             var summary = LastSummary(log, day);
             var actions = Actions(log, day);
             var forensic = Forensics(log, day);
@@ -109,7 +146,7 @@ namespace ChaoticCEO
             }
 
             var logPath = LoadLog.CeoLogPath(localAppData);
-            var log = File.Exists(logPath) ? LoadLog.ReadAllText(logPath) : "";
+            var log = ReadLog(logPath, day.ToString(CultureInfo.InvariantCulture));
             var forensic = Forensics(log, day.ToString(CultureInfo.InvariantCulture));
             var tail = new[]
             {

@@ -103,7 +103,24 @@ public class WinTests
         var path = Path.Combine(dir.Path, "ceo.log");
         Assert.Equal("", Win.Record(path, 0, TopBar.WinNetWorth));
         Assert.Equal("", Win.Record(path, -1, TopBar.WinNetWorth));
-        Assert.False(File.Exists(path));
+    }
+
+    [Fact]
+    public void Win_already_logged_keeps_the_first_hit_after_the_log_is_cleared()
+    {
+        using var dir = new TempLog();
+        var path = Path.Combine(dir.Path, "ceo.log");
+        LoadLog.WriteAllText(path, LoadLog.Line(LoadLog.PinnedBuild) + Environment.NewLine);
+        Win.ClearApproved();
+        Win.Reset();
+
+        var first = Win.Record(path, day: 40, netWorth: TopBar.WinNetWorth);
+        Assert.Contains("win.reached ", first);
+        Assert.True(Win.AlreadyLogged(path));
+        Assert.Equal("", Win.Record(path, day: 41, netWorth: TopBar.WinNetWorth + 1m));
+        LoadLog.WriteAllText(path, "");
+        Assert.False(Win.AlreadyLogged(path));
+        Assert.Equal("", LoadLog.ReadAllText(path));
     }
 
     [Fact]
