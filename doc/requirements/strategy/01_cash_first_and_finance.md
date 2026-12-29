@@ -2,7 +2,7 @@
 
 **Canon:** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) outrank this file on conflict. One-sentence locks live in [strategy.md](../strategy.md). Index: [INDEX.md](INDEX.md).
 
-**Stories:** **10.5-cash.1–.11**, **10.5-cash.1a–.1d**, **10.5-cash.13**, **10.5-cash.16–.19**, **10.5-capex.1–.2**. Tax-shield timing detail also **14.11**. Fluid pricing detail: [05_pricing_and_monopoly.md](05_pricing_and_monopoly.md).
+**Stories:** **10.5-cash.1–.11**, **10.5-cash.1a–.1d**, **10.5-cash.13**, **10.5-cash.16–.19**, **10.5-capex.1–.2**, **10.6a.4i**. Tax-shield timing detail also **14.11**. Fluid pricing detail: [05_pricing_and_monopoly.md](05_pricing_and_monopoly.md).
 
 **Calibration:** Community dollar tables are targets until a story locks them with a Tier 1 test.
 
@@ -61,7 +61,7 @@ Promotion efficiency uses live building area and traffic. Prefer lease-hunting (
 ### Marketing ROI gates (all required)
 
 1. Store is open and staffed (**G1** and **G3** true).
-2. Peak hourly customers sit below **90%** of usable capacity (`min(BuildingCap, FixtureCap, RegisterCap)`).
+2. Peak hourly customers sit below **90%** of usable capacity. Usable capacity is live fitted `customerCapacity` unless a store proves register or fixture cap is tighter. Peak is yesterday completed visits from `hourReports`. Spawn demand is legal only when no completed `hourReports` exist, tagged `peakSrc=spawn_fallback`. Hold when `peak >= floor90`. Detail: [07_analytics_and_monitoring.md](07_analytics_and_monitoring.md) / **10.6a.4i**.
 3. Projected incremental gross profit exceeds **2 ×** daily campaign cost (**MarketingCover** = 0.50).
 4. Pick the cheapest mix that reaches the **97%+** cliff (do not overpay the last 2–3% for exact 100% when a cheaper cliff exists).
 

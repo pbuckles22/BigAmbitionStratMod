@@ -51,7 +51,7 @@ Suggested morning audit lines (future): `staff.audit`, `marketing.audit`, `empir
 
 ## Day-indexed milestone ladder (calibration)
 
-Easy/Hard target days are calibration until a story locks them. Missing a community day window is **not**, by itself, a Walk-Soak FAIL. After Phase 0, individual Phase C–E mini-wins may soak from `cp_*`; phase close and **10.7d.2** stay Day-1. The scorecard is an offline `script/Report-Progress.py` view of `ceo.log` (**10.7d.1**). **10.5-backlog** does not add a second runtime log. **10.5-judge** folds into alarm list above (**10.5-cash.14**).
+Easy/Hard target days are calibration until a story locks them. Missing a community day window is **not**, by itself, a Walk-Soak FAIL. After Phase 0, individual Phase C–E mini-wins may soak from `cp_*`; phase close and **10.7d.2** stay Day-1. The scorecard is an offline `script/Report-Progress.py` view of `ceo.log` (**10.7d.1**). **10.5-backlog** does not add a second prose runtime log. Machine-readable sidecars stay on [07](07_analytics_and_monitoring.md). **10.5-judge** folds into alarm list above (**10.5-cash.14**).
 
 Dropzone pacing windows (Easy/Normal, calibration only): Gym #1 Ready days 4–6; Gym #2 Ready + HQ course days 8–11; Gym #3 Ready + HQ live days 12–15; Law Firm #1 Ready days 18–22 (live **1.25.2.2** office `g5=true` was day 23); Warehouse + importer + retail days 28–35; Big-3 + war chest days 45–65; four rivals days 90–120 is a hope, while M8–M11 stays ≤140 / ≤180 until a live Day-1 win soak. Around Day 20 the expected count is about 4 trading businesses + HQ + one Law Firm, not a gym swarm.
 

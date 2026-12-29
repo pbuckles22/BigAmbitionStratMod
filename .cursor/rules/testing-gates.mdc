@@ -18,7 +18,7 @@ A green unit test proves one piece, not that `1..X` still cooperate.
 - After unit + chain are green, check once for one missing unit case and one missing chain case. Run the full chain suite in merge-ready.
 
 ## 3. Evidence & Harvest-to-Regression (Default: Over-Test)
-- Emit **discrete, structured, named events** on meaningful transitions to `%LocalAppData%\ChaoticCEO\ceo.log`. No per-tick/per-frame spam; silent success is a defect; debugger-only `Trace`/`Debug` is not evidence.
+- Emit **discrete, structured, named events** on meaningful transitions to `%LocalAppData%\ChaoticCEO\ceo.log`. After **10.6a.4h**, machine-readable `trace/` JSONL and `analytics/` sidecars are allowed; they are not a second prose log. No per-tick/per-frame spam; silent success is a defect; debugger-only `Trace`/`Debug` is not evidence.
 - **Harvest:** Every runtime/soak find expressible without Unity must become a named permanent Tier 1 test/fixture before the next ship. A live soak is never the regression net by itself; never delete older fixtures. Mark true non-harvestable exceptions explicitly as `special case: <reason>`.
 
 ## 4. Soak Outcome Gate (Non-Negotiable Hard Gate)

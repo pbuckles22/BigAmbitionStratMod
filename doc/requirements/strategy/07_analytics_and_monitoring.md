@@ -1,29 +1,44 @@
 # 07 — Analytics and monitoring (sacred)
 
-**Canon:** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) outrank this file on conflict. Index: [INDEX.md](INDEX.md). Logistics clocks and cover live in [04_logistics_and_factories.md](04_logistics_and_factories.md). Soak PASS doctrine stays in [TEST_PLAN.md](../../../TEST_PLAN.md) and [06_soak_milestones_and_copilot.md](06_soak_milestones_and_copilot.md).
+**Canon:** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) outrank this file on conflict. Index: [INDEX.md](INDEX.md). Logistics clocks and cover live in [04_logistics_and_factories.md](04_logistics_and_factories.md). Marketing gates live in [01_cash_first_and_finance.md](01_cash_first_and_finance.md). Soak PASS doctrine stays in [TEST_PLAN.md](../../../TEST_PLAN.md) and [06_soak_milestones_and_copilot.md](06_soak_milestones_and_copilot.md).
 
-**Stories:** **10.6a.4g** (clock, `openHour` latch, StockTrace grain), **10.6a.4h** (hub monitor), **10.7d.1** (offline M1–M11 view). Later stories inherit this file.
+**Stories:** **10.6a.4g** (clock, `openHour` latch, StockTrace grain), **10.6a.4i** (marketing peak + evidence), **10.6a.4h** (hub monitor), **10.6d.1–.3** (DREAM audit, cleanup, upgrade), **10.7d.1** (offline M1–M11 view). Later stories inherit this file.
 
-**Accepted 2026-12-28** from the dropzone analytics and telemetry pack. Runtime JSONL, a second runtime log, production `manual_clear`, and an extra 28-hour cover multiplier are rejected.
+**Accepted 2026-12-28** from the dropzone analytics pack, then updated the same day from the DREAM logging answers. Production `manual_clear` and an extra 28-hour cover multiplier stay rejected. A second prose runtime log stays rejected.
 
-Every autonomous decision is explainable from `%LocalAppData%\ChaoticCEO\ceo.log`. Units and cash stay conserved. Failures are visible before a store opens dry. Capture stays inside the `Check-SoakWall` budget.
+Every autonomous decision is explainable from `%LocalAppData%\ChaoticCEO\ceo.log`. After **10.6d.3**, atomic SKU rows may live in `trace/` while decision lines stay on `ceo.log`. Units and cash stay conserved. Failures are visible before a store opens dry. Capture stays inside the `Check-SoakWall` budget.
 
 ---
 
-## One sink
+## Prose sink and machine sidecars
 
-`ceo.log` is the only runtime evidence sink. Named lines on that file are the source of truth. `routes.csv` and `warehouses.csv` are disposable human views written **after** mutators settle.
+`ceo.log` is the only prose / human-readable runtime event log and the live soak path for `Judge-Soak.py`, `Walk-Soak.py`, and `Report-Progress.py`. Named lines on that file are the narrative audit trail. `routes.csv`, `warehouses.csv`, `statements.csv`, and `telemetry.csv` stay disposable views.
 
-JSONL streams, `runs/<run_id>/` folders, and a **4h** foreign-SKU bug file are **offline derived views** parsed from `ceo.log`. C# does not write a second runtime log.
+C# may write **machine-readable sidecars only**:
+
+| Tier | Path | Role | Runtime re-read |
+| --- | --- | --- | --- |
+| T1 | `%LocalAppData%\ChaoticCEO\ceo.log` | Lifetime prose narrative, soak evidence | Never on ticks |
+| T2 | `trace/day-NNNN.jsonl` (+ `trace/pinned/`) | Rolling forensic input bags | Never |
+| T3 | `analytics/` (`store_daily.csv`, `dream_decisions.jsonl`) plus additive `telemetry.csv` | Compact DREAM summaries | Never |
+| T4 | `crash/` flight dump | Failure / alarm flush only | Never |
+
+Keep the existing `%LocalAppData%\ChaoticCEO\games\<n>\` archive layout. Do not migrate or break those folders. Nest `trace/` and `analytics/` beside that run’s log only when the upgrade story lands. Root `ceo.log` and root `telemetry.csv` stay the compat paths.
+
+JSONL is forensic telemetry, not a second prose log. **10.5-backlog** stays an offline `Report-Progress.py` view. A **4h** foreign-SKU bug file stays an offline parse until the sidecar upgrade.
+
+**DREAM** means **Data Rules Everything Around Me**: an offline, read-only look-back pipeline over compact T3 summaries. It scores d+1 / d+7 outcomes. It does not write the Brain. T2 is only for a flagged day still inside the 7-day window, or an auto-pinned day.
+
+Through Phase D, StockTrace grain stays on `ceo.log`. After **10.6a.4h**, the upgrade story may move atomic SKU × hour × phase rows, with explicit zeroes intact, into T2. T1 then keeps evidence-bearing decision lines and compact anomaly summaries. Never drop explicit zeroes.
 
 ---
 
 ## Twelve laws
 
 1. **No feature ships blind.** Production policy, bridge, planner, or game-state mutation emits boundary state, intent, flow, and failure on `ceo.log`.
-2. **Atomic before aggregate.** Log `entity × sku × phase × time`. Family totals and daily rollups are query outputs.
+2. **Atomic before aggregate.** Log `entity × sku × phase × time`. Family totals and daily rollups are query outputs. Through Phase D those atomic rows stay on `ceo.log`.
 3. **Append-only history.** `ceo.log` appends. Overwrite-in-place CSVs are convenience views, never the audit trail.
-4. **One canonical identity.** Join on `node_id` / `item_id` (`ba:street_fifthavenue 57`, `ba:itemname_paperbag`). Display names are metadata.
+4. **One canonical identity.** Join on `node_id` / `item_id` (`ba:street_fifthavenue 57`, `ba:itemname_paperbag`). Display names are metadata. A slug alias, if ever needed, is secondary only.
 5. **Explicit zeroes.** If a node expects, routes, or previously held a SKU, emit `amount=0`. Missing rows mean the SKU never participated.
 6. **Four truths stay separate.** State, intent, flow, and unmet do not share one ambiguous line.
 7. **Causal lineage.** **10.6a.4g** may omit `decision_id`. **10.6a.4h** or a later story links forecast to mutation, including explicit no-action.
@@ -32,6 +47,35 @@ JSONL streams, `runs/<run_id>/` folders, and a **4h** foreign-SKU bug file are *
 10. **Leading runways.** Availability gates have a paired leading indicator (runway days vs lead time) before open hits `0`.
 11. **Domain-agnostic names.** Do not invent flagship-only or paper-bag-only log families. New stores, hubs, factories, and contracts reuse the same grain.
 12. **Bounded overhead.** Capture at discrete phase boundaries and mutations. No per-frame polling. Stay green on `Check-SoakWall` (Day 2+ mean `<= 13.0s`, no `time.idle reason=slow`).
+
+---
+
+## Evidence and health laws
+
+1. **No verdict without evidence.** Every `*.held`, `*.skipped`, `*.denied`, `*.canceled`, or `*.missed` line prints the left-hand and right-hand values of the predicate. Marketing lands first on **10.6a.4i**. Other domains follow as they are touched.
+2. **No stubbed zero.** An unwired health metric emits `na` or `unwired`. Hardcoded `0` is a defect.
+3. **Tag derived vs authoritative sources.** When a proxy sits beside ground truth, log both and tag `peakSrc=`.
+4. **Dedup decision lines only.** Within one in-game day, emit `(event, store, reason)` once and count repeats as `suppressed=N`. StockTrace still writes the full phase snapshot, including explicit zeroes.
+5. **Do not rewrite every existing `ceo.log` line** on the first marketing story. Add evidence fields on touched lines. Full `schema=` / `run_id=` / `ts_utc=` join keys land on new T2 / T3 files in the upgrade story.
+6. Dropzone example rows, including `district=midtown` for Clothing Store 57 and placeholder spawn arrays, are schema shapes only. They are not live facts.
+
+---
+
+## Marketing peak and miss counters
+
+Doctrine **01** still owns the campaign gates: G1 and G3, peak strictly below **90%** of usable capacity, daily cost under **50%** of projected gain, cheapest **97%+** mix. Hold when `peak >= floor90`. Law Firm peak **45** on a **50**-cap lot stays a hold.
+
+**10.6a.4i** reads yesterday completed visits from `hourReports`. Spawn demand is legal only when no completed `hourReports` exist, and that fallback is tagged `peakSrc=spawn_fallback`. Confirm Day 1 / reopened / zero-hour `hourReports` in `.decompiled` on that story. Keep live fitted `customerCapacity` unless a store proves register or fixture cap is the tighter bottleneck.
+
+Customer-store health uses two counters. HQ, factory, and hubs are excluded.
+
+- `mktMissFloor`: promotion below the **97%+** cliff **and** actual peak `< ceil(0.90 × usable)`. `health.check` fails when this is `> 0`.
+- `mktMissCap`: promotion below the cliff **and** actual peak `< min(fitted, building)`. This is a warning / DREAM field, not the fail gate.
+- A **95%** screen may be logged as information. It does not replace `Marketing.Cliff = 97`.
+
+On the **1.25.32** Day 90 audit, `mktMissFloor=1` (5th Avenue 57) and `mktMissCap=3` (5th Avenue 57, 21 Broadway, Gym 15). Gym 15 peak **29** vs floor **27** is not a start miss.
+
+Clothing Store 57 completed visits only in hours 08–14 while `retail.open` reports 8–22 is a separate harvest after the marketing fix. Re-verify district and hours from the live save on that follow-up.
 
 ---
 
@@ -79,7 +123,7 @@ Demand used for cover skips closed days and tags stockout-censored opens so a dr
 
 Named `cp_*` files write once. Never overwrite a golden checkpoint in place.
 
-At `phase=load`, inherited leftovers such as `cp_04` Gym Hub `paperbag=9` are tagged `inherited_orphan`. Leave that cargo in place. Production `manual_clear` is a No-Cheats violation. Flag only **new** post-load foreign stock. Do not remint `cp_04_wh_retail` to hide the orphan pile.
+At `phase=load`, inherited leftovers such as `cp_04` Gym Hub `paperbag=9` are tagged `inherited_orphan`. Leave that cargo in place. Production `manual_clear` is a No-Cheats violation. Flag only **new** post-load foreign stock. Do not remint `cp_04_wh_retail` to hide the orphan pile or the marketing finding.
 
 A live soak FAIL becomes a named Tier 1 fixture before the next ship.
 
@@ -103,10 +147,30 @@ Full generic `edge_diff` across every `ConnectBridge` mutator is **10.6a.4h**.
 
 ---
 
+## Retention defaults (upgrade / cleanup stories)
+
+These defaults wait for **10.6d.2** / **10.6d.3**. They are not a Phase D ship gate.
+
+| Key | Default | Rule |
+| --- | --- | --- |
+| `traceKeepDays` | 7 completed in-game days | Purge older `trace/day-NNNN.jsonl` at `day.rolled` |
+| `traceMaxPinnedDays` | 10 | Auto-pin on `health.check` fail, alarm, or `mktMissFloor > 0`. Keep first 3 onset days + last 7 |
+| `ceoLogDayBudgetKB` | 5 | WARN only after StockTrace detail has moved and a live baseline exists. Never a Judge-Soak FAIL before that |
+| `runsKeepRealDays` | 14 | Un-blessed inactive runs |
+| `analyticsCompressDays` | 14 | Gzip inactive T3 files |
+| `totalDiskCapMB` | 500 | Warn before purge. Never touch the active run, a blessed run, an open soak, an unharvested FAIL, or a named `cp_*` investigation |
+
+Cleanup archives first (`.log.gz` + SHA-256 index). Logging must never crash the simulation.
+
+Audit order after the upgrade: T3 summaries, then T1 `ceo.log`, then T2 trace, then `.hsg` last. A save crack that finds an unlogged field opens a ticket to add that field.
+
+---
+
 ## Staged rollout
 
 1. **10.6a.4g:** `openHour` latch, hour/zero rows, exact `02:00`/`08:00` hooks, `restock.ordered` split, post-`DropFeeds` `routes.csv` refresh, asymmetric failover, temporary vanilla wholesaler bridge.
-2. **10.6a.4e** re-soak, then **10.6a.4d**, then **10.6a.4h** hub monitor. **4h** writes the foreign-SKU bug file offline from `ceo.log` and rebalances only if the data proves a move.
-3. Later: `decision_id`, offline mass-balance residual, five-state judge, `Check-SupplyTrace.py` as a gate.
+2. **10.6a.4e** re-soak landed. Next is **10.6a.4i** marketing peak + evidence, then **10.6a.4d**, then **10.6a.4h** hub monitor. **4h** writes the foreign-SKU bug file offline from `ceo.log` and rebalances only if the data proves a move. StockTrace stays on `ceo.log` through **4h**.
+3. After **10.6a.4h**: **10.6d.1** audit live logs against this file; **10.6d.2** archive / compact / clean legacy logs; **10.6d.3** LogRouter, 7-day T2 purge, `store_daily.csv`, Judge-Soak evidence gates, offline DREAM loader. Then **10.6a.5**.
+4. Later: `decision_id`, offline mass-balance residual, five-state judge, `Check-SupplyTrace.py` as a gate.
 
-Do not log per-frame. Do not hardcode flagship paper-bag stream names. Do not remint `cp_04` for the inherited Gym Hub pile.
+Do not log per-frame. Do not hardcode flagship paper-bag stream names. Do not remint `cp_04` for the inherited Gym Hub pile. Docs-only cement of this file does not bump the public version.

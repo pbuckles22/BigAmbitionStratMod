@@ -8,7 +8,7 @@ alwaysApply: true
 ## Project Truth
 - **Win condition:** Four Special Rivals dead (`doc/requirements/START_TO_WIN.md`), NOT `$100M`.
 - **Game pin:** Build **3682**.
-- **Single evidence sink:** `%LocalAppData%\ChaoticCEO\ceo.log` (never add a second mod log).
+- **Single prose/soak sink:** `%LocalAppData%\ChaoticCEO\ceo.log` (never add a second prose mod log). After **10.6a.4h**, C# may write machine-readable sidecars only: 7-day rolling `trace/` JSONL and compact `analytics/` files. Detail: [07_analytics_and_monitoring.md](../../doc/requirements/strategy/07_analytics_and_monitoring.md).
 - **Tracked truth files:** `PM_PLAN.md`, `AGENT_HANDOFF.md`, `TEST_PLAN.md`, `TECH_DEBT.md`, `RISKS.md`, `RELEASE.md`, `INCIDENTS.md`, `doc/PROJECT_STATUS.md`. Read `PM_PLAN.md` for current story/next work—never guess or rely on stale chat notes.
 - **Skills:** Live in `.cursor/skills/`—do not rename skill titles on upstream merges.
 - **Load Game asks:** Always name the character **and** the save: `Load Game → Aldo Robinson → cp_03_hq_office`. See [load-who-and-save.mdc](load-who-and-save.mdc).

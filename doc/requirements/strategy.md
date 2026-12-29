@@ -183,7 +183,7 @@ A gate that stays false for **StuckDays** = 3 open days runs that gate’s *If f
 - Customer capacity matches the layout. A capacity miss logs one line. It does not retry every frame. Warehouse, factory, and flagship retail fit-out is blueprint-first: stamp full-capacity shelving on Day 1. Do not add new dynamic mid-run shelf expansion. A second register stays a Stage 2 check at 85% of checkout (**10.5-rb.2**).
 
 **Market and money.**
-- A marketing campaign runs only when G1 and G3 are true, peak customers are below **90%** of usable capacity, and its daily cost is below **MarketingCover** = 50% of the gain it measures; pick the cheapest mix at the **97%+** promotion cliff. Detail: [strategy/01_cash_first_and_finance.md](strategy/01_cash_first_and_finance.md).
+- A marketing campaign runs only when G1 and G3 are true, peak customers from yesterday `hourReports` are below **90%** of usable capacity, and its daily cost is below **MarketingCover** = 50% of the gain it measures; pick the cheapest mix at the **97%+** promotion cliff. Hold when peak is at or above that floor. Detail: [strategy/01_cash_first_and_finance.md](strategy/01_cash_first_and_finance.md) and [strategy/07_analytics_and_monitoring.md](strategy/07_analytics_and_monitoring.md).
 - Taxes and back taxes are paid on time (story 13.4).
 - A rival takeover offer is logged and declined unless it beats payback (story 13.6).
 

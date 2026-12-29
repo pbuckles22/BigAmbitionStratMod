@@ -31,7 +31,7 @@
 
 **Harvest rule:** When a soak or human session finds a bad pattern, add a fixture to `tests/test_soak_judge.py` (or a C# Tier 1 for a pure decision) **before** the next long run. Default = **regression**. **Special case** only when it cannot be expressed headless, or is mutually exclusive / one-shot — say so in the checklist. When unsure after a life lesson: **over-test** (add the fixture). See [.cursor/rules/soak-outcome-gate.mdc](.cursor/rules/soak-outcome-gate.mdc) → *Regression vs special case*.
 
-**Strategy soak ladder:** Cash-first and later velocity milestones (M1–M11), Walk-Soak hard-invariant alarms, and the BigCopilot oracle loop (no runtime HTTP) live in [doc/requirements/strategy/06_soak_milestones_and_copilot.md](doc/requirements/strategy/06_soak_milestones_and_copilot.md). Observability laws, `ceo.log` StockTrace grain, and the four monitoring layers live in [doc/requirements/strategy/07_analytics_and_monitoring.md](doc/requirements/strategy/07_analytics_and_monitoring.md). Stories **10.5-cash.14–.15** and **10.5-judge** implement pieces of that ladder. Day-6 sales stays a **checkpoint**. After **10.5-regress-close**, the store-ship stop is `python script/Regress-Soak.py --expect-version <ship> --watch` until `soak.regress status=pass reason=regress`. **10.5-regress** itself lands the runner on known-RED **1.24.3.19**. **10.5-cash.12** and **10.5-cash.5a** use their own named stops until that close. After Phase 0, individual Phase C–E mini-wins **must** Walk-Soak from `cp_*` when that save exists; phase close and **10.7d.2** stay new-game Day-1.
+**Strategy soak ladder:** Cash-first and later velocity milestones (M1–M11), Walk-Soak hard-invariant alarms, and the BigCopilot oracle loop (no runtime HTTP) live in [doc/requirements/strategy/06_soak_milestones_and_copilot.md](doc/requirements/strategy/06_soak_milestones_and_copilot.md). Observability laws, the `ceo.log` prose/soak sink, machine sidecars, StockTrace grain, and the four monitoring layers live in [doc/requirements/strategy/07_analytics_and_monitoring.md](doc/requirements/strategy/07_analytics_and_monitoring.md). Stories **10.5-cash.14–.15** and **10.5-judge** implement pieces of that ladder. Day-6 sales stays a **checkpoint**. After **10.5-regress-close**, the store-ship stop is `python script/Regress-Soak.py --expect-version <ship> --watch` until `soak.regress status=pass reason=regress`. **10.5-regress** itself lands the runner on known-RED **1.24.3.19**. **10.5-cash.12** and **10.5-cash.5a** use their own named stops until that close. After Phase 0, individual Phase C–E mini-wins **must** Walk-Soak from `cp_*` when that save exists; phase close and **10.7d.2** stay new-game Day-1.
 
 **How long to let skip run (required in every human ask):** Put a **Stop at:** line. The human counts days **or** waits for a watcher exit — never “keep playing until it feels mature.” Extra days past that stop on the same `ceo.log` are a **continue reading** ([soak-outcome-gate.mdc](.cursor/rules/soak-outcome-gate.mdc) → *Continue log*), not the ship gate.
 
@@ -95,7 +95,7 @@ Day-6 `Judge-Soak.py --day-limit 6` remains a sales checkpoint only.
 
 Hard agent rule: [.cursor/rules/soak-outcome-gate.mdc](.cursor/rules/soak-outcome-gate.mdc).
 
-**One log file:** the mod keeps writing `%LocalAppData%\ChaoticCEO\ceo.log`. Do not add a second soak-only mod log. Watch mode ignores prior bytes and scores only the new boot; that is how noise is cut.
+**One prose/soak log:** the mod keeps writing `%LocalAppData%\ChaoticCEO\ceo.log`. Judge-Soak, Walk-Soak, and Report-Progress score that file. Do not add a second soak-only prose mod log. After **10.6a.4h**, machine-readable `trace/` JSONL and `analytics/` files are allowed sidecars; they are not a soak-judge contract until **10.6d.3**. Watch mode ignores prior bytes and scores only the new boot; that is how noise is cut.
 
 Tier 1 for the judge: `tests/test_soak_judge.py`. Unit: baseline sales pass; staffed-no-revenue fail; hire-no-sales fail; empty-display fail; early pending; wrong version. Chain: `mod.loaded → spend.store → judge`. Command: `python -m pytest tests/test_soak_judge.py -q`.
 
@@ -2543,22 +2543,56 @@ Tier 1: `TypedHub_clothing_hub_is_fed_paper_bags`, `TypedHub_gym_hub_is_not_fed_
 
 **Human + Judge PASS 2026-12-28** on **1.25.31.10**. `Load Game → Wanda Tocco → cp_04_wh_retail`. `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.25.31.10`. `Check-SoakWall` `status=pass reason=wall n=18 mean=12.20 max=13`. Day 84 flagship `retail.open` `cashier=true showcase=1500 totalBags=1015`; day 84 `spend.store sales=15061`. Day 70/71 `contract.bridge`; day 72 dropped that paper-bag bridge. Day 84 Clothingstore Hub paper bags `886`. No Gym Hub paper-bag forecast. Prior **1.25.31.9** continue wall `n=17 mean=13.15`. **Stop at: day 84.**
 
+## Docs-only DREAM cement - 2026-12-28
+
+Public tip stays **1.25.32**. Sacred **07** is updated in place. `ceo.log` stays the only prose/soak log. C# may write machine-readable sidecars only after **10.6a.4h**. StockTrace stays on `ceo.log` through Phase D. **10.6a.4i** sits ahead of **10.6a.4d**. DREAM audit / cleanup / upgrade queue after **10.6a.4h**.
+
+1. **Where you are:** this repo, docs only. Do not start the game.
+2. **What you should see:** [07_analytics_and_monitoring.md](doc/requirements/strategy/07_analytics_and_monitoring.md) names `ceo.log` as the prose/soak sink, authorizes `trace/` JSONL and `analytics/` sidecars, keeps StockTrace on `ceo.log` through **10.6a.4h**, and queues **10.6d.1–.3** after **4h**. North-star Next is **10.6a.4i**.
+3. **Steps:**
+   1. Open `doc/requirements/strategy/07_analytics_and_monitoring.md`.
+   2. Open `doc/requirements/strategy/00_northstar.md` and `PM_PLAN.md`.
+   3. Confirm public version is still **1.25.32**.
+4. **PASS if** those files match the sink lock, the **4i → 4d → 4h → 10.6d** order, and tip **1.25.32**. **FAIL if** a second prose log is authorized, StockTrace leaves `ceo.log` before **10.6d.3**, or the public version moved.
+5. Evidence: none. Docs only.
+6. Version marker: public tip stays **1.25.32**.
+7. **Stop at: 0 days.** Next product story is **10.6a.4i**.
+
+**Docs PASS 2026-12-29** on **1.25.32**. Sacred **07**, north-star Next **10.6a.4i**, ladder **4i → 4d → 4h → 10.6d**, and public tip **1.25.32** match. Gate: `dotnet test` 2727/2727; pytest 531 passed / 12 skipped; Release `1.25.32+1694`, 0 warnings. **Stop at: 0 days.**
+
+## Story 10.6a.4i - Marketing peak and evidence
+
+Public **1.25.33**. Read marketing peak from yesterday completed `hourReports`. Spawn demand is legal only when no completed `hourReports` exist, tagged `peakSrc=spawn_fallback`. Print left-hand and right-hand values on `marketing.held` / `marketing.started`. Wire live `mktMissFloor` and `mktMissCap`. Fail `health.check` when `mktMissFloor > 0`. Keep `Marketing.Cliff = 97` and hold when `peak >= floor90`. Live **1.25.32** Day 90: 5th Avenue 57 promo 43, fitted 75, actual peak 19, `marketing.held reason=capacity`, `mkt=0`. Chain: `hourReports peak → 90% floor → marketing start or hold with evidence → live mktMissFloor`. Soak from `cp_04_wh_retail`.
+
+1. **Where you are:** Load Game, Wanda Tocco, `cp_04_wh_retail`. Watchers must already be waiting.
+2. **What you should see:** 5th Avenue 57 starts a campaign when yesterday peak is under the 90% floor and G1/G3/cover clear. `marketing.held` / `marketing.started` print `peak`, `floor90`, and `peakSrc`. `health.check` fails if `mktMissFloor > 0`. Law Firm 21 Broadway peak 45 on a 45 floor stays a hold.
+3. **Steps:**
+   1. Start the watchers first:
+      `python script/Judge-Soak.py --expect-version 1.25.33 --day-limit 6 --from-checkpoint cp_04_wh_retail --watch`
+      `python script/Walk-Soak.py --expect-version 1.25.33 --strict-nocheats --from-checkpoint cp_04_wh_retail --until-day 90 --watch`
+   2. Then `Load Game → Wanda Tocco → cp_04_wh_retail`.
+   3. Skip through two completed open days so yesterday `hourReports` exist.
+4. **PASS if** Judge-Soak prints `soak.judge status=pass reason=sales`, 5th Avenue 57 peak comes from `hourReports`, a start or hold line prints the predicate values, `mktMissFloor` is live, and Check-SoakWall exits 0. **FAIL if** peak still uses spawn demand while `hourReports` exist, `marketingMiss` stays stubbed `0`, or 5th Avenue 57 stays held `reason=capacity` with actual peak 19 vs fitted 75.
+5. Evidence: `marketing.held` / `marketing.started` (`peak`, `floor90`, `peakSrc`, `promo`); `health.check` `mktMissFloor` `mktMissCap`.
+6. Version marker: `mod.loaded version=1.25.33`.
+7. **Stop at: load day + 6.** Factory Available cap stays **10.6a.4d**. DREAM sidecars stay **10.6d.3**.
+
 ## Story 10.6a.4d - Factory raw cap against Available
 
-Public **1.25.33**. Cap factory raw buys against `Money.Available` (Cash − 7-day Reserve − pending Monday invoices) so Monday 08:00 cannot leave cash under reserve. Live **1.25.27** day 85 invoice `729466` left cash `27667.69`; day 86 `cashBelowReserve=1`. Chain: `weekly raw cover → Available cap → Monday cash stays at or above reserve`. Soak from `cp_04_wh_retail`.
+Public **1.25.34**. Cap factory raw buys against `Money.Available` (Cash − 7-day Reserve − pending Monday invoices) so Monday 08:00 cannot leave cash under reserve. Live **1.25.27** day 85 invoice `729466` left cash `27667.69`; day 86 `cashBelowReserve=1`. Chain: `weekly raw cover → Available cap → Monday cash stays at or above reserve`. Soak from `cp_04_wh_retail`.
 
 1. **Where you are:** Load Game, Wanda Tocco, `cp_04_wh_retail`. Watchers must already be waiting.
 2. **What you should see:** After Monday 08:00, factory pallets still hold gems and bands, and `audit.summary` keeps `cashBelowReserve=0`.
 3. **Steps:**
    1. Start the watchers first:
-      `python script/Judge-Soak.py --expect-version 1.25.33 --day-limit 6 --from-checkpoint cp_04_wh_retail --watch`
-      `python script/Walk-Soak.py --expect-version 1.25.33 --strict-nocheats --from-checkpoint cp_04_wh_retail --until-reason factory_raw --until-day 100 --watch`
+      `python script/Judge-Soak.py --expect-version 1.25.34 --day-limit 6 --from-checkpoint cp_04_wh_retail --watch`
+      `python script/Walk-Soak.py --expect-version 1.25.34 --strict-nocheats --from-checkpoint cp_04_wh_retail --until-reason factory_raw --until-day 100 --watch`
    2. Then `Load Game → Wanda Tocco → cp_04_wh_retail`.
    3. Skip through the next Monday after the factory is producing, then two more days.
 4. **PASS if** Judge-Soak prints `soak.judge status=pass reason=sales`, Walk-Soak holds factory raws > 0 across that Monday, `cashBelowReserve=0` on every day after the factory buy, and Check-SoakWall exits 0. **FAIL if** Monday payment leaves cash under reserve, raws hit 0, or Walk-Soak latches the first stocked morning and ignores a later empty pallet.
 5. Evidence: `factory.raw.ordered` (`invoice`, `cash`, `cap`); `audit.summary cashBelowReserve`; Monday `gemsOnHand` / `bandsOnHand`.
-6. Version marker: `mod.loaded version=1.25.33`.
-7. **Stop at: Walk-Soak factory-raw hold through the next Monday (fail ceiling day 100).** Hub monitor stays **10.6a.4h**.
+6. Version marker: `mod.loaded version=1.25.34`.
+7. **Stop at: Walk-Soak factory-raw hold through the next Monday (fail ceiling day 100).** Hub monitor stays **10.6a.4h**. DREAM sidecars stay **10.6d.3**.
 
 ## Story 10.6a.4e - Flagship open-day sales
 
