@@ -496,6 +496,8 @@ def walk_log(
     factory_staff_day = 0
     factory_produce_day = 0
     factory_raw_day = 0
+    flagship_sales_hold = False
+    flagship_sales_hold_day = 0
     warehouse_fitted = False
     warehouse_short_pallets = False
     slot_filled = False
@@ -598,6 +600,9 @@ def walk_log(
                 sales = float(fields.get("sales", "") or 0)
             except (TypeError, ValueError):
                 sales = 0.0
+            if kind == "retail" and sales <= 0 and not flagship_sales_hold:
+                flagship_sales_hold = True
+                flagship_sales_hold_day = day
             if kind == "retail" and sales <= 0 and not hold_fail:
                 hold_fail = "flagship_sales_hold"
                 hold_fail_day = day
@@ -1739,6 +1744,15 @@ def walk_log(
             return finish("fail", "missing_factory_staffed")
         if judged.status == "pass":
             return finish("pending", "waiting_for_factory_staffed")
+    want_flagship_sales = until_reason == "flagship_sales"
+    if want_flagship_sales:
+        if flagship_sales_hold and judged.status == "pass":
+            return finish("fail", "flagship_sales_hold", flagship_sales_hold_day or soak_day)
+        flagship_sales_until = 87
+        if finished_day >= flagship_sales_until or soak_day >= flagship_sales_until:
+            return finish("pass", "flagship_sales", flagship_sales_until)
+        if judged.status == "pass":
+            return finish("pending", "waiting_for_flagship_sales")
     want_factory_raw = until_reason == "factory_raw"
     if want_factory_raw:
         if hold_fail and judged.status == "pass":

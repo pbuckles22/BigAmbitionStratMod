@@ -54,15 +54,47 @@ namespace ChaoticCEO
             {
                 var today = BuildingHelper.GetTodaySchedule(store);
                 var openToday = today != null && today.isOpen && !store.temporarilyClosed;
-                var cashier = TodayCashier(store);
-                var scheduleValid = FlagshipScheduleValid(store, cashier);
+                var cashierBefore = TodayCashier(store);
+                var scheduleValid = FlagshipScheduleValid(store, cashierBefore);
                 var bags = BagCounts(store);
                 if (FlagshipOpen.NeedsBagReseat(bags.RegBags, bags.BestBags))
                 {
                     scheduleValid = false;
                 }
 
-                var line = FlagshipOpen.Record(
+                var restaffed = false;
+                if (FlagshipOpen.RestaffBeforeOpenLatch()
+                    && FlagshipOpen.NeedsRemoteRestaff(true, openToday, cashierBefore, scheduleValid))
+                {
+                    var pick = new CashierPick(
+                        true,
+                        Cashier.RoleName,
+                        Cashier.Skill,
+                        Cashier.GiftType,
+                        store.StreetName ?? "",
+                        store.StreetNumber,
+                        GameApi.Live().Call("hire"),
+                        GameApi.Live().Call("cashier"));
+                    if (!CashierBridge.LiveRemote(store, pick, out var miss, out var plan, out var employeeId))
+                    {
+                        Cashier.Missed(localAppData, pick, day, miss);
+                    }
+                    else
+                    {
+                        restaffed = true;
+                        RemoteCashier.Note(
+                            localAppData,
+                            new BuildingRent(store.StreetName ?? "", store.StreetNumber, true, ""),
+                            day,
+                            plan,
+                            employeeId);
+                    }
+                }
+
+                var cashierAfter = restaffed ? TodayCashier(store) : cashierBefore;
+                var cashier = FlagshipOpen.OpenCashier(cashierBefore, restaffed, cashierAfter);
+                bags = BagCounts(store);
+                return FlagshipOpen.Record(
                     localAppData,
                     day,
                     store.StreetName ?? "",
@@ -76,34 +108,6 @@ namespace ChaoticCEO
                     bags.TotalBags,
                     hour,
                     OpenHour(today));
-
-                if (!FlagshipOpen.NeedsRemoteRestaff(true, openToday, cashier, scheduleValid))
-                {
-                    return line;
-                }
-
-                var pick = new CashierPick(
-                    true,
-                    Cashier.RoleName,
-                    Cashier.Skill,
-                    Cashier.GiftType,
-                    store.StreetName ?? "",
-                    store.StreetNumber,
-                    GameApi.Live().Call("hire"),
-                    GameApi.Live().Call("cashier"));
-                if (!CashierBridge.LiveRemote(store, pick, out var miss, out var plan, out var employeeId))
-                {
-                    Cashier.Missed(localAppData, pick, day, miss);
-                    return line;
-                }
-
-                RemoteCashier.Note(
-                    localAppData,
-                    new BuildingRent(store.StreetName ?? "", store.StreetNumber, true, ""),
-                    day,
-                    plan,
-                    employeeId);
-                return line;
             }
             catch (Exception ex)
             {

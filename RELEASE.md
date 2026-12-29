@@ -20,7 +20,7 @@ Document your real gate in `AGENT_HANDOFF.md` and `TEST_PLAN.md`, then treat it 
 
 Scheme: `MAJOR.EPIC.COUNTER` plus optional `.FIX`. The counter is ships inside the epic, not the story id. Never go backwards. See [doc/VERSIONING.md](doc/VERSIONING.md).
 
-Current public tip: **1.25.31.10** (flagship paper-bag refill and continue-day wall cut). Next: **10.6a.4e** flagship sales re-soak. Open ladder: [doc/requirements/strategy/00_northstar.md](doc/requirements/strategy/00_northstar.md). Ledger log lines in `script/statement_ledger.py` stay **1.2.2**. When an epic runs after a higher-numbered epic, the **EPIC** segment is `max(shipped_epic) + 1` (see [doc/VERSIONING.md](doc/VERSIONING.md)).
+Current public tip: **1.25.32** (flagship restaff before the open latch and open-day sales hold). Next: **10.6a.4d** factory raw cap vs Available. Open ladder: [doc/requirements/strategy/00_northstar.md](doc/requirements/strategy/00_northstar.md). Ledger log lines in `script/statement_ledger.py` stay **1.2.2**. When an epic runs after a higher-numbered epic, the **EPIC** segment is `max(shipped_epic) + 1` (see [doc/VERSIONING.md](doc/VERSIONING.md)).
 
 This product cuts epic releases: yes, a GitHub Release on SWAT after that close is on `main`. Do not upload to a store until a product doc says it is distributable. Local `+BUILD` stays gitignored in `build_number.txt`.
 

@@ -77,6 +77,24 @@ namespace ChaoticCEO
             return flagship && openToday && (!todayCashierAvailable || !flagshipScheduleValid);
         }
 
+        public static bool RestaffBeforeOpenLatch()
+        {
+            return true;
+        }
+
+        public static IReadOnlyList<string> CoverOrder()
+        {
+            return new[] { "restaff", "open" };
+        }
+
+        public static bool OpenCashier(
+            bool cashierBeforeRestaff,
+            bool restaffed,
+            bool cashierAfterRestaff)
+        {
+            return restaffed ? cashierAfterRestaff : cashierBeforeRestaff;
+        }
+
         public static bool CashierAvailable(
             bool employeeExists,
             bool employeeAvailable,

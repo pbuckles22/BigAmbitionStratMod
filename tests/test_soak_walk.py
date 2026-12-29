@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.25.31.10"
+VERSION = "1.25.32"
 
 
 def _intro() -> str:
@@ -7050,4 +7050,190 @@ def test_harvest_live_1_25_29_1645_flagship_sales_hold_day_71():
     assert result.status == "fail"
     assert result.reason == "flagship_sales_hold"
     assert result.day == 71
+
+
+def _walk_flagship_sales(lines: list[str]):
+    return walk.walk_log(
+        "\n".join(lines),
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="flagship_sales",
+        until_day=100,
+    )
+
+
+def _flagship_sales_hold_days(start: int = 68, end: int = 87) -> list[str]:
+    rows: list[str] = []
+    for day in range(start, end + 1):
+        rows.append(_flagship_spend(day=day, sales=7781 if day == start else 12000))
+        rows.append(_flagship_guarded(day=day))
+        rows.append(_day_rolled(day))
+    return rows
+
+
+def test_walk_flagship_sales_stays_pending_before_day_87():
+    result = _walk_flagship_sales(
+        [_checkpoint_boot(day=68), _flagship_spend(day=68, sales=7781), _day_rolled(68)]
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_flagship_sales"
+
+
+def test_walk_flagship_sales_fails_when_open_day_sales_are_zero():
+    result = _walk_flagship_sales(
+        [
+            _checkpoint_boot(day=68),
+            _flagship_spend(day=68, sales=7781),
+            _day_rolled(68),
+            _flagship_spend(day=69, sales=0),
+        ]
+    )
+    assert result.status == "fail"
+    assert result.reason == "flagship_sales_hold"
+    assert result.day == 69
+
+
+def test_walk_flagship_sales_does_not_fail_cash_below_reserve():
+    result = _walk_flagship_sales(
+        [
+            _checkpoint_boot(day=68),
+            _flagship_spend(day=68, sales=7781),
+            _audit_reserve(day=79, cash_below=1),
+            _day_rolled(79),
+        ]
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_flagship_sales"
+
+
+def test_walk_flagship_sales_passes_after_day_87_when_open_days_sell():
+    result = _walk_flagship_sales(
+        [_checkpoint_boot(day=68)] + _flagship_sales_hold_days()
+    )
+    assert result.status == "pass"
+    assert result.reason == "flagship_sales"
+    assert result.day == 87
+
+
+def test_harvest_live_1_25_31_10_factory_raw_fails_cash_below_reserve_day_79():
+    """Harvest: 2026-12-28 Wanda Tocco cp_04 1.25.31.10.
+
+    Flagship sold every open day 68-86. Walk factory_raw still failed
+    cash_below_reserve day 79. That cash hold stays 10.6a.4d.
+    """
+    result = _walk_factory_raw(
+        _factory_raw_ready_ladder()
+        + [
+            _flagship_spend(day=68, sales=7781),
+            _flagship_spend(day=78, sales=15755),
+            _audit_reserve(day=79, cash_below=1),
+            _day_rolled(79),
+        ]
+    )
+    assert result.status == "fail"
+    assert result.reason == "cash_below_reserve"
+    assert result.day == 79
+
+
+def test_harvest_live_1_25_31_10_flagship_sales_held_through_day_86():
+    """Harvest: 2026-12-28 Wanda Tocco cp_04 1.25.31.10.
+
+    5th Avenue 57 sold every open day from load day 68 through day 86.
+    Day 68 retail.open cashier=false then hire.cashier; sales still 7781.
+    """
+    day68_open = (
+        "retail.open version=1.25.31.10 day=68 hour=8 street=ba:street_fifthavenue "
+        "number=57 requirements=true showcase=561 cashier=false hours=8-22 price=0 "
+        "regBags=70 totalBags=70"
+    )
+    assert "cashier=false" in day68_open
+    result = _walk_flagship_sales(
+        [_checkpoint_boot(day=68)]
+        + _flagship_sales_hold_days(start=68, end=86)
+        + [_flagship_spend(day=86, sales=14684)]
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_flagship_sales"
+
+
+def test_chain_cp04_log_then_flagship_open_day_sales_then_hold():
+    """Chain: cp_04 load → flagship open-day sales > 0 → hold window.
+
+    Winner when cash falls below reserve on day 79 while sales hold:
+    waiting_for_flagship_sales, not cash_below_reserve.
+    """
+    boot = _checkpoint_boot(day=68)
+    sold = _flagship_spend(day=68, sales=7781)
+    cash = _audit_reserve(day=79, cash_below=1)
+    rolled = _day_rolled(79)
+    held = _walk_flagship_sales([boot, sold, cash, rolled])
+    assert held.status == "pending"
+    assert held.reason == "waiting_for_flagship_sales"
+    factory = _walk_factory_raw(
+        _factory_raw_ready_ladder() + [sold, cash, rolled]
+    )
+    assert factory.status == "fail"
+    assert factory.reason == "cash_below_reserve"
+
+
+def test_chain_cli_flagship_sales_pass_after_day_87(tmp_path: Path):
+    """Chain: ceo.log → Walk-Soak CLI → flagship_sales.
+
+    Winner after day 87 with open-day sales held: flagship_sales.
+    """
+    log_path = tmp_path / "ceo.log"
+    log_path.write_text(
+        "\n".join([_checkpoint_boot(day=68)] + _flagship_sales_hold_days()) + "\n",
+        encoding="utf-8",
+    )
+    code = cli.main(
+        [
+            "--log",
+            str(log_path),
+            "--expect-version",
+            VERSION,
+            "--from-checkpoint",
+            "cp_04_wh_retail",
+            "--until-reason",
+            "flagship_sales",
+            "--until-day",
+            "100",
+        ]
+    )
+    assert code == 0
+
+
+def test_chain_cli_flagship_sales_fails_when_open_day_sales_are_zero(tmp_path: Path):
+    """Chain: ceo.log → Walk-Soak CLI → flagship_sales_hold.
+
+    Winner when day 69 flagship sales are 0: flagship_sales_hold.
+    """
+    log_path = tmp_path / "ceo.log"
+    log_path.write_text(
+        "\n".join(
+            [
+                _checkpoint_boot(day=68),
+                _flagship_spend(day=68, sales=7781),
+                _day_rolled(68),
+                _flagship_spend(day=69, sales=0),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    code = cli.main(
+        [
+            "--log",
+            str(log_path),
+            "--expect-version",
+            VERSION,
+            "--from-checkpoint",
+            "cp_04_wh_retail",
+            "--until-reason",
+            "flagship_sales",
+            "--until-day",
+            "100",
+        ]
+    )
+    assert code != 0
 
