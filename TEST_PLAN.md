@@ -2694,6 +2694,33 @@ Tier 1: `HubMonitorTests` (`HubMonitor_tags_load_leftovers_inherited_orphan`, `H
 
 Known limits: Hubs for business types with no feed catalog (such as Jewelry) are registered as `unwired` and are not judged. `decision_id` stays a later story.
 
+## Story 10.6d.1 - DREAM log audit
+
+Public **1.25.36** (no bump; headless). Doctrine [07](doc/requirements/strategy/07_analytics_and_monitoring.md). Chain: `cemented 07 → live log audit → named gaps`.
+
+- `python script/Audit-Logs.py` scores T3 summaries, then `ceo.log`, then `trace/`, then the `.hsg` save. It reads its rules from **07** and stops with `status=doctrine_drift` if an anchored rule disappears. Inputs are read-only.
+- Each check is `pass`, `gap`, `deferred` (**07** assigns it to later work), or `no_data`. Once any sidecar exists, a missing sidecar is a gap.
+- The save defaults to the checkpoint named in `run.manifest`. When several characters share that name and day, the rented buildings decide. `--save <file>` overrides this.
+- Output beside the log: `log_audit.md`, `log_audit.json` for **10.6d.2**, and `log_tickets.md` with one ticket per unlogged save field. The live tickets are also in `TECH_DEBT.md`.
+
+Tier 1: `tests/test_log_audit.py` (`test_log_audit_names_a_missing_07_field`, `test_chain_cemented_07_live_log_audit_named_gaps`, `test_next_delivery_cycle_is_a_separate_decision`, `test_chain_pre_doctrine_archive_still_names_gaps`, `test_harvest_live_1_25_36_cp04_audit_gaps`) and `LogAuditChainTests.Chain_cemented_07_live_log_audit_named_gaps`.
+
+1. **Where you are:** At the desk, in a terminal at the repo root. No game session is needed.
+2. **What you should see:** A report that lists which logging rules the latest run meets, which it misses, and which wait for a later story, followed by tickets for save fields the log does not record.
+3. **Steps:**
+   1. Run `python script/Audit-Logs.py`.
+   2. Open `%LocalAppData%\ChaoticCEO\log_audit.md` and `log_tickets.md`.
+4. **PASS if** the report covers T3, T1, T2, and the save in that order, names each gap, and lists a ticket per unlogged field. **FAIL if** the command errors, a stage is missing, or `ceo.log` or a save is changed.
+5. Evidence: `log.audit`, `log.gap`, `log.ticket`. Secondary.
+6. Version marker: public **1.25.36** (no bump; headless).
+7. **Stop at: 0 days.** This slice is partial: cleanup stays **10.6d.2** and the sidecar writer stays **10.6d.3**.
+
+**Live audit 2026-12-29** of the run loaded from Wanda Tocco's `cp_04_wh_retail`: `log.audit status=gaps gaps=11 deferred=10 pass=19 no_data=1 tickets=8 save=scored order=t3,t1,t2,save days=68-232 version=1.25.36`. The log grew 115.9 KB per day and the folder held 410.6 MB of the 500 MB cap. Wall mean 16.42s over 159 days is the known long-run slowdown. Gaps and tickets are in `TECH_DEBT.md`.
+
+**Headless PASS 2026-12-29 (CMPH):** `log.audit status=gaps gaps=11 deferred=10 pass=19 no_data=1 tickets=8 save=scored order=t3,t1,t2,save days=68-260 version=1.25.36`. The same 11 gaps and 8 tickets held as the run grew from day 232 to day 260. The log and 32 checkpoint files were unchanged. Gate: `dotnet test` 2845/2845; pytest 631 passed / 12 skipped; Release `1.25.36+1717`, 0 warnings. **Stop at: 0 days.**
+
+Known limits: "No feature ships blind" and "Append-only history" are reviewed by hand. The `restock` snapshot counts as `post_roll`. A canonical value under an older key such as `store=` passes. The save check covers a fixed list of 24 fields.
+
 ## Story 10.6a.4e - Flagship open-day sales
 
 Public **1.25.32**. After `cp_04_wh_retail`, 5th Avenue 57 must sell on every open day. Restaff today's register before the hour-8 `retail.open` latch so the load-day line scores the seated cashier. Walk-Soak `--until-reason flagship_sales` holds open-day sales through day 87 and does not fail the **10.6a.4d** `cash_below_reserve` hold. Chain: `cp_04 load → restaff before open latch → flagship open-day sales > 0 → hold window`. Soak from `cp_04_wh_retail`.
