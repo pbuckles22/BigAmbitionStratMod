@@ -54,7 +54,8 @@ namespace ChaoticCEO
                     factories,
                     ReadTrucks(current),
                     sold,
-                    hour);
+                    hour,
+                    ReadMap(current));
             }
             catch (Exception ex)
             {
@@ -110,6 +111,7 @@ namespace ChaoticCEO
                 var routes = ReadRoutes(current, rentals);
                 var imports = ReadImports(current, rentals);
                 var trucks = ReadTrucks(current);
+                var map = ReadMap(current);
                 for (var i = 0; i < pendingWhen.Count; i++)
                 {
                     StockTrace.Write(
@@ -124,7 +126,8 @@ namespace ChaoticCEO
                         factories,
                         trucks,
                         sold,
-                        pendingHour[i]);
+                        pendingHour[i],
+                        map);
                 }
             }
             catch (Exception ex)
@@ -154,22 +157,7 @@ namespace ChaoticCEO
             var current = save as GameInstance;
             var checkpoint = current == null ? "" : (current.SaveGameName ?? "");
             var loadDay = current == null ? 0 : current.Day;
-            var inherited = "";
-            if (current != null)
-            {
-                foreach (var hold in LiveDump.Holds(current))
-                {
-                    if (hold != null
-                        && hold.Item == Wholesaler.PaperBag
-                        && TypedHub.TypeFromHubName(hold.Warehouse) == BusinessTypes.Gym
-                        && hold.Amount > 0)
-                    {
-                        inherited = "inherited_orphan gym_hub_paperbag="
-                            + hold.Amount.ToString(CultureInfo.InvariantCulture);
-                        break;
-                    }
-                }
-            }
+            var inherited = current == null ? "" : HubMonitor.Inherited(LiveDump.Holds(current));
 
             var path = LoadLog.CeoLogPath(localAppData);
             LoadLog.AppendRaw(
@@ -373,6 +361,40 @@ namespace ChaoticCEO
             }
 
             sold.AddRange(StockTrace.LatestSold(place, days));
+        }
+
+        private static HubMap ReadMap(GameInstance current)
+        {
+            var map = new HubMap();
+            if (current.BuildingRegistrations == null)
+            {
+                return map;
+            }
+
+            foreach (var building in current.BuildingRegistrations)
+            {
+                var registration = building as BuildingRegistration;
+                if (registration == null || !registration.RentedByPlayer || string.IsNullOrEmpty(registration.StreetName))
+                {
+                    continue;
+                }
+
+                var key = Restock.DumpWarehouse(
+                    registration.businessTypeName,
+                    registration.BusinessName,
+                    registration.StreetName,
+                    registration.StreetNumber);
+                if (key.Length > 0)
+                {
+                    map.AddHub(key, Place(registration));
+                }
+                else if (StockTrace.TracksStock(registration.businessTypeName, registration.BusinessName))
+                {
+                    map.AddStore(Place(registration), registration.businessTypeName);
+                }
+            }
+
+            return map;
         }
 
         private static Dictionary<string, BuildingRegistration> IndexRentals(GameInstance current)

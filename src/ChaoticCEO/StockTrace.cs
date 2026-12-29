@@ -125,6 +125,7 @@ namespace ChaoticCEO
         private static readonly HashSet<string> Written = new HashSet<string>();
         private static readonly Dictionary<string, int> LastAmounts =
             new Dictionary<string, int>(StringComparer.Ordinal);
+        private static HubMonitor Monitor = new HubMonitor();
 
         public static int HourForPhase(string? phase)
         {
@@ -598,7 +599,8 @@ namespace ChaoticCEO
             IReadOnlyList<StockRow>? factories = null,
             IReadOnlyList<TruckRow>? trucks = null,
             IReadOnlyList<StockRow>? sold = null,
-            int hour = -1)
+            int hour = -1,
+            HubMap? map = null)
         {
             if (string.IsNullOrEmpty(localAppData) || day <= 0)
             {
@@ -651,6 +653,12 @@ namespace ChaoticCEO
             foreach (var pair in now)
             {
                 LastAmounts[pair.Key] = pair.Value;
+            }
+
+            foreach (var line in Monitor.Observe(day, stampHour, when, holds, stores, routes, imports, map))
+            {
+                text.Append(line);
+                text.Append(Environment.NewLine);
             }
 
             if (text.Length > 0)
@@ -737,6 +745,8 @@ namespace ChaoticCEO
         {
             Written.Clear();
             LastAmounts.Clear();
+            Monitor = new HubMonitor();
+            EdgeDiff.Reset();
         }
 
         private static string Stamp(int day, string when)

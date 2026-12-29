@@ -112,7 +112,9 @@ $toolNames = @(
     "Judge-Soak.py",
     "Check-SoakWall.py",
     "Check-SoakLog.py",
-    "soak_harness.py"
+    "soak_harness.py",
+    "hub_monitor.py",
+    "Report-HubBugs.py"
 )
 $scriptDir = Join-Path $RepoRoot "script"
 foreach ($name in $toolNames) {

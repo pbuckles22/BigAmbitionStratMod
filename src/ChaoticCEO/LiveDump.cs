@@ -297,18 +297,19 @@ namespace ChaoticCEO
             // Story 10.5f.4. Live AddDestination, Smart Delivery targets, and RefillDays wholesaler drop.
             var fridges = ReadFridges(current);
             var links = StoreConnect.Connect(GameApi.Live(), plans, holds, needs, sales, profits, fridges);
+            EdgeDiff.Memory.ClearGates();
             links = RebalanceTypedHubs(current, links, holds, sales, plans, fridges);
             RefreshSpokes(localAppData, current, needs, sales, links);
             ConnectBridge.Live(localAppData, current, links);
             var drops = ShortFeedDrops(current, holds, sales);
-            var paused = ConnectBridge.DropFeeds(current, drops);
+            var paused = ConnectBridge.DropFeeds(current, drops, localAppData);
             LogPausedFeeds(localAppData, current.Day, paused);
             if (paused.Count > 0)
             {
                 plans = Plans(current);
             }
 
-            ConnectBridge.SettleAfterDrop(current);
+            ConnectBridge.SettleAfterDrop(current, localAppData);
             plans = Plans(current);
             RouteDump.Write(localAppData, plans, Holds(current));
 
@@ -3994,7 +3995,8 @@ namespace ChaoticCEO
                 if (WholesalerBridge.HasItem(street, number, Wholesaler.PaperBag)
                     && TypedHub.DropWholesalerBridge(homeOnHand, daily))
                 {
-                    ConnectBridge.DropStoreItem(current, street, number, Wholesaler.PaperBag);
+                    ConnectBridge.DropStoreItem(
+                        current, street, number, Wholesaler.PaperBag, localAppData, phase, EdgeGate.Drop(homeOnHand, daily));
                     continue;
                 }
 
@@ -7508,6 +7510,7 @@ namespace ChaoticCEO
                     var importOnHand = HoldAmount(holds, importKey, importHub, link.Item);
                     var fridge = FridgeAmount(fridges, link.Store, link.Item);
                     var home = TypedHub.HomeWarehouse(type, typedKey, importKey, onHand, daily, importOnHand, fridge);
+                    EdgeDiff.Memory.Note(link.Store, link.Item, EdgeGate.Spoke(type, importOnHand, onHand, daily, fridge));
                     rows.Add(new StoreLink(link.Store, home, link.Item, link.Add, link.Drop, link.Target));
                 }
             }
@@ -7546,6 +7549,7 @@ namespace ChaoticCEO
                         fridge);
                     if (moved != null)
                     {
+                        EdgeDiff.Memory.Note(moved.Store, moved.Item, EdgeGate.Spoke(type, importOnHand, onHand, daily, fridge));
                         rows.Add(moved);
                     }
                 }
@@ -7584,6 +7588,7 @@ namespace ChaoticCEO
                         continue;
                     }
 
+                    EdgeDiff.Memory.Note(typedPlace, hold.Item, EdgeGate.Feed(hold.Amount, daily));
                     rows.Add(TypedHub.FeedLink(typedPlace, importKey, hold.Item, daily));
                 }
             }
@@ -7625,6 +7630,7 @@ namespace ChaoticCEO
                     var drop = TypedHub.FeedDrop(typedPlace, importKey, item, onHand, daily);
                     if (drop != null)
                     {
+                        EdgeDiff.Memory.Note(typedPlace, item, EdgeGate.Feed(onHand, daily));
                         rows.Add(drop);
                     }
                 }

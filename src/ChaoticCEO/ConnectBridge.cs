@@ -12,7 +12,7 @@ namespace ChaoticCEO
     // Story 10.5f.4. Live destination writes for ConnectStores. AddDestination on the plan screen
     // only appends an empty row; this bridge writes deliveryTargetAddress and stockTargets the way
     // the destination UI does after that append, then drops a wholesaler item with DeliveryContract.Remove.
-    public static class ConnectBridge
+    public static partial class ConnectBridge
     {
         public static IReadOnlyList<StoreProfit> Profits(GameInstance? current)
         {
@@ -53,6 +53,7 @@ namespace ChaoticCEO
                 return;
             }
 
+            Begin(current, "Live");
             try
             {
                 foreach (var link in links)
@@ -62,7 +63,7 @@ namespace ChaoticCEO
                         continue;
                     }
 
-                    Apply(current, link);
+                    Apply(current, link, EdgeDiff.Memory.Gate(link.Store, link.Item));
                 }
 
                 PruneForeignFeeds(current);
@@ -72,6 +73,10 @@ namespace ChaoticCEO
             catch (Exception ex)
             {
                 CrashTrace.Seen(ex, "ConnectBridge.Live.1", "");
+            }
+            finally
+            {
+                End(localAppData);
             }
         }
 
@@ -135,15 +140,17 @@ namespace ChaoticCEO
                 }
 
                 var path = LoadLog.CeoLogPath(localAppData);
+                Begin(current, "Refresh");
                 foreach (var link in refreshed)
                 {
-                    Apply(current, link);
+                    var evidence = DemandProjection.Evidence(sales, link.Store, link.Item);
+                    Apply(current, link, " reason=refresh" + evidence);
                     var line = StoreConnect.RefreshLine(
                         current.Day,
                         current.Hour,
                         link,
                         before[link.Store + "\n" + link.Item],
-                        DemandProjection.Evidence(sales, link.Store, link.Item));
+                        evidence);
                     LoadLog.AppendRaw(path, line + Environment.NewLine);
                 }
 
@@ -154,11 +161,16 @@ namespace ChaoticCEO
             {
                 CrashTrace.Seen(ex, "ConnectBridge.Refresh.1", "");
             }
+            finally
+            {
+                End(localAppData);
+            }
         }
 
         public static IReadOnlyList<StoreLink> DropFeeds(
             GameInstance current,
-            IReadOnlyList<StoreLink>? drops)
+            IReadOnlyList<StoreLink>? drops,
+            string? localAppData = null)
         {
             var removed = new List<StoreLink>();
             if (current == null || drops == null || drops.Count == 0)
@@ -171,6 +183,7 @@ namespace ChaoticCEO
                 return removed;
             }
 
+            Begin(current, "DropFeeds");
             try
             {
                 foreach (var drop in drops)
@@ -180,10 +193,13 @@ namespace ChaoticCEO
                         continue;
                     }
 
+                    var before = Edges(current, drop.Store, drop.Item);
                     if (DropFeed(current, drop))
                     {
                         removed.Add(drop);
                     }
+
+                    Diff(EdgeDiff.DropFeed, before, Edges(current, drop.Store, drop.Item), EdgeDiff.Memory.Gate(drop.Store, drop.Item));
                 }
 
                 PruneForeignFeeds(current);
@@ -192,6 +208,10 @@ namespace ChaoticCEO
             catch (Exception ex)
             {
                 CrashTrace.Seen(ex, "ConnectBridge.DropFeeds.1", "");
+            }
+            finally
+            {
+                End(localAppData);
             }
 
             return removed;
@@ -242,23 +262,53 @@ namespace ChaoticCEO
             return true;
         }
 
-        private static void Apply(GameInstance current, StoreLink link)
+        private static void Apply(GameInstance current, StoreLink link, string gate)
         {
-            var plan = PlanFor(current, link.Warehouse);
+            var before = Edges(current, link.Store, link.Item);
+            var blocked = WriteRoute(current, link, out var plan);
+            if (blocked.Length > 0)
+            {
+                var changed = Diff(EdgeDiff.Apply, before, Edges(current, link.Store, link.Item), blocked);
+                if (changed == 0 && Batch != null)
+                {
+                    Batch.Blocked(
+                        plan == null ? link.Warehouse : Place(plan.targetAddress),
+                        link.Store,
+                        link.Item,
+                        KindTo(link.Store),
+                        link.Target,
+                        blocked);
+                }
+
+                return;
+            }
+
+            Diff(EdgeDiff.Apply, before, Edges(current, link.Store, link.Item), gate);
+            if (link.Drop.Length > 0)
+            {
+                Split(link.Store, out var street, out var number);
+                DropItem(current, street, number, link.Item, "");
+            }
+        }
+
+        // Returns the gate that refused the write, or empty when the route was written.
+        private static string WriteRoute(GameInstance current, StoreLink link, out LogisticsManagerPlan? plan)
+        {
+            plan = PlanFor(current, link.Warehouse);
             if (plan == null)
             {
-                return;
+                return " reason=no_plan";
             }
 
             Split(link.Store, out var street, out var number);
             if (street.Length == 0 || number <= 0)
             {
-                return;
+                return " reason=bad_address";
             }
 
             if (!StoreConnect.RouteReady(plan.MaxDestinations))
             {
-                return;
+                return EdgeGate.Cap(plan.destinations == null ? 0 : plan.destinations.Count, plan.MaxDestinations);
             }
 
             MoveFromOtherPlans(current, plan, street, number, link.Item);
@@ -272,7 +322,7 @@ namespace ChaoticCEO
 
                 if (plan.destinations.Count >= plan.MaxDestinations)
                 {
-                    return;
+                    return EdgeGate.Cap(plan.destinations.Count, plan.MaxDestinations);
                 }
 
                 destination = new LogisticsManagerPlanDestination
@@ -285,10 +335,7 @@ namespace ChaoticCEO
             }
 
             WriteTarget(destination, link.Item, link.Target);
-            if (link.Drop.Length > 0)
-            {
-                DropItem(current, street, number, link.Item);
-            }
+            return "";
         }
 
         private static void WriteTarget(LogisticsManagerPlanDestination destination, string item, int target)
@@ -311,18 +358,40 @@ namespace ChaoticCEO
             destination.stockTargets.Add(new ItemAmountTarget(item, amount));
         }
 
-        public static void DropStoreItem(GameInstance current, string street, int number, string item)
+        public static void DropStoreItem(
+            GameInstance current,
+            string street,
+            int number,
+            string item,
+            string? localAppData = null,
+            string phase = "restock",
+            string gate = "")
         {
-            DropItem(current, street, number, item);
+            Begin(current, "DropStoreItem", phase);
+            try
+            {
+                DropItem(current, street, number, item, gate);
+            }
+            finally
+            {
+                End(localAppData);
+            }
         }
 
-        private static void DropItem(GameInstance current, string street, int number, string item)
+        private static void DropItem(GameInstance current, string street, int number, string item, string gate)
         {
             if (current.DeliveryContracts == null)
             {
                 return;
             }
 
+            var before = ContractEdges(current, street, number, item);
+            RemoveContractItem(current, street, number, item);
+            Diff(EdgeDiff.DropItem, before, ContractEdges(current, street, number, item), gate);
+        }
+
+        private static void RemoveContractItem(GameInstance current, string street, int number, string item)
+        {
             var finished = new List<DeliveryContract>();
             foreach (var contract in current.DeliveryContracts)
             {
@@ -369,6 +438,13 @@ namespace ChaoticCEO
                 return;
             }
 
+            var before = Edges(current, null, null);
+            PruneFeeds(current);
+            Diff(EdgeDiff.PruneForeignFeeds, before, Edges(current, null, null), "");
+        }
+
+        private static void PruneFeeds(GameInstance current)
+        {
             foreach (var plan in current.logisticsManagerPlans)
             {
                 if (plan?.destinations == null)
@@ -415,14 +491,23 @@ namespace ChaoticCEO
             }
         }
 
-        public static void SettleAfterDrop(GameInstance current)
+        public static void SettleAfterDrop(GameInstance current, string? localAppData = null)
         {
             if (current == null)
             {
                 return;
             }
 
-            RankPlans(current);
+            Begin(current, "SettleAfterDrop");
+            try
+            {
+                RankPlans(current);
+            }
+            finally
+            {
+                End(localAppData);
+            }
+
             SaveGameManager.MarkChange();
         }
 
@@ -433,6 +518,13 @@ namespace ChaoticCEO
                 return;
             }
 
+            var before = Edges(current, null, null);
+            SortPlans(current);
+            Diff(EdgeDiff.RankPlans, before, Edges(current, null, null), "");
+        }
+
+        private static void SortPlans(GameInstance current)
+        {
             var profits = Profits(current);
             foreach (var plan in current.logisticsManagerPlans)
             {

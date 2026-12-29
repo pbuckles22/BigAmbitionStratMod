@@ -4,6 +4,7 @@ using ChaoticCEO;
 
 namespace ChaoticCEO.Tests;
 
+[Collection("StockTrace")]
 public class StockTraceTests
 {
     private const string ClothingHub = "Clothingstore Hub 7 12th Street, Lower Manhattan";

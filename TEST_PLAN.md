@@ -2664,6 +2664,36 @@ Tier 1: `FactoryRawCapTests` (`SizeRawOrder_counts_pending_pier7_invoice`, `Chai
 
 Known limits: A first delivery under about 480 pairs can run out before Tuesday if workers are already on shift. Hub restock still checks only that cash covers its invoice; the factory buy yields to it. `pallet_space`, `burn_cap`, and `debt_limit` have no live rule yet. The warning counts the factory as staffed only once the full crew is in place (`TECH_DEBT.md`).
 
+## Story 10.6a.4h - Hub stock monitor
+
+Public **1.25.36**. Monitor hubs from the **10.6a.4g** snapshots. Doctrine [07](doc/requirements/strategy/07_analytics_and_monitoring.md) + [04](doc/requirements/strategy/04_logistics_and_factories.md). Chain: `hub.stock snapshot → offline foreign SKU bug file → rebalance only if needed`.
+
+- Foreign stock is any SKU `TypedHub.ShouldFeed` refuses for that hub. Foreign piles present at load are tagged `hub.orphan tag=inherited_orphan` and left in place. Any later increase writes `hub.foreign` for the added units only. `hub.node` maps each hub name to its canonical `node_id` and catalog.
+- `script/Report-HubBugs.py` writes `hub_bugs.md` beside `ceo.log`. Walk-Soak writes the same file at its verdict.
+- Every `ConnectBridge` mutator writes `edge_diff` with before and after values and the gate evidence.
+- `hub.rebalance` judges once a day. A move is proven when a shelf and its feeding hub each hold under one day of demand and another eligible hub holds at least one day. Replaying 222 days of **1.25.34** and **1.25.35** logs proved none, so this story adds no stock mover. A proven case is reported with `action=report`.
+
+Tier 1: `HubMonitorTests` (`HubMonitor_tags_load_leftovers_inherited_orphan`, `Harvest_1_25_35_cp04_seven_inherited_piles_are_all_orphans`, `Harvest_1_25_35_day_75_stranded_bags_do_not_prove_a_move`, `Chain_hub_stock_snapshot_offline_foreign_bug_file_then_rebalance_only_if_needed`, `Chain_reload_rebaselines_new_foreign_stock_as_inherited`), `EdgeDiffTests`, `tests/test_hub_monitor.py` (`test_harvest_live_1_25_36_day69_prune_leaves_the_orphan_in_place`). special case: reading and writing live logistics plans needs the running game.
+
+1. **Where you are:** `Load Game → Wanda Tocco → cp_04_wh_retail`. Watchers must already be waiting.
+2. **What you should see:** Stores and hubs run as before. The small leftover piles in the Gym and Clothingstore hubs stay where they are. When the run ends, `hub_bugs.md` lists those seven leftovers and any new foreign stock.
+3. **Steps:**
+   1. Start the watchers first:
+      `python script/Judge-Soak.py --expect-version 1.25.36 --day-limit 6 --from-checkpoint cp_04_wh_retail --watch`
+      `python script/Walk-Soak.py --expect-version 1.25.36 --strict-nocheats --from-checkpoint cp_04_wh_retail --until-reason hub_monitor --until-day 85 --watch`
+   2. Restart the game so it loads the new build, then `Load Game → Wanda Tocco → cp_04_wh_retail`.
+   3. Skip until Walk-Soak gives its verdict.
+4. **PASS if** Judge-Soak passes, Walk-Soak prints `status=pass reason=hub_monitor`, and Check-SoakWall exits 0. **FAIL if** a leftover pile is untagged, a day has no hub verdict, a route changes without an `edge_diff`, or new foreign stock goes unflagged.
+5. Evidence: `run.manifest orphans=7`; `hub.node`; `hub.orphan`; `hub.foreign`; `hub.rebalance`; `edge_diff`; `hub.bugs`. `warn=hub_foreign` and `warn=hub_rebalance_needed` are findings for review.
+6. Version marker: `mod.loaded version=1.25.36`.
+7. **Stop at: `reason=hub_monitor`** or the Walk-Soak fail verdict, seven days after load (expected day 75; fail ceiling day 85). This slice is partial: DREAM sidecars stay **10.6d.3**, factory→hub stays **10.6a.5**.
+
+**Human + Judge PASS 2026-12-29 (CMPH):** `Load Game → Wanda Tocco → cp_04_wh_retail`. `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.25.36`; `soak.walk status=pass reason=hub_monitor day=75 sales=36990.0 version=1.25.36`; `Check-SoakWall` `status=pass reason=wall n=6 mean=12.62 max=13.26`. `hub.bugs status=clean orphans=7 foreign=0 rebalance=none edges=138 version=1.25.36`. The seven foreign feeds were pruned on day 69 and the piles stayed. `atRisk` was 1 on day 69 and 4 on day 71 with no donor. Gate: `dotnet test` 2844/2844; pytest 586 passed / 12 skipped; Release `1.25.36+1715`, 0 warnings. **Stop at: hub_monitor.**
+
+**After the verdict:** Skip kept running past day 158. The monitor stayed clean (`orphans=7 foreign=0 rebalance=none edges=1792`) and `cashBelowReserve` stayed 0. Days 69–92 averaged 12.24s. Later days slowed under `Roll.SpendDump`, which this story did not change: rescoring the full log gave `soak.walk status=fail reason=alarm_tick day=158` (first on day 115) and `soak.wall status=fail reason=slow_clock n=88 mean=13.88`. `Check-SoakLog` passed. The **1.25.34** long run showed the same climb (`TECH_DEBT.md`).
+
+Known limits: Hubs for business types with no feed catalog (such as Jewelry) are registered as `unwired` and are not judged. `decision_id` stays a later story.
+
 ## Story 10.6a.4e - Flagship open-day sales
 
 Public **1.25.32**. After `cp_04_wh_retail`, 5th Avenue 57 must sell on every open day. Restaff today's register before the hour-8 `retail.open` latch so the load-day line scores the seated cashier. Walk-Soak `--until-reason flagship_sales` holds open-day sales through day 87 and does not fail the **10.6a.4d** `cash_below_reserve` hold. Chain: `cp_04 load → restaff before open latch → flagship open-day sales > 0 → hold window`. Soak from `cp_04_wh_retail`.

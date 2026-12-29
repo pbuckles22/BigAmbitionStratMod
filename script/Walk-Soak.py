@@ -83,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--until-reason",
         default="",
-        help="Walk until this pass reason (factory_raw_cap on 10.6a.4d; flagship_cashiers on 10.6a.4j; flagship_sales on 10.6a.4e; factory_raw on 10.6a.4b; factory_staffed on 10.6a.4; factory_fitted on 10.6a.3; factory_rented on 10.6a.2; growth_debt on Phase C close).",
+        help="Walk until this pass reason (hub_monitor on 10.6a.4h; factory_raw_cap on 10.6a.4d; flagship_cashiers on 10.6a.4j; flagship_sales on 10.6a.4e; factory_raw on 10.6a.4b; factory_staffed on 10.6a.4; factory_fitted on 10.6a.3; factory_rented on 10.6a.2; growth_debt on Phase C close).",
     )
     args = parser.parse_args(argv)
 
@@ -158,6 +158,11 @@ def main(argv: list[str] | None = None) -> int:
                     printed.add(line)
                     sys.stdout.flush()
 
+            if args.until_reason == "hub_monitor" and result.status in ("pass", "fail"):
+                hub = walk.load_hub_monitor()
+                out = path.with_name(hub.REPORT_NAME)
+                found = hub.write_report(watch_text if args.watch else text, out)
+                print(f"{hub.summary(found)} path={out}")
             if result.status == "fail":
                 return 1
             if result.status == "pass":

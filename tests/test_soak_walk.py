@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.25.35"
+VERSION = "1.25.36"
 
 
 def _intro() -> str:
@@ -7547,13 +7547,13 @@ def test_walk_raw_cap_excuses_midweek_stockout_with_warning():
 
 
 def test_harvest_live_1_25_35_raw_cap_stall_logged_before_day_rolled_stays_pending():
-    """Harvest: 2026-12-29 Wanda Tocco cp_04 1.25.35.
+    """Harvest: 2026-12-29 Wanda Tocco cp_04 1.25.36.
 
     factory.produced day=89 (units flat at 1199) was written before day.rolled
     day=89, so the watcher judged the stall before scoring the dry day 88.
     """
     lines = _cap_week(end=88) + [
-        "factory.raw.ordered version=1.25.35 day=89 street=ba:street_fourthstreet number=46 target=5040 "
+        "factory.raw.ordered version=1.25.36 day=89 street=ba:street_fourthstreet number=46 target=5040 "
         "gemsOnHand=0 bandsOnHand=0 gemsAmount=1609 bandsAmount=1609 invoice=432592.596918258 "
         "cash=683929.6 cap=cash call=Helpers.BuildingHelper.CountResourcesInPallets due=92 rawCapBy=cash_reserve",
         _factory_produced(day=89, units=200),

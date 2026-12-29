@@ -52,6 +52,18 @@ def _load_judge():
 soak = _load_judge()
 
 
+def load_hub_monitor():
+    here = Path(__file__).resolve().parent
+    sibling = here / "hub_monitor.py"
+    path = sibling if sibling.is_file() else (REPO / "script" / "hub_monitor.py")
+    spec = importlib.util.spec_from_file_location("hub_monitor", path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    sys.modules["hub_monitor"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
 @dataclass
 class WalkStep:
     name: str
@@ -1792,6 +1804,10 @@ def walk_log(
     if want_raw_cap:
         raw_cap = score_raw_cap(body)
         lines += raw_cap[3]
+    hub_watch = ("pending", "", 0, [])
+    if until_reason == "hub_monitor":
+        hub_watch = load_hub_monitor().score(body)
+        lines += hub_watch[3]
     soak_day = clock_day or parsed.max_day
 
     def _past_until() -> bool:
@@ -1924,6 +1940,13 @@ def walk_log(
             return finish("fail", "missing_factory_staffed")
         if judged.status == "pass":
             return finish("pending", "waiting_for_factory_staffed")
+    if until_reason == "hub_monitor":
+        if hub_watch[0] != "pending":
+            return finish(hub_watch[0], hub_watch[1], hub_watch[2] or soak_day)
+        hub_until = until_day if until_day > 40 else 85
+        if soak_day > hub_until or finished_day >= hub_until:
+            return finish("fail", "missing_hub_monitor")
+        return finish("pending", "waiting_for_hub_monitor")
     if until_reason == "flagship_cashiers":
         # day.rolled names the new day. Seven finished days cross a weekend and a Monday.
         # Holds print at once; the verdict waits so the whole re-check week is observed.
