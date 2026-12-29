@@ -2,7 +2,7 @@
 
 **Canon:** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) outrank this file on conflict. Index: [INDEX.md](INDEX.md).
 
-**Stories:** **10.5-cash.3–.5**, **10.5b / 10.5b.1**, **10.5-hq-scale**, **10.5-desk-demand**, **14.10**.
+**Stories:** **10.5-cash.3–.5**, **10.5b / 10.5b.1**, **10.5-hq-scale**, **10.5-desk-demand**, **14.10**, **10.6a.4j**.
 
 Folded from dropzone `operating_hours_shift_schedule_strategy.md` (2026-12-13). That dump is not canon; this file is.
 

@@ -2333,7 +2333,8 @@ namespace ChaoticCEO
                 }
             }
 
-            NightHealth.Record(localAppData, current.Day, emptySlots, drinkDry, salesZero, 0);
+            var miss = MarketingBridge.CountMisses(localAppData);
+            NightHealth.Record(localAppData, current.Day, emptySlots, drinkDry, salesZero, miss.Floor, miss.Cap);
         }
 
         public static void RenameBuildings(string localAppData)

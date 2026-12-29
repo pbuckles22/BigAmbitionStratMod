@@ -2581,34 +2581,46 @@ Public tip stays **1.25.32**. Accepted A1-c and B3-a. Rule T2 stays in force. Fa
 
 Public **1.25.33**. Read marketing peak from yesterday completed `hourReports`. Spawn demand is legal only when no completed `hourReports` exist, tagged `peakSrc=spawn_fallback`. Print left-hand and right-hand values on `marketing.held` / `marketing.started`. Wire live `mktMissFloor` and `mktMissCap`. Fail `health.check` when `mktMissFloor > 0`. Keep `Marketing.Cliff = 97` and hold when `peak >= floor90`. Live **1.25.32** Day 90: 5th Avenue 57 promo 43, fitted 75, actual peak 19, `marketing.held reason=capacity`, `mkt=0`. Chain: `hourReports peak → 90% floor → marketing start or hold with evidence → live mktMissFloor`. Soak from `cp_04_wh_retail`.
 
-1. **Where you are:** Load Game, Wanda Tocco, `cp_04_wh_retail`. Watchers must already be waiting.
-2. **What you should see:** 5th Avenue 57 starts a campaign when yesterday peak is under the 90% floor and G1/G3/cover clear. `marketing.held` / `marketing.started` print `peak`, `floor90`, and `peakSrc`. `health.check` fails if `mktMissFloor > 0`. Law Firm 21 Broadway peak 45 on a 45 floor stays a hold.
+First run **1.25.33+1699**: `soak.walk status=fail reason=alarm_health day=75`. 5th Avenue 57 held `reason=cover` because the cheapest 97%+ mix is the $6,000 Large Billboard, and `mktMissFloor` compared its peak with fitted 75 while one staffed register serves 20/hour. The rework prints `dailyCost` and `gain` on `reason=cover` and scores `mktMissFloor` against staffed-register capacity. The campaign gate and `mktMissCap` keep fitted capacity.
+
+Tier 1: `Marketing_fifth_avenue_57_live_day68_holds_cover_on_6000_billboard`, `Marketing_cover_hold_prints_campaign_cost_and_expected_gain`, `MarketingMiss_usable_is_the_tighter_of_fitted_and_staffed_registers`, `Chain_fifth_avenue_57_cover_hold_then_staffed_register_clears_miss_floor`, `Chain_fifth_avenue_57_peak_17_under_staffed_floor_fails_health`, `Chain_synthetic_a1_gym_start_clears_miss_floor`, `test_walk_alarms_on_live_1_25_33_day75_marketing_miss`.
+
+1. **Where you are:** `Load Game → Wanda Tocco → cp_04_wh_retail`. Watchers must already be waiting.
+2. **What you should see:** 5th Avenue 57 still buys no marketing. Its hold line shows the $6,000 campaign cost and the expected gain. The health check measures that store against 20 customers an hour.
 3. **Steps:**
    1. Start the watchers first:
       `python script/Judge-Soak.py --expect-version 1.25.33 --day-limit 6 --from-checkpoint cp_04_wh_retail --watch`
       `python script/Walk-Soak.py --expect-version 1.25.33 --strict-nocheats --from-checkpoint cp_04_wh_retail --until-day 90 --watch`
-   2. Then `Load Game → Wanda Tocco → cp_04_wh_retail`.
-   3. Skip through two completed open days so yesterday `hourReports` exist.
-4. **PASS if** Judge-Soak prints `soak.judge status=pass reason=sales`, 5th Avenue 57 peak comes from `hourReports`, a start or hold line prints the predicate values, `mktMissFloor` is live, and Check-SoakWall exits 0. **FAIL if** peak still uses spawn demand while `hourReports` exist, `marketingMiss` stays stubbed `0`, or 5th Avenue 57 stays held `reason=capacity` with actual peak 19 vs fitted 75.
-5. Evidence: `marketing.held` / `marketing.started` (`peak`, `floor90`, `peakSrc`, `promo`); `health.check` `mktMissFloor` `mktMissCap`.
+   2. Restart the game so it loads the new build, then `Load Game → Wanda Tocco → cp_04_wh_retail`.
+   3. Skip until day 75 and stop there.
+4. **PASS if** Judge-Soak prints `soak.judge status=pass reason=sales`, the day 68 hold for 5th Avenue 57 reads `reason=cover ... dailyCost=6000 gain=4622.58`, `marketing.usable` shows `usable=20 staffed=20 fitted=75`, `mktMissFloor` matches the stores marked `miss=true`, Walk-Soak has no alarm through day 75, and Check-SoakWall exits 0. **FAIL if** cost or gain is missing, `usable` is still 75, or peak uses spawn demand while `hourReports` exist.
+5. Evidence: `marketing.held reason=cover` (`peak`, `floor90`, `peakSrc`, `dailyCost`, `gain`); `marketing.usable` (`usable`, `staffed`, `miss`); `health.check` `mktMissFloor` `mktMissCap`.
 6. Version marker: `mod.loaded version=1.25.33`.
-7. **Stop at: load day + 6.** Factory Available cap stays **10.6a.4d**. DREAM sidecars stay **10.6d.3**.
+7. **Stop at: day 75**, the first health check Walk-Soak scores. Cashier staffing and register scaling come next.
+
+Known limits: Law Firm 21 Broadway still counts as a miss on Saturday, Sunday, and Monday (days 69–71 and 76–78) because it is closed on weekends. Walk-Soak will fail `alarm_health` on day 76 once `warehouse.supplied` has fired. A 5th Avenue 57 peak of 17 or lower also counts as a miss (1 of 16 saved days).
+
+**Human + Judge PASS 2026-12-29 (CMPH):** `Load Game → Wanda Tocco → cp_04_wh_retail`. `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.25.33`; Walk no alarm `soak.walk status=pending reason=waiting_for_store day=76 sales=36990.0 version=1.25.33` (`warehouse.supplied` had not fired); `Check-SoakWall` `status=pass reason=wall n=7 mean=11.99 max=13.05`. Day 68 `reason=cover dailyCost=6000 gain=4622.58`. Days 68–76 5th Avenue 57 `peak=18`–`19` `floor90=18` `usable=20 staffed=20 fitted=75 miss=false`. Days 72–75 `mktMissFloor=0`. Gate: `dotnet test` 2753/2753; pytest 533 passed / 12 skipped; Release `1.25.33+1701`, 0 warnings. **Stop at: day 75.**
+
+## Story 10.6a.4j - Flagship cashier staffing and register scaling
+
+Public **1.25.34**. Staff 5th Avenue 57 08:00–22:00 Mon–Sun with two 7h shifts on register #1, and staff more registers only above 85% of register #1. Then re-check marketing and supply/paper bags live. Chain: `cp_04 load → two-shift register cover → extra register above 85% → marketing and supply re-check`. Soak from `cp_04_wh_retail`. The 7-point ask is written when the build is installed.
 
 ## Story 10.6a.4d - Factory raw cap against Available
 
-Public **1.25.34**. Cap factory raw buys against `Money.Available` (Cash − 7-day Reserve − pending Monday invoices) so Monday 08:00 cannot leave cash under reserve. Live **1.25.27** day 85 invoice `729466` left cash `27667.69`; day 86 `cashBelowReserve=1`. Print T1 clip evidence: `avail`, `need`, `reserve`, `rawCapBy`. Chain: `weekly raw cover → Available cap → Monday cash stays at or above reserve → clip evidence`. Soak from `cp_04_wh_retail`.
+Public **1.25.35**. Cap factory raw buys against `Money.Available` (Cash − 7-day Reserve − pending Monday invoices) so Monday 08:00 cannot leave cash under reserve. Live **1.25.27** day 85 invoice `729466` left cash `27667.69`; day 86 `cashBelowReserve=1`. Print T1 clip evidence: `avail`, `need`, `reserve`, `rawCapBy`. Chain: `weekly raw cover → Available cap → Monday cash stays at or above reserve → clip evidence`. Soak from `cp_04_wh_retail`.
 
 1. **Where you are:** Load Game, Wanda Tocco, `cp_04_wh_retail`. Watchers must already be waiting.
 2. **What you should see:** After Monday 08:00, factory pallets still hold gems and bands, and `audit.summary` keeps `cashBelowReserve=0`.
 3. **Steps:**
    1. Start the watchers first:
-      `python script/Judge-Soak.py --expect-version 1.25.34 --day-limit 6 --from-checkpoint cp_04_wh_retail --watch`
-      `python script/Walk-Soak.py --expect-version 1.25.34 --strict-nocheats --from-checkpoint cp_04_wh_retail --until-reason factory_raw --until-day 100 --watch`
+      `python script/Judge-Soak.py --expect-version 1.25.35 --day-limit 6 --from-checkpoint cp_04_wh_retail --watch`
+      `python script/Walk-Soak.py --expect-version 1.25.35 --strict-nocheats --from-checkpoint cp_04_wh_retail --until-reason factory_raw --until-day 100 --watch`
    2. Then `Load Game → Wanda Tocco → cp_04_wh_retail`.
    3. Skip through the next Monday after the factory is producing, then two more days.
 4. **PASS if** Judge-Soak prints `soak.judge status=pass reason=sales`, Walk-Soak holds factory raws > 0 across that Monday, `cashBelowReserve=0` on every day after the factory buy, and Check-SoakWall exits 0. **FAIL if** Monday payment leaves cash under reserve, raws hit 0, or Walk-Soak latches the first stocked morning and ignores a later empty pallet.
 5. Evidence: `factory.raw.ordered` (`invoice`, `cash`, `cap`); clip line with `avail`, `need`, `reserve`, `rawCapBy`; `audit.summary cashBelowReserve`; Monday `gemsOnHand` / `bandsOnHand`.
-6. Version marker: `mod.loaded version=1.25.34`.
+6. Version marker: `mod.loaded version=1.25.35`.
 7. **Stop at: Walk-Soak factory-raw hold through the next Monday (fail ceiling day 100).** Hub monitor stays **10.6a.4h**. DREAM sidecars stay **10.6d.3**.
 
 ## Story 10.6a.4e - Flagship open-day sales

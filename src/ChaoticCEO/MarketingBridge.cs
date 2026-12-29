@@ -161,7 +161,10 @@ namespace ChaoticCEO
                 site.UsableCap,
                 customers,
                 revenue,
-                site.PromotionBase);
+                site.PromotionBase,
+                site.PeakSrc,
+                site.SpawnPeak,
+                site.Promo);
         }
 
         public static MarketingStartPick ChooseLive(
@@ -212,7 +215,53 @@ namespace ChaoticCEO
                 site.UsableCap,
                 customers,
                 revenue,
-                site.PromotionBase);
+                site.PromotionBase,
+                site.PeakSrc,
+                site.SpawnPeak,
+                site.Promo);
+        }
+
+        public static MarketingMissCount CountMisses(string localAppData)
+        {
+            var stores = new List<MarketingMissStore>();
+            var current = SaveGameManager.Current;
+            if (current?.BuildingRegistrations == null)
+            {
+                return MarketingMiss.Count(stores);
+            }
+
+            foreach (var registration in current.BuildingRegistrations)
+            {
+                if (registration == null
+                    || !registration.RentedByPlayer
+                    || !MarketingMiss.CustomerStore(registration.businessTypeName))
+                {
+                    continue;
+                }
+
+                var peak = PeakRead(registration);
+                var fitted = registration.customerCapacity;
+                var buildingCap = BuildingCap(registration);
+                if (fitted <= 0)
+                {
+                    fitted = buildingCap;
+                }
+
+                var store = new MarketingMissStore(
+                    registration.businessTypeName ?? "",
+                    Promotion(registration),
+                    peak.Peak,
+                    fitted,
+                    buildingCap,
+                    peak.PeakSrc,
+                    peak.HasCompletedHistory ? StaffedRegisterCap(registration, current.Day - 1) : 0,
+                    registration.StreetName ?? "",
+                    registration.StreetNumber);
+                stores.Add(store);
+                MarketingMiss.Record(localAppData, store, current.Day);
+            }
+
+            return MarketingMiss.Count(stores);
         }
 
         public static bool Stop(MarketingStopPick? pick)
@@ -288,15 +337,19 @@ namespace ChaoticCEO
                     basis = (decimal)current.gameVariables.baseCustomerPromotionMultiplier;
                 }
 
+                var peak = PeakRead(registration);
                 return new MarketingSite(
                     true,
                     squareMeters,
                     building.trafficIndex,
                     reach,
                     strength,
-                    Peak(registration),
+                    peak.Peak,
                     cap,
-                    basis);
+                    basis,
+                    peak.PeakSrc,
+                    peak.SpawnPeak,
+                    Promotion(registration));
             }
             catch (Exception ex)
             {
@@ -305,9 +358,46 @@ namespace ChaoticCEO
             }
         }
 
-        // CustomerEntriesCalculatorFactory.GetCustomerEntriesCalculator is the game's
-        // hourly spawn. Peak is the busiest hour today, then compared with usable cap.
-        private static int Peak(BuildingRegistration registration)
+        // Yesterday completed visits: BuildingRegistration.orderHistory[].hourReports
+        // written by BusinessHelper.CreateDailyOrderHistory at day roll.
+        // Spawn fallback uses CustomerEntriesCalculatorFactory.GetCustomersByHour
+        // only when that completed day is missing.
+        private static MarketingPeakRead PeakRead(BuildingRegistration registration)
+        {
+            var spawn = SpawnPeak(registration);
+            var current = SaveGameManager.Current;
+            var day = current == null ? 0 : current.Day;
+            var hasCompleted = false;
+            var hours = new List<HourVisit>();
+            if (registration.orderHistory != null && day > 0)
+            {
+                foreach (var entry in registration.orderHistory)
+                {
+                    if (entry == null || entry.dayNumber != day - 1)
+                    {
+                        continue;
+                    }
+
+                    hasCompleted = true;
+                    if (entry.hourReports != null)
+                    {
+                        foreach (var hour in entry.hourReports)
+                        {
+                            if (hour != null)
+                            {
+                                hours.Add(new HourVisit(hour.hour, hour.customers));
+                            }
+                        }
+                    }
+
+                    break;
+                }
+            }
+
+            return MarketingPeak.Read(hasCompleted, hours, spawn);
+        }
+
+        private static int SpawnPeak(BuildingRegistration registration)
         {
             var calc = CustomerEntriesCalculatorFactory.GetCustomerEntriesCalculator(registration);
             var initial = calc.GetInitialCustomers();
@@ -325,6 +415,87 @@ namespace ChaoticCEO
             return peak;
         }
 
+        // GetItemsSortedByCapacity(requireEmployee) only reads the current hour of
+        // today, so read the shifts posted for the day the visits came from.
+        // Availability today is ignored: those shifts already served yesterday.
+        private static int StaffedRegisterCap(BuildingRegistration registration, int day)
+        {
+            try
+            {
+                if (registration.itemInstances == null || registration.scheduleDays == null || day <= 0)
+                {
+                    return 0;
+                }
+
+                var registers = new List<RegisterSeat>();
+                foreach (var item in registration.itemInstances.Values)
+                {
+                    if (item?.ItemCached != null
+                        && item.ItemCached.addedCustomersPerHour > 0
+                        && ItemTypeBridge.IsPointOfSale(item))
+                    {
+                        registers.Add(new RegisterSeat(item.id, item.ItemCached.addedCustomersPerHour));
+                    }
+                }
+
+                if (registers.Count == 0)
+                {
+                    return 0;
+                }
+
+                var weekday = TimeHelper.GetDayOfWeek(day);
+                var shifts = new List<RegisterShift>();
+                foreach (var schedule in registration.scheduleDays)
+                {
+                    if (schedule?.workShifts == null || schedule.day != weekday)
+                    {
+                        continue;
+                    }
+
+                    foreach (var shift in schedule.workShifts)
+                    {
+                        if (shift != null)
+                        {
+                            shifts.Add(new RegisterShift(
+                                shift.itemInstanceId,
+                                shift.employeeId,
+                                shift.startingHour,
+                                shift.endingHour));
+                        }
+                    }
+                }
+
+                return MarketingMiss.StaffedRegisterCap(registers, shifts);
+            }
+            catch (Exception ex)
+            {
+                CrashTrace.Seen(ex, "MarketingBridge.StaffedRegisterCap.1", "");
+                return 0;
+            }
+        }
+
+        private static int Promotion(BuildingRegistration registration)
+        {
+            return registration.promotion == null ? 0 : registration.promotion.total;
+        }
+
+        private static int BuildingCap(BuildingRegistration registration)
+        {
+            var building = registration.Address == null ? null : BuildingHelper.GetBuilding(registration.Address);
+            if (building == null)
+            {
+                return 0;
+            }
+
+            var size = BuildingSizeHelper.GetData(building);
+            if (size == null)
+            {
+                return 0;
+            }
+
+            return size.GetCustomerCapacity(building.BuildingType, building.BuildingVersion);
+        }
+
         private sealed class MarketingSite
         {
             public MarketingSite(
@@ -335,7 +506,10 @@ namespace ChaoticCEO
                 decimal strength,
                 int peak,
                 int usableCap,
-                decimal promotionBase)
+                decimal promotionBase,
+                string peakSrc = "",
+                int spawnPeak = 0,
+                int promo = 0)
             {
                 Found = found;
                 SquareMeters = squareMeters;
@@ -345,6 +519,9 @@ namespace ChaoticCEO
                 Peak = peak;
                 UsableCap = usableCap;
                 PromotionBase = promotionBase;
+                PeakSrc = peakSrc ?? "";
+                SpawnPeak = spawnPeak;
+                Promo = promo;
             }
 
             public bool Found { get; }
@@ -362,6 +539,12 @@ namespace ChaoticCEO
             public int UsableCap { get; }
 
             public decimal PromotionBase { get; }
+
+            public string PeakSrc { get; }
+
+            public int SpawnPeak { get; }
+
+            public int Promo { get; }
 
             public static MarketingSite Missing()
             {

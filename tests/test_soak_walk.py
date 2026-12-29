@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.25.32"
+VERSION = "1.25.33"
 
 
 def _intro() -> str:
@@ -767,6 +767,50 @@ def test_walk_allows_selling_store_held_for_capacity():
     )
     result = walk.walk_log(log, expect_version=VERSION)
     assert result.reason != "alarm_selling_no_mkt"
+
+
+def _fifth_avenue_57_health(miss, usable, floor90):
+    status = "status=fail reason=marketing_miss" if miss else "status=pass reason=ok"
+    place = "street=ba:street_fifthavenue number=57"
+    return "\n".join(
+        [
+            f"warehouse.supplied version={VERSION} day=74 warehouse=Gym Hub stores=3",
+            (
+                f"store.health version={VERSION} place=ba:street_fifthavenue 57 "
+                f"g1=true g2=true g3=true g4=true g5=true ready=true "
+                f"customers=123 revenue=14279 profits=8846.665"
+            ),
+            (
+                f"marketing.held version={VERSION} day=75 {place} reason=cover peak=18 "
+                f"floor90=68 peakSrc=actual_hourReports spawnPeak=65 promo=43 fitted=75 "
+                f"dailyCost=6000 gain=5691.63"
+            ),
+            (
+                f"marketing.usable version={VERSION} day=75 {place} promo=43 peak=18 "
+                f"floor90={floor90} usable={usable} staffed=20 fitted=75 "
+                f"miss={'true' if miss else 'false'}"
+            ),
+            (
+                f"health.check version={VERSION} day=75 emptySlots=0 drinkDry=0 salesZero=0 "
+                f"marketingMiss={miss} mktMissFloor={miss} mktMissCap=2 {status}"
+            ),
+            (
+                f"spend.store version={VERSION} day=74 {place} kind=retail sales=14279 "
+                f"goods=0 wages=0 rent=453 marketing=0 theft=0 license=0 ongoing=453 "
+                f"profit=8846.665 check=8846.665 gap=0"
+            ),
+        ]
+    )
+
+
+def test_walk_alarms_on_live_1_25_33_day75_marketing_miss():
+    reason, _ = walk.scan_alarms(_fifth_avenue_57_health(1, 75, 68), from_checkpoint=True)
+    assert reason == "alarm_health"
+
+
+def test_walk_accepts_cover_evidence_and_staffed_register_health():
+    reason, _ = walk.scan_alarms(_fifth_avenue_57_health(0, 20, 18), from_checkpoint=True)
+    assert reason == ""
 
 
 def test_walk_allows_later_gym_after_its_own_capacity_hold():

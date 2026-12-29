@@ -19,14 +19,14 @@ Gemini dropzone dumps under `doc/gemini/` are **not** canon. The 2026-12-16 audi
 
 | File | Domain | Implements via |
 | --- | --- | --- |
-| [00_northstar.md](00_northstar.md) | Day 0 → four Special Rivals. Phase order, gym cap, office leap, factory order, folded stories | Phases 0–E in [PM_PLAN.md](../../../PM_PLAN.md). **Next:** **10.6a.4i** |
+| [00_northstar.md](00_northstar.md) | Day 0 → four Special Rivals. Phase order, gym cap, office leap, factory order, folded stories | Phases 0–E in [PM_PLAN.md](../../../PM_PLAN.md). **Next:** **10.6a.4j** |
 
 ## Numbered specs
 
 | File | Domain | Implements via |
 | --- | --- | --- |
 | [01_cash_first_and_finance.md](01_cash_first_and_finance.md) | Capital velocity, gym pricing, drinks, 15→30→75 caps, marketing knapsack + ROI, loans, CapitalQueue T1–T3, working capital, tax shield | **10.5-cash.1–.11**, **10.5-cash.1a–.1d**, **10.5-cash.13**, **10.5-cash.16–.19**, **10.5-capex.1–.2**, **10.6a.4i**, **10.6a.4d**; tax detail also **14.11** |
-| [02_hours_shifts_and_hr.md](02_hours_shifts_and_hr.md) | Static `SchedulePolicy` templates (4 archetypes + gym unstaffed/staffed), Monday freeze, cleaner decoupling, employee-needs monitor, HR occupancy | **10.5-cash.3–.5**, **10.5b / 10.5b.1**, **10.5-hq-scale**, **10.5-desk-demand**, **14.10** |
+| [02_hours_shifts_and_hr.md](02_hours_shifts_and_hr.md) | Static `SchedulePolicy` templates (4 archetypes + gym unstaffed/staffed), Monday freeze, cleaner decoupling, employee-needs monitor, HR occupancy | **10.5-cash.3–.5**, **10.5b / 10.5b.1**, **10.5-hq-scale**, **10.5-desk-demand**, **14.10**, **10.6a.4j** |
 | [03_expansion_squatting_rivals.md](03_expansion_squatting_rivals.md) | 7-district matrix, joint payback scorer, lease squat, cinema + 4-rival kill order | **10.5-cash.8–.9**, **10.5-cash.18**, **10.5d-office-leap**, **10.7a–d** |
 | [04_logistics_and_factories.md](04_logistics_and_factories.md) | Stage 1–4 supply, two-tier hubs, Freight Truck, Monday 08:00 lock, `02:00` truck clock, asymmetric failover, factory order, factory raw Available cap | **10.5e.1–.5**, **10.5f.1–.5**, **10.6**, **10.6a.4d** |
 | [05_pricing_and_monopoly.md](05_pricing_and_monopoly.md) | Fluid peacetime engine, live ceiling, MinViablePrice, cooldown, war dump; Pricing Manager hire off | **10.5-cash.1a–.1d**, **10.5-rb.3**, **10.7b** (**14.21–14.23** closed; **14.25** retired; **14.24** / **14.26** folded) |

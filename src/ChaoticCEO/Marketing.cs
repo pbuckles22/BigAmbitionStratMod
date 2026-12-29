@@ -14,8 +14,18 @@ namespace ChaoticCEO
             string type,
             decimal dailyCost,
             string call,
-            string reason)
+            string reason,
+            int peak = 0,
+            int floor90 = 0,
+            string peakSrc = "",
+            int spawnPeak = 0,
+            int promo = 0,
+            int fitted = 0,
+            decimal heldCost = 0m,
+            decimal heldGain = 0m)
         {
+            HeldCost = heldCost;
+            HeldGain = heldGain;
             Started = started;
             Street = street ?? "";
             Number = number;
@@ -23,6 +33,12 @@ namespace ChaoticCEO
             DailyCost = dailyCost;
             Call = call ?? "";
             Reason = reason ?? "";
+            Peak = peak;
+            Floor90 = floor90;
+            PeakSrc = peakSrc ?? "";
+            SpawnPeak = spawnPeak;
+            Promo = promo;
+            Fitted = fitted;
         }
 
         public bool Started { get; }
@@ -38,12 +54,37 @@ namespace ChaoticCEO
         public string Call { get; }
 
         public string Reason { get; }
+
+        public int Peak { get; }
+
+        public int Floor90 { get; }
+
+        public string PeakSrc { get; }
+
+        public int SpawnPeak { get; }
+
+        public int Promo { get; }
+
+        public int Fitted { get; }
+
+        // Evidence for a cover hold. DailyCost stays 0 because nothing is spent.
+        public decimal HeldCost { get; }
+
+        public decimal HeldGain { get; }
     }
 
     public sealed class MarketingQuote
     {
-        public MarketingQuote(string reason, decimal cost, decimal gain, string type = "")
+        public MarketingQuote(
+            string reason,
+            decimal cost,
+            decimal gain,
+            string type = "",
+            decimal heldCost = 0m,
+            decimal heldGain = 0m)
         {
+            HeldCost = heldCost;
+            HeldGain = heldGain;
             Reason = reason ?? "";
             Cost = cost;
             Gain = gain;
@@ -57,6 +98,11 @@ namespace ChaoticCEO
         public decimal Gain { get; }
 
         public string Type { get; }
+
+        // Evidence for a cover hold. Cost and Gain stay 0 so a refused quote is never spent.
+        public decimal HeldCost { get; }
+
+        public decimal HeldGain { get; }
     }
 
     public sealed class MarketingMix
@@ -97,7 +143,10 @@ namespace ChaoticCEO
             int usableCap,
             int customers,
             decimal revenue,
-            decimal promotionBase = Marketing.PromotionBase)
+            decimal promotionBase = Marketing.PromotionBase,
+            string peakSrc = "",
+            int spawnPeak = 0,
+            int promo = 0)
         {
             Street = street ?? "";
             Number = number;
@@ -113,6 +162,9 @@ namespace ChaoticCEO
             Customers = customers;
             Revenue = revenue;
             PromotionBase = promotionBase;
+            PeakSrc = peakSrc ?? "";
+            SpawnPeak = spawnPeak;
+            Promo = promo;
         }
 
         public string Street { get; }
@@ -142,6 +194,12 @@ namespace ChaoticCEO
         public decimal Revenue { get; }
 
         public decimal PromotionBase { get; }
+
+        public string PeakSrc { get; }
+
+        public int SpawnPeak { get; }
+
+        public int Promo { get; }
 
         public string Place
         {
@@ -304,7 +362,8 @@ namespace ChaoticCEO
                 + " number=" + pick.Number.ToString(CultureInfo.InvariantCulture)
                 + " type=" + pick.Type
                 + " dailyCost=" + pick.DailyCost.ToString(CultureInfo.InvariantCulture)
-                + " call=" + pick.Call;
+                + " call=" + pick.Call
+                + Evidence(pick);
             return AppendOnce(localAppData, line);
         }
 
@@ -334,8 +393,32 @@ namespace ChaoticCEO
                 + " day=" + day.ToString(CultureInfo.InvariantCulture)
                 + " street=" + pick.Street
                 + " number=" + pick.Number.ToString(CultureInfo.InvariantCulture)
-                + " reason=" + pick.Reason;
+                + " reason=" + pick.Reason
+                + Evidence(pick)
+                + CoverEvidence(pick);
             return AppendOnce(localAppData, line);
+        }
+
+        private static string CoverEvidence(MarketingStartPick pick)
+        {
+            if (pick.Reason != "cover")
+            {
+                return "";
+            }
+
+            return " dailyCost=" + pick.HeldCost.ToString(CultureInfo.InvariantCulture)
+                + " gain=" + pick.HeldGain.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static string Evidence(MarketingStartPick pick)
+        {
+            var src = pick.PeakSrc.Length == 0 ? MarketingPeak.Actual : pick.PeakSrc;
+            return " peak=" + pick.Peak.ToString(CultureInfo.InvariantCulture)
+                + " floor90=" + pick.Floor90.ToString(CultureInfo.InvariantCulture)
+                + " peakSrc=" + src
+                + " spawnPeak=" + pick.SpawnPeak.ToString(CultureInfo.InvariantCulture)
+                + " promo=" + pick.Promo.ToString(CultureInfo.InvariantCulture)
+                + " fitted=" + pick.Fitted.ToString(CultureInfo.InvariantCulture);
         }
 
         // Reach and daily price match Entities.MarketingTypeSettings.
@@ -505,7 +588,7 @@ namespace ChaoticCEO
                 return new MarketingQuote("cliff", 0m, 0m);
             }
 
-            if (usableCap <= 0 || peak >= usableCap * PeakHeadroom)
+            if (usableCap <= 0 || peak >= MarketingPeak.Floor90(usableCap))
             {
                 return new MarketingQuote("capacity", 0m, 0m, mix.Types);
             }
@@ -513,7 +596,7 @@ namespace ChaoticCEO
             var gain = ProjectGain(customers, revenue, traffic, mix.Promotion, promotionBase);
             if (mix.DailyCost <= 0m || gain <= 0m || mix.DailyCost >= gain * MarketingCover)
             {
-                return new MarketingQuote("cover", 0m, 0m, mix.Types);
+                return new MarketingQuote("cover", 0m, 0m, mix.Types, mix.DailyCost, gain);
             }
 
             return new MarketingQuote(Allowed, mix.DailyCost, gain, mix.Types);
@@ -546,7 +629,7 @@ namespace ChaoticCEO
             var gain = ProjectGain(customers, revenue, traffic, mix.Promotion, promotionBase);
             if (mix.DailyCost <= 0m || gain <= 0m || mix.DailyCost >= gain * MarketingCover)
             {
-                return new MarketingQuote("cover", 0m, 0m, mix.Types);
+                return new MarketingQuote("cover", 0m, 0m, mix.Types, mix.DailyCost, gain);
             }
 
             return new MarketingQuote(Allowed, mix.DailyCost, gain, mix.Types);
@@ -568,7 +651,10 @@ namespace ChaoticCEO
             int usableCap,
             int customers,
             decimal revenue,
-            decimal promotionBase)
+            decimal promotionBase,
+            string peakSrc = "",
+            int spawnPeak = 0,
+            int promo = 0)
         {
             // A missing loan does not skip the gate. G1 then G3 still decide.
             _ = hasLoan;
@@ -586,6 +672,8 @@ namespace ChaoticCEO
                 revenue,
                 promotionBase);
             var place = street ?? "";
+            var floor90 = MarketingPeak.Floor90(usableCap);
+            var src = peakSrc ?? "";
             if (quote.Reason != Allowed)
             {
                 if (quote.Reason.Length == 0)
@@ -593,7 +681,22 @@ namespace ChaoticCEO
                     return NoneStart();
                 }
 
-                return new MarketingStartPick(false, place, number, quote.Type, 0m, "", quote.Reason);
+                return new MarketingStartPick(
+                    false,
+                    place,
+                    number,
+                    quote.Type,
+                    0m,
+                    "",
+                    quote.Reason,
+                    peak,
+                    floor90,
+                    src,
+                    spawnPeak,
+                    promo,
+                    usableCap,
+                    quote.HeldCost,
+                    quote.HeldGain);
             }
 
             var call = api == null ? "" : api.Call("marketing start");
@@ -602,7 +705,20 @@ namespace ChaoticCEO
                 return NoneStart();
             }
 
-            return new MarketingStartPick(true, place, number, quote.Type, quote.Cost, call, Allowed);
+            return new MarketingStartPick(
+                true,
+                place,
+                number,
+                quote.Type,
+                quote.Cost,
+                call,
+                Allowed,
+                peak,
+                floor90,
+                src,
+                spawnPeak,
+                promo,
+                usableCap);
         }
 
         public static MarketingStartPick Next(
@@ -640,7 +756,10 @@ namespace ChaoticCEO
                     store.UsableCap,
                     store.Customers,
                     store.Revenue,
-                    store.PromotionBase);
+                    store.PromotionBase,
+                    store.PeakSrc,
+                    store.SpawnPeak,
+                    store.Promo);
                 if (pick.Started)
                 {
                     return pick;

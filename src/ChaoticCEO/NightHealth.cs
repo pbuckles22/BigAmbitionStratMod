@@ -56,7 +56,8 @@ namespace ChaoticCEO
             int emptySlots,
             int drinkDry,
             int salesZero,
-            int marketingMiss)
+            int marketingMiss,
+            int mktMissCap = 0)
         {
             var status = Status(emptySlots, drinkDry, salesZero, marketingMiss);
             return "health.check version=" + LoadLog.Version
@@ -65,6 +66,8 @@ namespace ChaoticCEO
                 + " drinkDry=" + drinkDry.ToString(CultureInfo.InvariantCulture)
                 + " salesZero=" + salesZero.ToString(CultureInfo.InvariantCulture)
                 + " marketingMiss=" + marketingMiss.ToString(CultureInfo.InvariantCulture)
+                + " mktMissFloor=" + marketingMiss.ToString(CultureInfo.InvariantCulture)
+                + " mktMissCap=" + mktMissCap.ToString(CultureInfo.InvariantCulture)
                 + " status=" + status
                 + " reason=" + Reason(emptySlots, drinkDry, salesZero, marketingMiss);
         }
@@ -75,9 +78,10 @@ namespace ChaoticCEO
             int emptySlots,
             int drinkDry,
             int salesZero,
-            int marketingMiss)
+            int marketingMiss,
+            int mktMissCap = 0)
         {
-            var line = Line(day, emptySlots, drinkDry, salesZero, marketingMiss);
+            var line = Line(day, emptySlots, drinkDry, salesZero, marketingMiss, mktMissCap);
             if (string.IsNullOrEmpty(localAppData))
             {
                 return line;

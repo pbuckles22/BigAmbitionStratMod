@@ -38,7 +38,8 @@ public class MarketingTests
             Assert.Equal(
                 "marketing.started version=" + LoadLog.Version
                     + " day=1 street=ba:street_seventhavenue number=26 type=" + Marketing.StarterType
-                    + " dailyCost=100 call=" + started.Call,
+                    + " dailyCost=100 call=" + started.Call
+                    + " peak=0 floor90=0 peakSrc=actual_hourReports spawnPeak=0 promo=0 fitted=0",
                 written);
             Assert.Equal(written, again);
             Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("marketing.started ")));
@@ -361,7 +362,8 @@ public class MarketingTests
             var line = Marketing.RecordHeld(dir.FullName, held, 2);
             Assert.Equal(
                 "marketing.held version=" + LoadLog.Version
-                    + " day=2 street=ba:street_thirdstreet number=41 reason=g1",
+                    + " day=2 street=ba:street_thirdstreet number=41 reason=g1"
+                    + " peak=0 floor90=0 peakSrc=actual_hourReports spawnPeak=0 promo=0 fitted=0",
                 line);
         }
         finally
@@ -413,7 +415,8 @@ public class MarketingTests
             Assert.Equal("g1", closedOverCover.Reason);
             Assert.Equal(
                 "marketing.held version=" + LoadLog.Version
-                    + " day=2 street=ba:street_thirdstreet number=35 reason=g1",
+                    + " day=2 street=ba:street_thirdstreet number=35 reason=g1"
+                    + " peak=0 floor90=0 peakSrc=actual_hourReports spawnPeak=0 promo=0 fitted=0",
                 written);
             Assert.Equal(written, again);
             Assert.Equal(1, LoadLog.ReadAllLines(LoadLog.CeoLogPath(dir.FullName)).Count(line => line.StartsWith("marketing.held ")));
@@ -666,7 +669,8 @@ public class MarketingTests
             Assert.Equal(
                 "marketing.started version=" + LoadLog.Version
                     + " day=4 street=ba:street_thirdstreet number=35 type=SmallInternet+MediumInternet"
-                    + " dailyCost=350 call=" + started.Call,
+                    + " dailyCost=350 call=" + started.Call
+                    + " peak=10 floor90=14 peakSrc=actual_hourReports spawnPeak=0 promo=0 fitted=15",
                 written);
         }
         finally
@@ -733,7 +737,8 @@ public class MarketingTests
             var again = Marketing.RecordHeld(dir.FullName, held, 4);
             Assert.Equal(
                 "marketing.held version=" + LoadLog.Version
-                    + " day=4 street=ba:street_thirdstreet number=35 reason=capacity",
+                    + " day=4 street=ba:street_thirdstreet number=35 reason=capacity"
+                    + " peak=14 floor90=14 peakSrc=actual_hourReports spawnPeak=0 promo=0 fitted=15",
                 written);
             Assert.Equal(written, again);
         }
@@ -936,7 +941,9 @@ public class MarketingTests
             var written = Marketing.RecordHeld(dir.FullName, due, 30);
             Assert.Equal(
                 "marketing.held version=" + LoadLog.Version
-                    + " day=30 street=ba:street_fourthavenue number=53 reason=cover",
+                    + " day=30 street=ba:street_fourthavenue number=53 reason=cover"
+                    + " peak=8 floor90=27 peakSrc=actual_hourReports spawnPeak=0 promo=0 fitted=30"
+                    + " dailyCost=2850 gain=3272.99",
                 written);
         }
         finally
@@ -1013,7 +1020,8 @@ public class MarketingTests
             Assert.Equal(
                 "marketing.started version=" + LoadLog.Version
                     + " day=10 street=ba:street_ninthavenue number=4 type=" + mix.Types
-                    + " dailyCost=350 call=" + started.Call,
+                    + " dailyCost=350 call=" + started.Call
+                    + " peak=10 floor90=14 peakSrc=actual_hourReports spawnPeak=0 promo=0 fitted=15",
                 written);
         }
         finally
@@ -1065,7 +1073,8 @@ public class MarketingTests
             Assert.Equal(
                 "marketing.started version=" + LoadLog.Version
                     + " day=13 street=ba:street_firststreet number=26 type=" + mix.Types
-                    + " dailyCost=350 call=" + started.Call,
+                    + " dailyCost=350 call=" + started.Call
+                    + " peak=10 floor90=14 peakSrc=actual_hourReports spawnPeak=0 promo=0 fitted=15",
                 written);
         }
         finally
@@ -1245,7 +1254,8 @@ public class MarketingTests
             Assert.Equal(
                 "marketing.started version=" + LoadLog.Version
                     + " day=4 street=ba:street_thirdstreet number=35 type=" + mix.Types
-                    + " dailyCost=350 call=" + started.Call,
+                    + " dailyCost=350 call=" + started.Call
+                    + " peak=10 floor90=14 peakSrc=actual_hourReports spawnPeak=0 promo=0 fitted=15",
                 startLine);
 
             var failed = StoreHealth.Assess(GymFactsAt("ba:street_thirdstreet 35", temporarilyClosed: false, cleanerStaffed: false));
@@ -1572,7 +1582,8 @@ public class MarketingTests
             var written = Marketing.RecordHeld(dir.FullName, due, 15);
             Assert.Equal(
                 "marketing.held version=" + LoadLog.Version
-                    + " day=15 street=ba:street_seventhavenue number=20 reason=capacity",
+                    + " day=15 street=ba:street_seventhavenue number=20 reason=capacity"
+                    + " peak=14 floor90=14 peakSrc=actual_hourReports spawnPeak=0 promo=0 fitted=15",
                 written);
         }
         finally
@@ -1619,7 +1630,8 @@ public class MarketingTests
             var written = Marketing.RecordHeld(dir.FullName, held, 10);
             Assert.Equal(
                 "marketing.held version=" + LoadLog.Version
-                    + " day=10 street=ba:street_ninthavenue number=4 reason=g3",
+                    + " day=10 street=ba:street_ninthavenue number=4 reason=g3"
+                    + " peak=10 floor90=14 peakSrc=actual_hourReports spawnPeak=0 promo=0 fitted=15",
                 written);
         }
         finally

@@ -77,7 +77,7 @@ T2 `money.eval`, additive `telemetry.csv` debt / reserve columns, and `dream_dec
 
 Doctrine **01** still owns the campaign gates: G1 and G3, peak strictly below **90%** of usable capacity, daily cost under **50%** of projected gain, cheapest **97%+** mix. Hold when `peak >= floor90`. Law Firm peak **45** on a **50**-cap lot stays a hold.
 
-**10.6a.4i** reads yesterday completed visits from `hourReports`. Spawn demand is legal only when no completed `hourReports` exist, and that fallback is tagged `peakSrc=spawn_fallback`. Confirm Day 1 / reopened / zero-hour `hourReports` in `.decompiled` on that story. Keep live fitted `customerCapacity` unless a store proves register or fixture cap is the tighter bottleneck.
+**10.6a.4i** reads yesterday completed visits from `hourReports`. Spawn demand is legal only when no completed `hourReports` exist, and that fallback is tagged `peakSrc=spawn_fallback`. Confirm Day 1 / reopened / zero-hour `hourReports` in `.decompiled` on that story. Keep live fitted `customerCapacity` unless a store proves register or fixture cap is the tighter bottleneck. On **1.25.33**, `mktMissFloor` uses the lower of fitted and staffed-register capacity (5th Avenue 57: 20 staffed vs 75 fitted). The campaign start gate and `mktMissCap` keep fitted. `reason=cover` prints `dailyCost` and `gain`.
 
 Customer-store health uses two counters. HQ, factory, and hubs are excluded.
 
@@ -87,7 +87,7 @@ Customer-store health uses two counters. HQ, factory, and hubs are excluded.
 
 On the **1.25.32** Day 90 audit, `mktMissFloor=1` (5th Avenue 57) and `mktMissCap=3` (5th Avenue 57, 21 Broadway, Gym 15). Gym 15 peak **29** vs floor **27** is not a start miss.
 
-Clothing Store 57 completed visits only in hours 08–14 while `retail.open` reports 8–22 is a separate harvest after the marketing fix. Re-verify district and hours from the live save on that follow-up.
+Clothing Store 57 completed visits only in hours 08–14 while `retail.open` reports 8–22 is a separate harvest after the marketing fix (**10.6a.4j**). Re-verify district and hours from the live save on that follow-up.
 
 ---
 
@@ -181,7 +181,7 @@ Audit order after the upgrade: T3 summaries, then T1 `ceo.log`, then T2 trace, t
 ## Staged rollout
 
 1. **10.6a.4g:** `openHour` latch, hour/zero rows, exact `02:00`/`08:00` hooks, `restock.ordered` split, post-`DropFeeds` `routes.csv` refresh, asymmetric failover, temporary vanilla wholesaler bridge.
-2. **10.6a.4e** re-soak landed. Next is **10.6a.4i** marketing peak + evidence, then **10.6a.4d** factory raw Available cap plus T1 clip evidence, then **10.6a.4h** hub monitor. **4h** writes the foreign-SKU bug file offline from `ceo.log` and rebalances only if the data proves a move. StockTrace stays on `ceo.log` through **4h**.
+2. **10.6a.4e** re-soak and **10.6a.4i** marketing peak + evidence landed. Next is **10.6a.4j** flagship cashier staffing and register scaling, then **10.6a.4d** factory raw Available cap plus T1 clip evidence, then **10.6a.4h** hub monitor. **4h** writes the foreign-SKU bug file offline from `ceo.log` and rebalances only if the data proves a move. StockTrace stays on `ceo.log` through **4h**.
 3. After **10.6a.4h**: **10.6d.1** audit live logs against this file; **10.6d.2** archive / compact / clean legacy logs; **10.6d.3** LogRouter, 7-day T2 purge, `store_daily.csv`, additive `telemetry.csv` debt / reserve columns, `money.eval`, Judge-Soak evidence gates, offline DREAM loader. Then **10.6a.5**.
 4. Later: `decision_id`, offline mass-balance residual, five-state judge, `Check-SupplyTrace.py` as a gate.
 
