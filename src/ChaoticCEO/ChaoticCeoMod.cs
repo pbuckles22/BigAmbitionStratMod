@@ -52,6 +52,7 @@ namespace ChaoticCEO
         private int _healthDumpDay;
         private float _lastUnscaled;
         private float _lastF6At = -1f;
+        private bool _clockNoted;
 
         public string[] RelativeAssetBundlePaths => Array.Empty<string>();
 
@@ -75,6 +76,7 @@ namespace ChaoticCEO
             _panelReady = false;
             _lastUnscaled = 0f;
             _lastF6At = -1f;
+            _clockNoted = false;
             try
             {
                 Application.SetStackTraceLogType(LogType.Log, StackTraceLogType.None);
@@ -115,6 +117,14 @@ namespace ChaoticCEO
 
         private void OnFrame()
         {
+            using (PerfProbe.Measure(TimingPhase.ModWork))
+            {
+                OnFrameBody();
+            }
+        }
+
+        private void OnFrameBody()
+        {
             CrashTrace.Arm(_localAppData);
             var now = Time.unscaledTime;
             var delta = _lastUnscaled <= 0f ? 0f : now - _lastUnscaled;
@@ -123,6 +133,9 @@ namespace ChaoticCEO
             PerfProbe.NoteHitch(Time.unscaledDeltaTime * 1000f);
 
             var day = CurrentDay();
+            var dayClosed = PerfProbe.NoteDay(day);
+            var clockOnly = ClockOnly.Enabled(_localAppData);
+            NoteClockOnly(clockOnly);
             var pulse = CrashTrace.Pulse(day);
             CrashTrace.Begin();
             CrashTrace.Guard("Dump", pulse, DumpOnHotkey);
@@ -152,37 +165,74 @@ namespace ChaoticCEO
             CrashTrace.Guard("Escape", pulse, StopOnEscape);
             if (!FrameTick.Due(now, _nextTickTime))
             {
+                if (clockOnly && dayClosed)
+                {
+                    FlushClockOnly(day, pulse);
+                }
+
                 return;
             }
 
             _nextTickTime = FrameTick.Next(now);
             // Hitch #1: Saga.Load only on the fast tick — not every rendered frame.
-            Saga.Load(_localAppData, day);
+            if (ClockOnly.RunsBrain(clockOnly))
+            {
+                using (PerfProbe.Measure(TimingPhase.SagaLoad))
+                {
+                    Saga.Load(_localAppData, day);
+                }
+            }
+
             // Fast path: clock / needs / intro — never starve TryTime for business scans.
             using (PerfProbe.Measure(TimingPhase.FastTick))
             {
-                CrashTrace.Guard("BeginGame", pulse, () => LiveDump.BeginGame(_localAppData));
-                CrashTrace.Guard("TryIntro", pulse, () => IntroBridge.Live(_localAppData));
-                CrashTrace.Guard("HoldNeeds", pulse, () => LiveDump.HoldNeeds(_needs, _localAppData));
-                CrashTrace.Guard("StaffHold", pulse, () => StaffHoldBridge.Hold(_staff, _localAppData));
-                CrashTrace.Guard("TryTime", pulse, () => LiveDump.TryTime(_time, _localAppData));
-                CrashTrace.Guard("HourClock", pulse, () => LiveDump.TryHourClock(_localAppData));
-                if (day > 0 && _daytimeHqDay != day && CourseRun.IsSchoolOpen(CurrentHour()))
+                if (ClockOnly.RunsBrain(clockOnly))
                 {
-                    _daytimeHqDay = day;
-                    CrashTrace.Guard("TryAdvanceHqDaytime", pulse, () => LiveDump.TryAdvanceHq(_localAppData));
+                    CrashTrace.Guard("BeginGame", pulse, () => LiveDump.BeginGame(_localAppData));
                 }
 
-                if (WarehouseRent.DaytimeDue(
-                    day,
-                    _daytimeWarehouseDay,
-                    WarehouseRent.Ready(TimeAdvanceBridge.SceneSettled(), TimeAdvanceBridge.TopBarReady())))
+                CrashTrace.Guard("TryIntro", pulse, () => IntroBridge.Live(_localAppData));
+                if (ClockOnly.RunsBrain(clockOnly))
                 {
-                    _daytimeWarehouseDay = day;
-                    CrashTrace.Guard("TryAdvanceWarehouseDaytime", pulse, () => LiveDump.TryAdvanceWarehouse(_localAppData));
-                    CrashTrace.Guard("TryAdvanceFactoryDaytime", pulse, () => LiveDump.TryAdvanceFactory(_localAppData));
-                    CrashTrace.Guard("FillSlotsDaytime", pulse, () => LiveDump.FillSlots(_slots, _localAppData));
+                    CrashTrace.Guard("HoldNeeds", pulse, () => LiveDump.HoldNeeds(_needs, _localAppData));
+                    CrashTrace.Guard("StaffHold", pulse, () => StaffHoldBridge.Hold(_staff, _localAppData));
                 }
+
+                if (ClockOnly.RunsTiming(clockOnly))
+                {
+                    CrashTrace.Guard("TryTime", pulse, () => LiveDump.TryTime(_time, _localAppData));
+                }
+
+                if (ClockOnly.RunsBrain(clockOnly))
+                {
+                    CrashTrace.Guard("HourClock", pulse, () => LiveDump.TryHourClock(_localAppData));
+                    if (day > 0 && _daytimeHqDay != day && CourseRun.IsSchoolOpen(CurrentHour()))
+                    {
+                        _daytimeHqDay = day;
+                        CrashTrace.Guard("TryAdvanceHqDaytime", pulse, () => LiveDump.TryAdvanceHq(_localAppData));
+                    }
+
+                    if (WarehouseRent.DaytimeDue(
+                        day,
+                        _daytimeWarehouseDay,
+                        WarehouseRent.Ready(TimeAdvanceBridge.SceneSettled(), TimeAdvanceBridge.TopBarReady())))
+                    {
+                        _daytimeWarehouseDay = day;
+                        CrashTrace.Guard("TryAdvanceWarehouseDaytime", pulse, () => LiveDump.TryAdvanceWarehouse(_localAppData));
+                        CrashTrace.Guard("TryAdvanceFactoryDaytime", pulse, () => LiveDump.TryAdvanceFactory(_localAppData));
+                        CrashTrace.Guard("FillSlotsDaytime", pulse, () => LiveDump.FillSlots(_slots, _localAppData));
+                    }
+                }
+            }
+
+            if (clockOnly)
+            {
+                if (dayClosed)
+                {
+                    FlushClockOnly(day, pulse);
+                }
+
+                return;
             }
 
             if (!TimeAdvance.RunBusiness(
@@ -302,17 +352,50 @@ namespace ChaoticCEO
             if (rolled != null)
             {
                 var completed = day > 1 ? day - 1 : day;
+                using (PerfProbe.Measure(TimingPhase.Telemetry))
+                {
+                    BizGuard("Telemetry", pulse, () => LiveDump.WriteTelemetry(_localAppData));
+                }
+
                 BizGuard(
                     "PerfSummary",
                     pulse,
                     () =>
                     {
+                        PerfProbe.NoteBuildings(LiveDump.OwnedBuildingCount());
                         LiveDump.RecordPerf(_localAppData, PerfProbe.FlushBizTickLine(completed));
                         LiveDump.RecordPerf(_localAppData, PerfProbe.FlushDaySummary(completed));
                         LiveDump.RecordPerf(_localAppData, PerfProbe.FlushRollLine(completed));
                     });
-                BizGuard("Telemetry", pulse, () => LiveDump.WriteTelemetry(_localAppData));
             }
+        }
+
+        private void NoteClockOnly(bool clockOnly)
+        {
+            if (_clockNoted || !clockOnly)
+            {
+                return;
+            }
+
+            _clockNoted = true;
+            LoadLog.AppendRaw(
+                LoadLog.CeoLogPath(_localAppData),
+                "clock.only version=" + LoadLog.Version + " on=true" + Environment.NewLine);
+        }
+
+        private void FlushClockOnly(int day, string pulse)
+        {
+            var completed = day > 1 ? day - 1 : day;
+            BizGuard(
+                "PerfSummary",
+                pulse,
+                () =>
+                {
+                    PerfProbe.NoteBuildings(LiveDump.OwnedBuildingCount());
+                    LiveDump.RecordPerf(_localAppData, PerfProbe.FlushBizTickLine(completed));
+                    LiveDump.RecordPerf(_localAppData, PerfProbe.FlushDaySummary(completed));
+                    LiveDump.RecordPerf(_localAppData, PerfProbe.FlushRollLine(completed));
+                });
         }
 
         private static void BizGuard(string name, string pulse, Action action)

@@ -2728,6 +2728,36 @@ Tier 1: `LogRouterTests` (`LogRouter_sends_stock_rows_to_trace_with_zeroes`, `Lo
 
 Known limits: `ceo.log` is expected near 45 KB per day, so the 5 KB budget warns. Marketing columns fill only on days that logged a marketing line for that store. After seven days the hub report shows only runtime flags for purged days. DREAM shows what followed a decision and does not prove cause.
 
+## Story 10.6e.1 - Day timing and attribution
+
+Public **1.25.38**. Doctrine [06](doc/requirements/strategy/06_soak_milestones_and_copilot.md) ALARM_TICK and [07](doc/requirements/strategy/07_analytics_and_monitoring.md) Law 12. Chain: `day change → day sample → mod attribution → trend report`.
+
+- `perf.summary` freezes `skipActive` when `Current.Day` advances, then writes after the midnight roll so `rollMs` stays on the completed day. Samples should stop clustering on 3 s steps.
+- Each summary adds `modMs` from the outer frame wall, `buildings`, and the day's top three named calls. Nested `rollMs` and `scanMs` stay on their own fields. `top` / `topMaxMs` stay on the inner phase; the outer `ModWork` wrap does not win the tick alarm.
+- Opt-in clock-only: put `clock=only` in `%LocalAppData%\ChaoticCEO\ceo.cfg`. Skip and timing stay on; the brain stays off. The load writes `clock.only on=true`.
+- `python script/Report-Perf.py --log <ceo.log>` scores day time, mod time, and growth per 100 days. Load days with `skipHeld>0` stay out of the mean.
+- Game decisions stay the same. Speed-gate limits stay until **10.6e.5**. A marginal `slow_clock` goes to the human for a waiver.
+
+Tier 1: `PerfProbe_closes_the_day_at_the_day_change`, `PerfProbe_flush_top_ignores_the_outer_modwork_wrapper`, `PerfProbe_modMs_counts_frame_saga_and_telemetry_without_double_counting_roll_or_scan`, `PerfProbe_flush_names_the_top_calls_across_the_day`, `PerfProbe_flush_records_building_count`, `ClockOnly_stays_off_until_ceo_cfg_opts_in`, `ClockOnly_turns_off_when_the_cfg_line_is_removed`, `Chain_day_change_day_sample_mod_attribution_trend_report`, `Chain_clock_only_day_change_still_writes_the_trend_report`, `Chain_clock_only_cfg_off_runs_the_brain_and_still_writes_the_trend_report`, `tests/test_perf_trend.py` (`test_perf_trend_skips_the_checkpoint_load_day`). special case: live `Current.Day` and owned-building count need the running game. special case: clock-only turns the brain off, so a 6-day Judge-Soak watch on that load cannot see `spend.store`; the full-brain `cp_04` soak is the sales lock.
+
+**Live measurement 2026-12-29** on **1.25.38**: `Load Game → Wanda Tocco → cp_04_wh_retail`. `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.25.38`. `Check-SoakWall --from-checkpoint` `status=pass reason=wall n=37 mean=12.43 max=13.86`. Harvest: `top=ModWork` on the live samples, and load-day `modMs=38902.71` pulled `growthPer100` to `-9136`. Walk-Soak `missing_store` at day 75 was the watcher started with no `--until-reason` on a `cp_04` load.
+
+**Human + clock-only PASS 2026-12-29** on **1.25.38**: `Load Game → Wanda Tocco → cp_04_wh_retail`. `clock.only version=1.25.38 on=true`. Days 69–73 `bizMs=0` `top=FastTick` `modMs=791`–`1277`. Hire and restock started on day 74 after `clock=only` left `ceo.cfg`. Live watch `soak.judge status=fail reason=no_sales day=74 sales=0.0 version=1.25.38` (special case: clock-only). After sales landed, `soak.judge status=pass reason=sales day=74 sales=37538.0 version=1.25.38`. `Check-SoakWall --from-checkpoint` `status=pass reason=wall n=9 mean=11.45 max=12.78`. **Stop at: three clock-only days.**
+
+1. **Where you are:** `Load Game → Wanda Tocco → cp_04_wh_retail`. The Judge-Soak watcher must already be waiting. This slice measures days; it does not speed the city up.
+2. **What you should see:** Clock-only keeps skip running and does not hire, restock, or run the brain. `ceo.log` writes `clock.only on=true`. Day samples still carry `modMs=` and `buildings=`, and `top=` is an inner phase such as `FastTick` or `BizTick`.
+3. **Steps:**
+   1. Start the watcher first:
+      `python script/Judge-Soak.py --expect-version 1.25.38 --day-limit 6 --from-checkpoint cp_04_wh_retail --watch`
+   2. Put `clock=only` in `%LocalAppData%\ChaoticCEO\ceo.cfg`.
+   3. Restart the game so it loads the new build, then `Load Game → Wanda Tocco → cp_04_wh_retail`.
+   4. Skip three days, then remove `clock=only`.
+   5. Run `python script/Report-Perf.py --log %LocalAppData%\ChaoticCEO\ceo.log`.
+4. **PASS if** the load writes `clock.only on=true`, three day samples appear with `modMs=`, `top=` is not `ModWork`, and the city does not hire or restock. **FAIL if** the brain still runs, `clock.only` is missing, or `top=ModWork`.
+5. Evidence: `clock.only`; `perf.summary` `modMs=` `top=`; `perf.trend`. Secondary: Judge-Soak sales line.
+6. Version marker: `mod.loaded version=1.25.38`.
+7. **Stop at: three clock-only days** after the load. The day-150 manual save stays for later **10.6e** rows.
+
 ## Story 10.6d.2 - Log cleanup
 
 Public **1.25.36** (no bump; headless). Doctrine [07](doc/requirements/strategy/07_analytics_and_monitoring.md). Chain: `audit gaps → archive → compact`.

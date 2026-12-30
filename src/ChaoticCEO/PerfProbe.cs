@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 
@@ -12,6 +13,9 @@ namespace ChaoticCEO
         PanelEnsure,
         IntroLive,
         SceneScan,
+        ModWork,
+        SagaLoad,
+        Telemetry,
         Count
     }
 
@@ -77,10 +81,29 @@ namespace ChaoticCEO
 
         private static long _rollTotalTicks;
 
+        private static int? _seenDay;
+
+        private static bool _dayClosed;
+
+        private static float _closedSkipActiveSec;
+
+        private static float _closedSkipHeldSec;
+
+        private static int _closedSkipToggles;
+
+        private static int _closedHitches;
+
+        private static int _dayBuildings;
+
+        private static readonly Dictionary<string, long> DayCalls =
+            new Dictionary<string, long>(StringComparer.Ordinal);
+
         public static void Reset()
         {
             ResetPhases();
+            ResetSkip();
             ResetBizTick();
+            _seenDay = null;
         }
 
         private static void ResetPhases()
@@ -90,14 +113,68 @@ namespace ChaoticCEO
                 Buckets[i] = default;
             }
 
+            _dayTopPhase = TimingPhase.FastTick;
+            _dayTopTicks = 0;
+            _dayClosed = false;
+            _closedSkipActiveSec = 0f;
+            _closedSkipHeldSec = 0f;
+            _closedSkipToggles = 0;
+            _closedHitches = 0;
+            _dayBuildings = 0;
+            DayCalls.Clear();
+        }
+
+        private static void ResetSkip()
+        {
             _daySkipActiveSec = 0f;
             _daySkipHeldSec = 0f;
             _daySkipToggles = 0;
             _dayHitches = 0;
             _lastSkipActive = false;
             _haveSkipSample = false;
-            _dayTopPhase = TimingPhase.FastTick;
-            _dayTopTicks = 0;
+        }
+
+        public static bool NoteDay(int day)
+        {
+            if (day <= 0)
+            {
+                return false;
+            }
+
+            if (!_seenDay.HasValue)
+            {
+                _seenDay = day;
+                return false;
+            }
+
+            if (_seenDay.Value == day)
+            {
+                return false;
+            }
+
+            CloseDaySample();
+            _seenDay = day;
+            return true;
+        }
+
+        public static void NoteBuildings(int buildings)
+        {
+            _dayBuildings = buildings < 0 ? 0 : buildings;
+        }
+
+        private static void CloseDaySample()
+        {
+            _closedSkipActiveSec = _daySkipActiveSec;
+            _closedSkipHeldSec = _daySkipHeldSec;
+            _closedSkipToggles = _daySkipToggles;
+            _closedHitches = _dayHitches;
+            _daySkipActiveSec = 0f;
+            _daySkipHeldSec = 0f;
+            _daySkipToggles = 0;
+            _dayHitches = 0;
+            _lastSkipActive = false;
+            _haveSkipSample = false;
+            _dayClosed = true;
         }
 
         public static void BeginBizTick()
@@ -218,6 +295,7 @@ namespace ChaoticCEO
             }
 
             _rollTotalTicks += ticks;
+            AddDayCall(name, ticks);
             if (ticks > _rollTopTicks)
             {
                 _rollTopTicks = ticks;
@@ -242,11 +320,24 @@ namespace ChaoticCEO
             }
 
             _tickTotalTicks += ticks;
+            AddDayCall(name, ticks);
             if (ticks > _tickTopTicks)
             {
                 _tickTopTicks = ticks;
                 _tickTopCall = name ?? "";
             }
+        }
+
+        private static void AddDayCall(string name, long ticks)
+        {
+            var key = name ?? "";
+            if (key.Length == 0)
+            {
+                return;
+            }
+
+            DayCalls.TryGetValue(key, out var prior);
+            DayCalls[key] = prior + ticks;
         }
 
         public static MeasureScope Measure(TimingPhase phase)
@@ -313,25 +404,47 @@ namespace ChaoticCEO
             var topMs = (float)(_dayTopTicks * TicksToMs);
             for (var i = 0; i < Buckets.Length; i++)
             {
+                var phase = (TimingPhase)i;
+                if (!CountsAsDayTop(phase))
+                {
+                    continue;
+                }
+
                 if (Buckets[i].MaxTicks > _dayTopTicks)
                 {
                     _dayTopTicks = Buckets[i].MaxTicks;
-                    _dayTopPhase = (TimingPhase)i;
+                    _dayTopPhase = phase;
                     top = _dayTopPhase.ToString();
                     topMs = (float)(_dayTopTicks * TicksToMs);
                 }
             }
 
+            if (!CountsAsDayTop(_dayTopPhase))
+            {
+                top = TimingPhase.FastTick.ToString();
+                topMs = 0f;
+            }
+
+            var closed = _dayClosed;
+            var skipActive = closed ? _closedSkipActiveSec : _daySkipActiveSec;
+            var skipHeld = closed ? _closedSkipHeldSec : _daySkipHeldSec;
+            var toggles = closed ? _closedSkipToggles : _daySkipToggles;
+            var hitches = closed ? _closedHitches : _dayHitches;
             var line = Line(
                 completedDay,
-                _daySkipActiveSec,
-                _daySkipHeldSec,
-                _daySkipToggles,
-                _dayHitches,
+                skipActive,
+                skipHeld,
+                toggles,
+                hitches,
                 top,
                 topMs,
-                PhaseFields());
+                PhaseFields() + " " + AttributionFields());
             ResetPhases();
+            if (!closed)
+            {
+                ResetSkip();
+            }
+
             return line;
         }
 
@@ -346,6 +459,67 @@ namespace ChaoticCEO
                 + " " + Field("panel", TimingPhase.PanelEnsure)
                 + " " + Field("intro", TimingPhase.IntroLive)
                 + " " + Field("scan", TimingPhase.SceneScan);
+        }
+
+        // modMs is the outer ModWork wall. Nested rollMs and scanMs stay on
+        // their own fields and are not added again.
+        private static string AttributionFields()
+        {
+            ref var mod = ref Buckets[(int)TimingPhase.ModWork];
+            var modMs = (float)(mod.TotalTicks * TicksToMs);
+            TopCalls(out var top, out var topMs, out var second, out var secondMs, out var third, out var thirdMs);
+            return "modMs=" + modMs.ToString("0.##", CultureInfo.InvariantCulture)
+                + " buildings=" + _dayBuildings.ToString(CultureInfo.InvariantCulture)
+                + " topCall=" + top
+                + " topCallMs=" + topMs.ToString("0.##", CultureInfo.InvariantCulture)
+                + " call2=" + second
+                + " call2Ms=" + secondMs.ToString("0.##", CultureInfo.InvariantCulture)
+                + " call3=" + third
+                + " call3Ms=" + thirdMs.ToString("0.##", CultureInfo.InvariantCulture);
+        }
+
+        private static void TopCalls(
+            out string top,
+            out float topMs,
+            out string second,
+            out float secondMs,
+            out string third,
+            out float thirdMs)
+        {
+            top = "";
+            second = "";
+            third = "";
+            var firstTicks = 0L;
+            var secondTicks = 0L;
+            var thirdTicks = 0L;
+            foreach (var pair in DayCalls)
+            {
+                if (pair.Value > firstTicks)
+                {
+                    third = second;
+                    thirdTicks = secondTicks;
+                    second = top;
+                    secondTicks = firstTicks;
+                    top = pair.Key;
+                    firstTicks = pair.Value;
+                }
+                else if (pair.Value > secondTicks)
+                {
+                    third = second;
+                    thirdTicks = secondTicks;
+                    second = pair.Key;
+                    secondTicks = pair.Value;
+                }
+                else if (pair.Value > thirdTicks)
+                {
+                    third = pair.Key;
+                    thirdTicks = pair.Value;
+                }
+            }
+
+            topMs = (float)(firstTicks * TicksToMs);
+            secondMs = (float)(secondTicks * TicksToMs);
+            thirdMs = (float)(thirdTicks * TicksToMs);
         }
 
         private static string Field(string name, TimingPhase phase)
@@ -371,11 +545,20 @@ namespace ChaoticCEO
                 bucket.MaxTicks = ticks;
             }
 
-            if (ticks > _dayTopTicks)
+            if (CountsAsDayTop(phase) && ticks > _dayTopTicks)
             {
                 _dayTopTicks = ticks;
                 _dayTopPhase = phase;
             }
+        }
+
+        // ModWork wraps the frame. SagaLoad and Telemetry sit inside that wrap.
+        // top / topMaxMs stay on the inner phase the tick alarm already reads.
+        private static bool CountsAsDayTop(TimingPhase phase)
+        {
+            return phase != TimingPhase.ModWork
+                && phase != TimingPhase.SagaLoad
+                && phase != TimingPhase.Telemetry;
         }
 
         public readonly struct MeasureScope : IDisposable

@@ -6423,6 +6423,19 @@ namespace ChaoticCEO
             return rows;
         }
 
+        public static int OwnedBuildingCount()
+        {
+            try
+            {
+                var current = SaveGameManager.Current;
+                return current == null ? 0 : ReadBuildings(current).Count;
+            }
+            catch (Exception)
+            {
+                return 0;
+            }
+        }
+
         private static List<BuildingReading> ReadBuildings(GameInstance current)
         {
             var rows = new List<BuildingReading>();

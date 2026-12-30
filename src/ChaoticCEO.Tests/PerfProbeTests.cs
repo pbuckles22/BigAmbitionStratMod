@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Threading;
 using ChaoticCEO;
 using Xunit;
@@ -16,6 +17,9 @@ public class PerfProbeTests
 {
     private const string ZeroPhases =
         "fastMs=0 fastN=0 bizMs=0 bizN=0 rollMs=0 rollN=0 panelMs=0 panelN=0 introMs=0 introN=0 scanMs=0 scanN=0";
+
+    private const string ZeroAttrib =
+        "modMs=0 buildings=0 topCall= topCallMs=0 call2= call2Ms=0 call3= call3Ms=0";
 
     [Fact]
     public void PerfProbe_line_is_slim_day_roll_summary()
@@ -54,7 +58,7 @@ public class PerfProbeTests
         var again = PerfProbe.FlushDaySummary(3);
         Assert.Equal(
             "perf.summary day=3 skipActive=0 skipHeld=0 toggles=0 hitches=0 top=FastTick topMaxMs=0 "
-                + ZeroPhases,
+                + ZeroPhases + " " + ZeroAttrib,
             again);
     }
 
@@ -467,6 +471,266 @@ public class PerfProbeTests
     }
 
     [Fact]
+    public void PerfProbe_closes_the_day_at_the_day_change()
+    {
+        // 10.6e.1: freeze skipActive when Current.Day advances, not on the next 3 s business tick.
+        PerfProbe.Reset();
+        Assert.False(PerfProbe.NoteDay(68));
+        PerfProbe.NoteSkip(skipActive: true, unscaledDeltaSec: 10f);
+        Assert.True(DayRoll.ShouldDump(68, 69));
+        Assert.True(PerfProbe.NoteDay(69));
+        PerfProbe.NoteSkip(skipActive: true, unscaledDeltaSec: 2.8f);
+        var line = PerfProbe.FlushDaySummary(68);
+        Assert.StartsWith("perf.summary day=68 ", line);
+        Assert.Contains("skipActive=10", line);
+        Assert.DoesNotContain("skipActive=12.8", line);
+        var next = PerfProbe.FlushDaySummary(69);
+        Assert.Contains("skipActive=2.8", next);
+    }
+
+    [Fact]
+    public void PerfProbe_day_change_freezes_hitches_with_the_skip_sample()
+    {
+        PerfProbe.Reset();
+        Assert.False(PerfProbe.NoteDay(68));
+        PerfProbe.NoteSkip(skipActive: true, unscaledDeltaSec: 10f);
+        PerfProbe.NoteHitch(30f);
+        Assert.True(PerfProbe.NoteDay(69));
+        PerfProbe.NoteHitch(40f);
+        var line = PerfProbe.FlushDaySummary(68);
+        Assert.Contains("hitches=1", line);
+        var next = PerfProbe.FlushDaySummary(69);
+        Assert.Contains("hitches=1", next);
+    }
+
+    [Fact]
+    public void PerfProbe_first_day_sighting_does_not_close_the_sample()
+    {
+        PerfProbe.Reset();
+        Assert.False(PerfProbe.NoteDay(68));
+        Assert.False(PerfProbe.NoteDay(68));
+        PerfProbe.NoteSkip(skipActive: true, unscaledDeltaSec: 4f);
+        var line = PerfProbe.FlushDaySummary(68);
+        Assert.Contains("skipActive=4", line);
+    }
+
+    [Fact]
+    public void PerfProbe_flush_top_ignores_the_outer_modwork_wrapper()
+    {
+        // Live 1.25.38 named top=ModWork because the outer frame wrap beat BizTick.
+        PerfProbe.Reset();
+        var oneSec = Stopwatch.Frequency;
+        PerfProbe.Add(TimingPhase.ModWork, oneSec);
+        PerfProbe.Add(TimingPhase.BizTick, oneSec / 2);
+        PerfProbe.Add(TimingPhase.SagaLoad, oneSec / 4);
+        PerfProbe.Add(TimingPhase.Telemetry, oneSec / 5);
+        var line = PerfProbe.FlushDaySummary(69);
+        Assert.Contains("modMs=" + Ms(oneSec), line);
+        Assert.Contains("top=BizTick", line);
+        Assert.Contains("topMaxMs=" + Ms(oneSec / 2), line);
+        Assert.DoesNotContain("top=ModWork", line);
+    }
+
+    [Fact]
+    public void PerfProbe_modMs_counts_frame_saga_and_telemetry_without_double_counting_roll_or_scan()
+    {
+        PerfProbe.Reset();
+        var oneSec = Stopwatch.Frequency;
+        PerfProbe.Add(TimingPhase.ModWork, oneSec);
+        PerfProbe.Add(TimingPhase.FastTick, oneSec / 10);
+        PerfProbe.Add(TimingPhase.BizTick, oneSec / 5);
+        PerfProbe.Add(TimingPhase.DayRoll, oneSec / 5);
+        PerfProbe.Add(TimingPhase.SceneScan, oneSec / 4);
+        PerfProbe.Add(TimingPhase.SagaLoad, oneSec / 20);
+        PerfProbe.Add(TimingPhase.Telemetry, oneSec / 25);
+        var line = PerfProbe.FlushDaySummary(70);
+        Assert.Contains("modMs=" + Ms(oneSec), line);
+        Assert.Contains("rollMs=" + Ms(oneSec / 5), line);
+        Assert.Contains("scanMs=" + Ms(oneSec / 4), line);
+        Assert.DoesNotContain("modMs=" + Ms(oneSec + oneSec / 5 + oneSec / 4), line);
+        Assert.DoesNotContain("modMs=" + Ms(oneSec / 10 + oneSec / 5 + oneSec / 5 + oneSec / 4), line);
+    }
+
+    [Fact]
+    public void PerfProbe_flush_names_the_top_calls_across_the_day()
+    {
+        PerfProbe.Reset();
+        var tick = Stopwatch.Frequency / 1000;
+        PerfProbe.BeginBizTick();
+        PerfProbe.AddBizCall("TryHr", tick * 3);
+        PerfProbe.AddBizCall("TryOps", tick);
+        PerfProbe.EndBizTick();
+        PerfProbe.BeginBizTick();
+        PerfProbe.AddBizCall("TryHr", tick * 4);
+        PerfProbe.AddBizCall("TryCover", tick * 2);
+        PerfProbe.EndBizTick();
+        PerfProbe.AddRollStep("Roll.SpendDump", tick * 9);
+        var line = PerfProbe.FlushDaySummary(71);
+        Assert.Contains("topCall=Roll.SpendDump", line);
+        Assert.Contains("topCallMs=", line);
+        Assert.Contains("call2=TryHr", line);
+        Assert.DoesNotContain("topCall=TryOps", line);
+    }
+
+    [Fact]
+    public void PerfProbe_flush_records_building_count()
+    {
+        PerfProbe.Reset();
+        PerfProbe.NoteBuildings(10);
+        var line = PerfProbe.FlushDaySummary(72);
+        Assert.Contains("buildings=10", line);
+        var cleared = PerfProbe.FlushDaySummary(73);
+        Assert.Contains("buildings=0", cleared);
+    }
+
+    [Fact]
+    public void ClockOnly_stays_off_until_ceo_cfg_opts_in()
+    {
+        using var dir = new TempPerfDir();
+        Assert.False(ClockOnly.Enabled(dir.Path));
+        Directory.CreateDirectory(Path.Combine(dir.Path, "ChaoticCEO"));
+        File.WriteAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.cfg"), "checkpoints=on\n");
+        Assert.False(ClockOnly.Enabled(dir.Path));
+        File.WriteAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.cfg"), "clock=only\n");
+        Assert.True(ClockOnly.Enabled(dir.Path));
+        Assert.True(ClockOnly.RunsSkip(true));
+        Assert.True(ClockOnly.RunsTiming(true));
+        Assert.False(ClockOnly.RunsBrain(true));
+        Assert.True(ClockOnly.RunsBrain(false));
+    }
+
+    [Fact]
+    public void ClockOnly_turns_off_when_the_cfg_line_is_removed()
+    {
+        // Live 1.25.38: deleting clock=only mid-run must turn the brain back on.
+        using var dir = new TempPerfDir();
+        Directory.CreateDirectory(Path.Combine(dir.Path, "ChaoticCEO"));
+        var cfg = Path.Combine(dir.Path, "ChaoticCEO", "ceo.cfg");
+        File.WriteAllText(cfg, "checkpoints=on\nclock=only\n");
+        Assert.True(ClockOnly.Enabled(dir.Path));
+        Assert.False(ClockOnly.RunsBrain(true));
+        File.WriteAllText(cfg, "checkpoints=on\n");
+        Assert.False(ClockOnly.Enabled(dir.Path));
+        Assert.True(ClockOnly.RunsBrain(false));
+        Assert.True(ClockOnly.RunsSkip(false));
+        Assert.True(ClockOnly.RunsTiming(false));
+    }
+
+    [Fact]
+    public void Chain_day_change_day_sample_mod_attribution_trend_report()
+    {
+        // Chain: day change → day sample → mod attribution → trend report
+        // Winner: skipActive frozen at the day change, ahead of later skip time on the next sample.
+        using var dir = new TempPerfDir();
+        var log = LoadLog.CeoLogPath(dir.Path);
+        PerfProbe.Reset();
+        Assert.False(DayRoll.ShouldDump(null, 68));
+        Assert.False(PerfProbe.NoteDay(68));
+        PerfProbe.NoteSkip(skipActive: true, unscaledDeltaSec: 12.4f);
+        var oneSec = Stopwatch.Frequency;
+        PerfProbe.Add(TimingPhase.ModWork, oneSec / 2);
+        PerfProbe.Add(TimingPhase.BizTick, oneSec / 5);
+        PerfProbe.Add(TimingPhase.DayRoll, oneSec / 10);
+        PerfProbe.Add(TimingPhase.SceneScan, oneSec / 20);
+        PerfProbe.NoteBuildings(10);
+        PerfProbe.BeginBizTick();
+        PerfProbe.AddBizCall("TryHr", oneSec / 50);
+        PerfProbe.EndBizTick();
+        Assert.True(DayRoll.ShouldDump(68, 69));
+        Assert.True(PerfProbe.NoteDay(69));
+        PerfProbe.NoteSkip(skipActive: true, unscaledDeltaSec: 3f);
+        var sample = PerfProbe.FlushDaySummary(68);
+        Assert.Contains("skipActive=12.4", sample);
+        Assert.Contains("modMs=" + Ms(oneSec / 2), sample);
+        Assert.Contains("buildings=10", sample);
+        Assert.Contains("topCall=TryHr", sample);
+        LoadLog.AppendRaw(log, sample + Environment.NewLine);
+        PerfProbe.NoteSkip(skipActive: true, unscaledDeltaSec: 9.1f);
+        PerfProbe.Add(TimingPhase.ModWork, oneSec / 2);
+        PerfProbe.NoteBuildings(10);
+        Assert.True(PerfProbe.NoteDay(70));
+        var next = PerfProbe.FlushDaySummary(69);
+        Assert.Contains("skipActive=12.1", next);
+        LoadLog.AppendRaw(log, next + Environment.NewLine);
+
+        var trend = RunPerf("--log", log);
+        Assert.Contains("perf.trend status=scored", trend);
+        Assert.Contains("days=2", trend);
+        Assert.Contains("meanDay=12.25", trend);
+        Assert.Contains("meanMod=", trend);
+        Assert.Contains("growthPer100=", trend);
+    }
+
+    [Fact]
+    public void Chain_clock_only_day_change_still_writes_the_trend_report()
+    {
+        // Chain: day change → day sample → mod attribution → trend report
+        // Winner: clock-only still closes the sample at the day change and skips the brain.
+        using var dir = new TempPerfDir();
+        Directory.CreateDirectory(Path.Combine(dir.Path, "ChaoticCEO"));
+        File.WriteAllText(Path.Combine(dir.Path, "ChaoticCEO", "ceo.cfg"), "clock=only\n");
+        Assert.True(ClockOnly.Enabled(dir.Path));
+        Assert.False(ClockOnly.RunsBrain(true));
+        var log = LoadLog.CeoLogPath(dir.Path);
+        PerfProbe.Reset();
+        Assert.False(PerfProbe.NoteDay(68));
+        PerfProbe.NoteSkip(skipActive: true, unscaledDeltaSec: 9.4f);
+        PerfProbe.Add(TimingPhase.ModWork, Stopwatch.Frequency / 20);
+        PerfProbe.NoteBuildings(10);
+        Assert.True(PerfProbe.NoteDay(69));
+        var sample = PerfProbe.FlushDaySummary(68);
+        Assert.Contains("skipActive=9.4", sample);
+        Assert.Contains("modMs=", sample);
+        LoadLog.AppendRaw(log, sample + Environment.NewLine);
+        var trend = RunPerf("--log", log);
+        Assert.Contains("perf.trend status=scored", trend);
+        Assert.Contains("days=1", trend);
+        Assert.Contains("meanDay=9.4", trend);
+    }
+
+    [Fact]
+    public void Chain_clock_only_cfg_off_runs_the_brain_and_still_writes_the_trend_report()
+    {
+        // Chain: day change → day sample → mod attribution → trend report
+        // Winner: after clock=only leaves ceo.cfg, the brain runs again and the trend still scores.
+        using var dir = new TempPerfDir();
+        Directory.CreateDirectory(Path.Combine(dir.Path, "ChaoticCEO"));
+        var cfg = Path.Combine(dir.Path, "ChaoticCEO", "ceo.cfg");
+        File.WriteAllText(cfg, "clock=only\n");
+        Assert.True(ClockOnly.Enabled(dir.Path));
+        Assert.False(ClockOnly.RunsBrain(ClockOnly.Enabled(dir.Path)));
+        var log = LoadLog.CeoLogPath(dir.Path);
+        PerfProbe.Reset();
+        Assert.False(PerfProbe.NoteDay(68));
+        PerfProbe.NoteSkip(skipActive: true, unscaledDeltaSec: 10.7f);
+        PerfProbe.Add(TimingPhase.ModWork, Stopwatch.Frequency / 20);
+        PerfProbe.NoteBuildings(10);
+        Assert.True(PerfProbe.NoteDay(69));
+        var clockSample = PerfProbe.FlushDaySummary(68);
+        Assert.Contains("skipActive=10.7", clockSample);
+        Assert.Contains("modMs=", clockSample);
+        LoadLog.AppendRaw(log, clockSample + Environment.NewLine);
+
+        File.WriteAllText(cfg, "checkpoints=on\n");
+        Assert.False(ClockOnly.Enabled(dir.Path));
+        Assert.True(ClockOnly.RunsBrain(ClockOnly.Enabled(dir.Path)));
+        PerfProbe.NoteSkip(skipActive: true, unscaledDeltaSec: 12.0f);
+        PerfProbe.Add(TimingPhase.ModWork, Stopwatch.Frequency / 10);
+        PerfProbe.Add(TimingPhase.BizTick, Stopwatch.Frequency / 20);
+        PerfProbe.NoteBuildings(10);
+        Assert.True(PerfProbe.NoteDay(70));
+        var brainSample = PerfProbe.FlushDaySummary(69);
+        Assert.Contains("skipActive=12", brainSample);
+        Assert.Contains("top=BizTick", brainSample);
+        LoadLog.AppendRaw(log, brainSample + Environment.NewLine);
+
+        var trend = RunPerf("--log", log);
+        Assert.Contains("perf.trend status=scored", trend);
+        Assert.Contains("days=2", trend);
+        Assert.Contains("meanDay=11.35", trend);
+    }
+
+    [Fact]
     public void Chain_midnight_roll_measure_closes_then_flush_keeps_biztick_on_that_day()
     {
         // Chain: skipping → LeaveSkipAlone → IntroScan settle → PerfSummary flush → perf.biztick names the slow call → midnight measure closes → flush keeps BizTick on that day
@@ -511,5 +775,43 @@ public class PerfProbeTests
         }
 
         _ = x;
+    }
+
+    private static string RunPerf(params string[] args)
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root != null && !File.Exists(Path.Combine(root.FullName, "script", "game_build.py")))
+        {
+            root = root.Parent;
+        }
+
+        var start = new ProcessStartInfo("python") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        start.ArgumentList.Add(Path.Combine(root!.FullName, "script", "Report-Perf.py"));
+        foreach (var arg in args)
+        {
+            start.ArgumentList.Add(arg);
+        }
+
+        using var process = Process.Start(start)!;
+        var error = process.StandardError.ReadToEndAsync();
+        var output = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        Assert.True(process.ExitCode == 0, output + error.Result);
+        return output;
+    }
+
+    private sealed class TempPerfDir : IDisposable
+    {
+        public TempPerfDir()
+        {
+            Path = Directory.CreateTempSubdirectory("chaotic-perf").FullName;
+        }
+
+        public string Path { get; }
+
+        public void Dispose()
+        {
+            Directory.Delete(Path, recursive: true);
+        }
     }
 }
