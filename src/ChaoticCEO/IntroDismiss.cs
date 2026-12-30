@@ -27,6 +27,20 @@ namespace ChaoticCEO
             return customizerPresent && !hasName;
         }
 
+        private static readonly object Gate = new object();
+        private static string _bootPath = "";
+        private static readonly System.Collections.Generic.HashSet<string> Seen =
+            new System.Collections.Generic.HashSet<string>(System.StringComparer.Ordinal);
+
+        public static void Forget()
+        {
+            lock (Gate)
+            {
+                _bootPath = "";
+                Seen.Clear();
+            }
+        }
+
         public static bool Already(string localAppData, string action)
         {
             if (string.IsNullOrEmpty(localAppData) || string.IsNullOrEmpty(action))
@@ -35,33 +49,11 @@ namespace ChaoticCEO
             }
 
             var path = LoadLog.CeoLogPath(localAppData);
-            if (!File.Exists(path))
+            lock (Gate)
             {
-                return false;
+                Hydrate(path);
+                return Seen.Contains(action);
             }
-
-            // Only the current boot counts. An older intro.continued in ceo.log must
-            // not block Skip/Continue (or omit a fresh evidence line) on a new game.
-            var prefix = "intro." + action + " ";
-            var seenThisBoot = false;
-            var afterLoad = false;
-            foreach (var existing in LoadLog.ReadAllLines(path))
-            {
-                if (existing.StartsWith("mod.loaded ", System.StringComparison.Ordinal))
-                {
-                    afterLoad = true;
-                    seenThisBoot = false;
-                    continue;
-                }
-
-                if (afterLoad
-                    && existing.StartsWith(prefix, System.StringComparison.Ordinal))
-                {
-                    seenThisBoot = true;
-                }
-            }
-
-            return seenThisBoot;
         }
 
         public static string Record(
@@ -80,6 +72,8 @@ namespace ChaoticCEO
                 return "";
             }
 
+            Remember(localAppData, action);
+
             var line = "intro." + action
                 + " version=" + LoadLog.Version
                 + " day=" + day.ToString(CultureInfo.InvariantCulture)
@@ -93,6 +87,58 @@ namespace ChaoticCEO
 
             LoadLog.AppendRaw(path, line + System.Environment.NewLine);
             return line;
+        }
+
+        private static void Remember(string localAppData, string action)
+        {
+            var path = LoadLog.CeoLogPath(localAppData);
+            lock (Gate)
+            {
+                Hydrate(path);
+                Seen.Add(action);
+            }
+        }
+
+        private static void Hydrate(string path)
+        {
+            if (string.Equals(_bootPath, path, System.StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            Seen.Clear();
+            _bootPath = path;
+            if (!File.Exists(path))
+            {
+                return;
+            }
+
+            // Only the current boot counts. An older intro.continued in ceo.log must
+            // not block Skip/Continue (or omit a fresh evidence line) on a new game.
+            TickWork.NoteLogWalk();
+            var afterLoad = false;
+            foreach (var existing in LoadLog.ReadAllLines(path))
+            {
+                if (existing.StartsWith("mod.loaded ", System.StringComparison.Ordinal))
+                {
+                    afterLoad = true;
+                    Seen.Clear();
+                    continue;
+                }
+
+                if (!afterLoad || !existing.StartsWith("intro.", System.StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var rest = existing.Substring("intro.".Length);
+                var space = rest.IndexOf(' ');
+                var seenAction = space < 0 ? rest : rest.Substring(0, space);
+                if (seenAction.Length > 0)
+                {
+                    Seen.Add(seenAction);
+                }
+            }
         }
     }
 }

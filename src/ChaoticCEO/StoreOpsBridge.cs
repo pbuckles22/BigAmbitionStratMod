@@ -12,8 +12,9 @@ namespace ChaoticCEO
     {
         private static readonly System.Collections.Generic.Dictionary<System.Type, object> FindCaches =
             new System.Collections.Generic.Dictionary<System.Type, object>();
-        private static readonly System.Collections.Generic.Dictionary<System.Type, float> FindAt =
-            new System.Collections.Generic.Dictionary<System.Type, float>();
+        private static readonly System.Collections.Generic.Dictionary<System.Type, string> FindScene =
+            new System.Collections.Generic.Dictionary<System.Type, string>();
+        private static int _findGen;
 
         private static string _log = "";
 
@@ -668,12 +669,19 @@ namespace ChaoticCEO
 
         private static T[] CachedFind<T>() where T : Object
         {
-            var now = Time.unscaledTime;
             var type = typeof(T);
+            var scene = TimeAdvanceBridge.LiveScene();
+            if (_findGen != SceneCache.Generation)
+            {
+                FindCaches.Clear();
+                FindScene.Clear();
+                _findGen = SceneCache.Generation;
+            }
+
             if (FindCaches.TryGetValue(type, out var cached)
                 && cached is T[] hit
-                && FindAt.TryGetValue(type, out var cachedAt)
-                && SceneCache.ReuseFind(type.Name, type.Name, now, cachedAt, SceneCache.DefaultTtlSec))
+                && FindScene.TryGetValue(type, out var cachedScene)
+                && SceneCache.HoldFind(hit.Length > 0, cachedScene, scene))
             {
                 return hit;
             }
@@ -681,11 +689,13 @@ namespace ChaoticCEO
             T[] found;
             using (PerfProbe.Measure(TimingPhase.SceneScan))
             {
+                TickWork.NoteSceneFind();
                 found = Object.FindObjectsOfType<T>();
             }
 
             FindCaches[type] = found;
-            FindAt[type] = now;
+            FindScene[type] = scene;
+            SceneCache.Remember(scene, found.Length > 0);
             return found;
         }
 

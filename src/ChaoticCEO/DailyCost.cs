@@ -158,6 +158,11 @@ namespace ChaoticCEO
             return line;
         }
 
+        public static IReadOnlyList<string> RecordRoll(string? localAppData, IReadOnlyList<string>? lines)
+        {
+            return RecordMany(localAppData, lines);
+        }
+
         public static IReadOnlyList<string> RecordMany(string? localAppData, IReadOnlyList<string>? lines)
         {
             if (lines == null || lines.Count == 0)

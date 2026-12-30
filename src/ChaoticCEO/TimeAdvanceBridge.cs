@@ -23,7 +23,8 @@ namespace ChaoticCEO
         private static GameSpeedController? _clock;
         private static bool _clockBound;
         private static BedController[]? _beds;
-        private static float _bedsAt;
+        private static string _bedsScene = "";
+        private static int _bedsGen;
 
         internal static void BindClockForTests(GameSpeedController? clock)
         {
@@ -585,19 +586,44 @@ namespace ChaoticCEO
 
         private static BedController[] Beds()
         {
-            var now = Time.unscaledTime;
-            if (_beds != null && SceneCache.Fresh(now, _bedsAt, SceneCache.DefaultTtlSec))
+            var scene = LiveScene();
+            var populated = _beds != null && _beds.Length > 0;
+            if (_beds != null
+                && _bedsGen == SceneCache.Generation
+                && SceneCache.HoldFind(populated, _bedsScene, scene))
             {
                 return _beds;
             }
 
             using (PerfProbe.Measure(TimingPhase.SceneScan))
             {
+                TickWork.NoteSceneFind();
                 _beds = Object.FindObjectsOfType<BedController>();
             }
 
-            _bedsAt = now;
+            _bedsScene = scene;
+            _bedsGen = SceneCache.Generation;
+            SceneCache.Remember(scene, _beds != null && _beds.Length > 0);
             return _beds ?? System.Array.Empty<BedController>();
+        }
+
+        internal static string LiveScene()
+        {
+            try
+            {
+                var manager = InstanceBehavior<BuildingManager>.Instance;
+                var registration = manager == null ? null : manager.buildingRegistration;
+                var inside = BuildingManager.IsInsideBuilding && registration != null;
+                return SceneCache.SceneKey(
+                    registration == null ? "" : registration.StreetName,
+                    registration == null ? 0 : registration.StreetNumber,
+                    inside);
+            }
+            catch (System.Exception ex)
+            {
+                CrashTrace.Seen(ex, "TimeAdvanceBridge.LiveScene.1", "");
+                return SceneCache.SceneKey("", 0, inside: false);
+            }
         }
     }
 }

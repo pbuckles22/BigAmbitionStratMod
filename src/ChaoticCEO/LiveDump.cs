@@ -22,6 +22,8 @@ namespace ChaoticCEO
             return line;
         }
 
+        private static IReadOnlyList<StoreHealth>? _playbookHealth;
+
         public static bool InCity()
         {
             return SaveGameManager.Current != null;
@@ -58,6 +60,8 @@ namespace ChaoticCEO
             VehicleTier.Reset();
             RegisterScale.Reset();
             CapacityBridge.Reset();
+            IntroDismiss.Forget();
+            SceneCache.Forget();
             HourClockOnce.Clear();
             HourClockLastDay = -1;
             HourClockLastHour = -1;
@@ -488,39 +492,48 @@ namespace ChaoticCEO
             var wealth = Helpers.PlayerHelper.GetPersonalWealth();
             StoreHealth.ResetIfNewSave(current);
             var ownedHealth = OwnedStoreHealth(current);
-            StoreHealth.RecordMany(localAppData, ownedHealth);
-            foreach (var row in ownedHealth)
+            _playbookHealth = ownedHealth;
+            try
             {
-                Saga.After(localAppData, StoreHealth.Line(row), current.Day);
-                if (Autopilot.Enabled)
+                StoreHealth.RecordMany(localAppData, ownedHealth);
+                foreach (var row in ownedHealth)
                 {
-                    Stall.Track(localAppData, row, current.Day);
+                    Saga.After(localAppData, StoreHealth.Line(row), current.Day);
+                    if (Autopilot.Enabled)
+                    {
+                        Stall.Track(localAppData, row, current.Day);
+                    }
                 }
-            }
 
-            var day = WinRun.Day(
-                localAppData,
-                current.Day,
-                ToMoney(wealth.CurrentWealth),
-                GameApi.Live(),
-                world,
-                guard,
-                heal => LiveHeal(localAppData, heal),
-                NextPlaybook(localAppData),
-                TimeAdvanceBridge.Read(),
-                HudLine(),
-                Health.Latest(localAppData),
-                timeBridge: TimeAdvanceBridge.Defer,
-                actionBridge: (step, call) => ExecutePlaybook(localAppData, step, call),
-                checkpoints: CheckpointWorldFrom(current, ownedHealth));
-            CheckpointBridge.ExecuteDue(localAppData, day.Checkpoints);
-            if (HqGate.MayAdvance(Autopilot.Enabled, Autopilot.StallPaused, Autopilot.DryRun))
-            {
-                TryAdvanceHq(localAppData);
-                TryAdvanceWarehouse(localAppData);
-                TryAdvanceFactory(localAppData);
+                var day = WinRun.Day(
+                    localAppData,
+                    current.Day,
+                    ToMoney(wealth.CurrentWealth),
+                    GameApi.Live(),
+                    world,
+                    guard,
+                    heal => LiveHeal(localAppData, heal),
+                    NextPlaybook(localAppData),
+                    TimeAdvanceBridge.Read(),
+                    HudLine(),
+                    Health.Latest(localAppData),
+                    timeBridge: TimeAdvanceBridge.Defer,
+                    actionBridge: (step, call) => ExecutePlaybook(localAppData, step, call),
+                    checkpoints: CheckpointWorldFrom(current, ownedHealth));
+                CheckpointBridge.ExecuteDue(localAppData, day.Checkpoints);
+                if (HqGate.MayAdvance(Autopilot.Enabled, Autopilot.StallPaused, Autopilot.DryRun))
+                {
+                    TryAdvanceHq(localAppData);
+                    TryAdvanceWarehouse(localAppData);
+                    TryAdvanceFactory(localAppData);
+                }
+
+                return day.Loop;
             }
-            return day.Loop;
+            finally
+            {
+                _playbookHealth = null;
+            }
         }
 
         public static string? TryAdvanceHq(string localAppData)
@@ -2156,6 +2169,7 @@ namespace ChaoticCEO
                 return Starter.Miss(localAppData, chosen, rented, current.Day);
             }
 
+            SceneCache.Forget();
             return Checked(
                 localAppData,
                 current.Day,
@@ -2262,6 +2276,7 @@ namespace ChaoticCEO
                 ops.Clear();
             }
 
+            SceneCache.Forget();
             return Starter.Record(
                 localAppData,
                 chosen,
@@ -3073,6 +3088,7 @@ namespace ChaoticCEO
                             return null;
                         }
 
+                        SceneCache.Forget();
                         FitOut.Record(localAppData, barePick, current.Day);
                         return bareLine;
                     }
@@ -3135,6 +3151,7 @@ namespace ChaoticCEO
                 return null;
             }
 
+            SceneCache.Forget();
             FitOut.Record(localAppData, pick, current.Day);
             return line;
         }
@@ -5161,6 +5178,11 @@ namespace ChaoticCEO
                 return 0;
             }
 
+            if (!TickGate.CoverDue(current.Day, watch.Day))
+            {
+                return 0;
+            }
+
             var day = Morning.CoverDay(null, Autopilot.Enabled, current.Day, watch.Day);
             if (day == 0)
             {
@@ -5374,7 +5396,7 @@ namespace ChaoticCEO
             }
 
             var current = SaveGameManager.Current;
-            if (current == null || !watch.Due(current.Day))
+            if (current == null || !TickGate.RollDue(watch, current.Day))
             {
                 return null;
             }
@@ -5407,21 +5429,26 @@ namespace ChaoticCEO
                 cargos = ReadGarageCargo(current);
             }
 
-            DailyCost.Record(localAppData, TruckLoad.Line(current.Day, cargos));
             PaybackBest payback;
             using (PerfProbe.MeasureRollStep("Roll.ReadYields"))
             {
                 payback = PaybackRate.Best(ReadYields(current));
             }
 
-            DailyCost.Record(localAppData, PaybackRate.Line(current.Day, payback));
             BuildingSignal pulse;
             using (PerfProbe.MeasureRollStep("Roll.ReadBuildings"))
             {
                 pulse = BuildingSignalRead.Read(ReadBuildings(current));
             }
 
-            DailyCost.Record(localAppData, BuildingSignalRead.Line(current.Day, pulse));
+            DailyCost.RecordRoll(
+                localAppData,
+                new[]
+                {
+                    TruckLoad.Line(current.Day, cargos),
+                    PaybackRate.Line(current.Day, payback),
+                    BuildingSignalRead.Line(current.Day, pulse),
+                });
             using (PerfProbe.MeasureRollStep("Roll.SignGymDrinks"))
             {
                 SignGymDrinks(localAppData, current);
@@ -5902,7 +5929,7 @@ namespace ChaoticCEO
             var holds = Holds(current);
             var slots = Garage(current);
             var stage = Stage.Read(current.Day, cash, needs, plans, holds, slots);
-            var health = OwnedStoreHealth(current);
+            var health = _playbookHealth ?? OwnedStoreHealth(current);
             var ownedLots = OwnedLots(current);
             var gymCount = Where.GymCount(ownedLots);
             var hqFitted = HeadquartersFitted(current);

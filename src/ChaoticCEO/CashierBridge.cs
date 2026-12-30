@@ -10,7 +10,8 @@ namespace ChaoticCEO
     public static class CashierBridge
     {
         private static CashRegisterController[]? _registers;
-        private static float _registersAt;
+        private static string _registersScene = "";
+        private static int _registersGen;
 
         public static int StationBody(BuildingRegistration registration)
         {
@@ -409,18 +410,24 @@ namespace ChaoticCEO
 
         private static CashRegisterController[] CachedRegisters()
         {
-            var now = Time.unscaledTime;
-            if (_registers != null && SceneCache.Fresh(now, _registersAt, SceneCache.DefaultTtlSec))
+            var scene = TimeAdvanceBridge.LiveScene();
+            var populated = _registers != null && _registers.Length > 0;
+            if (_registers != null
+                && _registersGen == SceneCache.Generation
+                && SceneCache.HoldFind(populated, _registersScene, scene))
             {
                 return _registers;
             }
 
             using (PerfProbe.Measure(TimingPhase.SceneScan))
             {
+                TickWork.NoteSceneFind();
                 _registers = Object.FindObjectsOfType<CashRegisterController>();
             }
 
-            _registersAt = now;
+            _registersScene = scene;
+            _registersGen = SceneCache.Generation;
+            SceneCache.Remember(scene, _registers != null && _registers.Length > 0);
             return _registers ?? System.Array.Empty<CashRegisterController>();
         }
 

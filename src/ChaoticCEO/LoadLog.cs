@@ -7,7 +7,7 @@ namespace ChaoticCEO
 {
     public static class LoadLog
     {
-        public const string Version = "1.25.39";
+        public const string Version = "1.25.40";
         public const string PinnedBuild = "3682";
         public const string ModId = "ChaoticCEO";
         public const int HistoryLimit = 200;
@@ -44,6 +44,8 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
+            IntroDismiss.Forget();
+            SceneCache.Forget();
             Append(path, line);
             return line;
         }
@@ -304,6 +306,8 @@ namespace ChaoticCEO
             VehicleTier.Reset();
             RegisterScale.Reset();
             CapacityBridge.Reset();
+            IntroDismiss.Forget();
+            SceneCache.Forget();
             return line;
         }
 

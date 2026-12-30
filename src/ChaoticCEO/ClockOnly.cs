@@ -13,14 +13,40 @@ namespace ChaoticCEO
             return System.IO.Path.Combine(localAppData ?? "", LoadLog.ModId, FileName);
         }
 
+        private static string _cachedPath = "";
+        private static DateTime _cachedWrite;
+        private static bool _cachedEnabled;
+        private static bool _cachedPresent;
+        private static bool _cachedReady;
+        private static long _cachedLength;
+
         public static bool Enabled(string localAppData)
         {
             var path = Path(localAppData);
-            if (!File.Exists(path))
+            var present = File.Exists(path);
+            var written = present ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
+            var length = present ? new FileInfo(path).Length : 0L;
+            if (_cachedReady
+                && _cachedPresent == present
+                && string.Equals(_cachedPath, path, StringComparison.OrdinalIgnoreCase)
+                && _cachedWrite == written
+                && _cachedLength == length)
             {
-                return false;
+                return _cachedEnabled;
             }
 
+            TickWork.NoteCfgRead();
+            _cachedPath = path;
+            _cachedPresent = present;
+            _cachedWrite = written;
+            _cachedLength = length;
+            _cachedEnabled = present && ReadsOnly(path);
+            _cachedReady = true;
+            return _cachedEnabled;
+        }
+
+        private static bool ReadsOnly(string path)
+        {
             foreach (var raw in LoadLog.ReadAllLines(path))
             {
                 var line = (raw ?? "").Trim();

@@ -2728,6 +2728,35 @@ Tier 1: `LogRouterTests` (`LogRouter_sends_stock_rows_to_trace_with_zeroes`, `Lo
 
 Known limits: `ceo.log` is expected near 45 KB per day, so the 5 KB budget warns. Marketing columns fill only on days that logged a marketing line for that store. After seven days the hub report shows only runtime flags for purged days. DREAM shows what followed a decision and does not prove cause.
 
+## Story 10.6e.3 - Cheaper ticks
+
+Public **1.25.40**. Doctrine [06](doc/requirements/strategy/06_soak_milestones_and_copilot.md) ALARM_TICK and [07](doc/requirements/strategy/07_analytics_and_monitoring.md) Law 12. Chain: `business tick → cached reads → batched writes → shorter tick`.
+
+- A populated scene find stays until the building or inside/outside key changes. An empty find stays live so a later stamp can still place the missing station. Layout load and fit-out forget the hold.
+- `TimeAdvanceBridge.Beds`, `StoreOpsBridge` per-type slots, and cashier registers use that hold. The old 6 s TTL helpers stay for the earlier pulse tests.
+- `IntroDismiss.Already` walks `ceo.log` once per boot. Later intro ticks read the boot cache. A new `mod.loaded` forgets that cache.
+- `DailyCost.RecordRoll` writes the midnight truck / payback / building lines in one append. `cost.read` and the spend block stay in their old order.
+- Same-day `Roll` and `TryCover` stay gated. `RunAutopilot` reuses the health rows it already built for `NextPlaybook`.
+- Game decisions stay the same. Headless work budgets stay **10.6e.4**. Speed-gate limits stay until **10.6e.5**.
+
+Tier 1: `SceneCache_holds_a_populated_find_across_many_business_pulses`, `SceneCache_empty_find_does_not_hold`, `SceneCache_scene_change_drops_the_hold`, `SceneCache_forget_clears_the_hold`, `SceneCache_blank_scene_does_not_hold`, `IntroDismiss_Already_walks_the_log_once_per_boot`, `IntroDismiss_Already_still_ignores_prior_boot_after_the_cache`, `DailyCost_RecordRoll_writes_the_midnight_block_in_one_append`, `DailyCost_RecordRoll_keeps_an_empty_block_silent`, `DailyCost_RecordRoll_keeps_midnight_line_order`, `TickGate_same_day_skips_cover_and_roll`, `TickGate_day_zero_skips_cover`, `IntroScan_load_settles_once_the_city_is_ready`, `ClockOnly_Enabled_reads_the_cfg_once_until_the_file_changes`, `Chain_business_tick_cached_reads_batched_writes_shorter_tick`, `Chain_layout_load_forgets_the_hold_then_rescans_until_populated`, `Chain_continue_load_intro_already_then_settle_skips_the_find`, `Chain_prior_boot_forget_then_continue_load_already_cache`. special case: live `FindObjectsOfType` counts, `scanMs`, post-load `topMaxMs`, and the ~40 s intro scan after a `cp_04` load need the running game.
+
+1. **Where you are:** `Load Game → Wanda Tocco → cp_04_wh_retail`. The Judge-Soak watcher must already be waiting. This slice keeps the same city decisions and cuts repeated scene scans, the Day-1 intro log walk, and leftover midnight writes.
+2. **What you should see:** The city still hires, restocks, and sells. After the load settles, later days should show fewer scene scans than the old 6 s rescan. `cost.read`, `spend.store`, and `day.rolled` still appear. `perf.summary` still writes `modMs=` and `scanN=`.
+3. **Steps:**
+   1. Start the watcher first:
+      `python script/Judge-Soak.py --expect-version 1.25.40 --day-limit 6 --from-checkpoint cp_04_wh_retail --watch`
+   2. Restart the game so it loads the new build, then `Load Game → Wanda Tocco → cp_04_wh_retail`.
+   3. Leave skip running through the watch.
+   4. After the judge line, run `python script/Check-SoakWall.py --expect-version 1.25.40 --from-checkpoint`.
+   5. Run `python script/Report-Perf.py --log %LocalAppData%\ChaoticCEO\ceo.log`.
+4. **PASS if** Judge-Soak prints `status=pass reason=sales`, wall mean stays at or under 13.0 s, and spend / cost lines still appear. **FAIL if** sales stop, a midnight line is missing, a cleaner or cashier cannot find a station after a stamp, or the wall gate fails.
+5. Evidence: `spend.store`; `cost.read`; `perf.summary` `modMs=` `scanN=` `scanMs=` `topMaxMs=`. Secondary: `perf.trend`; load-day `introMs=`.
+6. Version marker: `mod.loaded version=1.25.40`.
+7. **Stop at: load day + 6.** This slice is partial: headless work budgets stay **10.6e.4**, the two-part speed gate stays **10.6e.5**, and the day-200 proof stays **10.6e.6**. Starting goals until **10.6e.5**: mean `modMs` at or under 1,200 and no post-load tick over 1,000 ms. A miss on those goals is reported with the full-window numbers.
+
+**Human + Judge PASS 2026-12-29 (CMPH):** `Load Game → Wanda Tocco → cp_04_wh_retail`. `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.25.40`; `Check-SoakWall --from-checkpoint` `status=pass reason=wall n=13 mean=12.49 max=13.66`. `perf.trend status=scored runs=1 days=13 meanDay=12.49 meanMod=2677.52 buildings=11`. Load day 68 `introMs=27671.89` `scanN=329` `topMaxMs=1706.94`. Days 69–81 `scanN` 2–5; day 70 `topMaxMs=1011.41`. Starting goals missed and reported for **10.6e.5**. **Stop at: load day + 6.**
+
 ## Story 10.6e.2 - Flat cost over a long game
 
 Public **1.25.39**. Doctrine [06](doc/requirements/strategy/06_soak_milestones_and_copilot.md) ALARM_TICK and [07](doc/requirements/strategy/07_analytics_and_monitoring.md) Law 12. Chain: `long history → day roll → bounded work → same decisions`.
