@@ -2728,6 +2728,31 @@ Tier 1: `LogRouterTests` (`LogRouter_sends_stock_rows_to_trace_with_zeroes`, `Lo
 
 Known limits: `ceo.log` is expected near 45 KB per day, so the 5 KB budget warns. Marketing columns fill only on days that logged a marketing line for that store. After seven days the hub report shows only runtime flags for purged days. DREAM shows what followed a decision and does not prove cause.
 
+## Story 10.6e.4 - Headless work budgets
+
+Public **1.25.41**. Doctrine [06](doc/requirements/strategy/06_soak_milestones_and_copilot.md) ALARM_TICK and [07](doc/requirements/strategy/07_analytics_and_monitoring.md) Law 12. Chain: `simulated city → day roll → work counters → budget verdict`.
+
+- Headless Tier 1 counts file writes, full-file reads, history rows visited, and scene scans for one simulated day.
+- The matrix covers a short history and a long history, and a small city and a 40-building city. Counts only. No wall-clock asserts.
+- Locked limits: short/small and long/small `writes=12 reads=3 rows=12 scans=1`; short/large and long/large `writes=12 reads=3 rows=49 scans=1`. A long history visits the same rows as a short history. Forty buildings do not multiply writes, reads, or scans.
+- `WorkBudget.Judge` fails the first counter over its limit. File writes win when two counters both exceed.
+- Game decisions stay the same. Every later runtime story runs these tests in the merge-ready gate. Speed-gate limits stay until **10.6e.5**.
+
+Tier 1: `WorkBudget_disk_read_counts_a_full_file_read`, `WorkBudget_cached_ceo_log_read_skips_a_second_full_file_read`, `WorkBudget_read_all_lines_counts_history_rows_visited`, `WorkBudget_append_counts_one_file_write`, `WorkBudget_statement_dump_counts_the_csv_write`, `WorkBudget_populated_hold_skips_later_scene_scans`, `WorkBudget_outside_city_does_not_scan_the_scene`, `WorkBudget_over_limit_fails_the_named_counter`, `WorkBudget_two_over_limits_names_file_writes_ahead_of_scene_scans`, `WorkBudget_short_history_small_city_stays_inside_budget`, `WorkBudget_short_history_forty_building_city_stays_inside_budget`, `WorkBudget_long_history_small_city_stays_inside_budget`, `WorkBudget_long_history_forty_building_city_stays_inside_budget`, `WorkBudget_forty_buildings_do_not_multiply_scene_scans`, `WorkBudget_long_history_does_not_reread_the_whole_log`, `Chain_simulated_city_day_roll_work_counters_budget_verdict`, `Chain_long_history_forty_building_city_still_passes_the_budget`, `Chain_over_budget_day_fails_before_install`, `Chain_outside_city_day_roll_skips_scene_scans`. special case: live `FindObjectsOfType` counts still need the running game.
+
+1. **Where you are:** Repo root. Do not start the game. This slice is headless work budgets.
+2. **What you should see:** The merge-ready commands finish green. The four simulated-day budget tests pass. No soak watcher is required.
+3. **Steps:**
+   1. Stay out of the game.
+   2. Confirm `dotnet test` and `python -m pytest -q` are green on this branch.
+   3. Confirm the installed DLL informational version is `1.25.41`.
+4. **PASS if** the C# suite and pytest are green, including the four matrix budget tests and the chain tests. **FAIL if** any budget test fails, a long history visits more rows than a short history, or a 40-building city writes or scans more than the locked limits.
+5. Evidence: `dotnet test` count; pytest count; `WorkBudget.LimitShortSmall` / `LimitLongLarge`. Secondary.
+6. Version marker: `1.25.41`.
+7. **Stop at: 0 days.** No soak; do not start the game. This slice is partial: the two-part speed gate stays **10.6e.5**, and the day-200 proof stays **10.6e.6**.
+
+**Headless PASS 2026-12-29 (CMPH):** `dotnet test` 2943/2943; pytest 739 passed / 12 skipped; Release `1.25.41+1745`, 0 warnings. Locked day counts: short/small and long/small `writes=12 reads=3 rows=12 scans=1`; 40-building cities `writes=12 reads=3 rows=49 scans=1`. Live `ceo.log` stayed on prior **1.25.40**; this ship did not start the game. **Stop at: 0 days.**
+
 ## Story 10.6e.3 - Cheaper ticks
 
 Public **1.25.40**. Doctrine [06](doc/requirements/strategy/06_soak_milestones_and_copilot.md) ALARM_TICK and [07](doc/requirements/strategy/07_analytics_and_monitoring.md) Law 12. Chain: `business tick → cached reads → batched writes → shorter tick`.

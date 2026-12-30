@@ -170,7 +170,9 @@ namespace ChaoticCEO
             }
 
             File.WriteAllText(routesPath, RoutesCsv(plans));
+            WorkBudget.NoteFileWrite();
             File.WriteAllText(WarehousesPath(localAppData), HoldsCsv(stock));
+            WorkBudget.NoteFileWrite();
             var line = Line(plans, stock);
             LoadLog.AppendRaw(LoadLog.CeoLogPath(localAppData), line + Environment.NewLine);
             return line;
@@ -187,6 +189,7 @@ namespace ChaoticCEO
             }
 
             File.WriteAllText(routesPath, RoutesCsv(plans));
+            WorkBudget.NoteFileWrite();
         }
 
         private static string RoutesCsv(IReadOnlyList<DeliveryStop> routes)

@@ -102,6 +102,7 @@ namespace ChaoticCEO
                 }
 
                 TakeLine(days, chunk.Substring(lineStart, i - lineStart));
+                WorkBudget.NoteHistoryRows(1);
                 lineStart = i + 1;
             }
 
@@ -253,6 +254,7 @@ namespace ChaoticCEO
                 {
                     File.AppendAllText(path, next + "\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
                     HistoryWork.NoteCsvAppend();
+                    WorkBudget.NoteFileWrite();
                     appended = true;
                     lines.Add(next);
                 }
@@ -267,6 +269,7 @@ namespace ChaoticCEO
                 Sort(lines);
                 HistoryWork.NoteCsvRewrite();
                 File.WriteAllText(path, string.Join("\n", lines) + "\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                WorkBudget.NoteFileWrite();
             }
 
             if (replaced)
@@ -363,6 +366,7 @@ namespace ChaoticCEO
                 {
                     File.AppendAllText(path, next + "\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
                     HistoryWork.NoteCsvAppend();
+                    WorkBudget.NoteFileWrite();
                     return;
                 }
 
@@ -372,6 +376,7 @@ namespace ChaoticCEO
             Sort(lines);
             HistoryWork.NoteCsvRewrite();
             File.WriteAllText(path, string.Join("\n", lines) + "\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            WorkBudget.NoteFileWrite();
         }
 
         private static bool CanAppend(string path, List<string> lines, string day)

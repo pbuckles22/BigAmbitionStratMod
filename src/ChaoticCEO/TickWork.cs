@@ -26,6 +26,7 @@ namespace ChaoticCEO
         internal static void NoteSceneFind()
         {
             SceneFinds++;
+            WorkBudget.NoteSceneScan();
         }
     }
 }

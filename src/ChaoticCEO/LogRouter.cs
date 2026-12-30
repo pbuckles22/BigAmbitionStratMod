@@ -146,7 +146,9 @@ namespace ChaoticCEO
                     Directory.CreateDirectory(run.Trace);
                     Directory.CreateDirectory(Path.Combine(run.Root, AnalyticsDir));
                     File.WriteAllText(run.Daily, DailyHeader + "\n", Utf8);
+                    WorkBudget.NoteFileWrite();
                     File.WriteAllText(run.Decisions, "", Utf8);
+                    WorkBudget.NoteFileWrite();
                     Runs[log] = run;
                     _armed = true;
                 }
@@ -911,6 +913,7 @@ namespace ChaoticCEO
             using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
             var bytes = Utf8.GetBytes(text);
             stream.Write(bytes, 0, bytes.Length);
+            WorkBudget.NoteFileWrite();
         }
 
         private static string Cell(string value)

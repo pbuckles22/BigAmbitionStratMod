@@ -74,6 +74,19 @@ namespace ChaoticCEO
             return !HoldFind(populated, cachedScene, scene);
         }
 
+        // Headless stand-in for FindObjectsOfType. A live bridge still scans only
+        // when this returns true, and the budget counts that scan.
+        public static bool TakeSceneScan(bool populated, string? cachedScene, string? scene, bool playerInside)
+        {
+            if (!NeedSceneFind(playerInside) || !ShouldScan(populated, cachedScene, scene))
+            {
+                return false;
+            }
+
+            TickWork.NoteSceneFind();
+            return true;
+        }
+
         public static void Remember(string? scene, bool populated)
         {
             _heldScene = scene ?? "";

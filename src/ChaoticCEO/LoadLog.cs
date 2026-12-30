@@ -7,7 +7,7 @@ namespace ChaoticCEO
 {
     public static class LoadLog
     {
-        public const string Version = "1.25.40";
+        public const string Version = "1.25.41";
         public const string PinnedBuild = "3682";
         public const string ModId = "ChaoticCEO";
         public const int HistoryLimit = 200;
@@ -79,6 +79,7 @@ namespace ChaoticCEO
                 writer.Write(text);
                 writer.Flush();
                 HistoryWork.NoteLogAppend();
+                WorkBudget.NoteFileWrite();
                 if (CachePath(path))
                 {
                     RememberText(path, text, append: true);
@@ -92,6 +93,7 @@ namespace ChaoticCEO
         {
             Close(path);
             File.WriteAllText(path, contents);
+            WorkBudget.NoteFileWrite();
             if (CachePath(path))
             {
                 lock (WriteGate)
@@ -148,6 +150,7 @@ namespace ChaoticCEO
 
         private static string ReadDisk(string path)
         {
+            WorkBudget.NoteFullFileRead();
             using var stream = new FileStream(
                 path,
                 FileMode.Open,
@@ -166,6 +169,7 @@ namespace ChaoticCEO
                 {
                     if (Lines.TryGetValue(key, out var held) && held != null)
                     {
+                        WorkBudget.NoteHistoryRows(held.Length);
                         return held;
                     }
                 }
@@ -215,6 +219,7 @@ namespace ChaoticCEO
             }
 
             var split = lines.ToArray();
+            WorkBudget.NoteHistoryRows(split.Length);
             if (CachePath(path))
             {
                 lock (WriteGate)
@@ -283,6 +288,7 @@ namespace ChaoticCEO
 
             Close(current);
             File.WriteAllText(current, line + Environment.NewLine);
+            WorkBudget.NoteFileWrite();
             if (CachePath(current))
             {
                 lock (WriteGate)
@@ -492,6 +498,7 @@ namespace ChaoticCEO
             }
 
             File.WriteAllText(path, string.Join(Environment.NewLine, lines) + Environment.NewLine);
+            WorkBudget.NoteFileWrite();
         }
 
         private static string LastRoadmap(List<string> lines)
