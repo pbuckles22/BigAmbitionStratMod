@@ -467,6 +467,11 @@ def _projection(run, doc):
     return _judge("projection_evidence", seen, bad, "projection rows")
 
 
+def decision_key(event, r) -> tuple:
+    # A clip for the next delivery cycle on the same day is its own decision.
+    return (r.get("day"), event, _place(r), _item(r), r.get("due"), r.get("reason") or r.get("rawCapBy", ""))
+
+
 def _verdicts(run, doc):
     suffixes = tuple("." + v for v in doc.verdicts)
     seen, bare, decided = 0, [], 0
@@ -475,8 +480,7 @@ def _verdicts(run, doc):
         if not event.endswith(suffixes):
             continue
         decided += 1
-        # A clip for the next delivery cycle on the same day is its own decision.
-        repeats[(r.get("day"), event, _place(r), _item(r), r.get("due"), r.get("reason") or r.get("rawCapBy", ""))] += 1
+        repeats[decision_key(event, r)] += 1
         if event in ("marketing.held", "factory.raw.capped"):
             continue
         seen += 1
@@ -541,7 +545,7 @@ def _retention(run, doc, root: Path, upgraded: bool) -> list:
         day = _none("log_day_budget", "day rolls")
     used = sum(p.stat().st_size for p in root.rglob("*") if p.is_file()) / 1024 / 1024
     cap = doc.retention["totalDiskCapMB"]
-    return [day, _f("disk_cap", "deferred" if used > cap else "pass", f"{used:.1f} MB of {cap} MB", int(used > cap))]
+    return [day, _f("disk_cap", "gap" if used > cap else "pass", f"{used:.1f} MB of {cap} MB", int(used > cap))]
 
 
 # ---------------------------------------------------------------- sidecars

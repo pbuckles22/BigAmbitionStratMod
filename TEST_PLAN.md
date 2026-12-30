@@ -2694,6 +2694,34 @@ Tier 1: `HubMonitorTests` (`HubMonitor_tags_load_leftovers_inherited_orphan`, `H
 
 Known limits: Hubs for business types with no feed catalog (such as Jewelry) are registered as `unwired` and are not judged. `decision_id` stays a later story.
 
+## Story 10.6d.2 - Log cleanup
+
+Public **1.25.36** (no bump; headless). Doctrine [07](doc/requirements/strategy/07_analytics_and_monitoring.md). Chain: `audit gaps → archive → compact`.
+
+- `python script/Clean-Logs.py` sweeps `games\<n>\`. `python script/Compact-CeoLog.py --log <games\<n>\ceo.log>` handles one run. Both only preview until `--apply`, and both need `log_audit.json` from `Audit-Logs.py`. Retention values come from **07**.
+- Archive first: the tool writes `ceo.log.gz`, checks its SHA-256 from disk, records it with the audit gaps in `games\archive_index.json`, and only then removes `ceo.log`. `Compact-CeoLog.py --restore` brings the original back.
+- Compaction writes `legacy_store_daily.csv` (`schema=0`) from `spend.store`. The compact view folds same-day repeated decisions into `suppressed=N` and tallies bulk detail that no soak judge reads. StockTrace rows, zeroes, and failures stay whole, and the view must give the same `Judge-Soak` and wall verdicts. `Compact-CeoLog.py` writes `ceo.compact.log`; the sweep leaves it out unless `--keep-view`.
+- The sweep takes runs older than 14 real days and gzips their old `analytics/` files. Over 500 MB it warns, then archives younger runs oldest first. Archives are deleted only with `--apply --purge`.
+- Never touched: the active root files, open soaks (`soak.harness`), failed runs, named `cp_*` investigations, and blessed runs. A run counts as failed when `Judge-Soak` fails it. Holds: `--hold <kind> --run <n>`, `--hold cp_investigation --checkpoint <cp_*>`, `--release`, `--holds`. `--harvest <n> --evidence <test name | "special case: ...">` frees a failed run. Run folders are never removed.
+
+Tier 1: `tests/test_log_cleanup.py` (`test_compact_archives_with_sha256_before_removal`, `test_chain_audit_gaps_archive_compact`, `test_day_range_survives_when_only_detail_marks_its_ends`, `test_chain_over_cap_audit_warns_then_compacts`, `test_harvest_live_1_21_2_3_staff_held_keeps_the_ghost_staff_verdict`) and `LogCleanupChainTests.Chain_audit_gaps_archive_compact`.
+
+1. **Where you are:** At the desk, in a terminal at the repo root. No game session is needed.
+2. **What you should see:** A preview of how many old runs would be archived, how many are protected and why, and the folder size before and after.
+3. **Steps:**
+   1. Run `python script/Clean-Logs.py`.
+   2. Optionally add `--verbose` to see each run.
+4. **PASS if** the preview counts the planned and protected runs and shows a smaller size afterward. **FAIL if** the command errors, reports failed runs, or changes any file.
+5. Evidence: `log.clean`, `log.kept`, `log.run`, `log.compact`. Secondary.
+6. Version marker: public **1.25.36** (no bump; headless).
+7. **Stop at: 0 days.** This slice is partial: the LogRouter writer and the 7-day trace purge stay **10.6d.3**.
+
+**Live preview 2026-12-29:** `log.clean status=preview compacted=0 planned=249 kept=47 recent=180 archived=0 purged=0 purge_planned=0 failed=0 analytics=0 before_mb=414.0 after_mb=401.8 cap_mb=500 keep_days=14 audit_gaps=11 audit_disk=pass version=1.25.36`. Applying it to a copy of the first 300 runs archived the same 249 with no failures.
+
+**Headless PASS 2026-12-29 (CMPH):** `log.clean status=preview compacted=0 planned=249 kept=47 recent=180 archived=0 purged=0 purge_planned=0 failed=0 analytics=0 before_mb=414.0 after_mb=401.8 cap_mb=500 keep_days=14 audit_gaps=11 audit_disk=pass version=1.25.36`. The counts matched the earlier preview. Gate: `dotnet test` 2846/2846; pytest 685 passed / 12 skipped; Release `1.25.36+1717`, 0 warnings. **Stop at: 0 days.**
+
+Known limits: runs from before `run.manifest` match a `cp_*` investigation only if they saved that checkpoint. The root `snapshots.log` and `trace/` are left alone. `analytics/` is compressed only in archived runs.
+
 ## Story 10.6d.1 - DREAM log audit
 
 Public **1.25.36** (no bump; headless). Doctrine [07](doc/requirements/strategy/07_analytics_and_monitoring.md). Chain: `cemented 07 → live log audit → named gaps`.
