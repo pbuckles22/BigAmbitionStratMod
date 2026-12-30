@@ -15,10 +15,14 @@ A layout hold (not-inside / transition) then sales still passes — hold is not 
 Clock: time.idle reason=slow, or a soak SkipTime (span ending in d, length >= 7)
 with rate below MinSoakRate (60), fails as slow_clock. Day 2+ wall uses the
 **mean** of finished-day samples (prefer perf.summary skipActive=; else
-day.rolled wallSec=; watch poll spans as a fallback). Mean over MaxDayWallSec
-(13.0) with at least MinWallAvgSamples fails slow_clock. A single-day spike
-over 13 does not. Player should stay outside the starter store so layout/skip
-is not blocked by interior fade.
+day.rolled wallSec=; watch poll spans as a fallback). From 1.25.42 the mean is
+judged once over the full window (Day-1 days 2–6, checkpoint load+6). Early
+stop is a stall: two days in a row over 20 s. Day-1 and phase-close keep 13.0 s.
+Checkpoint ceilings are the clock-only baseline plus the mod budget. Mean
+modMs over MaxModMs fails slow_mod. Older logs keep the n=3 mean over 13.0
+rule. A single-day spike over 13 does not. routes.written day= is a delivery
+date and is not the soak clock. Player should stay outside the starter store
+so layout/skip is not blocked by interior fade.
 
 18.2b.4b: time.rearm.storm (immediate-refusal breaker) fails as rearm_storm even
 when sales exist — thrash is not a green soak.
@@ -48,6 +52,15 @@ MinSoakRate = 60.0
 MaxDayWallSec = 13.0
 # Need this many Day 2+ wall samples before the average HWM arms (one spike is OK).
 MinWallAvgSamples = 3
+# 10.6e.5 two-part gate, locked from 10.6e.1 clock-only and 10.6e.3 cp_04.
+TwoPartSince = (1, 25, 42)
+ClockOnlyBaselineSec = 10.732
+MaxModMs = 2677.52
+CheckpointMaxDayWallSec = ClockOnlyBaselineSec + MaxModMs / 1000.0
+StallDaySec = 20.0
+FullWindowDay1Samples = 5
+FullWindowCheckpointSamples = 6
+TickFailMs = 1011.41
 # Continue log only. The 6-day new-game soak still fails a mean over MaxDayWallSec.
 # A midnight roll over this, or our tick jumping this far with no new staff or building, fails.
 MaxRollMs = 2000.0
@@ -299,9 +312,10 @@ def parse_log(text: str) -> ParsedLog:
             if event in _GATED:
                 parsed.evidence.append((event, fields))
                 parsed.evidence_open_tail = True
-        if day > 0 and (parsed.first_day == 0 or day < parsed.first_day):
+        clock_line = not line.startswith("routes.written ")
+        if clock_line and day > 0 and (parsed.first_day == 0 or day < parsed.first_day):
             parsed.first_day = day
-        if day > parsed.max_day:
+        if clock_line and day > parsed.max_day:
             parsed.max_day = day
 
         if line.startswith("mod.loaded "):
@@ -503,11 +517,68 @@ def day2_plus_wall_samples(
     return walls
 
 
-def wall_avg_over_hwm(samples: list[float]) -> bool:
-    """True when enough Day 2+ samples exist and their mean exceeds MaxDayWallSec."""
-    if len(samples) < MinWallAvgSamples:
+def two_part_gate(version: str) -> bool:
+    """Full-window mean, stall, and mod budget start at public 1.25.42."""
+    return _version_parts(version) >= TwoPartSince
+
+
+def wall_limit(parsed: ParsedLog, from_checkpoint: bool = False) -> float:
+    if two_part_gate(parsed.version) and from_checkpoint:
+        return CheckpointMaxDayWallSec
+    return MaxDayWallSec
+
+
+def wall_min_samples(
+    parsed: ParsedLog,
+    from_checkpoint: bool = False,
+    min_samples: int = MinWallAvgSamples,
+) -> int:
+    if not two_part_gate(parsed.version):
+        return min_samples
+    need = FullWindowCheckpointSamples if from_checkpoint else FullWindowDay1Samples
+    if min_samples != MinWallAvgSamples:
+        return max(min_samples, need)
+    return need
+
+
+def wall_stall(samples: list[float]) -> bool:
+    """True when two finished days in a row each take more than 20 s."""
+    run = 0
+    for sample in samples:
+        if sample > StallDaySec:
+            run += 1
+            if run >= 2:
+                return True
+        else:
+            run = 0
+    return False
+
+
+def day2_plus_mod_samples(
+    parsed: ParsedLog,
+    from_checkpoint: bool = False,
+) -> list[float]:
+    """modMs on the same days as the wall samples."""
+    mods: list[float] = []
+    for row in parsed.perf_summaries:
+        day = _day(row)
+        if not _wall_sample_day_ok(day, parsed, from_checkpoint):
+            continue
+        if from_checkpoint and _num(row, "skipHeld") > 0:
+            continue
+        mods.append(_num(row, "modMs"))
+    return mods
+
+
+def wall_avg_over_hwm(
+    samples: list[float],
+    max_mean: float = MaxDayWallSec,
+    min_samples: int = MinWallAvgSamples,
+) -> bool:
+    """True when enough Day 2+ samples exist and their mean exceeds max_mean."""
+    if len(samples) < min_samples:
         return False
-    return mean(samples) > MaxDayWallSec
+    return mean(samples) > max_mean
 
 
 def soak_rates(parsed: ParsedLog) -> list[float]:
@@ -539,7 +610,11 @@ def wall_check(
         return Judgment("fail", "slow_clock", parsed.max_day, parsed.max_sales, version)
 
     samples = day2_plus_wall_samples(parsed, from_checkpoint=from_checkpoint)
-    if len(samples) < min_samples:
+    if two_part_gate(version) and wall_stall(samples):
+        return Judgment("fail", "slow_clock", parsed.max_day, parsed.max_sales, version)
+
+    need = wall_min_samples(parsed, from_checkpoint=from_checkpoint, min_samples=min_samples)
+    if len(samples) < need:
         return Judgment(
             "pending",
             "wall_samples",
@@ -548,9 +623,17 @@ def wall_check(
             version,
         )
 
+    limit = max_mean
+    if two_part_gate(version) and max_mean == MaxDayWallSec:
+        limit = wall_limit(parsed, from_checkpoint=from_checkpoint)
     avg = mean(samples)
-    if avg > max_mean:
+    if avg > limit:
         return Judgment("fail", "slow_clock", parsed.max_day, parsed.max_sales, version)
+
+    if two_part_gate(version):
+        mods = day2_plus_mod_samples(parsed, from_checkpoint=from_checkpoint)
+        if mods and mean(mods) > MaxModMs:
+            return Judgment("fail", "slow_mod", parsed.max_day, parsed.max_sales, version)
 
     return Judgment("pass", "wall", parsed.max_day, parsed.max_sales, version)
 
@@ -560,30 +643,42 @@ def format_wall_report(parsed: ParsedLog, from_checkpoint: bool = False) -> str:
     samples = day2_plus_wall_samples(parsed, from_checkpoint=from_checkpoint)
     rates = soak_rates(parsed)
     rate_bit = f" rate={min(rates):g}" if rates else " rate=missing"
+    limit = wall_limit(parsed, from_checkpoint=from_checkpoint)
+    mods = day2_plus_mod_samples(parsed, from_checkpoint=from_checkpoint)
+    mod_bit = ""
+    if two_part_gate(parsed.version) and mods:
+        mod_bit = f" meanMod={mean(mods):.2f} max_mod={MaxModMs:g}"
     if not samples:
         return (
             f"soak.wall status=pending reason=no_samples n=0 mean=missing"
-            f"{rate_bit} max_mean={MaxDayWallSec:g} version={parsed.version or 'missing'}"
+            f"{rate_bit} max_mean={limit:g}{mod_bit} version={parsed.version or 'missing'}"
         )
 
     avg = mean(samples)
     status = "pass"
     reason = "wall"
-    if len(samples) < MinWallAvgSamples:
+    need = wall_min_samples(parsed, from_checkpoint=from_checkpoint)
+    if two_part_gate(parsed.version) and wall_stall(samples):
+        status = "fail"
+        reason = "slow_clock"
+    elif len(samples) < need:
         status = "pending"
         reason = "wall_samples"
-    elif avg > MaxDayWallSec:
+    elif avg > limit:
         status = "fail"
         reason = "slow_clock"
     elif rates and min(rates) < MinSoakRate:
         status = "fail"
         reason = "slow_clock"
+    elif two_part_gate(parsed.version) and mods and mean(mods) > MaxModMs:
+        status = "fail"
+        reason = "slow_mod"
 
     sample_txt = ",".join(f"{s:g}" for s in samples)
     return (
         f"soak.wall status={status} reason={reason} n={len(samples)} "
         f"mean={avg:.2f} max={max(samples):g} samples={sample_txt}"
-        f"{rate_bit} max_mean={MaxDayWallSec:g} "
+        f"{rate_bit} max_mean={limit:g}{mod_bit} "
         f"version={parsed.version or 'missing'}"
     )
 
@@ -753,11 +848,17 @@ def watch_day_avg_over_hwm(
     timing: SoakTiming,
     from_checkpoint: bool = False,
     load_day: int = 1,
+    version: str = "",
 ) -> bool:
-    """True when Day 2+ watch poll-span mean exceeds MaxDayWallSec."""
-    return wall_avg_over_hwm(
-        watch_day_spans(timing, from_checkpoint=from_checkpoint, load_day=load_day)
-    )
+    """True when Day 2+ watch poll-span mean exceeds the wall ceiling."""
+    spans = watch_day_spans(timing, from_checkpoint=from_checkpoint, load_day=load_day)
+    if two_part_gate(version):
+        if wall_stall(spans):
+            return True
+        need = FullWindowCheckpointSamples if from_checkpoint else FullWindowDay1Samples
+        limit = CheckpointMaxDayWallSec if from_checkpoint else MaxDayWallSec
+        return wall_avg_over_hwm(spans, max_mean=limit, min_samples=need)
+    return wall_avg_over_hwm(spans)
 
 
 def watch_day_over_hwm(timing: SoakTiming) -> bool:
@@ -773,7 +874,19 @@ def _slow_clock(parsed: ParsedLog, from_checkpoint: bool = False) -> bool:
             continue
         if _num(row, "rate") < MinSoakRate:
             return True
-    if wall_avg_over_hwm(day2_plus_wall_samples(parsed, from_checkpoint=from_checkpoint)):
+    samples = day2_plus_wall_samples(parsed, from_checkpoint=from_checkpoint)
+    if two_part_gate(parsed.version):
+        if wall_stall(samples):
+            return True
+        need = wall_min_samples(parsed, from_checkpoint=from_checkpoint)
+        if wall_avg_over_hwm(
+            samples,
+            max_mean=wall_limit(parsed, from_checkpoint=from_checkpoint),
+            min_samples=need,
+        ):
+            return True
+        return False
+    if wall_avg_over_hwm(samples):
         return True
     return False
 
@@ -860,6 +973,19 @@ def judge_parsed(
             parsed.max_sales,
             version,
         )
+
+    if two_part_gate(version):
+        samples = day2_plus_wall_samples(parsed, from_checkpoint=from_checkpoint)
+        need = wall_min_samples(parsed, from_checkpoint=from_checkpoint)
+        mods = day2_plus_mod_samples(parsed, from_checkpoint=from_checkpoint)
+        if len(samples) >= need and mods and mean(mods) > MaxModMs:
+            return Judgment(
+                "fail",
+                "slow_mod",
+                parsed.max_day,
+                parsed.max_sales,
+                version,
+            )
 
     if parsed.rearm_storms:
         return Judgment(

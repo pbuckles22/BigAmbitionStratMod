@@ -326,6 +326,55 @@ public class TimeAdvanceTests
     }
 
     [Fact]
+    public void TimeAdvance_NoteIdle_writes_slow_when_the_clock_crawls()
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-idle-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var written = TimeAdvance.NoteIdle(
+                dir.FullName,
+                72,
+                clockFound: true,
+                paused: false,
+                fast: false,
+                running: false);
+            Assert.Equal("time.idle version=" + LoadLog.Version + " day=72 reason=slow", written);
+            Assert.Equal("", TimeAdvance.NoteIdle(dir.FullName, 72, clockFound: true, paused: false, fast: true, running: true));
+            Assert.Equal(
+                "time.idle version=" + LoadLog.Version + " day=72 reason=paused",
+                TimeAdvance.NoteIdle(dir.FullName, 72, clockFound: true, paused: true, fast: false, running: false));
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void Chain_stopped_normal_clock_note_idle_slow()
+    {
+        // Chain: clock found → not paused → not fast → machine stopped → time.idle reason=slow
+        Assert.Equal("slow", TimeAdvance.IdleReason(clockFound: true, paused: false, fast: false, running: false));
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-idle-chain-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var line = TimeAdvance.NoteIdle(
+                dir.FullName,
+                3,
+                clockFound: true,
+                paused: false,
+                fast: false,
+                running: false);
+            Assert.Equal("time.idle version=" + LoadLog.Version + " day=3 reason=slow", line);
+            Assert.Contains("reason=slow", LoadLog.ReadAllText(LoadLog.CeoLogPath(dir.FullName)));
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
     public void TimeAdvance_start_retries_until_the_machine_is_running_and_a_new_save_clears_the_wait()
     {
         // Chain: safe needs → SkipTime → not running → retry → running → reload → SkipTime

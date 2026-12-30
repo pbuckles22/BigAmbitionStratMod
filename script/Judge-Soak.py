@@ -228,6 +228,7 @@ def _watch_loop(
                     timing,
                     from_checkpoint=bool(args.from_checkpoint),
                     load_day=load_day,
+                    version=result.version,
                 ):
                     result = soak.Judgment(
                         "fail",

@@ -496,6 +496,17 @@ namespace ChaoticCEO
             return picked;
         }
 
+        public static string NoteIdle(
+            string localAppData,
+            int day,
+            bool clockFound,
+            bool paused,
+            bool fast,
+            bool running)
+        {
+            return RecordIdle(localAppData, day, IdleReason(clockFound, paused, fast, running));
+        }
+
         public static string RecordIdle(string localAppData, int day, string? reason)
         {
             if (string.IsNullOrEmpty(reason))

@@ -96,6 +96,11 @@ namespace ChaoticCEO
                         ReleaseClock();
                     }
 
+                    if (!Running())
+                    {
+                        NoteIdle(localAppData, day, running: false);
+                    }
+
                     return action == "start" ? "hold" : action;
                 }
 
@@ -118,7 +123,57 @@ namespace ChaoticCEO
                 TimeAdvance.RecordSynced(localAppData, day, "stop", "esc");
             }
 
+            if (!Running())
+            {
+                NoteIdle(localAppData, day, running: false);
+            }
+
             return action;
+        }
+
+        public static bool Fast()
+        {
+            try
+            {
+                var clock = Clock();
+                if (_clockBound)
+                {
+                    if (ReferenceEquals(clock, null))
+                    {
+                        return false;
+                    }
+                }
+                else if (clock == null)
+                {
+                    return false;
+                }
+
+                if (clock!.isFastForwarding)
+                {
+                    return true;
+                }
+
+                var now = clock.playerGameSpeed;
+                return now != null && now.speed == TimeSpeed.FastForward;
+            }
+            catch (System.Exception ex)
+            {
+                CrashTrace.Seen(ex, "TimeAdvanceBridge.Fast.1", "");
+                return false;
+            }
+        }
+
+        public static string NoteIdle(string localAppData, int day, bool running)
+        {
+            var clock = Clock();
+            var clockFound = _clockBound ? !ReferenceEquals(clock, null) : clock != null;
+            return TimeAdvance.NoteIdle(
+                localAppData,
+                day,
+                clockFound,
+                Paused(),
+                Fast(),
+                running);
         }
 
         public static bool Resume(string localAppData)

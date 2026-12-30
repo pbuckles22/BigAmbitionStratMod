@@ -20,6 +20,7 @@ _TOKEN = re.compile(r"(\w+)=(\S+)")
 UntilDay = 40
 TickWarnMs = 1000.0
 TickFailMs = 2500.0
+TickFailMsTwoPart = 1011.41
 GymFloorEasy = 12.0
 GymFloorHard = 18.0
 RetailNamedDays = 3
@@ -173,6 +174,8 @@ def scan_alarms(
     clock_day = 0
     empty_count = 0
     warns: list[str] = []
+    version = ""
+    load_day = 0
 
     gyms: set[str] = set()
     districts: dict[str, str] = {}
@@ -202,6 +205,13 @@ def scan_alarms(
             clock_day = day
         place = _place(fields, line)
 
+        if line.startswith("mod.loaded "):
+            version = fields.get("version", version)
+        if line.startswith("run.manifest "):
+            try:
+                load_day = int(float(fields.get("loadDay", "0") or 0))
+            except (TypeError, ValueError):
+                load_day = 0
         if line.startswith("crash.caught "):
             crash = True
         if strict_nocheats and not cheat_event:
@@ -340,7 +350,10 @@ def scan_alarms(
             scan_n = fields.get("scanN", "0")
             top = fields.get("top", "")
             perf_day = day or last_day
-            if top_max > TickFailMs:
+            two_part = soak.two_part_gate(version) if hasattr(soak, "two_part_gate") else False
+            fail_ms = TickFailMsTwoPart if two_part else TickFailMs
+            skip_tick_fail = two_part and perf_day <= (load_day or 1)
+            if top_max > fail_ms and not skip_tick_fail:
                 tick_fail = True
             elif top_max > TickWarnMs:
                 warns.append(

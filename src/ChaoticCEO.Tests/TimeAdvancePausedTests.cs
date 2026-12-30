@@ -176,6 +176,62 @@ public class TimeAdvancePausedTests
     }
 
     [Fact]
+    public void Fast_reads_FastForward_and_NoteIdle_writes_slow_on_Normal()
+    {
+        using var dir = new TempLog();
+        BindCrash(dir.Path);
+        try
+        {
+            var crawl = NewClock();
+            PlayerSpeedField.SetValue(crawl, NewSpeed(paused: false));
+            CurrentSpeedField.SetValue(crawl, NewSpeed(paused: false));
+            BindClock(crawl);
+            Assert.False(TimeAdvanceBridge.Fast());
+            var slow = TimeAdvanceBridge.NoteIdle(dir.Path, 4, running: false);
+            Assert.Equal("time.idle version=" + LoadLog.Version + " day=4 reason=slow", slow);
+
+            var fast = NewClock();
+            PlayerSpeedField.SetValue(fast, NewSpeed(paused: false, fast: true));
+            CurrentSpeedField.SetValue(fast, NewSpeed(paused: false, fast: true));
+            BindClock(fast);
+            Assert.True(TimeAdvanceBridge.Fast());
+            Assert.Equal(
+                "time.idle version=" + LoadLog.Version + " day=4 reason=notrunning",
+                TimeAdvanceBridge.NoteIdle(dir.Path, 4, running: false));
+        }
+        finally
+        {
+            ClearClock();
+            CrashTrace.Reset();
+        }
+    }
+
+    [Fact]
+    public void Chain_sync_stopped_normal_clock_writes_time_idle_slow()
+    {
+        // Chain: TryTime Sync → machine stopped → Fast false → time.idle reason=slow
+        using var dir = new TempLog();
+        BindCrash(dir.Path);
+        try
+        {
+            var crawl = NewClock();
+            PlayerSpeedField.SetValue(crawl, NewSpeed(paused: false));
+            CurrentSpeedField.SetValue(crawl, NewSpeed(paused: false));
+            BindClock(crawl);
+            Assert.False(TimeAdvanceBridge.Paused());
+            Assert.False(TimeAdvanceBridge.Fast());
+            var line = TimeAdvanceBridge.NoteIdle(dir.Path, 5, running: false);
+            Assert.Equal("time.idle version=" + LoadLog.Version + " day=5 reason=slow", line);
+            Assert.Contains("reason=slow", ReadLog(dir.Path));
+        }
+        finally
+        {
+            ClearClock();
+            CrashTrace.Reset();
+        }
+    }
+
+    [Fact]
     public void Chain_intro_load_Paused_no_crash_caught()
     {
         // Chain: intro load → Paused → no crash.caught
@@ -272,10 +328,10 @@ public class TimeAdvancePausedTests
             ?? throw new InvalidOperationException("GameSpeedController");
     }
 
-    private static object NewSpeed(bool paused)
+    private static object NewSpeed(bool paused, bool fast = false)
     {
-        var normal = Enum.Parse(TimeSpeedType, "Normal");
-        return Activator.CreateInstance(SpeedType, paused, normal, true)
+        var speed = Enum.Parse(TimeSpeedType, fast ? "FastForward" : "Normal");
+        return Activator.CreateInstance(SpeedType, paused, speed, true)
             ?? throw new InvalidOperationException("GameSpeed");
     }
 

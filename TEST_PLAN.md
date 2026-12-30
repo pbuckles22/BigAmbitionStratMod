@@ -38,7 +38,7 @@
 | Mode | Command | You stop when | Days |
 | --- | --- | --- | --- |
 | **Full regress (default store ship)** | `Regress-Soak.py --expect-version <ship> --watch` | Process prints `soak.regress status=pass reason=regress` and exits 0 | **Do not count days.** AFK until Python exits. Day-6 sales is a checkpoint inside the run. `--until-day` (default **40**) is the **fail ceiling**, not a target. Continue saves are color only. |
-| **Sales checkpoint** | `Judge-Soak.py --expect-version <ship> --day-limit 6 --watch` then `Check-SoakWall.py --expect-version <ship>` | Both exit 0 | Sales often print on **day 2**; leave skip on through **day 6** so wall has ≥3 Day 2+ `perf.summary` samples. This is **not** a store-ship PASS by itself. |
+| **Sales checkpoint** | `Judge-Soak.py --expect-version <ship> --day-limit 6 --watch` then `Check-SoakWall.py --expect-version <ship>` | Both exit 0 | Sales often print on **day 2**; leave skip on through **day 6** so the wall has the full Day-1 window (five Day 2+ samples from **1.25.42**; older logs keep ≥3). This is **not** a store-ship PASS by itself. |
 | **Piece soak (day is variable)** | `Walk-Soak.py --expect-version <ship> --watch` (optional `--until-day N`; Phase C–E mini-win adds `--from-checkpoint <name> --until-reason <piece>`) | The process prints `soak.walk status=pass reason=<piece>` (or fail) and **exits** | **Do not count days.** AFK until Python exits. `--until-day` (default **40**) is the **fail ceiling** if the piece never appears — not a target. Name `reason=` (`hr2`, later staffed shifts, marketing, `warehouse_rented`, …). Day-6 sales still must pass inside that walk. After Phase 0, load the nearest `cp_*` when it exists. |
 | **Headless only** | none | n/a | **0 in-game days.** Say “no soak; do not start the game.” |
 
@@ -72,7 +72,7 @@ It prints `ignore_bytes=…` and stays `pending` (`missing_log` / `waiting_for_b
 
 3. **Then** start a **new game** in Big Ambitions. The mod should auto-press CONTINUE (`intro.continued`) and START GAME after a random name (`intro.started`). Click only if a panel still sticks.
 4. **Go outside** the starter store (street or apartment). Stay outside. **Default stop = `soak.regress status=pass reason=regress`**, or fail / day-40 ceiling. Do not AFK inside the shop. Do not quit after day-6 sales.
-5. **Clock:** confirm SkipTime is boosted (watcher fails `slow_clock` on `time.idle reason=slow`, a long `time.advanced` with `rate` below 60, or Day 2+ **mean** wall over **13.0 s** from `perf.summary skipActive=` — need ≥3 Day 2+ samples; one spike is OK; watch poll-span mean is fallback).
+5. **Clock:** confirm SkipTime is boosted (watcher fails `slow_clock` on `time.idle reason=slow`, a long `time.advanced` with `rate` below 60, or the Day 2+ **mean** wall from `perf.summary skipActive=`). From **1.25.42** that mean is judged once over the full window: Day-1 days 2–6 at **13.0 s**, checkpoint six post-load samples at **13.40952 s**. Mean `modMs` over **2677.52** fails `slow_mod`. Two days in a row over **20 s** fail as a stall. Older logs keep ≥3 samples and **13.0 s**. One spike is OK; watch poll-span mean is fallback.
 6. **PASS if** the runner prints `soak.regress status=pass reason=regress` and `version=` matches the ship (exit `0`). Sales may print on **day 2**; that is a checkpoint. **FAIL if** `status=fail` (exit `1`), including `slow_clock`, `intro_continue`, `intro_closed`, or `intro_start`. **Pending** (`waiting_for_*` / `missing_log`) means keep running until the matrix through HR #2 lands or day 40.
 7. **Post-run wall (foundational — no checked-in log):** after the soak has Day 2+ `perf.summary` lines, run:
 
@@ -80,7 +80,7 @@ It prints `ignore_bytes=…` and stays `pending` (`missing_log` / `waiting_for_b
 python script/Check-SoakWall.py --expect-version <public-version>
 ```
 
-That reads the live `%LocalAppData%\ChaoticCEO\ceo.log`, prints `soak.wall … mean=… samples=…`, and fails if Day 2+ mean drifts over **13.0 s** or rate &lt; 60. Tier 1 locks this with **temp** `.log` files (never commit a soak log).
+That reads the live `%LocalAppData%\ChaoticCEO\ceo.log`, prints `soak.wall … mean=… samples=…`, and fails if the full-window Day 2+ mean drifts over the locked ceiling, mean `modMs` drifts over **2677.52**, a stall hits, or rate &lt; 60. Day-1 and phase-close keep **13.0 s**. Checkpoint mini-wins use **13.40952 s**. Older logs keep n=3 and **13.0 s**. Tier 1 locks this with **temp** `.log` files (never commit a soak log).
 8. Evidence: `soak.regress` line + `soak.wall` line. Secondary: `spend.store` / `perf.summary` in `ceo.log`.
 9. Version marker: the public version under test.
 
@@ -2727,6 +2727,34 @@ Tier 1: `LogRouterTests` (`LogRouter_sends_stock_rows_to_trace_with_zeroes`, `Lo
 **Human waiver 2026-12-29 (CMPH):** `Load Game → Wanda Tocco → cp_04_wh_retail`. `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.25.37`; `soak.walk status=fail reason=slow_clock day=78 sales=38360.0 version=1.25.37` (actual day 72); `Check-SoakWall` `status=fail reason=slow_clock n=8 mean=13.06 max=15.98`. The human explicitly waived the soak speed gate (Walk-Soak and `Check-SoakWall`) for **1.25.37** only. Days 69–75 averaged 12.95 s, the sidecar hold met its pass conditions on day 76, and `soak.evidence` passed. `dream.lookback status=scored runs=2 decisions=316 scored=304 pending=12`. Gate: `dotnet test` 2885/2885; pytest 734 passed / 12 skipped; Release `1.25.37+1721`, 0 warnings. Follow-up work is **10.6e**.
 
 Known limits: `ceo.log` is expected near 45 KB per day, so the 5 KB budget warns. Marketing columns fill only on days that logged a marketing line for that store. After seven days the hub report shows only runtime flags for purged days. DREAM shows what followed a decision and does not prove cause.
+
+## Story 10.6e.5 - Two-part speed gate
+
+Public **1.25.42**. Doctrine [00](doc/requirements/strategy/00_northstar.md) course lock 4, [06](doc/requirements/strategy/06_soak_milestones_and_copilot.md) ALARM_TICK, and [07](doc/requirements/strategy/07_analytics_and_monitoring.md) Law 12. Chain: `day samples → full window → mod budget → verdict`.
+
+- Judge the day mean once over the full window. Day-1 and phase-close keep **13.0 s** and five samples (days 2–6). Checkpoint mini-wins use six post-load samples and **13.40952 s** (clock-only **10.732** plus mod budget **2677.52 ms**).
+- Stop early only for a stall: two days in a row over **20 s**. One day over 20 s does not stall.
+- Mean `modMs` over **2677.52** fails `slow_mod` even when the day mean passes.
+- Tick FAIL tightens to **1011.41 ms**. Load-day intro ticks stay out of that FAIL. WARN stays **1000 ms**.
+- `TimeAdvanceBridge.Sync` calls `NoteIdle` when the clock is stopped, so a crawling Normal clock writes `time.idle reason=slow`.
+- `routes.written day=` is a delivery date and is not the soak verdict day.
+- Older logs keep n=3, **13.0 s**, and tick FAIL **2500**. Harvest fixtures stay on their live versions.
+- Game decisions stay the same. Headless work budgets stay **10.6e.4**. The day-200 proof stays **10.6e.6**.
+
+Tier 1: `tests/test_speed_gate.py` locked limits, short-window pending, full-window fail, Day-1 **13.0**, checkpoint **13.20** pass, stall, mod budget, old n=3, `routes.written` verdict day, tick **1011.41** / **1011.42**, load-day intro tick, old tick **2500**, `test_chain_day_samples_full_window_mod_budget_verdict`, `test_chain_day1_samples_full_window_then_13_0_verdict`, `test_chain_stall_beats_pending_window_and_sales`, `test_chain_check_soak_wall_cli_scores_the_two_part_gate`. C#: `TimeAdvance_NoteIdle_writes_slow_when_the_clock_crawls`, `Chain_stopped_normal_clock_note_idle_slow`, `Fast_reads_FastForward_and_NoteIdle_writes_slow_on_Normal`, `Chain_sync_stopped_normal_clock_writes_time_idle_slow`.
+
+1. **Where you are:** Repo root. Do not start the game. This slice is the headless two-part speed gate.
+2. **What you should see:** The merge-ready commands finish green. Speed-gate tests pass. Archived **1.25.40** / clock-only / **1.25.37** logs still score on the old gate. No soak watcher is required.
+3. **Steps:**
+   1. Stay out of the game.
+   2. Confirm `dotnet test` and `python -m pytest -q` are green on this branch.
+   3. Confirm the installed DLL informational version is `1.25.42`.
+4. **PASS if** the C# suite and pytest are green, including the two-part speed-gate tests and the chain tests, and archived old-version logs keep the old n=3 / **13.0 s** rules. **FAIL if** a short window fails before the full window, a **1.25.40** reconstructed mean of **12.49** fails the checkpoint ceiling, or an old harvest fixture is scored with the new gate.
+5. Evidence: `dotnet test` count; pytest count; archived `soak.wall` lines. Secondary.
+6. Version marker: `1.25.42`.
+7. **Stop at: 0 days.** No soak; do not start the game. This slice is partial: the day-200 proof stays **10.6e.6**.
+
+**Headless PASS 2026-12-30 (CMPH):** `dotnet test` 2947/2947; pytest 760 passed / 12 skipped; Release `1.25.42+1749`, 0 warnings. Archived **1.25.40** `soak.wall status=pass reason=wall n=13 mean=12.49`; clock-only **1.25.38** `n=64 mean=12.55`; **1.25.37** `status=fail reason=slow_clock n=93 mean=13.88`. Live `ceo.log` stayed on prior **1.25.40**; this ship did not start the game. **Stop at: 0 days.**
 
 ## Story 10.6e.4 - Headless work budgets
 

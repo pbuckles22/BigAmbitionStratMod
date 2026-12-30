@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.25.41"
+VERSION = "1.25.42"
 
 
 def _intro() -> str:
@@ -656,7 +656,7 @@ def test_walk_fails_any_crash_caught():
 
 
 def test_walk_warns_tick_over_1000_and_still_passes_hr2():
-    log = "\n".join([_live_through_office(), _perf(6, "BizTick", 1738.85, 4)])
+    log = "\n".join([_live_through_office(), _perf(6, "BizTick", 1005.0, 4)])
     result = walk.walk_log(log, expect_version=VERSION)
     assert result.status == "pass"
     assert result.reason == "office_profitable"
@@ -664,7 +664,7 @@ def test_walk_warns_tick_over_1000_and_still_passes_hr2():
     assert "soak.walk warn=tick" in text
     assert "day=6" in text
     assert "top=BizTick" in text
-    assert "topMaxMs=1738.85" in text
+    assert "topMaxMs=1005.0" in text
     assert "scanN=4" in text
 
 
@@ -675,12 +675,19 @@ def test_walk_fails_tick_over_2500():
     assert result.reason == "alarm_tick"
 
 
-def test_walk_allows_tick_at_2500():
-    log = "\n".join([_live_through_office(), _perf(6, "BizTick", 2500, 4)])
+def test_walk_allows_tick_at_measured_max():
+    log = "\n".join([_live_through_office(), _perf(6, "BizTick", 1011.41, 4)])
     result = walk.walk_log(log, expect_version=VERSION)
     assert result.status == "pass"
     assert result.reason == "office_profitable"
     assert "soak.walk warn=tick" in "\n".join(result.lines)
+
+
+def test_walk_fails_tick_over_measured_max():
+    log = "\n".join([_alarm_base(), _perf(6, "BizTick", 1011.42, 4)])
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "fail"
+    assert result.reason == "alarm_tick"
 
 
 def test_walk_fails_hard_gym_floor_when_difficulty_is_hard():
@@ -957,16 +964,16 @@ def test_chain_ceo_log_g5_hold_walk_alarm_fail():
 def test_chain_ceo_log_tick_warn_then_hr2_pass():
     """Chain: ceo.log → sales → tick warn over 1000 → hr2 pass.
 
-    Winner when topMaxMs is 1738.85: warn, not alarm_tick.
+    Winner when topMaxMs is 1005.0: warn, not alarm_tick.
     """
-    log = "\n".join([_live_through_office(), _perf(6, "BizTick", 1738.85, 4)])
+    log = "\n".join([_live_through_office(), _perf(6, "BizTick", 1005.0, 4)])
     judged = judge.judge_log(log, day_limit=6, expect_version=VERSION)
     assert judged.status == "pass"
     walked = walk.walk_log(log, expect_version=VERSION)
     assert walked.status == "pass"
     assert walked.reason == "office_profitable"
     text = "\n".join(walked.lines)
-    assert "soak.walk warn=tick day=6 top=BizTick topMaxMs=1738.85 scanN=4" in text
+    assert "soak.walk warn=tick day=6 top=BizTick topMaxMs=1005.0 scanN=4" in text
     assert "reason=alarm_tick" not in text
 
 
@@ -1876,24 +1883,24 @@ def test_chain_hr_insured_then_office_diploma_then_law_firm_profitable():
     assert ins_at < office_at
 
 
-def _checkpoint_boot(day: int = 19) -> str:
+def _checkpoint_boot(day: int = 19, version: str = VERSION) -> str:
     return "\n".join(
         [
-            f"mod.loaded version={VERSION} build=3682",
+            f"mod.loaded version={version} build=3682",
             (
-                f"spend.store version={VERSION} day={day} street=ba:street_seventhavenue "
+                f"spend.store version={version} day={day} street=ba:street_seventhavenue "
                 f"number=20 kind=service sales=3684.4 goods=0 wages=0 rent=0 marketing=500 "
                 f"theft=0 license=0 ongoing=0 profit=900 check=900 gap=0"
             ),
-            f"autopilot.day version={VERSION} day={day} ran=true",
-            f"day.rolled version={VERSION} day={day}",
+            f"autopilot.day version={version} day={day} ran=true",
+            f"day.rolled version={version} day={day}",
         ]
     )
 
 
-def _warehouse_rented(day: int = 19, size: str = "I1", bays: int = 2) -> str:
+def _warehouse_rented(day: int = 19, size: str = "I1", bays: int = 2, version: str = VERSION) -> str:
     return (
-        f"warehouse.rented version={VERSION} day={day} street=ba:street_sixthavenue "
+        f"warehouse.rented version={version} day={day} street=ba:street_sixthavenue "
         f"number=12 size={size} bays={bays} call=Helpers.BuildingHelper.RentBuilding"
     )
 
@@ -2096,13 +2103,13 @@ def test_harvest_live_1_25_6_checkpoint_load_day_wall_does_not_fail_slow_clock()
     """Harvest: 1.25.10 cp_03 load-day skipActive=15.84 must not fail Walk-Soak slow_clock."""
     log = "\n".join(
         [
-            f"mod.loaded version={VERSION} build=3682",
-            f"needs.read version={VERSION} day=24 energy=86.57 hunger=94.95 happiness=100 energyOff=false happinessOff=false",
-            f"time.advanced version={VERSION} day=24 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+            "mod.loaded version=1.25.10 build=3682",
+            "needs.read version=1.25.10 day=24 energy=86.57 hunger=94.95 happiness=100 energyOff=false happinessOff=false",
+            "time.advanced version=1.25.10 day=24 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
             (
-                f"spend.store version={VERSION} day=24 street=ba:street_tenthavenue "
-                f"number=12 kind=service sales=11148.57 goods=0 wages=0 rent=0 marketing=0 "
-                f"theft=0 license=0 ongoing=0 profit=11148.57 check=11148.57 gap=0"
+                "spend.store version=1.25.10 day=24 street=ba:street_tenthavenue "
+                "number=12 kind=service sales=11148.57 goods=0 wages=0 rent=0 marketing=0 "
+                "theft=0 license=0 ongoing=0 profit=11148.57 check=11148.57 gap=0"
             ),
             (
                 "perf.summary day=24 skipActive=15.84 skipHeld=90.45 toggles=1 hitches=413 "
@@ -2112,12 +2119,12 @@ def test_harvest_live_1_25_6_checkpoint_load_day_wall_does_not_fail_slow_clock()
             ),
             "perf.summary day=25 skipActive=12.36 skipHeld=0 toggles=0 hitches=254 top=BizTick topMaxMs=1937.44",
             "perf.summary day=26 skipActive=12.96 skipHeld=0 toggles=0 hitches=254 top=BizTick topMaxMs=1186.54",
-            _warehouse_rented(day=24, size="I1", bays=2),
+            _warehouse_rented(day=24, size="I1", bays=2, version="1.25.10"),
         ]
     )
     result = walk.walk_log(
         log,
-        expect_version=VERSION,
+        expect_version="1.25.10",
         from_checkpoint="cp_03_hq_office",
         until_reason="warehouse_rented",
     )
@@ -2132,6 +2139,7 @@ def test_chain_checkpoint_day24_sales_wall_then_warehouse_rented():
     log = "\n".join(
         [
             f"mod.loaded version={VERSION} build=3682",
+            f"run.manifest version={VERSION} dirty=false checkpoint=cp_03_hq_office loadDay=24",
             f"needs.read version={VERSION} day=24 energy=86.57 hunger=94.95 happiness=100 energyOff=false happinessOff=false",
             f"time.advanced version={VERSION} day=24 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
             (
@@ -2146,11 +2154,14 @@ def test_chain_checkpoint_day24_sales_wall_then_warehouse_rented():
             "perf.summary day=25 skipActive=12.36 skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1",
             "perf.summary day=26 skipActive=12.96 skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1",
             "perf.summary day=27 skipActive=10.53 skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1",
+            "perf.summary day=28 skipActive=12.10 skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1",
+            "perf.summary day=29 skipActive=12.20 skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1",
+            "perf.summary day=30 skipActive=12.30 skipHeld=0 toggles=0 hitches=1 top=BizTick topMaxMs=1",
             _warehouse_rented(day=24, size="I1", bays=2),
         ]
     )
     samples = judge.day2_plus_wall_samples(judge.parse_log(log), from_checkpoint=True)
-    assert samples == [12.36, 12.96, 10.53]
+    assert samples == [12.36, 12.96, 10.53, 12.10, 12.20, 12.30]
     wall = judge.wall_check(judge.parse_log(log), from_checkpoint=True)
     assert wall.status == "pass"
     result = walk.walk_log(
@@ -2168,9 +2179,10 @@ def _warehouse_fitted(
     size: str = "I1",
     design: str = "Industrial",
     pallets: int = 42,
+    version: str = VERSION,
 ) -> str:
     return (
-        f"warehouse.fitted version={VERSION} day={day} street=ba:street_sixthavenue "
+        f"warehouse.fitted version={version} day={day} street=ba:street_sixthavenue "
         f"number=12 size={size} design={design} pallets={pallets} "
         f"call=BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet"
     )
@@ -3805,9 +3817,10 @@ def _retail_rented(
     day: int = 36,
     size: str = "M1",
     neighborhood: str = "ba:neighborhood_lowermanhattan",
+    version: str = VERSION,
 ) -> str:
     return (
-        f"retail.rented version={VERSION} day={day} street=ba:street_broadway "
+        f"retail.rented version={version} day={day} street=ba:street_broadway "
         f"number=22 size={size} neighborhood={neighborhood} "
         f"type=ba:businesstype_clothingstore call=Helpers.BuildingHelper.RentBuilding"
     )
@@ -3819,9 +3832,10 @@ def _retail_fitted(
     design: str = "Competitive",
     storage: int = 12,
     interior: int = 100,
+    version: str = VERSION,
 ) -> str:
     return (
-        f"retail.fitted version={VERSION} day={day} street=ba:street_broadway "
+        f"retail.fitted version={version} day={day} street=ba:street_broadway "
         f"number=22 size={size} design={design} storage={storage} interior={interior} "
         f"call=BusinessLayoutSets.BusinessLayoutSetHelper.InsertLayoutSet"
     )
@@ -4883,18 +4897,18 @@ def test_harvest_live_1_25_21_checkpoint_n40_mean_13_00_fails_walk_slow_clock():
         16.06, 12.36, 13.13, 13.38, 16.01, 12.71, 13.52, 16.04, 12.44, 12.74,
     ]
     rows = [
-        _checkpoint_boot(day=23),
+        _checkpoint_boot(day=23, version="1.25.21"),
         (
-            f"spend.store version={VERSION} day=23 street=ba:street_fifthavenue "
-            f"number=23 kind=service sales=12510.34 goods=0 wages=0 rent=0 marketing=0 "
-            f"theft=0 license=0 ongoing=0 profit=11041.8 check=11041.8 gap=0"
+            "spend.store version=1.25.21 day=23 street=ba:street_fifthavenue "
+            "number=23 kind=service sales=12510.34 goods=0 wages=0 rent=0 marketing=0 "
+            "theft=0 license=0 ongoing=0 profit=11041.8 check=11041.8 gap=0"
         ),
-        f"time.advanced version={VERSION} day=23 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+        "time.advanced version=1.25.21 day=23 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
         "perf.summary day=23 skipActive=16.32 skipHeld=94.56 toggles=1 hitches=439 top=FastTick topMaxMs=1689.4",
-        _warehouse_rented(day=23),
-        _warehouse_fitted(day=23),
-        _retail_rented(day=38),
-        _retail_fitted(day=38),
+        _warehouse_rented(day=23, version="1.25.21"),
+        _warehouse_fitted(day=23, version="1.25.21"),
+        _retail_rented(day=38, version="1.25.21"),
+        _retail_fitted(day=38, version="1.25.21"),
     ]
     for offset, skip in enumerate(samples_in):
         rows.append(
@@ -4902,7 +4916,7 @@ def test_harvest_live_1_25_21_checkpoint_n40_mean_13_00_fails_walk_slow_clock():
         )
     result = walk.walk_log(
         "\n".join(rows),
-        expect_version=VERSION,
+        expect_version="1.25.21",
         from_checkpoint="cp_03_hq_office",
         until_reason="retail_guarded",
     )
@@ -4919,18 +4933,18 @@ def test_chain_checkpoint_retail_fit_then_wall_slow_clock_before_guards():
         16.06, 12.36, 13.13, 13.38, 16.01, 12.71, 13.52, 16.04, 12.44, 12.74,
     ]
     rows = [
-        _checkpoint_boot(day=23),
+        _checkpoint_boot(day=23, version="1.25.21"),
         (
-            f"spend.store version={VERSION} day=23 street=ba:street_fifthavenue "
-            f"number=23 kind=service sales=12510.34 goods=0 wages=0 rent=0 marketing=0 "
-            f"theft=0 license=0 ongoing=0 profit=11041.8 check=11041.8 gap=0"
+            "spend.store version=1.25.21 day=23 street=ba:street_fifthavenue "
+            "number=23 kind=service sales=12510.34 goods=0 wages=0 rent=0 marketing=0 "
+            "theft=0 license=0 ongoing=0 profit=11041.8 check=11041.8 gap=0"
         ),
-        f"time.advanced version={VERSION} day=23 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+        "time.advanced version=1.25.21 day=23 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
         "perf.summary day=23 skipActive=16.32 skipHeld=94.56 toggles=1 hitches=439 top=FastTick topMaxMs=1689.4",
-        _warehouse_rented(day=23),
-        _warehouse_fitted(day=23),
-        _retail_rented(day=38),
-        _retail_fitted(day=38),
+        _warehouse_rented(day=23, version="1.25.21"),
+        _warehouse_fitted(day=23, version="1.25.21"),
+        _retail_rented(day=38, version="1.25.21"),
+        _retail_fitted(day=38, version="1.25.21"),
     ]
     for offset, skip in enumerate(samples_in):
         rows.append(
@@ -4938,7 +4952,7 @@ def test_chain_checkpoint_retail_fit_then_wall_slow_clock_before_guards():
         )
     result = walk.walk_log(
         "\n".join(rows),
-        expect_version=VERSION,
+        expect_version="1.25.21",
         from_checkpoint="cp_03_hq_office",
         until_reason="retail_guarded",
     )
@@ -5490,16 +5504,16 @@ def test_harvest_live_1_25_22_checkpoint_n5_mean_13_39_fails_walk_slow_clock():
     """
     samples_in = [13.28, 12.69, 12.97, 13.99, 14.04]
     rows = [
-        _checkpoint_boot(day=23),
+        _checkpoint_boot(day=23, version="1.25.22"),
         (
-            f"spend.store version={VERSION} day=23 street=ba:street_fifthavenue "
-            f"number=23 kind=service sales=12516.9 goods=0 wages=0 rent=0 marketing=0 "
-            f"theft=0 license=0 ongoing=0 profit=12269.36 check=12269.36 gap=0"
+            "spend.store version=1.25.22 day=23 street=ba:street_fifthavenue "
+            "number=23 kind=service sales=12516.9 goods=0 wages=0 rent=0 marketing=0 "
+            "theft=0 license=0 ongoing=0 profit=12269.36 check=12269.36 gap=0"
         ),
-        f"time.advanced version={VERSION} day=23 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+        "time.advanced version=1.25.22 day=23 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
         "perf.summary day=23 skipActive=13.53 skipHeld=134.43 toggles=1 hitches=396 top=FastTick topMaxMs=1631.53",
-        _warehouse_rented(day=23),
-        _warehouse_fitted(day=23),
+        _warehouse_rented(day=23, version="1.25.22"),
+        _warehouse_fitted(day=23, version="1.25.22"),
     ]
     for offset, skip in enumerate(samples_in):
         rows.append(
@@ -5507,7 +5521,7 @@ def test_harvest_live_1_25_22_checkpoint_n5_mean_13_39_fails_walk_slow_clock():
         )
     result = walk.walk_log(
         "\n".join(rows),
-        expect_version=VERSION,
+        expect_version="1.25.22",
         from_checkpoint="cp_03_hq_office",
         until_reason="wh_retail",
     )
@@ -5519,16 +5533,16 @@ def test_chain_checkpoint_warehouse_then_wall_slow_clock_before_wh_retail():
     """Chain: cp_03 load → sales → warehouse.rented → warehouse.fitted → post-load wall mean over 13 → slow_clock."""
     samples_in = [13.28, 12.69, 12.97, 13.99, 14.04]
     rows = [
-        _checkpoint_boot(day=23),
+        _checkpoint_boot(day=23, version="1.25.22"),
         (
-            f"spend.store version={VERSION} day=23 street=ba:street_fifthavenue "
-            f"number=23 kind=service sales=12516.9 goods=0 wages=0 rent=0 marketing=0 "
-            f"theft=0 license=0 ongoing=0 profit=12269.36 check=12269.36 gap=0"
+            "spend.store version=1.25.22 day=23 street=ba:street_fifthavenue "
+            "number=23 kind=service sales=12516.9 goods=0 wages=0 rent=0 marketing=0 "
+            "theft=0 license=0 ongoing=0 profit=12269.36 check=12269.36 gap=0"
         ),
-        f"time.advanced version={VERSION} day=23 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
+        "time.advanced version=1.25.22 day=23 span=365d rate=153 reason=frame call=Timemachine.TimeMachine.SkipTime",
         "perf.summary day=23 skipActive=13.53 skipHeld=134.43 toggles=1 hitches=396 top=FastTick topMaxMs=1631.53",
-        _warehouse_rented(day=23),
-        _warehouse_fitted(day=23),
+        _warehouse_rented(day=23, version="1.25.22"),
+        _warehouse_fitted(day=23, version="1.25.22"),
     ]
     for offset, skip in enumerate(samples_in):
         rows.append(
@@ -5536,7 +5550,7 @@ def test_chain_checkpoint_warehouse_then_wall_slow_clock_before_wh_retail():
         )
     result = walk.walk_log(
         "\n".join(rows),
-        expect_version=VERSION,
+        expect_version="1.25.22",
         from_checkpoint="cp_03_hq_office",
         until_reason="wh_retail",
     )
