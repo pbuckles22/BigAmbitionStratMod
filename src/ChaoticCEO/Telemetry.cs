@@ -16,10 +16,14 @@ namespace ChaoticCEO
         private const int BaseWidth = 25;
         private static readonly string UnknownCells = "," + string.Join(",", Enumerable.Repeat("na", 9));
 
-        private static readonly Dictionary<string, string> Logs =
-            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<string, string> LogDays =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private static readonly Dictionary<string, int> Scanned =
+            new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        private static readonly Dictionary<string, string> Pending =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private static readonly Dictionary<string, Dictionary<string, DayFacts>> Facts =
+            new Dictionary<string, Dictionary<string, DayFacts>>(StringComparer.OrdinalIgnoreCase);
 
         public static string CsvPath(string localAppData)
         {
@@ -28,8 +32,10 @@ namespace ChaoticCEO
 
         public static void Reset()
         {
-            Logs.Clear();
             LogDays.Clear();
+            Scanned.Clear();
+            Pending.Clear();
+            Facts.Clear();
         }
 
         public static void Forget(string? logPath)
@@ -39,33 +45,151 @@ namespace ChaoticCEO
                 return;
             }
 
-            Logs.Remove(logPath);
             LogDays.Remove(logPath);
+            Scanned.Remove(logPath);
+            Pending.Remove(logPath);
+            Facts.Remove(logPath);
         }
 
-        private static string ReadLog(string logPath, string day)
+        private static DayFacts ReadDay(string logPath, string day)
         {
-            if (Logs.TryGetValue(logPath, out var cached)
-                && LogDays.TryGetValue(logPath, out var heldDay)
-                && heldDay == day)
+            if (!LogDays.TryGetValue(logPath, out var heldDay) || heldDay != day)
             {
-                return cached;
+                Ingest(logPath);
+                LogDays[logPath] = day ?? "";
             }
 
+            if (!Facts.TryGetValue(logPath, out var days) || days == null)
+            {
+                days = new Dictionary<string, DayFacts>(StringComparer.Ordinal);
+                Facts[logPath] = days;
+            }
+
+            if (!days.TryGetValue(day ?? "", out var facts) || facts == null)
+            {
+                facts = new DayFacts();
+                days[day ?? ""] = facts;
+            }
+
+            return facts;
+        }
+
+        private static void Ingest(string logPath)
+        {
             var text = File.Exists(logPath) ? LoadLog.ReadAllText(logPath) : "";
-            Logs[logPath] = text;
-            LogDays[logPath] = day ?? "";
-            return text;
+            var start = Scanned.TryGetValue(logPath, out var held) ? held : 0;
+            if (text.Length < start)
+            {
+                start = 0;
+                Pending[logPath] = "";
+                Facts[logPath] = new Dictionary<string, DayFacts>(StringComparer.Ordinal);
+            }
+
+            var pending = Pending.TryGetValue(logPath, out var heldPending) ? heldPending : "";
+            var chunk = pending + (start < text.Length ? text.Substring(start) : "");
+            if (!Facts.TryGetValue(logPath, out var days) || days == null)
+            {
+                days = new Dictionary<string, DayFacts>(StringComparer.Ordinal);
+                Facts[logPath] = days;
+            }
+
+            var lineStart = 0;
+            for (var i = 0; i < chunk.Length; i++)
+            {
+                if (chunk[i] != '\n')
+                {
+                    continue;
+                }
+
+                TakeLine(days, chunk.Substring(lineStart, i - lineStart));
+                lineStart = i + 1;
+            }
+
+            Pending[logPath] = lineStart < chunk.Length ? chunk.Substring(lineStart) : "";
+            Scanned[logPath] = text.Length;
+        }
+
+        private static void TakeLine(Dictionary<string, DayFacts> days, string raw)
+        {
+            var line = raw.Trim().TrimEnd('\r');
+            if (line.Length == 0)
+            {
+                return;
+            }
+
+            var day = DayOf(line);
+            if (day.Length == 0)
+            {
+                return;
+            }
+
+            if (!days.TryGetValue(day, out var facts) || facts == null)
+            {
+                facts = new DayFacts();
+                days[day] = facts;
+            }
+
+            facts.Lines.Add(line);
+            if (line.StartsWith("audit.summary ", StringComparison.Ordinal))
+            {
+                facts.Summary = line;
+            }
+
+            if (!line.StartsWith("audit.healed ", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            var at = line.IndexOf("action=", StringComparison.Ordinal);
+            if (at < 0)
+            {
+                return;
+            }
+
+            var rest = line.Substring(at + "action=".Length);
+            var end = rest.IndexOf(' ');
+            facts.Actions.Add(end < 0 ? rest : rest.Substring(0, end));
+        }
+
+        private static string DayOf(string line)
+        {
+            var token = "day=";
+            var at = 0;
+            while (at < line.Length)
+            {
+                var found = line.IndexOf(token, at, StringComparison.Ordinal);
+                if (found < 0)
+                {
+                    return "";
+                }
+
+                if (found > 0 && line[found - 1] != ' ')
+                {
+                    at = found + token.Length;
+                    continue;
+                }
+
+                var start = found + token.Length;
+                var end = start;
+                while (end < line.Length && char.IsDigit(line[end]))
+                {
+                    end++;
+                }
+
+                return end == start ? "" : line.Substring(start, end - start);
+            }
+
+            return "";
         }
 
         public static string Record(string localAppData, string? bar, string? health, string? controls)
         {
             var day = After(bar, "Day ");
             var logPath = LoadLog.CeoLogPath(localAppData ?? "");
-            var log = ReadLog(logPath, day);
-            var summary = LastSummary(log, day);
-            var actions = Actions(log, day);
-            var forensic = Forensics(log, day);
+            var facts = ReadDay(logPath, day);
+            var summary = facts.Summary;
+            var actions = string.Join("|", facts.Actions);
+            var forensic = Forensics(facts.Lines);
             var row = string.Join(
                 ",",
                 day,
@@ -121,14 +245,30 @@ namespace ChaoticCEO
                 }
             }
 
+            var appended = false;
             if (!replaced)
             {
-                lines.Add(row + (extra ?? Blank(lines)));
+                var next = row + (extra ?? Blank(lines));
+                if (CanAppend(path, lines, day))
+                {
+                    File.AppendAllText(path, next + "\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                    HistoryWork.NoteCsvAppend();
+                    appended = true;
+                    lines.Add(next);
+                }
+                else
+                {
+                    lines.Add(next);
+                }
             }
 
-            Sort(lines);
+            if (!appended)
+            {
+                Sort(lines);
+                HistoryWork.NoteCsvRewrite();
+                File.WriteAllText(path, string.Join("\n", lines) + "\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            }
 
-            File.WriteAllText(path, string.Join("\n", lines) + "\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
             if (replaced)
             {
                 return "";
@@ -152,8 +292,8 @@ namespace ChaoticCEO
             }
 
             var logPath = LoadLog.CeoLogPath(localAppData);
-            var log = ReadLog(logPath, day.ToString(CultureInfo.InvariantCulture));
-            var forensic = Forensics(log, day.ToString(CultureInfo.InvariantCulture));
+            var facts = ReadDay(logPath, day.ToString(CultureInfo.InvariantCulture));
+            var forensic = Forensics(facts.Lines);
             var tail = new[]
             {
                 forensic.SpendBlocked.ToString(CultureInfo.InvariantCulture),
@@ -218,11 +358,67 @@ namespace ChaoticCEO
                 }
 
                 cells.AddRange(tail);
-                lines.Add(string.Join(",", cells) + (extra ?? Blank(lines)));
+                var next = string.Join(",", cells) + (extra ?? Blank(lines));
+                if (CanAppend(path, lines, key))
+                {
+                    File.AppendAllText(path, next + "\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                    HistoryWork.NoteCsvAppend();
+                    return;
+                }
+
+                lines.Add(next);
             }
 
             Sort(lines);
+            HistoryWork.NoteCsvRewrite();
             File.WriteAllText(path, string.Join("\n", lines) + "\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        }
+
+        private static bool CanAppend(string path, List<string> lines, string day)
+        {
+            if (!File.Exists(path) || lines.Count == 0)
+            {
+                return false;
+            }
+
+            var disk = LoadLog.ReadAllLines(path);
+            if (disk.Length != lines.Count)
+            {
+                return false;
+            }
+
+            for (var index = 0; index < disk.Length; index++)
+            {
+                if (TrimBom(disk[index]) != TrimBom(lines[index]))
+                {
+                    return false;
+                }
+            }
+
+            var header = TrimBom(lines[0]);
+            if (header != Header && header != ExtendedHeader)
+            {
+                return false;
+            }
+
+            if (!int.TryParse(day, NumberStyles.Integer, CultureInfo.InvariantCulture, out var next))
+            {
+                return false;
+            }
+
+            var prior = 0;
+            for (var index = 1; index < lines.Count; index++)
+            {
+                var current = DayCell(lines[index]);
+                if (current < prior)
+                {
+                    return false;
+                }
+
+                prior = current;
+            }
+
+            return prior < next;
         }
 
         private static string After(string? text, string label)
@@ -271,72 +467,6 @@ namespace ChaoticCEO
             }
 
             return end == 0 ? "0" : rest.Substring(0, end);
-        }
-
-        private static string? LastSummary(string log, string day)
-        {
-            string? found = null;
-            var lines = log.Split('\n');
-            foreach (var raw in lines)
-            {
-                var line = raw.Trim().TrimEnd('\r');
-                if (line.StartsWith("audit.summary ", StringComparison.Ordinal) && HasDay(line, day))
-                {
-                    found = line;
-                }
-            }
-
-            return found;
-        }
-
-        private static string Actions(string log, string day)
-        {
-            var names = new List<string>();
-            var lines = log.Split('\n');
-            foreach (var raw in lines)
-            {
-                var line = raw.Trim().TrimEnd('\r');
-                if (!line.StartsWith("audit.healed ", StringComparison.Ordinal) || !HasDay(line, day))
-                {
-                    continue;
-                }
-
-                var at = line.IndexOf("action=", StringComparison.Ordinal);
-                if (at < 0)
-                {
-                    continue;
-                }
-
-                var rest = line.Substring(at + "action=".Length);
-                var end = rest.IndexOf(' ');
-                names.Add(end < 0 ? rest : rest.Substring(0, end));
-            }
-
-            return string.Join("|", names);
-        }
-
-        private static bool HasDay(string line, string day)
-        {
-            var token = "day=" + day;
-            var at = 0;
-            while (at < line.Length)
-            {
-                var found = line.IndexOf(token, at, StringComparison.Ordinal);
-                if (found < 0)
-                {
-                    return false;
-                }
-
-                var after = found + token.Length;
-                if (after >= line.Length || !char.IsDigit(line[after]))
-                {
-                    return true;
-                }
-
-                at = after;
-            }
-
-            return false;
         }
 
         private static bool Contains(string? text, string token)
@@ -470,9 +600,8 @@ namespace ChaoticCEO
             return string.IsNullOrEmpty(value) ? "" : value.TrimStart('\ufeff').TrimEnd('\r');
         }
 
-        private static ForensicCounts Forensics(string log, string day)
+        private static ForensicCounts Forensics(List<string> lines)
         {
-            var lines = DayLines(log, day);
             return new ForensicCounts(
                 CountPrefix(lines, "spend.blocked "),
                 CountPrefix(lines, "block.named "),
@@ -483,23 +612,6 @@ namespace ChaoticCEO
                 CountPrefix(lines, "breaker.tripped "),
                 RollbackPaths(lines),
                 CashGapAlerts(lines));
-        }
-
-        private static List<string> DayLines(string log, string day)
-        {
-            var lines = new List<string>();
-            foreach (var raw in log.Split('\n'))
-            {
-                var line = raw.Trim().TrimEnd('\r');
-                if (line.Length == 0 || !HasDay(line, day))
-                {
-                    continue;
-                }
-
-                lines.Add(line);
-            }
-
-            return lines;
         }
 
         private static int CountPrefix(List<string> lines, string prefix)
@@ -591,6 +703,13 @@ namespace ChaoticCEO
             var rest = line.Substring(at + token.Length);
             var end = rest.IndexOf(' ');
             return end < 0 ? rest : rest.Substring(0, end);
+        }
+
+        private sealed class DayFacts
+        {
+            public string? Summary { get; set; }
+            public List<string> Actions { get; } = new List<string>();
+            public List<string> Lines { get; } = new List<string>();
         }
 
         private readonly struct ForensicCounts

@@ -517,7 +517,7 @@ public class PerfProbeTests
     [Fact]
     public void PerfProbe_flush_top_ignores_the_outer_modwork_wrapper()
     {
-        // Live 1.25.38 named top=ModWork because the outer frame wrap beat BizTick.
+        // Live 1.25.39 named top=ModWork because the outer frame wrap beat BizTick.
         PerfProbe.Reset();
         var oneSec = Stopwatch.Frequency;
         PerfProbe.Add(TimingPhase.ModWork, oneSec);
@@ -602,7 +602,7 @@ public class PerfProbeTests
     [Fact]
     public void ClockOnly_turns_off_when_the_cfg_line_is_removed()
     {
-        // Live 1.25.38: deleting clock=only mid-run must turn the brain back on.
+        // Live 1.25.39: deleting clock=only mid-run must turn the brain back on.
         using var dir = new TempPerfDir();
         Directory.CreateDirectory(Path.Combine(dir.Path, "ChaoticCEO"));
         var cfg = Path.Combine(dir.Path, "ChaoticCEO", "ceo.cfg");

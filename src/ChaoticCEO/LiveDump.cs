@@ -5396,10 +5396,7 @@ namespace ChaoticCEO
             using (PerfProbe.MeasureRollStep("Roll.SpendDump"))
             {
                 var spent = SpendDumpBridge.Lines(current);
-                foreach (var spend in spent)
-                {
-                    DailyCost.Record(localAppData, spend);
-                }
+                DailyCost.RecordMany(localAppData, spent);
 
                 PrepareSidecar(localAppData, current, parts.Daily, spent);
             }

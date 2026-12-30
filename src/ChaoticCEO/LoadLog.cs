@@ -7,7 +7,7 @@ namespace ChaoticCEO
 {
     public static class LoadLog
     {
-        public const string Version = "1.25.38";
+        public const string Version = "1.25.39";
         public const string PinnedBuild = "3682";
         public const string ModId = "ChaoticCEO";
         public const int HistoryLimit = 200;
@@ -20,6 +20,8 @@ namespace ChaoticCEO
             new Dictionary<string, StreamWriter>(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<string, string> Texts =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private static readonly Dictionary<string, StringBuilder> Builders =
+            new Dictionary<string, StringBuilder>(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<string, string[]> Lines =
             new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
 
@@ -74,6 +76,7 @@ namespace ChaoticCEO
                 var writer = Writer(path);
                 writer.Write(text);
                 writer.Flush();
+                HistoryWork.NoteLogAppend();
                 if (CachePath(path))
                 {
                     RememberText(path, text, append: true);
@@ -124,13 +127,21 @@ namespace ChaoticCEO
                         return cached;
                     }
 
-                    var loaded = ReadDisk(path);
+                    if (Builders.TryGetValue(key, out var builder) && builder != null)
+                    {
+                        var snapshot = builder.ToString();
+                        Texts[key] = snapshot;
+                        return snapshot;
+                    }
+
+                    var loaded = File.Exists(path) ? ReadDisk(path) : "";
+                    Builders[key] = new StringBuilder(loaded);
                     Texts[key] = loaded;
                     return loaded;
                 }
             }
 
-            return ReadDisk(path);
+            return File.Exists(path) ? ReadDisk(path) : "";
         }
 
         private static string ReadDisk(string path)
@@ -532,16 +543,25 @@ namespace ChaoticCEO
         {
             var key = TextKey(path);
             Lines.Remove(key);
-            if (append && Texts.TryGetValue(key, out var held) && held != null)
+            Texts.Remove(key);
+            if (append)
             {
-                Texts[key] = held + (text ?? "");
+                if (!Builders.TryGetValue(key, out var builder) || builder == null)
+                {
+                    var loaded = File.Exists(path) ? ReadDisk(path) : (text ?? "");
+                    Builders[key] = new StringBuilder(loaded);
+                    HistoryWork.NoteCacheAppend();
+                    return;
+                }
+
+                builder.Append(text ?? "");
+                HistoryWork.NoteCacheAppend();
                 return;
             }
 
-            if (!append)
-            {
-                Texts[key] = text ?? "";
-            }
+            var replaced = text ?? "";
+            Builders[key] = new StringBuilder(replaced);
+            Texts[key] = replaced;
         }
 
         private static StreamWriter Writer(string path)

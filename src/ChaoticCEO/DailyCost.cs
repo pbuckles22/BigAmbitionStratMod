@@ -158,6 +158,43 @@ namespace ChaoticCEO
             return line;
         }
 
+        public static IReadOnlyList<string> RecordMany(string? localAppData, IReadOnlyList<string>? lines)
+        {
+            if (lines == null || lines.Count == 0)
+            {
+                return Array.Empty<string>();
+            }
+
+            var written = new List<string>();
+            var block = new System.Text.StringBuilder();
+            foreach (var line in lines)
+            {
+                if (string.IsNullOrEmpty(line))
+                {
+                    continue;
+                }
+
+                written.Add(line);
+                block.Append(line);
+                block.Append(Environment.NewLine);
+            }
+
+            if (written.Count == 0 || string.IsNullOrEmpty(localAppData))
+            {
+                return written;
+            }
+
+            var path = LoadLog.CeoLogPath(localAppData);
+            var directory = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            LoadLog.AppendRaw(path, block.ToString());
+            return written;
+        }
+
         private static decimal NonNegative(float value)
         {
             if (value <= 0f)

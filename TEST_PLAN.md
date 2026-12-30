@@ -2728,6 +2728,33 @@ Tier 1: `LogRouterTests` (`LogRouter_sends_stock_rows_to_trace_with_zeroes`, `Lo
 
 Known limits: `ceo.log` is expected near 45 KB per day, so the 5 KB budget warns. Marketing columns fill only on days that logged a marketing line for that store. After seven days the hub report shows only runtime flags for purged days. DREAM shows what followed a decision and does not prove cause.
 
+## Story 10.6e.2 - Flat cost over a long game
+
+Public **1.25.39**. Doctrine [06](doc/requirements/strategy/06_soak_milestones_and_copilot.md) ALARM_TICK and [07](doc/requirements/strategy/07_analytics_and_monitoring.md) Law 12. Chain: `long history → day roll → bounded work → same decisions`.
+
+- `LoadLog` extends the cached `ceo.log` in place. Each append no longer copies the prior text.
+- `DailyCost.RecordMany` writes one midnight spend block in a single append. `LiveDump.Roll` uses that batch. Spend lines stay the same.
+- `Telemetry` reads only the new log tail for the requested day, and a later day appends one `telemetry.csv` row. A same-day replace still rewrites that row and keeps the first dry count.
+- Game decisions stay the same. Scene scans stay **10.6e.3**. Speed-gate limits stay until **10.6e.5**. The day-150 save is still missing; **10.6e.6** is the long-run proof.
+
+Tier 1: `LoadLog_append_extends_the_cache_without_rebuilding_prior_text`, `DailyCost_RecordMany_writes_the_spend_block_in_one_append`, `DailyCost_RecordMany_keeps_an_empty_block_silent`, `Telemetry_a_later_day_reads_the_new_tail_and_appends_the_csv_row`, `Telemetry_same_day_replace_rewrites_the_row_and_keeps_the_first_dry_count`, `Telemetry_a_long_prior_history_still_counts_only_that_day`, `LoadLog_NoteOnce_still_dedups_after_a_long_cached_log`, `Chain_long_history_day_roll_bounded_work_same_decisions`, `Chain_batched_spend_dump_then_telemetry_keeps_the_same_day_row`. special case: live `Roll.SpendDump` and `Telemetry` milliseconds need the running game.
+
+1. **Where you are:** `Load Game → Wanda Tocco → cp_04_wh_retail`. The Judge-Soak watcher must already be waiting. This slice keeps the same city decisions and cuts history-growing log and telemetry work.
+2. **What you should see:** The city still hires, restocks, and sells. `ceo.log` still writes the same `spend.store` / `spend.move` lines and `telemetry.written`. `perf.roll` still names `Roll.SpendDump`, and later days should not climb the way **1.25.38** did.
+3. **Steps:**
+   1. Start the watcher first:
+      `python script/Judge-Soak.py --expect-version 1.25.39 --day-limit 6 --from-checkpoint cp_04_wh_retail --watch`
+   2. Restart the game so it loads the new build, then `Load Game → Wanda Tocco → cp_04_wh_retail`.
+   3. Leave skip running through the watch.
+   4. After the judge line, run `python script/Check-SoakWall.py --expect-version 1.25.39 --from-checkpoint`.
+   5. Run `python script/Report-Perf.py --log %LocalAppData%\ChaoticCEO\ceo.log`.
+4. **PASS if** Judge-Soak prints `status=pass reason=sales`, wall mean stays at or under 13.0 s, and spend / telemetry lines still appear. **FAIL if** sales stop, a spend line is missing, or the wall gate fails.
+5. Evidence: `spend.store`; `telemetry.written`; `perf.roll` `SpendDumpMs=`; `perf.summary` `modMs=` `topCall=`. Secondary: `perf.trend`.
+6. Version marker: `mod.loaded version=1.25.39`.
+7. **Stop at: load day + 6.** This slice is partial: cheaper ticks stay **10.6e.3**, and the day-200 proof stays **10.6e.6**.
+
+**Human + Judge PASS 2026-12-29 (CMPH):** `Load Game → Wanda Tocco → cp_04_wh_retail`. `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.25.39`; `Check-SoakWall --from-checkpoint` `status=pass reason=wall n=11 mean=12.14 max=12.86`. Days 69–76 `SpendDumpMs=2.64`–`6.58`. `perf.trend status=scored runs=1 days=7 meanDay=12.17 meanMod=2499.33 buildings=11`. `telemetry.csv` updated days 68–71; `telemetry.written` stayed silent because those day rows already existed. **Stop at: load day + 6.**
+
 ## Story 10.6e.1 - Day timing and attribution
 
 Public **1.25.38**. Doctrine [06](doc/requirements/strategy/06_soak_milestones_and_copilot.md) ALARM_TICK and [07](doc/requirements/strategy/07_analytics_and_monitoring.md) Law 12. Chain: `day change → day sample → mod attribution → trend report`.
