@@ -5395,10 +5395,13 @@ namespace ChaoticCEO
             DailyCost.Record(localAppData, DailyCost.Line(current.Day, Cash(current), parts));
             using (PerfProbe.MeasureRollStep("Roll.SpendDump"))
             {
-                foreach (var spend in SpendDumpBridge.Lines(current))
+                var spent = SpendDumpBridge.Lines(current);
+                foreach (var spend in spent)
                 {
                     DailyCost.Record(localAppData, spend);
                 }
+
+                PrepareSidecar(localAppData, current, parts.Daily, spent);
             }
 
             IReadOnlyList<GarageCargo> cargos;
@@ -5440,6 +5443,26 @@ namespace ChaoticCEO
                 Holds(current),
                 needs,
                 sales);
+        }
+
+        private static void PrepareSidecar(string localAppData, GameInstance current, decimal dailyCost, IReadOnlyList<string> spent)
+        {
+            if (!LogRouter.IsOpen(localAppData))
+            {
+                return;
+            }
+
+            MoneyEval? money = null;
+            try
+            {
+                money = new MoneyEval(Cash(current), dailyCost, RestockBridge.PendingDue(current), BankLoanBridge.LiveLoans());
+            }
+            catch (Exception ex)
+            {
+                CrashTrace.Seen(ex, "LiveDump.PrepareSidecar.1", "");
+            }
+
+            LogRouter.Prepare(localAppData, current.Day, spent, money);
         }
 
         public static IReadOnlyList<FinancialDay> Days(GameInstance? current)
@@ -5940,7 +5963,9 @@ namespace ChaoticCEO
             var liveLoans = BankLoanBridge.LiveLoans();
             var existingDaily = BankLoan.SumDailyPayments(liveLoans);
             var offers = BankLoanBridge.Offers(profit, shortfall, existingDaily);
-            var money = Money.Decide(
+            LogRouter.LoanDecision(
+                localAppData,
+                current.Day,
                 stage,
                 cash,
                 cost,
@@ -5953,7 +5978,8 @@ namespace ChaoticCEO
                 pendingImports: RestockBridge.PendingDue(current),
                 higherRoiQueued: HigherRoiQueued(current, cash, cost, pendingForLoan, fullCapexNeed, ownedCount),
                 pendingTop: pendingTop,
-                existingDailyPayments: existingDaily);
+                existingDailyPayments: existingDaily,
+                pick: out var money);
             var run = Run.Decide(LiveRunFacts(current, localAppData, health));
             var cargos = ReadGarageCargo(current);
             var due = TaxBillBridge.Due();

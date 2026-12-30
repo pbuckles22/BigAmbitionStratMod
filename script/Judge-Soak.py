@@ -40,6 +40,18 @@ def _load_judge():
     return module
 
 
+def _evidence(soak, path: Path, text: str, watching: bool):
+    """10.6d.3 sidecar check. Archived tool sets without sidecar.py skip it."""
+    tool = HERE / "sidecar.py"
+    if "sidecar." not in (text or "") or not tool.is_file():
+        return "", None
+    spec = importlib.util.spec_from_file_location("sidecar", tool)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module.report(soak, text, path.parent, live=watching)
+
+
 def _default_log() -> Path:
     local = os.environ.get("LOCALAPPDATA", "")
     return Path(local) / "ChaoticCEO" / "ceo.log"
@@ -236,11 +248,20 @@ def _watch_loop(
                 from_checkpoint=bool(args.from_checkpoint),
             )
 
+        evidence = ""
+        timing_due = args.watch and not args.from_checkpoint and not soak.timing_complete(timing, timing_through)
+        if result.status == "fail" or (result.status == "pass" and not timing_due):
+            evidence, fault = _evidence(soak, path, _session_text(path, watch_text, args.watch), args.watch)
+            if fault and result.status == "pass":
+                result = soak.Judgment("fail", fault[0], fault[1], result.max_sales, result.version)
+
         line = soak.format_judgment(result)
         if line != last:
             print(line)
             sys.stdout.flush()
             last = line
+        if evidence:
+            print(evidence)
 
         if result.status == "fail":
             if args.watch:

@@ -11,6 +11,11 @@ namespace ChaoticCEO
     {
         public const string Header = "day,cash,netWorth,profit,stage,unconnected,emptySlots,dry,mixed,unstaffed,missingPlans,cashBelowReserve,pinMismatch,healed,actions,spendBlocked,namedBlocks,repeatedBlocks,silentNoops,partialMutations,crashes,breakerTrips,rollbackPaths,cashGapAlerts,forensicAnomalies";
 
+        // 10.6d.3 money columns, added once a routed run writes the file.
+        public const string ExtendedHeader = Header + ",debt,dailyInterest,loanPayDay,reserve,pending,avail,rawCapBy,rawCapped,loanSkipped";
+        private const int BaseWidth = 25;
+        private static readonly string UnknownCells = "," + string.Join(",", Enumerable.Repeat("na", 9));
+
         private static readonly Dictionary<string, string> Logs =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<string, string> LogDays =
@@ -101,7 +106,8 @@ namespace ChaoticCEO
                 lines.AddRange(LoadLog.ReadAllLines(path));
             }
 
-            lines = Normalize(lines);
+            lines = Normalize(lines, localAppData ?? "");
+            var extra = Extra(lines, localAppData ?? "", day);
 
             var replaced = false;
             for (var index = 1; index < lines.Count; index++)
@@ -109,7 +115,7 @@ namespace ChaoticCEO
                 var cells = lines[index].Split(',');
                 if (cells.Length > 0 && cells[0] == day)
                 {
-                    lines[index] = row;
+                    lines[index] = row + (extra ?? Kept(cells));
                     replaced = true;
                     break;
                 }
@@ -117,7 +123,7 @@ namespace ChaoticCEO
 
             if (!replaced)
             {
-                lines.Add(row);
+                lines.Add(row + (extra ?? Blank(lines)));
             }
 
             Sort(lines);
@@ -174,8 +180,9 @@ namespace ChaoticCEO
                 lines.AddRange(LoadLog.ReadAllLines(path));
             }
 
-            lines = Normalize(lines);
+            lines = Normalize(lines, localAppData);
             var key = day.ToString(CultureInfo.InvariantCulture);
+            var extra = Extra(lines, localAppData, key);
             var replaced = false;
             for (var index = 1; index < lines.Count; index++)
             {
@@ -185,6 +192,7 @@ namespace ChaoticCEO
                     continue;
                 }
 
+                var kept = extra ?? Kept(cells);
                 while (cells.Count < 15)
                 {
                     cells.Add("");
@@ -196,7 +204,7 @@ namespace ChaoticCEO
                 }
 
                 cells.AddRange(tail);
-                lines[index] = string.Join(",", cells);
+                lines[index] = string.Join(",", cells) + kept;
                 replaced = true;
                 break;
             }
@@ -210,7 +218,7 @@ namespace ChaoticCEO
                 }
 
                 cells.AddRange(tail);
-                lines.Add(string.Join(",", cells));
+                lines.Add(string.Join(",", cells) + (extra ?? Blank(lines)));
             }
 
             Sort(lines);
@@ -336,6 +344,62 @@ namespace ChaoticCEO
             return !string.IsNullOrEmpty(text) && text.IndexOf(token, StringComparison.Ordinal) >= 0;
         }
 
+        private static string? Extra(List<string> lines, string localAppData, string day)
+        {
+            if (lines[0] != ExtendedHeader
+                || !int.TryParse(day, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number))
+            {
+                return null;
+            }
+
+            var cells = LogRouter.TelemetryCells(localAppData, number);
+            return cells == null ? null : "," + string.Join(",", cells);
+        }
+
+        private static string Blank(List<string> lines)
+        {
+            return lines[0] == ExtendedHeader ? UnknownCells : "";
+        }
+
+        private static string Kept(IReadOnlyList<string> cells)
+        {
+            return cells.Count > BaseWidth ? "," + string.Join(",", cells.Skip(BaseWidth)) : "";
+        }
+
+        private static List<string> Normalize(List<string> lines, string localAppData)
+        {
+            var extended = lines.Count > 0 && TrimBom(lines[0]) == ExtendedHeader;
+            lines = Normalize(lines);
+            if (!extended && !LogRouter.IsOpen(localAppData))
+            {
+                return lines;
+            }
+
+            lines[0] = ExtendedHeader;
+            for (var index = 1; index < lines.Count; index++)
+            {
+                var cells = lines[index].Split(',').ToList();
+                if (cells.Count >= BaseWidth + 9)
+                {
+                    continue;
+                }
+
+                while (cells.Count < BaseWidth)
+                {
+                    cells.Add("0");
+                }
+
+                while (cells.Count < BaseWidth + 9)
+                {
+                    cells.Add("na");
+                }
+
+                lines[index] = string.Join(",", cells);
+            }
+
+            return lines;
+        }
+
         private static List<string> Normalize(List<string> lines)
         {
             if (lines.Count == 0)
@@ -386,8 +450,7 @@ namespace ChaoticCEO
             }
 
             rows.Sort((left, right) => DayCell(left).CompareTo(DayCell(right)));
-            lines.Clear();
-            lines.Add(Header);
+            lines.RemoveRange(1, lines.Count - 1);
             lines.AddRange(rows);
         }
 

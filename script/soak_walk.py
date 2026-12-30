@@ -64,6 +64,17 @@ def load_hub_monitor():
     return module
 
 
+def load_sidecar():
+    path = Path(__file__).resolve().parent / "sidecar.py"
+    if not path.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("sidecar", path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
 @dataclass
 class WalkStep:
     name: str
@@ -1940,6 +1951,15 @@ def walk_log(
             return finish("fail", "missing_factory_staffed")
         if judged.status == "pass":
             return finish("pending", "waiting_for_factory_staffed")
+    if until_reason == "sidecar":
+        side = load_sidecar()
+        status, reason, at = side.score(body) if side else ("fail", "sidecar_tool_missing", 0)
+        if status != "pending":
+            return finish(status, reason, at or soak_day)
+        side_until = until_day if until_day > 40 else 85
+        if soak_day > side_until or finished_day >= side_until:
+            return finish("fail", "missing_sidecar")
+        return finish("pending", reason)
     if until_reason == "hub_monitor":
         if hub_watch[0] != "pending":
             return finish(hub_watch[0], hub_watch[1], hub_watch[2] or soak_day)

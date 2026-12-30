@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hub_monitor  # noqa: E402
+import sidecar  # noqa: E402
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -20,7 +21,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"hub.bugs status=missing_log path={args.log}")
         return 2
     out = args.out or args.log.with_name(hub_monitor.REPORT_NAME)
-    found = hub_monitor.write_report(args.log.read_text(encoding="utf-8", errors="replace"), out)
+    text = sidecar.merge(args.log.read_text(encoding="utf-8", errors="replace"), args.log.parent)
+    found = hub_monitor.write_report(text, out)
     print(f"{hub_monitor.summary(found)} path={out}")
     return 0
 

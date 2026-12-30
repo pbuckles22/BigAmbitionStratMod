@@ -2694,6 +2694,40 @@ Tier 1: `HubMonitorTests` (`HubMonitor_tags_load_leftovers_inherited_orphan`, `H
 
 Known limits: Hubs for business types with no feed catalog (such as Jewelry) are registered as `unwired` and are not judged. `decision_id` stays a later story.
 
+## Story 10.6d.3 - Sidecar upgrade
+
+Public **1.25.37**. Doctrine [07](doc/requirements/strategy/07_analytics_and_monitoring.md). Chain: `cleanup → sidecar writer → StockTrace move → DREAM look-back`.
+
+- `LogRouter` opens one run per load (`sidecar.opened`). The nine StockTrace row families move to `trace/day-NNNN.jsonl` with `schema`, `run_id`, `ts_utc`, `node_id`, and `item_id`. Any pile that was held or routed keeps an explicit `0` row. `ceo.log` keeps one `sidecar.snapshot` marker per snapshot plus every decision and hub line. A failed trace write logs `sidecar.failed` and puts the rows back on `ceo.log`.
+- Each `day.rolled` is followed by `sidecar.rolled`. Seven completed days stay. Days with a failed `health.check`, `mktMissFloor>0`, or an alarm are pinned and later move to `trace/pinned/`, at most 10 (first 3 and last 7).
+- `analytics/store_daily.csv` gets one row per building per day. `analytics/dream_decisions.jsonl` records raw clips, loan, capex, restock, and marketing decisions once per day. Unknown values are `na`. `telemetry.csv` gains `debt`, `dailyInterest`, `loanPayDay`, `reserve`, `pending`, `avail`, `rawCapBy`, `rawCapped`, and `loanSkipped`. `money.eval` rows go to `trace/`.
+- `loan.skipped` names why a wanted loan was refused. The loan decision itself is unchanged.
+- Judge-Soak fails a routed run on missing or invalid evidence (`evidence_missing`, `evidence_invalid`) or broken sidecars (`sidecar_*`), and prints `soak.evidence`. `warn=log_budget` never fails. Older logs are judged as before.
+- `python script/Report-Dream.py` scores each decision against profit one and seven days later and daily interest. It only reads, unless `--out <file.md>`. `Report-HubBugs.py` and `Audit-Logs.py` read the moved rows from `trace/`.
+
+Tier 1: `LogRouterTests` (`LogRouter_sends_stock_rows_to_trace_with_zeroes`, `LoanSkip_blames_cover_when_live_banks_filtered_every_offer`, `Chain_cleanup_sidecar_writer_stocktrace_move_dream_lookback`, `Chain_pinned_run_archived_compressed_then_dream_lookback`) and `tests/test_sidecar.py`. special case: reading live cash, loans, and buildings needs the running game.
+
+1. **Where you are:** `Load Game → Wanda Tocco → cp_04_wh_retail`. Watchers must already be waiting.
+2. **What you should see:** The city runs as before. New `trace` and `analytics` folders appear in `%LocalAppData%\ChaoticCEO`, and `ceo.log` grows more slowly.
+3. **Steps:**
+   1. Start the watchers first:
+      `python script/Judge-Soak.py --expect-version 1.25.37 --day-limit 6 --from-checkpoint cp_04_wh_retail --watch`
+      `python script/Walk-Soak.py --expect-version 1.25.37 --strict-nocheats --from-checkpoint cp_04_wh_retail --until-reason sidecar --until-day 85 --watch`
+   2. Restart the game so it loads the new build, then `Load Game → Wanda Tocco → cp_04_wh_retail`.
+   3. Skip until Walk-Soak gives its verdict.
+4. **PASS if** Judge-Soak passes, Walk-Soak prints `status=pass reason=sidecar`, and Check-SoakWall exits 0. **FAIL if** a day lacks a snapshot, store rows, or money values, stock rows leak onto `ceo.log`, evidence is missing, or the oldest trace day is not retired.
+5. Evidence: `sidecar.opened`; `sidecar.snapshot`; `sidecar.rolled`; `sidecar.pinned`; `loan.skipped`; `soak.evidence`; `dream.lookback`. Secondary.
+6. Version marker: `mod.loaded version=1.25.37`.
+7. **Stop at: `reason=sidecar`** or the Walk-Soak fail verdict, eight days after load (expected day 76; fail ceiling day 85).
+
+**Live FAIL 2026-12-29:** `soak.walk status=fail reason=slow_clock day=78 sales=37949.0 version=1.25.37` (actual day 72; `day=78` is a future `routes.written` day). One 15.87 s day overlapped a recursive file listing run while watching. Harvested in `test_harvest_live_1_25_37_cp04_n3_mean_13_86_fails_slow_clock`.
+
+**Live FAIL 2026-12-29 (rerun):** `soak.walk status=fail reason=slow_clock day=78 sales=38360.0 version=1.25.37` (actual day 72, n=3 mean=13.09). The seven-day mean was 12.95 and the sidecar hold met its pass conditions on day 76. Harvested in `test_harvest_live_1_25_37_rerun_n3_mean_13_09_fails_slow_clock`.
+
+**Human waiver 2026-12-29 (CMPH):** `Load Game → Wanda Tocco → cp_04_wh_retail`. `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.25.37`; `soak.walk status=fail reason=slow_clock day=78 sales=38360.0 version=1.25.37` (actual day 72); `Check-SoakWall` `status=fail reason=slow_clock n=8 mean=13.06 max=15.98`. The human explicitly waived the soak speed gate (Walk-Soak and `Check-SoakWall`) for **1.25.37** only. Days 69–75 averaged 12.95 s, the sidecar hold met its pass conditions on day 76, and `soak.evidence` passed. `dream.lookback status=scored runs=2 decisions=316 scored=304 pending=12`. Gate: `dotnet test` 2885/2885; pytest 734 passed / 12 skipped; Release `1.25.37+1721`, 0 warnings. Follow-up work is **10.6e**.
+
+Known limits: `ceo.log` is expected near 45 KB per day, so the 5 KB budget warns. Marketing columns fill only on days that logged a marketing line for that store. After seven days the hub report shows only runtime flags for purged days. DREAM shows what followed a decision and does not prove cause.
+
 ## Story 10.6d.2 - Log cleanup
 
 Public **1.25.36** (no bump; headless). Doctrine [07](doc/requirements/strategy/07_analytics_and_monitoring.md). Chain: `audit gaps → archive → compact`.

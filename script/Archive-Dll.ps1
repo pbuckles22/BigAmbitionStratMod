@@ -114,6 +114,7 @@ $toolNames = @(
     "Check-SoakLog.py",
     "soak_harness.py",
     "hub_monitor.py",
+    "sidecar.py",
     "Report-HubBugs.py"
 )
 $scriptDir = Join-Path $RepoRoot "script"

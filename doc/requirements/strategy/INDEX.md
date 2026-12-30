@@ -19,7 +19,7 @@ Gemini dropzone dumps under `doc/gemini/` are **not** canon. The 2026-12-16 audi
 
 | File | Domain | Implements via |
 | --- | --- | --- |
-| [00_northstar.md](00_northstar.md) | Day 0 → four Special Rivals. Phase order, gym cap, office leap, factory order, folded stories | Phases 0–E in [PM_PLAN.md](../../../PM_PLAN.md). **Next:** **10.6d.3** |
+| [00_northstar.md](00_northstar.md) | Day 0 → four Special Rivals. Phase order, gym cap, office leap, factory order, folded stories | Phases 0–E in [PM_PLAN.md](../../../PM_PLAN.md). **Next:** **10.6e.1** |
 
 ## Numbered specs
 

@@ -188,9 +188,7 @@ namespace ChaoticCEO
             }
 
             var available = Available(cash, dailyCost, pendingImports);
-            var target = growth
-                ? pendingTop!.Cost
-                : ownedStores >= 1 && fullCapexNeed > 0m ? fullCapexNeed : Stage1StoreNeed;
+            var target = LoanTarget(pendingTop, fullCapexNeed, ownedStores);
             if (available >= target)
             {
                 return MoneyPick.None();
@@ -244,6 +242,58 @@ namespace ChaoticCEO
             }
 
             return new MoneyPick("loan", winner.Amount, winner.DailyPayment, true, winner.Bank);
+        }
+
+        // Why Decide refused a loan that was in play. Empty when none was wanted.
+        internal static string LoanRefusal(
+            int stage,
+            decimal cash,
+            decimal dailyCost,
+            decimal projectedDailyProfit,
+            IReadOnlyList<LoanOffer>? offers,
+            LoanBalance? loan,
+            decimal fullCapexNeed,
+            int ownedStores,
+            decimal pendingImports,
+            CapitalItem? pendingTop,
+            decimal existingDailyPayments)
+        {
+            var growth = GrowthEligible(pendingTop);
+            if (!growth && (stage != 1 || (loan != null && loan.Remaining > 0m)))
+            {
+                return "";
+            }
+
+            var shortfall = LoanTarget(pendingTop, fullCapexNeed, ownedStores) - Available(cash, dailyCost, pendingImports);
+            if (shortfall <= 0m)
+            {
+                return "";
+            }
+
+            if (projectedDailyProfit <= 0m)
+            {
+                return "no_profit";
+            }
+
+            if (projectedDailyProfit * SelfFundDays >= shortfall)
+            {
+                return "self_fund";
+            }
+
+            // Live banks drop offers above cover, so an empty list is checked after cover.
+            if (projectedDailyProfit * LoanCover - ExistingDailyPayments(loan, existingDailyPayments) <= 0m)
+            {
+                return "loan_cover";
+            }
+
+            return offers == null || offers.Count == 0 ? "no_offer" : "no_offer_fits";
+        }
+
+        internal static decimal LoanTarget(CapitalItem? pendingTop, decimal fullCapexNeed, int ownedStores)
+        {
+            return GrowthEligible(pendingTop)
+                ? pendingTop!.Cost
+                : ownedStores >= 1 && fullCapexNeed > 0m ? fullCapexNeed : Stage1StoreNeed;
         }
 
         private static bool BetterOffer(LoanOffer offer, LoanOffer winner, decimal shortfall, bool requireFull)

@@ -622,27 +622,37 @@ namespace ChaoticCEO
             }
 
             var text = new StringBuilder();
-            foreach (var line in SnapshotLines(
-                day,
-                when ?? "",
-                holds,
-                stores,
-                registers,
-                routes,
-                imports,
-                factories,
-                trucks,
-                sold,
-                stampHour))
+            var now = Amounts(holds, stores, factories, trucks);
+            IReadOnlyList<string> deltas = LastAmounts.Count > 0
+                ? Deltas(day, when ?? "", LastAmounts, now, stampHour)
+                : Array.Empty<string>();
+            var marker = LogRouter.Snapshot(
+                localAppData, day, stampHour, when ?? "", holds, stores, registers, routes, imports, factories, trucks, sold, deltas, map);
+            if (marker != null)
             {
-                text.Append(line);
+                text.Append(marker);
                 text.Append(Environment.NewLine);
             }
-
-            var now = Amounts(holds, stores, factories, trucks);
-            if (LastAmounts.Count > 0)
+            else
             {
-                foreach (var line in Deltas(day, when ?? "", LastAmounts, now, stampHour))
+                foreach (var line in SnapshotLines(
+                    day,
+                    when ?? "",
+                    holds,
+                    stores,
+                    registers,
+                    routes,
+                    imports,
+                    factories,
+                    trucks,
+                    sold,
+                    stampHour))
+                {
+                    text.Append(line);
+                    text.Append(Environment.NewLine);
+                }
+
+                foreach (var line in deltas)
                 {
                     text.Append(line);
                     text.Append(Environment.NewLine);

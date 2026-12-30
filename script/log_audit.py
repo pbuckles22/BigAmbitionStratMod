@@ -21,6 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hub_monitor  # noqa: E402
+import sidecar  # noqa: E402
 import soak_judge  # noqa: E402
 
 DOCTRINE_PATH = Path(__file__).resolve().parents[1] / "doc" / "requirements" / "strategy" / "07_analytics_and_monitoring.md"
@@ -59,7 +60,7 @@ RULES = {
     "raw_cap_value": ("10.6a.4d", "`rawCapBy` is one of"),
     "projection_evidence": ("10.6a.4j", "**Step-change projection evidence"),
     "verdict_evidence": ("next_touch", "Other domains follow as they are touched."),
-    "loan_skipped": ("next_touch", "`loan.skipped` with `reason=`"),
+    "loan_skipped": (UPGRADE, "`loan.skipped` with `reason=`"),
     "decision_dedup": ("unowned", "**Dedup decision lines only.**"),
     "unique_keys": ("unowned", "do not share one ambiguous line"),
     "runway_indicator": ("unowned", "**Leading runways.**"),
@@ -211,6 +212,7 @@ class Run:
     rows: list = field(default_factory=list)  # (event, fields) in log order
     by: dict = field(default_factory=lambda: defaultdict(list))
     dupes: list = field(default_factory=list)
+    log_bytes: int = 0  # size of ceo.log alone when trace rows were merged in
 
     def of(self, *events) -> list:
         return [row for e in events for row in self.by.get(e, ())]
@@ -332,6 +334,7 @@ def _phases(run, doc):
 def _zeroes(run, doc):
     names = {r.get("warehouse", ""): r.get("node_id", "") for r in run.of("hub.node")}
     hubs = set(names.values())
+    factories = {_node("factory.stock", r) for r in run.of("factory.stock")}
     held: set = set()
     missing: dict = {}
     seen = 0
@@ -344,7 +347,8 @@ def _zeroes(run, doc):
         for r in snap.get("route.plan", ()):
             to = r.get("to_id") or r.get("destination", "")
             to = names.get(to, to)
-            expected.add(("hub.stock" if to in hubs else "store.stock", to, _item(r)))
+            kind = "hub.stock" if to in hubs else "factory.stock" if to in factories else "store.stock"
+            expected.add((kind, to, _item(r)))
         for pile in sorted(expected - now):
             missing.setdefault(pile, day)
         held |= now
@@ -489,7 +493,8 @@ def _verdicts(run, doc):
     again = [k[1] for k, n in repeats.items() for _ in range(n - 1)]
     loans = run.of("loan.skipped")
     loan = (_judge("loan_skipped", len(loans), [n for r in loans for n in _missing(r, ("reason", "reserve"))], "loan.skipped")
-            if loans else _f("loan_skipped", "deferred", "loan.skipped lands when the loan path is next touched"))
+            if loans else _none("loan_skipped", "loan.skipped") if run.of("sidecar.opened")
+            else _f("loan_skipped", "deferred", "loan.skipped lands when the loan path is next touched"))
     return [_judge("verdict_evidence", seen, bare, "other verdicts", miss="deferred"),
             _judge("decision_dedup", decided, again, "decision lines"), loan]
 
@@ -538,7 +543,7 @@ def _retention(run, doc, root: Path, upgraded: bool) -> list:
     rolls = len(run.of("day.rolled"))
     budget = doc.retention["ceoLogDayBudgetKB"]
     if rolls:
-        kb = len(run.text.encode("utf-8")) / 1024 / rolls
+        kb = (run.log_bytes or len(run.text.encode("utf-8"))) / 1024 / rolls
         status = ("gap" if kb > budget else "pass") if upgraded else "deferred"
         day = _f("log_day_budget", status, f"{kb:.1f} KB per day against {budget} KB", int(kb > budget))
     else:
@@ -803,7 +808,7 @@ def _logged_places(run: Run) -> set:
         day = _num(r.get("day"))
         if day is not None and day > run.load_day + 1:
             continue
-        for spot in (_place(r), r.get("destination", "")):
+        for spot in (_place(r), r.get("destination", ""), r.get("to_id", "")):
             if _NODE.match(spot or ""):
                 places.add(spot)
     return places
@@ -888,9 +893,14 @@ def run_audit(log: Path, doc: Doctrine, save: Path | None = None, saves_root: Pa
     t3, t3_rows, t3_state = _t3(root, doc, upgraded)
     t2, t2_rows, t2_state = _t2(root, doc, upgraded)
     # After the upgrade the atomic rows live in trace/; the same grain rules apply.
-    for r in t2_rows:
-        if r.get("event") in _SNAPSHOTS:
-            run.add(r["event"], {k: str(v) for k, v in r.items()})
+    if run.of("sidecar.opened"):
+        size = len(run.text.encode("utf-8"))
+        run = parse_run(sidecar.merge(text, root))
+        run.log_bytes = size
+    else:
+        for r in t2_rows:
+            if r.get("event") in _SNAPSHOTS:
+                run.add(r["event"], {k: str(v) for k, v in r.items()})
     for stage in doc.order:
         if stage == "t3":
             found, state = t3, t3_state

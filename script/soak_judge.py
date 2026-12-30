@@ -81,6 +81,9 @@ class ParsedLog:
     intro_continued: bool = False
     intro_started: bool = False
     intro_closed: bool = False
+    # 10.6d.3: (event, fields) for gated lines after sidecar.opened.
+    evidence: list[tuple[str, dict[str, str]]] = field(default_factory=list)
+    evidence_open_tail: bool = False
 
 
 @dataclass(frozen=True)
@@ -195,14 +198,107 @@ def session_from_last_boot(text: str) -> str:
     return "\n".join(lines[start:])
 
 
+# 10.6d.3 evidence gates. Values mirror doctrine 07; tests hold them equal.
+RAW_FIELDS = ("avail", "need", "reserve", "rawCapBy")
+RAW_CAPS = ("none", "cash_reserve", "pallet_space", "burn_cap", "mov", "debt_limit")
+SCALE_REASONS = ("censored", "capacity", "marketing")
+TRACE_KEEP = 7
+TRACE_PINS = 10
+_PEAK_SOURCES = ("actual_hourReports", "spawn_fallback")
+_MKT_FIELDS = ("peak", "floor90", "promo", "fitted")
+_MKT_EXTRA = {"cover": ("dailyCost", "gain"), "supply_runway": ("onHand", "need")}
+_PROJ_FIELDS = ("rawBurn", "projBurn", "scaleReason")
+_GATED = frozenset((
+    "marketing.held", "marketing.started", "health.check", "factory.raw.capped", "factory.raw.ordered",
+    "loan.skipped", "restock.ordered", "contract.bridge", "route.refreshed",
+    "day.rolled", "sidecar.rolled", "sidecar.failed",
+))
+
+
+def _evidence_fault(event: str, row: dict[str, str]) -> tuple[str, str] | None:
+    """(reason, detail) for one gated line, or None."""
+    def need(names):
+        gone = next((n for n in names if not row.get(n)), None)
+        return ("evidence_missing", f"{event}.{gone}") if gone else None
+
+    def bad(name):
+        return ("evidence_invalid", f"{event}.{name}")
+
+    if event == "sidecar.failed":
+        return ("sidecar_failed", row.get("where", "unknown"))
+    if event == "sidecar.rolled":
+        fault = need(("kept", "purged", "pinned"))
+        if fault:
+            return fault
+        if _num(row, "kept") > TRACE_KEEP:
+            return ("sidecar_retention", "kept")
+        return ("sidecar_retention", "pinned") if _num(row, "pinned") > TRACE_PINS else None
+    if event in ("marketing.held", "marketing.started"):
+        fault = need(_MKT_FIELDS + _MKT_EXTRA.get(row.get("reason", ""), ()) + ("peakSrc", "spawnPeak"))
+        return fault or (None if row["peakSrc"] in _PEAK_SOURCES else bad("peakSrc"))
+    if event == "health.check":
+        fault = need(("mktMissFloor", "mktMissCap", "status"))
+        return fault or (bad("status") if _num(row, "mktMissFloor") > 0 and row["status"] != "fail" else None)
+    if event == "factory.raw.ordered":
+        return bad("rawCapBy") if "rawCapBy" in row and row["rawCapBy"] not in RAW_CAPS else None
+    if event == "factory.raw.capped":
+        fault = need(RAW_FIELDS)
+        if fault:
+            return fault
+        if row["rawCapBy"] not in RAW_CAPS or row["rawCapBy"] == "none":
+            return bad("rawCapBy")
+        total = _num(row, "needTotal" if "needTotal" in row else "need")
+        # Values are rounded to cents, so equality can be a real clip.
+        return bad("avail") if row["rawCapBy"] == "cash_reserve" and _num(row, "avail") > total else None
+    if event == "loan.skipped":
+        return need(("reason", "reserve", "loanPayDay", "avail", "need"))
+    if event in ("restock.ordered", "contract.bridge", "route.refreshed"):
+        fault = need(("from", "target")) if event == "route.refreshed" else None
+        if fault or not any(n in row for n in _PROJ_FIELDS):
+            return fault
+        fault = need(_PROJ_FIELDS)
+        return fault or (None if set(row["scaleReason"].split(",")) <= set(SCALE_REASONS) else bad("scaleReason"))
+    return None
+
+
+def evidence_fault(parsed: ParsedLog, watching: bool = False) -> tuple[str, int, str] | None:
+    """First (reason, day, detail) among the gated lines of a routed run."""
+    rows = parsed.evidence[:-1] if watching and parsed.evidence_open_tail else parsed.evidence
+    rolls = [_day(r) for e, r in parsed.evidence if e == "day.rolled"]
+    closed = {_day(r) for e, r in rows if e == "sidecar.rolled"}
+    for event, row in rows:
+        fault = _evidence_fault(event, row)
+        if fault:
+            return (fault[0], _day(row) or parsed.max_day, fault[1])
+    # A watcher can poll between day.rolled and sidecar.rolled.
+    for day in rolls[:-1] if watching else rolls:
+        if day not in closed:
+            return ("sidecar_gap", day, "sidecar.rolled")
+    return None
+
+
 def parse_log(text: str) -> ParsedLog:
     parsed = ParsedLog()
+    routed = False
     for raw in (text or "").splitlines():
         line = raw.strip()
         if not line:
             continue
         fields = _fields(line)
         day = _day(fields)
+        parsed.evidence_open_tail = False
+        if line.startswith("sidecar.opened "):
+            routed = True
+            parsed.evidence = []
+        elif line.startswith(("sidecar.failed ", "mod.loaded ")):
+            routed = routed and not line.startswith("mod.loaded ")
+            if line.startswith("sidecar.failed "):
+                parsed.evidence.append(("sidecar.failed", fields))
+        elif routed:
+            event = line.split(" ", 1)[0]
+            if event in _GATED:
+                parsed.evidence.append((event, fields))
+                parsed.evidence_open_tail = True
         if day > 0 and (parsed.first_day == 0 or day < parsed.first_day):
             parsed.first_day = day
         if day > parsed.max_day:
@@ -301,6 +397,8 @@ def parse_log(text: str) -> ParsedLog:
             parsed.autopilot_days.append(fields)
             continue
 
+    if (text or "").endswith("\n"):
+        parsed.evidence_open_tail = False
     return parsed
 
 
@@ -838,6 +936,10 @@ def judge_parsed(
             version,
         )
 
+    fault = evidence_fault(parsed, watching=require_boot)
+    if fault:
+        return Judgment("fail", fault[0], fault[1], parsed.max_sales, version)
+
     if parsed.first_sales_day > 0 and parsed.first_sales > 0:
         if expect_version and not version:
             return Judgment("fail", "wrong_version", parsed.max_day, parsed.max_sales, version)
@@ -923,6 +1025,8 @@ def judge_log(
         return Judgment("pending", "waiting_for_boot", 0, 0.0, "")
 
     body = session_from_last_boot(text) if require_boot else text
+    if require_boot and text.endswith("\n"):
+        body += "\n"
     return judge_parsed(
         parse_log(body),
         day_limit=day_limit,

@@ -5,6 +5,13 @@ using System.Threading;
 using ChaoticCEO;
 using Xunit;
 
+// Every DayRoll.Apply writes the shared PerfProbe totals, so these run alone.
+[CollectionDefinition(nameof(PerfProbeState), DisableParallelization = true)]
+public sealed class PerfProbeState
+{
+}
+
+[Collection(nameof(PerfProbeState))]
 public class PerfProbeTests
 {
     private const string ZeroPhases =

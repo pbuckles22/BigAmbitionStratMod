@@ -9,6 +9,16 @@ namespace ChaoticCEO
     {
         internal readonly List<KeyValuePair<string, string>> Hubs = new List<KeyValuePair<string, string>>();
         internal readonly Dictionary<string, string> Stores = new Dictionary<string, string>(StringComparer.Ordinal);
+        internal readonly Dictionary<string, string> Aliases = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        // Factory display name to canonical id, for trace rows.
+        public void AddAlias(string? name, string? nodeId)
+        {
+            if (!string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(nodeId))
+            {
+                Aliases[name!] = nodeId!;
+            }
+        }
 
         public void AddHub(string? warehouse, string? nodeId)
         {

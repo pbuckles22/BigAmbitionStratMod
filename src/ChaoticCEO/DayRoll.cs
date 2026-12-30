@@ -38,6 +38,7 @@ namespace ChaoticCEO
 
             var line = Line(day);
             LoadLog.AppendRaw(LoadLog.CeoLogPath(localAppData), line + System.Environment.NewLine);
+            LogRouter.Roll(localAppData, day);
             if (needs != null)
             {
                 using (PerfProbe.MeasureRollStep("Roll.SupplyNight"))

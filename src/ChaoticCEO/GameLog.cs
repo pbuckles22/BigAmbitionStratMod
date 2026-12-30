@@ -96,6 +96,7 @@ namespace ChaoticCEO
 
             File.WriteAllText(archive, text);
             DeliveryPad.Archive(localAppData, directory);
+            LogRouter.Archive(localAppData, directory);
             return archive;
         }
 

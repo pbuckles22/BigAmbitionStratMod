@@ -164,6 +164,10 @@ namespace ChaoticCEO
                 path,
                 StockTrace.ManifestLine(LoadLog.Version, dirty: false, checkpoint, loadDay, inherited)
                     + Environment.NewLine);
+            if (current != null)
+            {
+                LogRouter.Open(localAppData, loadDay);
+            }
         }
 
         public static void NoteImportSkus(string localAppData, GameInstance current)
@@ -391,6 +395,12 @@ namespace ChaoticCEO
                 else if (StockTrace.TracksStock(registration.businessTypeName, registration.BusinessName))
                 {
                     map.AddStore(Place(registration), registration.businessTypeName);
+                    if (registration.businessTypeName == GameIds.BusinessFactory)
+                    {
+                        map.AddAlias(
+                            WarehouseFill.Key(registration.BusinessName, registration.StreetName, registration.StreetNumber),
+                            Place(registration));
+                    }
                 }
             }
 

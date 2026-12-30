@@ -7,7 +7,7 @@ namespace ChaoticCEO
 {
     public static class LoadLog
     {
-        public const string Version = "1.25.36";
+        public const string Version = "1.25.37";
         public const string PinnedBuild = "3682";
         public const string ModId = "ChaoticCEO";
         public const int HistoryLimit = 200;
@@ -79,6 +79,8 @@ namespace ChaoticCEO
                     RememberText(path, text, append: true);
                 }
             }
+
+            LogRouter.Observe(path, text);
         }
 
         public static void WriteAllText(string path, string contents)

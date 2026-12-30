@@ -83,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--until-reason",
         default="",
-        help="Walk until this pass reason (hub_monitor on 10.6a.4h; factory_raw_cap on 10.6a.4d; flagship_cashiers on 10.6a.4j; flagship_sales on 10.6a.4e; factory_raw on 10.6a.4b; factory_staffed on 10.6a.4; factory_fitted on 10.6a.3; factory_rented on 10.6a.2; growth_debt on Phase C close).",
+        help="Walk until this pass reason (sidecar on 10.6d.3; hub_monitor on 10.6a.4h; factory_raw_cap on 10.6a.4d; flagship_cashiers on 10.6a.4j; flagship_sales on 10.6a.4e; factory_raw on 10.6a.4b; factory_staffed on 10.6a.4; factory_fitted on 10.6a.3; factory_rented on 10.6a.2; growth_debt on Phase C close).",
     )
     args = parser.parse_args(argv)
 
@@ -95,6 +95,10 @@ def main(argv: list[str] | None = None) -> int:
     printed: set[str] = set()
     baseline = _baseline_size(path) if args.watch else 0
     watch_text = ""
+    side = walk.load_sidecar()
+
+    def _body(raw: str) -> str:
+        return side.merge(raw, path.parent) if side and args.until_reason == "hub_monitor" else raw
 
     if args.watch:
         print(
@@ -127,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     watch_text, baseline = _new_text(path, baseline)
                 result = walk.walk_log(
-                    watch_text,
+                    _body(watch_text),
                     day_limit=args.day_limit,
                     expect_version=args.expect_version,
                     require_boot=True,
@@ -142,7 +146,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 text = path.read_text(encoding="utf-8", errors="replace")
                 result = walk.walk_log(
-                    text,
+                    _body(text),
                     day_limit=args.day_limit,
                     expect_version=args.expect_version,
                     require_boot=False,
@@ -152,16 +156,25 @@ def main(argv: list[str] | None = None) -> int:
                     until_reason=args.until_reason,
                 )
 
+            evidence = ""
+            if side and result.status in ("pass", "fail"):
+                evidence, fault = side.report(walk.soak, watch_text if args.watch else text, path.parent, live=args.watch)
+                if fault and result.status == "pass":
+                    result = walk.WalkResult("fail", fault[0], fault[1], result.sales, result.version, result.steps, result.lines[:-1])
+                    result.lines.append(walk.format_walk(result))
+
             for line in result.lines:
                 if line not in printed:
                     print(line)
                     printed.add(line)
                     sys.stdout.flush()
 
+            if evidence:
+                print(evidence)
             if args.until_reason == "hub_monitor" and result.status in ("pass", "fail"):
                 hub = walk.load_hub_monitor()
                 out = path.with_name(hub.REPORT_NAME)
-                found = hub.write_report(watch_text if args.watch else text, out)
+                found = hub.write_report(_body(watch_text if args.watch else text), out)
                 print(f"{hub.summary(found)} path={out}")
             if result.status == "fail":
                 return 1
