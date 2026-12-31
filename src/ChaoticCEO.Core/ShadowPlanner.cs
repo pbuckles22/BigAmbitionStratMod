@@ -17,7 +17,7 @@ namespace ChaoticCEO
             }
 
             var kind = Field(line, "kind");
-            var detail = Field(line, "detail");
+            var detail = Detail(line);
             var chosen = Field(line, "chosen") == "true";
             if (kind.Length == 0)
             {
@@ -35,6 +35,21 @@ namespace ChaoticCEO
                 + " kind=" + pick.Kind
                 + " detail=" + pick.Detail
                 + " chosen=" + (pick.Chosen ? "true" : "false");
+        }
+
+        private static string Detail(string line)
+        {
+            const string token = " detail=";
+            var at = line.IndexOf(token, StringComparison.Ordinal);
+            if (at < 0)
+            {
+                return "";
+            }
+
+            var start = at + token.Length;
+            var chosen = line.IndexOf(" chosen=", start, StringComparison.Ordinal);
+            var text = chosen < 0 ? line.Substring(start) : line.Substring(start, chosen - start);
+            return text.Trim();
         }
 
         private static string Field(string line, string key)

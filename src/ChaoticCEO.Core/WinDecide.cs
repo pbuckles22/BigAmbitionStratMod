@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace ChaoticCEO
 {
-    // Pure playbook decide. Link still executes; Brain shadows this same pick.
+    // Pure playbook decide. Brain returns the intent; Link executes it.
     public static class WinDecide
     {
         public static PlaybookStep Next(PlannerFacts facts)

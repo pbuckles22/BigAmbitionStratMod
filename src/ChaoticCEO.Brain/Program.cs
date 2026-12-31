@@ -147,6 +147,25 @@ namespace ChaoticCEO.Brain
                         continue;
                     }
 
+                    if (string.Equals(request.Path, BrainProtocol.IntentPath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!ready)
+                        {
+                            Write(stream, 401, "denied");
+                            continue;
+                        }
+
+                        if (string.IsNullOrEmpty(snapshot))
+                        {
+                            Write(stream, 409, "snapshot");
+                            continue;
+                        }
+
+                        var intent = ChaoticCEO.PlannerIntent.Decide(ChaoticCEO.PlannerFacts.FromSnapshot(snapshot));
+                        Write(stream, 200, ChaoticCEO.PlannerIntent.Line(ReadDay(snapshot), intent.Step, intent.ClearPending));
+                        continue;
+                    }
+
                     if (string.Equals(request.Path, "/shutdown", StringComparison.OrdinalIgnoreCase))
                     {
                         Write(stream, 200, "bye");

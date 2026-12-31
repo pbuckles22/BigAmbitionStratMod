@@ -14,6 +14,7 @@ namespace ChaoticCEO.Core
         public const string SnapshotBody = "snapshot-ok";
         public const string AnalyticsPath = "/analytics";
         public const string DecidePath = "/decide";
+        public const string IntentPath = "/intent";
 
         public static bool HostAllowed(string? host, int port)
         {

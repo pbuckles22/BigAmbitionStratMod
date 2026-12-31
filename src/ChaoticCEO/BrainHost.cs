@@ -176,6 +176,22 @@ namespace ChaoticCEO
                 1000);
         }
 
+        public static string ReadIntent()
+        {
+            var session = Current;
+            if (session == null || !session.Started || !Packaging.PortAllowed(session.Port))
+            {
+                return "";
+            }
+
+            return Send(
+                "GET",
+                "http://" + Packaging.Loopback + ":" + session.Port + ChaoticCEO.Core.BrainProtocol.IntentPath,
+                session.Token,
+                "",
+                1000);
+        }
+
         public static BrainStop Stop(BrainSession? session)
         {
             var watch = Stopwatch.StartNew();

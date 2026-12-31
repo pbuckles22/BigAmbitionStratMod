@@ -5252,8 +5252,10 @@ namespace ChaoticCEO
                 {
                     NextPlaybook(localAppData);
                 }
-
-                PlannerShadow.Run(localAppData, current.Day, PlannerCapture.Last);
+                else
+                {
+                    PlannerCutover.Pick(localAppData, current.Day, PlannerCapture.Last);
+                }
             }
         }
 
@@ -6377,24 +6379,7 @@ namespace ChaoticCEO
                 ownedLots,
                 loanRoom,
                 officeLeap);
-            return WinRun.Next(
-                stage,
-                opens,
-                pendingOpen,
-                sites,
-                cash,
-                reserve,
-                money,
-                run,
-                health,
-                tax,
-                TruckLoad.Fraction(cargos),
-                requiredCourse,
-                roiStores,
-                hard,
-                ownedLots,
-                loanRoom,
-                officeLeap);
+            return PlannerCutover.Pick(localAppData ?? "", current.Day, PlannerCapture.Last).Step;
         }
 
         private static decimal JewelryContinuitySpend(GameInstance current, CapitalItem? pendingTop)
