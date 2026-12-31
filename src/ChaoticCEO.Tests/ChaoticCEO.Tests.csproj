@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ChaoticCEO\ChaoticCEO.csproj" />
+    <ProjectReference Include="..\ChaoticCEO.Core\ChaoticCEO.Core.csproj" />
   </ItemGroup>
 
 </Project>

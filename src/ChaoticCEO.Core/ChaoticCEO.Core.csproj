@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>ChaoticCEO.Core</RootNamespace>
+    <AssemblyName>ChaoticCEO.Core</AssemblyName>
+    <Version>1.26.1</Version>
+  </PropertyGroup>
+
+</Project>

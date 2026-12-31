@@ -72,6 +72,7 @@ namespace ChaoticCEO
             RetailFlagshipBridge.Reset();
             LoadLog.StartSession(localAppData);
             CrashTrace.Bind(localAppData);
+            StartShadowBrain(localAppData);
             _localAppData = localAppData;
             _panelReady = false;
             _lastUnscaled = 0f;
@@ -101,6 +102,30 @@ namespace ChaoticCEO
             return Task.CompletedTask;
         }
 
+        private static void StartShadowBrain(string localAppData)
+        {
+            try
+            {
+                var root = Path.GetDirectoryName(typeof(ChaoticCeoMod).Assembly.Location) ?? "";
+                var brain = Path.Combine(root, "Brain", Packaging.BrainExe);
+                if (ChaoticCEO.Core.CoreStamp.Token != Packaging.CoreToken())
+                {
+                    LoadLog.Append(
+                        LoadLog.CeoLogPath(localAppData),
+                        "brain.failed version=" + LoadLog.Version + " reason=core");
+                    return;
+                }
+
+                BrainHost.Start(brain, localAppData);
+            }
+            catch (Exception)
+            {
+                LoadLog.Append(
+                    LoadLog.CeoLogPath(localAppData),
+                    "brain.failed version=" + LoadLog.Version + " reason=load");
+            }
+        }
+
         public Task OnUnloadAsync()
         {
             Controls.OnResumeSkip = null;
@@ -112,6 +137,7 @@ namespace ChaoticCEO
             }
 
             PanelView.Release();
+            BrainHost.StopCurrent();
             return Task.CompletedTask;
         }
 

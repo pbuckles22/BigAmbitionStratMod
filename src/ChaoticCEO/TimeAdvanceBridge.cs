@@ -96,7 +96,7 @@ namespace ChaoticCEO
                         ReleaseClock();
                     }
 
-                    if (!Running())
+                    if (TimeAdvance.NoteIdleDue(Gate.Attempted, Running()))
                     {
                         NoteIdle(localAppData, day, running: false);
                     }
@@ -123,7 +123,7 @@ namespace ChaoticCEO
                 TimeAdvance.RecordSynced(localAppData, day, "stop", "esc");
             }
 
-            if (!Running())
+            if (action != "start" && TimeAdvance.NoteIdleDue(Gate.Attempted, Running()))
             {
                 NoteIdle(localAppData, day, running: false);
             }

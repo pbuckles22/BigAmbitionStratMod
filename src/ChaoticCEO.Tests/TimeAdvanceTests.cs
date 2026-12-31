@@ -375,6 +375,59 @@ public class TimeAdvanceTests
     }
 
     [Fact]
+    public void TimeAdvance_load_window_before_skip_start_does_not_note_idle()
+    {
+        // Harvest: 1.26.1 cp_04 load wrote time.idle slow before SkipTime started.
+        Assert.False(TimeAdvance.NoteIdleDue(skipAttempted: false, running: false));
+        Assert.False(TimeAdvance.NoteIdleDue(skipAttempted: false, running: true));
+        Assert.True(TimeAdvance.NoteIdleDue(skipAttempted: true, running: false));
+        Assert.False(TimeAdvance.NoteIdleDue(skipAttempted: true, running: true));
+
+        var skip = new SleepSkip();
+        var first = new object();
+        Assert.Equal("start", skip.Sync(sceneReady: true, first, allowed: true, running: false));
+        Assert.True(skip.Attempted);
+        var next = new object();
+        Assert.Equal("hold", skip.Sync(sceneReady: false, next, allowed: true, running: false));
+        Assert.False(skip.Attempted);
+    }
+
+    [Fact]
+    public void Chain_sleepskip_hold_before_start_skips_idle_then_stopped_normal_writes_slow()
+    {
+        // Chain: load hold → skip not attempted → no idle; start → machine stopped → time.idle reason=slow
+        var skip = new SleepSkip();
+        var save = new object();
+        Assert.Equal("hold", skip.Sync(sceneReady: false, save, allowed: true, running: false));
+        Assert.False(skip.Attempted);
+        Assert.False(TimeAdvance.NoteIdleDue(skip.Attempted, running: false));
+
+        Assert.Equal("start", skip.Sync(sceneReady: true, save, allowed: true, running: false));
+        Assert.True(skip.Attempted);
+        Assert.False(TimeAdvance.NoteIdleDue(skip.Attempted, running: true));
+        Assert.Equal("interrupted", skip.Sync(sceneReady: true, save, allowed: true, running: false));
+        Assert.True(skip.Attempted);
+        Assert.True(TimeAdvance.NoteIdleDue(skip.Attempted, running: false));
+
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-idle-load-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var line = TimeAdvance.NoteIdle(
+                dir.FullName,
+                68,
+                clockFound: true,
+                paused: false,
+                fast: false,
+                running: false);
+            Assert.Equal("time.idle version=" + LoadLog.Version + " day=68 reason=slow", line);
+        }
+        finally
+        {
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
     public void TimeAdvance_start_retries_until_the_machine_is_running_and_a_new_save_clears_the_wait()
     {
         // Chain: safe needs → SkipTime → not running → retry → running → reload → SkipTime

@@ -1,12 +1,13 @@
 <#
 .SYNOPSIS
-  Reinstall an archived ChaoticCEO.dll into ModsLocal without rebuilding.
+  Reinstall an archived ChaoticCEO build into ModsLocal without rebuilding.
 
 .DESCRIPTION
-  Copies .dll-archive/<version>[+compile]/ChaoticCEO.dll over the live
-  ModsLocal install and prints the SHA-256 so you can confirm the installed
-  copy matches the vault. Use with the vault Regress-Soak tools after a
-  rollback:
+  Copies .dll-archive/<version>[+compile]/ChaoticCEO.Link.dll, Dependencies,
+  and Brain over the live ModsLocal install and prints the SHA-256 so you can
+  confirm the installed copy matches the vault. Older archives that still hold
+  ChaoticCEO.dll install that single file. Use with the vault Regress-Soak
+  tools after a rollback:
 
     python .dll-archive/tools/Regress-Soak.py --expect-version <ver> --watch
 
@@ -36,7 +37,7 @@ if (-not $RepoRoot) {
 
 $archiveRoot = Join-Path $RepoRoot ".dll-archive"
 $modsDir = Join-Path $env:USERPROFILE "AppData\LocalLow\Hovgaard Games\Big Ambitions\ModsLocal\ChaoticCEO"
-$modsDll = Join-Path $modsDir "ChaoticCEO.dll"
+$modsDll = Join-Path $modsDir "ChaoticCEO.Link.dll"
 
 if (-not (Test-Path -LiteralPath $archiveRoot)) {
     throw "Archive root missing: $archiveRoot. Run Archive-Dll.ps1 after a Release build."
@@ -64,7 +65,11 @@ if ($LatestGood) {
 }
 
 $srcDir = Join-Path $archiveRoot $folderName
-$srcDll = Join-Path $srcDir "ChaoticCEO.dll"
+$srcDll = Join-Path $srcDir "ChaoticCEO.Link.dll"
+if (-not (Test-Path -LiteralPath $srcDll)) {
+    $srcDll = Join-Path $srcDir "ChaoticCEO.dll"
+    $modsDll = Join-Path $modsDir "ChaoticCEO.dll"
+}
 $manifestPath = Join-Path $srcDir "manifest.json"
 
 if (-not (Test-Path -LiteralPath $srcDll)) {
@@ -73,6 +78,18 @@ if (-not (Test-Path -LiteralPath $srcDll)) {
 
 New-Item -ItemType Directory -Force -Path $modsDir | Out-Null
 Copy-Item -LiteralPath $srcDll -Destination $modsDll -Force
+$coreSrc = Join-Path $srcDir "Dependencies\ChaoticCEO.Core.dll"
+if (Test-Path -LiteralPath $coreSrc) {
+    $coreDestDir = Join-Path $modsDir "Dependencies"
+    New-Item -ItemType Directory -Force -Path $coreDestDir | Out-Null
+    Copy-Item -LiteralPath $coreSrc -Destination (Join-Path $coreDestDir "ChaoticCEO.Core.dll") -Force
+}
+$brainSrc = Join-Path $srcDir "Brain"
+if (Test-Path -LiteralPath $brainSrc) {
+    $brainDest = Join-Path $modsDir "Brain"
+    New-Item -ItemType Directory -Force -Path $brainDest | Out-Null
+    Copy-Item -Path (Join-Path $brainSrc "*") -Destination $brainDest -Force
+}
 
 $installedHash = (Get-FileHash -LiteralPath $modsDll -Algorithm SHA256).Hash.ToLowerInvariant()
 $expectedHash = ""

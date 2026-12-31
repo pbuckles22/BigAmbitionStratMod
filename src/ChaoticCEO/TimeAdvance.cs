@@ -206,6 +206,11 @@ namespace ChaoticCEO
             return "notrunning";
         }
 
+        public static bool NoteIdleDue(bool skipAttempted, bool running)
+        {
+            return skipAttempted && !running;
+        }
+
         public static bool BelowFloor(PlayerNeeds now)
         {
             if (now == null)
@@ -691,6 +696,7 @@ namespace ChaoticCEO
 
         private object? _save;
         private bool _started;
+        private bool _attempted;
         private bool _sawRunning;
         private bool _rearmPending;
         private int _settleFrames;
@@ -704,6 +710,8 @@ namespace ChaoticCEO
         public bool ParkedByUser { get; private set; }
 
         public bool Started => _started;
+
+        public bool Attempted => _attempted;
 
         public bool BreakerOpen => _breakerOpen;
 
@@ -785,6 +793,7 @@ namespace ChaoticCEO
             }
 
             _started = true;
+            _attempted = true;
             _sawRunning = false;
             return "start";
         }
@@ -896,6 +905,7 @@ namespace ChaoticCEO
 
             _save = save;
             _started = false;
+            _attempted = false;
             _sawRunning = false;
             _breakerOpen = false;
             DesiredOn = true;

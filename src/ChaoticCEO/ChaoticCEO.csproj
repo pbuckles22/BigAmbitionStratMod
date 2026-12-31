@@ -5,18 +5,22 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <RootNamespace>ChaoticCEO</RootNamespace>
-    <AssemblyName>ChaoticCEO</AssemblyName>
-    <Version>1.25.42</Version>
-    <AssemblyVersion>1.25.42</AssemblyVersion>
-    <FileVersion>1.25.42</FileVersion>
+    <AssemblyName>ChaoticCEO.Link</AssemblyName>
+    <Version>1.26.1</Version>
+    <AssemblyVersion>1.26.1</AssemblyVersion>
+    <FileVersion>1.26.1</FileVersion>
     <!-- PublicVersion may include .FIX; NuGet Version/AssemblyVersion stay four-part. -->
-    <PublicVersion>1.25.42</PublicVersion>
+    <PublicVersion>1.26.1</PublicVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <GameManaged Condition="'$(GameManaged)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Big Ambitions\Big Ambitions_Data\Managed</GameManaged>
   </PropertyGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="ChaoticCEO.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ChaoticCEO.Core\ChaoticCEO.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -243,6 +247,8 @@
       <_NeedsBump Condition="Exists('$(TargetPath)') and $([System.IO.File]::GetLastWriteTime('$(MSBuildThisFileDirectory)StockTrace.cs').Ticks) &gt; $(_DllTime)">true</_NeedsBump>
       <_NeedsBump Condition="Exists('$(TargetPath)') and $([System.IO.File]::GetLastWriteTime('$(MSBuildThisFileDirectory)StockTraceBridge.cs').Ticks) &gt; $(_DllTime)">true</_NeedsBump>
       <_NeedsBump Condition="Exists('$(TargetPath)') and $([System.IO.File]::GetLastWriteTime('$(MSBuildThisFileDirectory)Modes.cs').Ticks) &gt; $(_DllTime)">true</_NeedsBump>
+      <_NeedsBump Condition="Exists('$(TargetPath)') and $([System.IO.File]::GetLastWriteTime('$(MSBuildThisFileDirectory)Packaging.cs').Ticks) &gt; $(_DllTime)">true</_NeedsBump>
+      <_NeedsBump Condition="Exists('$(TargetPath)') and $([System.IO.File]::GetLastWriteTime('$(MSBuildThisFileDirectory)BrainHost.cs').Ticks) &gt; $(_DllTime)">true</_NeedsBump>
       <_NeedsBump Condition="Exists('$(TargetPath)') and $([System.IO.File]::GetLastWriteTime('$(MSBuildProjectFullPath)').Ticks) &gt; $(_DllTime)">true</_NeedsBump>
     </PropertyGroup>
     <Copy SourceFiles="$(_NumberSeed)" DestinationFiles="$(_NumberFile)" Condition="!Exists('$(_NumberFile)')" />
@@ -265,12 +271,27 @@
       <_ModsLocal Condition="'$(ModsLocal)' == ''">$(_DefaultModsLocal)</_ModsLocal>
       <_ModsLocal Condition="'$(ModsLocal)' != ''">$(ModsLocal)</_ModsLocal>
       <_InstallDir>$(_ModsLocal)\ChaoticCEO</_InstallDir>
+      <_CoreDll>$(MSBuildThisFileDirectory)..\ChaoticCEO.Core\bin\$(Configuration)\netstandard2.1\ChaoticCEO.Core.dll</_CoreDll>
+      <_BrainOut>$(MSBuildThisFileDirectory)..\ChaoticCEO.Brain\bin\$(Configuration)\net8.0</_BrainOut>
     </PropertyGroup>
     <MakeDir Directories="$(_InstallDir)" />
+    <MakeDir Directories="$(_InstallDir)\Dependencies" />
+    <MakeDir Directories="$(_InstallDir)\Brain" />
     <MakeDir Directories="$(_LocalAppData)\ChaoticCEO" />
-    <Copy SourceFiles="$(TargetPath)" DestinationFiles="$(_InstallDir)\ChaoticCEO.dll" />
+    <Delete Files="$(_InstallDir)\ChaoticCEO.dll" Condition="Exists('$(_InstallDir)\ChaoticCEO.dll')" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFiles="$(_InstallDir)\ChaoticCEO.Link.dll" />
+    <Copy SourceFiles="$(_CoreDll)" DestinationFiles="$(_InstallDir)\Dependencies\ChaoticCEO.Core.dll" />
+    <MSBuild Projects="$(MSBuildThisFileDirectory)..\ChaoticCEO.Brain\ChaoticCEO.Brain.csproj" Properties="Configuration=$(Configuration)" Targets="Build" />
+    <ItemGroup>
+      <_BrainFiles Include="$(_BrainOut)\ChaoticCEO.Brain.exe" />
+      <_BrainFiles Include="$(_BrainOut)\ChaoticCEO.Brain.dll" />
+      <_BrainFiles Include="$(_BrainOut)\ChaoticCEO.Brain.deps.json" />
+      <_BrainFiles Include="$(_BrainOut)\ChaoticCEO.Brain.runtimeconfig.json" />
+      <_BrainFiles Include="$(_BrainOut)\ChaoticCEO.Core.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_BrainFiles)" DestinationFolder="$(_InstallDir)\Brain" />
     <Copy SourceFiles="$(MSBuildThisFileDirectory)shelf-gap.json" DestinationFiles="$(_LocalAppData)\ChaoticCEO\shelf-gap.json" Condition="!Exists('$(_LocalAppData)\ChaoticCEO\shelf-gap.json')" />
-    <Message Importance="high" Text="mod.installed $(_InstallDir)\ChaoticCEO.dll" />
+    <Message Importance="high" Text="mod.installed $(_InstallDir)\ChaoticCEO.Link.dll" />
   </Target>
 
 </Project>

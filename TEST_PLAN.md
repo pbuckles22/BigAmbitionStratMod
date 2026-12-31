@@ -2751,6 +2751,33 @@ Docs only. Public **1.25.42** (no bump). Doctrine [00](doc/requirements/strategy
 
 **Docs PASS 2026-12-30** on **1.25.42**. Strategy **00 / 06 / 07** lock Option C with the async Link-writer refinement. Architecture lock only, not a speed proof. Authenticated HTTP and Link cleanups stay later. **10.6e.6** stays parked. Gate: `dotnet test` 2947/2947; pytest 760 passed / 12 skipped; Release `1.25.42+1757`, 0 warnings. **Stop at: 0 days.**
 
+## Story 21.0.3 - Solution split and packaging
+
+Public **1.26.1**. Doctrine [00](doc/requirements/strategy/00_northstar.md), [06](doc/requirements/strategy/06_soak_milestones_and_copilot.md), and [07](doc/requirements/strategy/07_analytics_and_monitoring.md). Chain: `dll → pin → loaded → packaged`. Zero gameplay change. Planner move, authenticated HTTP, and Link cleanups stay later.
+
+- One root `ChaoticCEO.Link.dll`. `ChaoticCEO.Core.dll` lives in `Dependencies/`. Framework-dependent `ChaoticCEO.Brain.exe` lives in `Brain/`.
+- Link starts the shadow Brain on loopback ports **8340–8349**, owns it with a Win32 job object (`KILL_ON_JOB_CLOSE`), and stops it inside **1000 ms**.
+- Link remains the `%LocalAppData%\ChaoticCEO\` writer. Brain answers `/health` with `brain-ok` and does not write AppData.
+
+Tier 1: `PackagingTests` (`Install_root_holds_exactly_one_dll_named_Link`, `Install_places_Core_in_Dependencies`, `Install_places_framework_dependent_Brain_exe`, `Shadow_Brain_answers_health_on_loopback`, `Job_object_kill_on_close_ends_the_Brain_child`, `Dll_pin_loaded_packaged_locks_the_split_layout`, `Dll_pin_loaded_packaged_shadow_health_then_unload`). Harvest: `test_harvest_live_1_26_1_cp04_load_idle_slow_fails_slow_clock`, `test_harvest_live_1_26_1_cp04_n6_mod_mean_fails_slow_mod`, `test_harvest_live_1_26_1_cp04_stop_after_day_74_idle_slow_fails_slow_clock`. Load window: `TimeAdvance_load_window_before_skip_start_does_not_note_idle`, `Chain_sleepskip_hold_before_start_skips_idle_then_stopped_normal_writes_slow`. special case: live BAModAPI discovery and End Task job-kill need the running game.
+
+1. **Where you are:** Load Game screen, after watchers are waiting. `Load Game → Wanda Tocco → cp_04_wh_retail`.
+2. **What you should see:** The city runs as before. ModsLocal `ChaoticCEO` holds one root `ChaoticCEO.Link.dll`, `Dependencies\ChaoticCEO.Core.dll`, and `Brain\ChaoticCEO.Brain.exe`. No leftover `ChaoticCEO.dll`.
+3. **Steps:**
+   1. Confirm the watchers are already waiting.
+   2. Restart the game so it loads **1.26.1**, then `Load Game → Wanda Tocco → cp_04_wh_retail`.
+   3. Leave skip running through six days after the load day.
+4. **PASS if** Judge-Soak prints `status=pass reason=sales` and Check-SoakWall exits 0. **FAIL if** the mod does not load, `ceo.log` lacks `mod.loaded version=1.26.1`, Brain stays behind after quit, or the city decisions change.
+5. Evidence: `mod.loaded version=1.26.1 build=3682`; `brain.started`; `brain.health`; `brain.stopped`. Secondary.
+6. Version marker: `mod.loaded version=1.26.1`.
+7. **Stop at: load day + 6.** This slice is packaging only. Planner move stays later.
+
+**Live 2026-12-31:** `Load Game → Wanda Tocco → cp_04_wh_retail`. `mod.loaded version=1.26.1 build=3682`; `brain.started port=8340 pid=265796 job=true`; `brain.health body=brain-ok`; `brain.stopped ms=32 exited=true`. Day 68 `sales=36990.0`. `Check-SoakWall` `n=6 mean=12.99 max=13.81` is inside **13.40952 s**. `meanMod=2994.07` fails `slow_mod` against **2677.52**. After ESC on day 75, `Judge-Soak` prints `status=fail reason=slow_clock day=75 sales=64457.0 version=1.26.1`. Harvests stay in `test_harvest_live_1_26_1_cp04_n6_mod_mean_fails_slow_mod` and `test_harvest_live_1_26_1_cp04_stop_after_day_74_idle_slow_fails_slow_clock`.
+
+**Human waiver 2026-12-31 (Option A):** The human accepted a documented one-time `slow_mod` waiver for **21.0.3** / **1.26.1** only. Packaging proof stands: split layout, shadow Brain health, unload inside **1000 ms**, and unchanged `cp_04` city decisions through load day + 6. Do not claim a speed win. Do not recast `soak_judge.py` or **2677.52** inside this packaging ship. Score `Judge-Soak` from the pre-ESC window; the post-ESC `time.idle reason=slow` line is a stop artifact. Gate calibration for the checkpoint `n=6` mod budget stays a separate change before **10.6a.5**.
+
+**CMPH 2026-12-31:** **21.0.3** landed **1.26.1**. Gate: `dotnet test` 2966/2966; pytest 763 passed / 12 skipped; Release `1.26.1+1765`, 0 warnings. Installed `ChaoticCEO.Link.dll` SHA-256 matches Release.
+
 ## Story 10.6e.5 - Two-part speed gate
 
 Public **1.25.42**. Doctrine [00](doc/requirements/strategy/00_northstar.md) course lock 4, [06](doc/requirements/strategy/06_soak_milestones_and_copilot.md) ALARM_TICK, and [07](doc/requirements/strategy/07_analytics_and_monitoring.md) Law 12. Chain: `day samples → full window → mod budget → verdict`.

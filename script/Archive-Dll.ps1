@@ -1,12 +1,13 @@
 <#
 .SYNOPSIS
-  Archive the installed ChaoticCEO.dll and snapshot soak judge tools.
+  Archive the installed ChaoticCEO.Link.dll and snapshot soak judge tools.
 
 .DESCRIPTION
-  Copies ModsLocal ChaoticCEO.dll into .dll-archive/<version>+<compile>/ with a
-  manifest.json (version, sha256, builtAt, gitSha). Also refreshes
-  .dll-archive/tools/ with the current soak scripts so a git checkout rollback
-  can still run Regress-Soak against an archived DLL.
+  Copies ModsLocal ChaoticCEO.Link.dll, Dependencies, and Brain into
+  .dll-archive/<version>+<compile>/ with a manifest.json (version, sha256,
+  builtAt, gitSha). Also refreshes .dll-archive/tools/ with the current soak
+  scripts so a git checkout rollback can still run Regress-Soak against an
+  archived build.
 
 .PARAMETER RepoRoot
   Repository root. Defaults to the parent of this script's directory.
@@ -34,7 +35,8 @@ if (-not $RepoRoot) {
 $csproj = Join-Path $RepoRoot "src\ChaoticCEO\ChaoticCEO.csproj"
 $archiveRoot = Join-Path $RepoRoot ".dll-archive"
 $toolsDir = Join-Path $archiveRoot "tools"
-$modsLocal = Join-Path $env:USERPROFILE "AppData\LocalLow\Hovgaard Games\Big Ambitions\ModsLocal\ChaoticCEO\ChaoticCEO.dll"
+$modsRoot = Join-Path $env:USERPROFILE "AppData\LocalLow\Hovgaard Games\Big Ambitions\ModsLocal\ChaoticCEO"
+$modsLocal = Join-Path $modsRoot "ChaoticCEO.Link.dll"
 $buildNumberFile = Join-Path $RepoRoot "build_number.txt"
 
 if (-not (Test-Path -LiteralPath $modsLocal)) {
@@ -76,8 +78,20 @@ $destDir = Join-Path $archiveRoot $folderName
 New-Item -ItemType Directory -Force -Path $destDir | Out-Null
 New-Item -ItemType Directory -Force -Path $toolsDir | Out-Null
 
-$destDll = Join-Path $destDir "ChaoticCEO.dll"
+$destDll = Join-Path $destDir "ChaoticCEO.Link.dll"
 Copy-Item -LiteralPath $modsLocal -Destination $destDll -Force
+$coreSrc = Join-Path $modsRoot "Dependencies\ChaoticCEO.Core.dll"
+if (Test-Path -LiteralPath $coreSrc) {
+    $coreDestDir = Join-Path $destDir "Dependencies"
+    New-Item -ItemType Directory -Force -Path $coreDestDir | Out-Null
+    Copy-Item -LiteralPath $coreSrc -Destination (Join-Path $coreDestDir "ChaoticCEO.Core.dll") -Force
+}
+$brainSrc = Join-Path $modsRoot "Brain"
+if (Test-Path -LiteralPath $brainSrc) {
+    $brainDest = Join-Path $destDir "Brain"
+    New-Item -ItemType Directory -Force -Path $brainDest | Out-Null
+    Copy-Item -Path (Join-Path $brainSrc "*") -Destination $brainDest -Force
+}
 
 $hash = (Get-FileHash -LiteralPath $destDll -Algorithm SHA256).Hash.ToLowerInvariant()
 $gitSha = ""

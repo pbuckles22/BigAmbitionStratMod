@@ -7,7 +7,7 @@ namespace ChaoticCEO
 {
     public static class LoadLog
     {
-        public const string Version = "1.25.42";
+        public const string Version = "1.26.1";
         public const string PinnedBuild = "3682";
         public const string ModId = "ChaoticCEO";
         public const int HistoryLimit = 200;
@@ -536,7 +536,7 @@ namespace ChaoticCEO
 
         public static string InstallDll(string modsLocalRoot)
         {
-            return Path.Combine(modsLocalRoot, ModId, ModId + ".dll");
+            return Path.Combine(modsLocalRoot, ModId, Packaging.RootDll);
         }
 
         private static string TextKey(string path)

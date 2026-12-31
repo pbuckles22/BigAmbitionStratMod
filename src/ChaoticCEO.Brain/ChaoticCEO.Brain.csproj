@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>ChaoticCEO.Brain</RootNamespace>
+    <AssemblyName>ChaoticCEO.Brain</AssemblyName>
+    <Version>1.26.1</Version>
+    <SelfContained>false</SelfContained>
+    <PublishSingleFile>false</PublishSingleFile>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ChaoticCEO.Core\ChaoticCEO.Core.csproj" />
+  </ItemGroup>
+
+</Project>
