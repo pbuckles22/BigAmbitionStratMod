@@ -83,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--until-reason",
         default="",
-        help="Walk until this pass reason (sidecar on 10.6d.3; hub_monitor on 10.6a.4h; factory_raw_cap on 10.6a.4d; flagship_cashiers on 10.6a.4j; flagship_sales on 10.6a.4e; factory_raw on 10.6a.4b; factory_staffed on 10.6a.4; factory_fitted on 10.6a.3; factory_rented on 10.6a.2; growth_debt on Phase C close).",
+        help="Walk until this pass reason (factory_live on 10.6a.5; sidecar on 10.6d.3; hub_monitor on 10.6a.4h; factory_raw_cap on 10.6a.4d; flagship_cashiers on 10.6a.4j; flagship_sales on 10.6a.4e; factory_raw on 10.6a.4b; factory_staffed on 10.6a.4; factory_fitted on 10.6a.3; factory_rented on 10.6a.2; growth_debt on Phase C close).",
     )
     args = parser.parse_args(argv)
 

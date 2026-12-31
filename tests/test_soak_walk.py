@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.27.1"
+VERSION = "1.27.2"
 
 
 def _intro() -> str:
@@ -7707,3 +7707,192 @@ def test_chain_cli_weekly_raw_cover_cap_then_reserve_holds(tmp_path: Path):
         "--until-reason", "factory_raw_cap", "--until-day", "100",
     ])
     assert code == 0
+
+
+def _factory_bound(day: int = 90) -> str:
+    return (
+        f"factory.bound version={VERSION} day={day} street=ba:street_fourthstreet "
+        f"number=46 employee=lm-factory hq=ba:street_thirdavenue 12 isFactory=true "
+        f"call=UI.Smartphone.Apps.BizMan.LogisticsManagers.LogisticsManagersPlanList.ChangeLogisticsManager"
+    )
+
+
+def _factory_hub(day: int = 90) -> str:
+    return (
+        f"factory.hub version={VERSION} day={day} street=ba:street_fourthstreet "
+        f"number=46 hub=Jewelrystore Hub 8 5th Avenue, Midtown "
+        f"item=ba:itemname_expensivejewelry target=242 "
+        f"call=UI.Smartphone.Apps.BizMan.LogisticsManagers.LogisticsManagerPlanUI.AddDestination"
+    )
+
+
+def _factory_live(day: int = 91, hub: int = 210, shelf: int = 33) -> str:
+    return (
+        f"factory.live version={VERSION} day={day} street=ba:street_fourthstreet "
+        f"number=46 hub={hub} shelf={shelf} item=ba:itemname_expensivejewelry"
+    )
+
+
+def _factory_live_log(*, hub: int = 210, shelf: int = 33, bound: bool = True) -> str:
+    rows = [
+        _checkpoint_boot(day=68),
+        _factory_course(),
+        _factory_rented(),
+        _factory_fitted(),
+        _pier7_bound(),
+        _factory_staffed(),
+        _factory_produced(),
+    ]
+    if bound:
+        rows.append(_factory_bound())
+        rows.append(_factory_hub())
+    rows.append(_factory_live(hub=hub, shelf=shelf))
+    rows.append(f"day.rolled version={VERSION} day=91")
+    return "\n".join(rows)
+
+
+def test_walk_from_checkpoint_passes_factory_live():
+    result = walk.walk_log(
+        _factory_live_log(),
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_live",
+        until_day=100,
+    )
+    assert result.status == "pass"
+    assert result.reason == "factory_live"
+    text = "\n".join(result.lines)
+    assert "soak.walk status=pass reason=factory_live" in text
+
+
+def test_harvest_live_1_27_2_factory_live_day_90_hub_233_shelf_9():
+    """Harvest: 1.27.2 Wanda Tocco cp_04 day 90 factory.live hub=233 shelf=9."""
+    result = walk.walk_log(
+        _factory_live_log(hub=233, shelf=9),
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_live",
+        until_day=100,
+    )
+    assert result.status == "pass"
+    assert result.reason == "factory_live"
+    text = "\n".join(result.lines)
+    assert "hub=233" in text
+    assert "shelf=9" in text
+
+
+def test_harvest_live_1_27_2_factory_live_day_93_hub_242_shelf_191():
+    """Harvest: 1.27.2 Wanda Tocco cp_04 day 93 factory.live hub=242 shelf=191."""
+    result = walk.walk_log(
+        _factory_live_log(hub=242, shelf=191),
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_live",
+        until_day=100,
+    )
+    assert result.status == "pass"
+    assert result.reason == "factory_live"
+    text = "\n".join(result.lines)
+    assert "hub=242" in text
+    assert "shelf=191" in text
+
+
+def test_walk_factory_live_fails_when_retail_shelf_is_empty():
+    result = walk.walk_log(
+        _factory_live_log(shelf=0),
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_live",
+        until_day=100,
+    )
+    assert result.status == "fail"
+    assert result.reason == "missing_factory_shelf"
+
+
+def test_walk_factory_live_fails_when_hub_stock_is_empty():
+    result = walk.walk_log(
+        _factory_live_log(hub=0),
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_live",
+        until_day=100,
+    )
+    assert result.status == "fail"
+    assert result.reason == "missing_factory_hub"
+
+
+def test_walk_factory_live_fails_when_factory_plan_is_unbound():
+    result = walk.walk_log(
+        _factory_live_log(bound=False),
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_live",
+        until_day=100,
+    )
+    assert result.status == "fail"
+    assert result.reason == "missing_factory_bound"
+
+
+def test_walk_from_cp04_jewelry_hub_h1_is_not_warehouse_h_series():
+    """Harvest: 1.27.2 cp_04 day 87 rented Jewelrystore Hub H1 after the import warehouse already existed."""
+    log = "\n".join(
+        [
+            _checkpoint_boot(day=68),
+            _factory_course(),
+            _factory_rented(),
+            _factory_fitted(),
+            _pier7_bound(),
+            _factory_staffed(),
+            _factory_produced(day=87, units=622),
+            (
+                f"warehouse.rented version={VERSION} day=87 street=ba:street_twelfthstreet "
+                f"number=26 size=H1 bays=1 call=Helpers.BuildingHelper.RentBuilding"
+            ),
+            _factory_bound(day=87),
+            _factory_hub(day=87),
+            f"day.rolled version={VERSION} day=87",
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_live",
+        until_day=100,
+    )
+    assert result.reason != "warehouse_h_series"
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_factory_live"
+
+
+def test_chain_checkpoint_load_then_factory_output_then_hub_then_retail_shelf():
+    """Chain: cp_04 load → factory.produced → factory.bound → factory.hub → factory.live shelf.
+
+    Winner: factory_live. Hub stock without a retail shelf stays a miss.
+    """
+    hub_log = "\n".join(
+        [
+            _factory_live_log(),
+            (
+                f"warehouse.rented version={VERSION} day=87 street=ba:street_twelfthstreet "
+                f"number=26 size=H1 bays=1 call=Helpers.BuildingHelper.RentBuilding"
+            ),
+        ]
+    )
+    walked = walk.walk_log(
+        hub_log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_live",
+        until_day=100,
+    )
+    assert walked.status == "pass"
+    assert walked.reason == "factory_live"
+    empty = walk.walk_log(
+        _factory_live_log(shelf=0),
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_live",
+        until_day=100,
+    )
+    assert empty.reason == "missing_factory_shelf"

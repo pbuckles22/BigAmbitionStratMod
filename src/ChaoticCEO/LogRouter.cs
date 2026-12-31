@@ -665,10 +665,11 @@ namespace ChaoticCEO
             bool higherRoiQueued,
             CapitalItem? pendingTop,
             decimal existingDailyPayments,
-            out MoneyPick pick)
+            out MoneyPick pick,
+            decimal continuitySpend = 0m)
         {
             pick = Money.Decide(stage, cash, dailyCost, profit, offers, loan, bestPaybackRate, fullCapexNeed,
-                ownedStores, pendingImports, higherRoiQueued, pendingTop, existingDailyPayments);
+                ownedStores, pendingImports, higherRoiQueued, pendingTop, existingDailyPayments, continuitySpend);
             var run = Find(localAppData);
             if (run == null || pick.Chosen)
             {
@@ -677,7 +678,7 @@ namespace ChaoticCEO
 
             try
             {
-                var reason = Money.LoanRefusal(stage, cash, dailyCost, profit, offers, loan, fullCapexNeed, ownedStores, pendingImports, pendingTop, existingDailyPayments);
+                var reason = Money.LoanRefusal(stage, cash, dailyCost, profit, offers, loan, fullCapexNeed, ownedStores, pendingImports, pendingTop, existingDailyPayments, continuitySpend);
                 if (reason.Length == 0)
                 {
                     return "";
@@ -693,7 +694,7 @@ namespace ChaoticCEO
                 }
 
                 var need = Money.LoanTarget(pendingTop, fullCapexNeed, ownedStores);
-                var avail = Money.Available(cash, dailyCost, pendingImports);
+                var avail = Money.LoanAvailable(cash, dailyCost, pendingImports, continuitySpend);
                 var existing = Money.ExistingDailyPayments(loan, existingDailyPayments);
                 var line = "loan.skipped version=" + LoadLog.Version + " day=" + N(day) + " reason=" + reason
                     + " target=" + target.Replace(' ', '_')

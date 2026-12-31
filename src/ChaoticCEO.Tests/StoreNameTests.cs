@@ -110,6 +110,30 @@ public class StoreNameTests
     }
 
     [Fact]
+    public void A_jewelry_flagship_gets_a_readable_store_name()
+    {
+        // Harvest: 1.27.2 day 89 retail.rented 8th Street 9 wrote no store.named.
+        // Supply.PlayerStore skips a blank BusinessName, so expensive jewelry never entered the forecast.
+        var name = Starter.BusinessName(
+            BusinessTypes.JewelryStore,
+            "ba:neighborhood_lowermanhattan",
+            "ba:street_eighthstreet",
+            9);
+
+        Assert.Equal("Jewelry Store 9 8th Street, Lower Manhattan", name);
+        Assert.True(Starter.NeedsRename("", name));
+        Assert.True(Supply.PlayerStore(name, rentedByPlayer: true, ownedByPlayer: false, rivalId: null));
+        Assert.False(Supply.PlayerStore("", rentedByPlayer: true, ownedByPlayer: false, rivalId: null));
+        Assert.NotEqual(
+            Starter.BusinessName(
+                BusinessTypes.ClothingStore,
+                "ba:neighborhood_lowermanhattan",
+                "ba:street_eighthstreet",
+                9),
+            name);
+    }
+
+    [Fact]
     public void Warehouse_and_typed_hub_names_are_readable()
     {
         Assert.Equal(

@@ -190,6 +190,61 @@ public class CapitalQueueTests
     }
 
     [Fact]
+    public void IntMemo_reuses_the_score_until_the_item_count_changes()
+    {
+        var memo = new IntMemo();
+        var loads = 0;
+        int Load()
+        {
+            loads++;
+            return 100;
+        }
+
+        Assert.Equal(100, memo.Read("5th Avenue 57", 40, Load));
+        Assert.Equal(100, memo.Read("5th Avenue 57", 40, Load));
+        Assert.Equal(1, loads);
+        Assert.Equal(100, memo.Read("5th Avenue 57", 52, Load));
+        Assert.Equal(2, loads);
+        Assert.Equal(2, memo.Loads);
+    }
+
+    [Fact]
+    public void IntMemo_two_stores_keep_separate_scores()
+    {
+        var memo = new IntMemo();
+        Assert.Equal(100, memo.Read("5th Avenue 57", 40, () => 100));
+        Assert.Equal(83, memo.Read("Broadway 21", 40, () => 83));
+        Assert.Equal(100, memo.Read("5th Avenue 57", 40, () => 0));
+        Assert.Equal(83, memo.Read("Broadway 21", 40, () => 0));
+        Assert.Equal(2, memo.Loads);
+        memo.Reset();
+        Assert.Equal(91, memo.Read("5th Avenue 57", 40, () => 91));
+        Assert.Equal(1, memo.Loads);
+    }
+
+    [Fact]
+    public void Chain_flagship_item_count_holds_then_rescored_interior()
+    {
+        // Chain: hub typed → M1 flagship stamp → interior 100 → same item count reuses the score
+        // Winner when the item count is unchanged: cached interior. A new shelf count loads again.
+        var memo = new IntMemo();
+        var loads = 0;
+        int Load()
+        {
+            loads++;
+            return loads == 1 ? 83 : 100;
+        }
+
+        Assert.True(RetailFlagship.NeedsFinish(83));
+        Assert.Equal(83, memo.Read("5th Avenue 57", 40, Load));
+        Assert.Equal(83, memo.Read("5th Avenue 57", 40, Load));
+        Assert.Equal(1, loads);
+        Assert.Equal(100, memo.Read("5th Avenue 57", 41, Load));
+        Assert.False(RetailFlagship.NeedsFinish(100));
+        Assert.Equal(2, loads);
+    }
+
+    [Fact]
     public void PriceMemo_second_read_reuses_the_first_live_price()
     {
         var memo = new PriceMemo();
@@ -220,6 +275,37 @@ public class CapitalQueueTests
         Assert.Equal(0m, memo.Read(Load));
         Assert.Equal(121_540m, memo.Read(Load));
         Assert.Equal(2, loads);
+    }
+
+    [Fact]
+    public void PriceMemoMap_loads_once_per_business_type_and_resets()
+    {
+        var memos = new PriceMemoMap();
+        var clothingLoads = 0;
+        var jewelryLoads = 0;
+        decimal LoadClothing()
+        {
+            clothingLoads++;
+            return 121_540m;
+        }
+
+        decimal LoadJewelry()
+        {
+            jewelryLoads++;
+            return 252_870m;
+        }
+
+        Assert.Equal(121_540m, memos.Read(RetailFlagship.Type, LoadClothing));
+        Assert.Equal(121_540m, memos.Read(RetailFlagship.Type, LoadClothing));
+        Assert.Equal(252_870m, memos.Read(JewelryFlagship.Type, LoadJewelry));
+        Assert.Equal(252_870m, memos.Read(JewelryFlagship.Type, LoadJewelry));
+        Assert.Equal(1, clothingLoads);
+        Assert.Equal(1, jewelryLoads);
+        memos.Reset();
+        Assert.Equal(121_540m, memos.Read(RetailFlagship.Type, LoadClothing));
+        Assert.Equal(252_870m, memos.Read(JewelryFlagship.Type, LoadJewelry));
+        Assert.Equal(2, clothingLoads);
+        Assert.Equal(2, jewelryLoads);
     }
 
     [Fact]
@@ -312,6 +398,47 @@ public class CapitalQueueTests
                 new CapitalItem(CapitalQueue.Growth, "m1-flagship", again),
             }),
             CapitalQueue.Upgrade));
+        WinRun.ClearPending();
+    }
+
+    [Fact]
+    public void Chain_fillslots_allow_skips_jewelry_quote_until_hub_then_reuses_cached_jewelry_stamp()
+    {
+        // Chain: gym cap → office diploma → warehouse catalog → retail trigger → cp_03 saved → top bar ready → 2-bay I1/I3 pick → rent → warehouse owned → apply Industrial pallet blueprint → verify pallet slots → empty garage slot → hire driver → driver skill → vehicle tier → order truck → assign slot → seat driver → train 100% → driver skill 75 → FillSlots upgrade Allow → clothing stamp memo → jewelry hub missing skips jewelry quote → jewelry hub owned → cached jewelry stamp due
+        // Winner: no jewelry layout load before Jewelrystore Hub. After the hub, a second FillSlots Allow reuses the jewelry Competitive price.
+        WinRun.ClearPending();
+        Assert.False(JewelryFlagship.NeedsQueueQuote(
+            jewelryHubOwned: false,
+            flagshipCount: 0,
+            unfitted: false));
+        Assert.True(JewelryFlagship.NeedsQueueQuote(
+            jewelryHubOwned: true,
+            flagshipCount: 0,
+            unfitted: false));
+
+        var memos = new PriceMemoMap();
+        var jewelryLoads = 0;
+        decimal LoadJewelryStamp()
+        {
+            jewelryLoads++;
+            return 252_870m;
+        }
+
+        Assert.True(JewelryFlagship.TryQueue(
+            jewelryHubOwned: true,
+            flagshipCount: 0,
+            unfitted: false,
+            lotCost: 0m,
+            stampDue: memos.Read(JewelryFlagship.Type, LoadJewelryStamp),
+            finishDue: 0m,
+            out var tier,
+            out var target,
+            out var cost));
+        var top = CapitalQueue.Top(new[] { new CapitalItem(tier, target, cost) });
+        Assert.Equal("jewelry-m1", top!.Target);
+        var again = memos.Read(JewelryFlagship.Type, LoadJewelryStamp);
+        Assert.Equal(252_870m, again);
+        Assert.Equal(1, jewelryLoads);
         WinRun.ClearPending();
     }
 

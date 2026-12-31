@@ -73,6 +73,23 @@ namespace ChaoticCEO
                     return false;
                 }
 
+                var sold = Sold(factory);
+                var stampDue = StampPrice(factory);
+                if (!FactoryFit.NeedsLayoutLoad(
+                    factoryOwned: true,
+                    size,
+                    pallets,
+                    jewelry,
+                    expensive,
+                    cash,
+                    reserve,
+                    stampDue,
+                    sold))
+                {
+                    reason = "cash";
+                    return false;
+                }
+
                 var buildingType = factory.BuildingCached.BuildingType ?? "";
                 if (buildingType.Length == 0)
                 {
@@ -116,7 +133,7 @@ namespace ChaoticCEO
                 }
 
                 var layoutPrice = (decimal)set.GetValuation();
-                var sold = Sold(factory);
+                sold = Sold(factory);
                 var price = FactoryFit.Price(layoutPrice, sold);
                 if (!FactoryFit.ShouldStamp(
                     factoryOwned: true,
@@ -179,6 +196,97 @@ namespace ChaoticCEO
                 CrashTrace.Seen(ex, "FactoryFitBridge.Live.1", "");
                 reason = "stamp";
                 return false;
+            }
+        }
+
+        public static decimal ContinuityRawDue(GameInstance? current)
+        {
+            if (current?.importPartnerships == null || current.BuildingRegistrations == null)
+            {
+                return 0m;
+            }
+
+            BuildingRegistration? factory = null;
+            foreach (var building in current.BuildingRegistrations)
+            {
+                var registration = building as BuildingRegistration;
+                if (registration != null
+                    && registration.RentedByPlayer
+                    && registration.businessTypeName == FactoryFit.BusinessType)
+                {
+                    factory = registration;
+                    break;
+                }
+            }
+
+            if (factory == null || !Fitted(factory))
+            {
+                return 0m;
+            }
+
+            var partnership = FindPier7(current);
+            if (partnership == null
+                || string.IsNullOrEmpty(partnership.employeeInstanceId)
+                || partnership.products == null)
+            {
+                return 0m;
+            }
+
+            try
+            {
+                Count(factory, out _, out var jewelry, out _);
+                var hours = OpenHours(factory);
+                var gemsOnHand = RawOnHand(factory, FactoryFit.UncutGems);
+                var bandsOnHand = RawOnHand(factory, FactoryFit.MetalBand);
+                var discount = (decimal)partnership.GetDiscount;
+                var gemsUnit = 0m;
+                var bandsUnit = 0m;
+                foreach (var product in partnership.products)
+                {
+                    if (product == null || !FactoryFit.IsRawSku(product.itemName))
+                    {
+                        continue;
+                    }
+
+                    var unit = (decimal)product.Price * discount;
+                    if (product.itemName == FactoryFit.UncutGems)
+                    {
+                        gemsUnit = unit;
+                    }
+                    else
+                    {
+                        bandsUnit = unit;
+                    }
+                }
+
+                var locked = !DeliveryHelper.CanModifyContract(partnership.nextDeliveryDay) && partnership.isActive;
+                var input = new RawCapInput
+                {
+                    Today = current.Day,
+                    Hour = current.Hour,
+                    DueDay = locked ? partnership.nextDeliveryDay : DeliveryHelper.GetNextDeliveryDay(),
+                    ContractId = partnership.id ?? "",
+                    Street = factory.StreetName ?? "",
+                    Number = factory.StreetNumber,
+                    Stations = jewelry,
+                    OpenHoursPerWeek = hours,
+                    GemsOnHand = gemsOnHand,
+                    BandsOnHand = bandsOnHand,
+                    GemsUnit = gemsUnit,
+                    BandsUnit = bandsUnit,
+                    Cash = (decimal)current.Money,
+                    Days = LiveDump.Days(current),
+                    UnassignedWages = UnassignedWages(current),
+                    Loans = BankLoanBridge.LiveLoans(),
+                    Invoices = Invoices(current, partnership),
+                };
+                var invoice = FactoryRawCap.Plan(input).Order.Invoice;
+                return invoice > 0m ? invoice : 0m;
+            }
+            catch (Exception ex)
+            {
+                CrashTrace.Seen(ex, "FactoryFitBridge.ContinuityRawDue.1", "");
+                return 0m;
             }
         }
 

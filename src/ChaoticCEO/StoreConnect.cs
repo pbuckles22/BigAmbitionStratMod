@@ -34,31 +34,6 @@ namespace ChaoticCEO
         public int OnHand { get; }
     }
 
-    public sealed class StoreLink
-    {
-        public StoreLink(string store, string warehouse, string item, string add, string drop, int target = 0)
-        {
-            Store = store ?? "";
-            Warehouse = warehouse ?? "";
-            Item = item ?? "";
-            Add = add ?? "";
-            Drop = drop ?? "";
-            Target = target;
-        }
-
-        public string Store { get; }
-
-        public string Warehouse { get; }
-
-        public string Item { get; }
-
-        public string Add { get; }
-
-        public string Drop { get; }
-
-        public int Target { get; }
-    }
-
     public static class StoreConnect
     {
         public const decimal SmartDays = 7m;

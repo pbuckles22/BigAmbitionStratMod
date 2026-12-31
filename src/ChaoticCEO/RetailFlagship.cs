@@ -39,82 +39,65 @@ namespace ChaoticCEO
         }
     }
 
-    public sealed class RetailLot
+    public sealed class IntMemo
     {
-        public RetailLot(
-            string street,
-            int number,
-            string neighborhood,
-            string size,
-            int capacity,
-            decimal traffic,
-            decimal dailyRent,
-            decimal cost,
-            int tradingInDistrict)
+        private readonly Dictionary<string, int> _keys =
+            new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+        private readonly Dictionary<string, int> _values =
+            new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+        public int Loads { get; private set; }
+
+        public int Read(string? key, int itemCount, System.Func<int> load)
         {
-            Street = street ?? "";
-            Number = number;
-            Neighborhood = neighborhood ?? "";
-            Size = size ?? "";
-            Capacity = capacity > 0 ? capacity : 0;
-            Traffic = traffic;
-            DailyRent = dailyRent;
-            Cost = cost;
-            TradingInDistrict = tradingInDistrict > 0 ? tradingInDistrict : 0;
+            var id = key ?? "";
+            if (_keys.TryGetValue(id, out var held) && held == itemCount
+                && _values.TryGetValue(id, out var cached))
+            {
+                return cached;
+            }
+
+            Loads++;
+            var live = load == null ? 0 : load();
+            _keys[id] = itemCount;
+            _values[id] = live;
+            return live;
         }
 
-        public string Street { get; }
-
-        public int Number { get; }
-
-        public string Neighborhood { get; }
-
-        public string Size { get; }
-
-        public int Capacity { get; }
-
-        public decimal Traffic { get; }
-
-        public decimal DailyRent { get; }
-
-        public decimal Cost { get; }
-
-        public int TradingInDistrict { get; }
+        public void Reset()
+        {
+            _keys.Clear();
+            _values.Clear();
+            Loads = 0;
+        }
     }
 
-    public sealed class RetailPick
+    public sealed class PriceMemoMap
     {
-        public RetailPick(
-            string street,
-            int number,
-            string size,
-            string neighborhood,
-            bool chosen,
-            string reason = "")
+        private readonly Dictionary<string, PriceMemo> _memos =
+            new Dictionary<string, PriceMemo>(StringComparer.OrdinalIgnoreCase);
+
+        public decimal Read(string? type, Func<decimal> load)
         {
-            Street = street ?? "";
-            Number = number;
-            Size = size ?? "";
-            Neighborhood = neighborhood ?? "";
-            Chosen = chosen;
-            Reason = reason ?? "";
+            var key = type ?? "";
+            if (!_memos.TryGetValue(key, out var memo))
+            {
+                memo = new PriceMemo();
+                _memos[key] = memo;
+            }
+
+            return memo.Read(load);
         }
 
-        public string Street { get; }
-
-        public int Number { get; }
-
-        public string Size { get; }
-
-        public string Neighborhood { get; }
-
-        public bool Chosen { get; }
-
-        public string Reason { get; }
-
-        public static RetailPick None(string reason = "")
+        public void Reset()
         {
-            return new RetailPick("", 0, "", "", false, reason);
+            foreach (var memo in _memos.Values)
+            {
+                memo.Reset();
+            }
+
+            _memos.Clear();
         }
     }
 
@@ -461,6 +444,17 @@ namespace ChaoticCEO
         public static string Miss(string? localAppData, int day, string reason)
         {
             return Append(localAppData, MissLine(day, reason));
+        }
+
+        public static string MissEvidence(
+            string? localAppData,
+            int day,
+            string reason,
+            decimal need,
+            decimal stamp,
+            decimal avail)
+        {
+            return Append(localAppData, JewelryFlagship.MissLine(day, reason, need, stamp, avail));
         }
 
         private static bool HasTypeInDistrict(

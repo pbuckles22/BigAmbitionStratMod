@@ -73,7 +73,55 @@ namespace ChaoticCEO
             }
 
             AddFactoryStamp(current, rows);
+            AddJewelry(current, rows);
             return rows;
+        }
+
+        private static void AddJewelry(GameInstance current, List<CapitalItem> rows)
+        {
+            var hubOwned = FactoryConnectBridge.FindJewelryHub(current) != null;
+            var store = FactoryConnectBridge.FindJewelryFlagship(current);
+            var flagships = 0;
+            var unfitted = false;
+            if (store != null)
+            {
+                var size = RetailFlagshipBridge.SizeOf(store);
+                var capacity = store.customerCapacity > 0
+                    ? store.customerCapacity
+                    : JewelryFlagship.Capacity;
+                if (JewelryFlagship.IsFlagshipLot(size, capacity))
+                {
+                    flagships = 1;
+                    var storage = RetailFlagshipBridge.CountStorage(store);
+                    var interior = RetailFlagshipBridge.Score(store);
+                    unfitted = storage < RetailFlagship.StorageFloor(size)
+                        || RetailFlagship.ShouldFit(owned: true, size, storage, interior);
+                }
+            }
+
+            if (!JewelryFlagship.NeedsQueueQuote(hubOwned, flagships, unfitted))
+            {
+                return;
+            }
+
+            var stampDue = JewelryFlagshipBridge.CompetitivePrice();
+            var finishDue = JewelryFlagshipBridge.FinishPrice();
+            var lotCost = LiveDump.JewelryCheapestLotCost(current);
+            if (!JewelryFlagship.TryQueue(
+                hubOwned,
+                flagships,
+                unfitted,
+                lotCost,
+                stampDue,
+                finishDue,
+                out var tier,
+                out var target,
+                out var cost))
+            {
+                return;
+            }
+
+            rows.Add(new CapitalItem(tier, target, cost));
         }
 
         private static void AddFactoryStamp(GameInstance current, List<CapitalItem> rows)
@@ -155,11 +203,20 @@ namespace ChaoticCEO
                 return;
             }
 
+            var top = Top(current);
+            var available = CapitalQueue.Available(cash, reserve);
+            if (top != null && JewelryFlagship.IsQueuedTarget(top.Target))
+            {
+                available = JewelryFlagship.DurableAvailable(
+                    available,
+                    FactoryFitBridge.ContinuityRawDue(current));
+            }
+
             CapitalQueue.RecordHold(
                 localAppData,
                 current.Day,
-                Top(current),
-                CapitalQueue.Available(cash, reserve),
+                top,
+                available,
                 DailyProfit(current));
         }
 

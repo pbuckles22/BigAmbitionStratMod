@@ -445,6 +445,30 @@ namespace ChaoticCEO
                 && Afford(Price(layoutPrice, sold), cash, reserve);
         }
 
+        public static bool NeedsLayoutLoad(
+            bool factoryOwned,
+            string? size,
+            int palletCount,
+            int jewelryCount,
+            int expensiveCount,
+            decimal cash,
+            decimal reserve,
+            decimal stampDue,
+            decimal sold)
+        {
+            if (!ShouldFit(factoryOwned, size, palletCount, jewelryCount, expensiveCount))
+            {
+                return false;
+            }
+
+            if (stampDue <= 0m)
+            {
+                return true;
+            }
+
+            return Afford(Price(stampDue, sold), cash, reserve);
+        }
+
         public static string Line(
             int day,
             string street,

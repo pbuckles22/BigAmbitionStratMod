@@ -13,14 +13,17 @@ namespace ChaoticCEO
 {
     public static class RetailFlagshipBridge
     {
-        private static readonly PriceMemo StampMemo = new PriceMemo();
+        private static readonly PriceMemoMap StampMemos = new PriceMemoMap();
 
-        private static readonly PriceMemo FinishMemo = new PriceMemo();
+        private static readonly PriceMemoMap FinishMemos = new PriceMemoMap();
+
+        private static readonly IntMemo ScoreMemos = new IntMemo();
 
         public static void Reset()
         {
-            StampMemo.Reset();
-            FinishMemo.Reset();
+            StampMemos.Reset();
+            FinishMemos.Reset();
+            ScoreMemos.Reset();
         }
 
         public static bool Live(
@@ -65,8 +68,11 @@ namespace ChaoticCEO
                     }
                     else
                     {
-                        var finishDue = FinishPrice();
-                        var stampDue = CompetitivePrice();
+                        var storeType = string.IsNullOrEmpty(store.businessTypeName)
+                            ? RetailFlagship.Type
+                            : store.businessTypeName;
+                        var finishDue = FinishPrice(storeType);
+                        var stampDue = CompetitivePrice(storeType);
                         if (!RetailFlagship.Afford(stampDue + finishDue, cash, reserve))
                         {
                             reason = "cash";
@@ -116,15 +122,25 @@ namespace ChaoticCEO
 
         public static decimal CompetitivePrice()
         {
-            return StampMemo.Read(LoadCompetitivePrice);
+            return CompetitivePrice(RetailFlagship.Type);
+        }
+
+        public static decimal CompetitivePrice(string type)
+        {
+            return StampMemos.Read(type, () => LoadCompetitivePrice(type));
         }
 
         public static decimal FinishPrice()
         {
-            return FinishMemo.Read(LoadFinishPrice);
+            return FinishPrice(RetailFlagship.Type);
         }
 
-        private static decimal LoadCompetitivePrice()
+        public static decimal FinishPrice(string type)
+        {
+            return FinishMemos.Read(type, () => LoadFinishPrice(type));
+        }
+
+        private static decimal LoadCompetitivePrice(string type)
         {
             try
             {
@@ -132,7 +148,7 @@ namespace ChaoticCEO
                 var names = InteriorInstallationFirmHelper.GetInteriorDesignsNamesForBuilding(
                     RetailFlagship.BuildingType,
                     sizeInfo,
-                    RetailFlagship.Type);
+                    type);
                 var design = RetailFlagship.PickDesign(names);
                 if (design.Length == 0)
                 {
@@ -143,7 +159,7 @@ namespace ChaoticCEO
                     design,
                     RetailFlagship.BuildingType,
                     sizeInfo,
-                    RetailFlagship.Type);
+                    type);
                 if (set?.Items == null)
                 {
                     return 0m;
@@ -158,7 +174,7 @@ namespace ChaoticCEO
             }
         }
 
-        private static decimal LoadFinishPrice()
+        private static decimal LoadFinishPrice(string type)
         {
             try
             {
@@ -167,7 +183,7 @@ namespace ChaoticCEO
                     RetailFlagship.Design,
                     RetailFlagship.BuildingType,
                     sizeInfo,
-                    RetailFlagship.Type);
+                    type);
                 if (set?.interiorDesigns == null || set.interiorDesigns.Count == 0)
                 {
                     return 0m;
@@ -227,6 +243,13 @@ namespace ChaoticCEO
                 return 0;
             }
 
+            var key = (store.StreetName ?? "") + " " + store.StreetNumber.ToString();
+            var items = store.itemInstances == null ? 0 : store.itemInstances.Count;
+            return ScoreMemos.Read(key, items, () => LiveScore(store));
+        }
+
+        private static int LiveScore(BuildingRegistration store)
+        {
             try
             {
                 InteriorElementsHelper.Init();
@@ -253,10 +276,13 @@ namespace ChaoticCEO
             }
 
             var sizeInfo = new BuildingSizeInfo(store);
+            var storeType = string.IsNullOrEmpty(store.businessTypeName)
+                ? RetailFlagship.Type
+                : store.businessTypeName;
             var names = InteriorInstallationFirmHelper.GetInteriorDesignsNamesForBuilding(
                 buildingType,
                 sizeInfo,
-                RetailFlagship.Type);
+                storeType);
             var design = RetailFlagship.PickDesign(names);
             if (design.Length == 0)
             {
@@ -268,7 +294,7 @@ namespace ChaoticCEO
                 design,
                 buildingType,
                 sizeInfo,
-                RetailFlagship.Type);
+                storeType);
             if (set?.Items == null)
             {
                 reason = "no-layout";

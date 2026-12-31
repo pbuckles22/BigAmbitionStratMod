@@ -653,6 +653,11 @@ namespace ChaoticCEO
                 return "Clothing Store";
             }
 
+            if (businessType == BusinessTypes.JewelryStore)
+            {
+                return "Jewelry Store";
+            }
+
             return "";
         }
 

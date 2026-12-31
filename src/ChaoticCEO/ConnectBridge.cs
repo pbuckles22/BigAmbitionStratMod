@@ -560,7 +560,7 @@ namespace ChaoticCEO
 
             foreach (var plan in current.logisticsManagerPlans)
             {
-                if (plan == null || ReferenceEquals(plan, home) || plan.destinations == null)
+                if (plan == null || plan.isFactory || ReferenceEquals(plan, home) || plan.destinations == null)
                 {
                     continue;
                 }

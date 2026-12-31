@@ -7,7 +7,7 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>ChaoticCEO.Brain</RootNamespace>
     <AssemblyName>ChaoticCEO.Brain</AssemblyName>
-    <Version>1.27.1</Version>
+    <Version>1.27.2</Version>
     <SelfContained>false</SelfContained>
     <PublishSingleFile>false</PublishSingleFile>
     <InvariantGlobalization>true</InvariantGlobalization>

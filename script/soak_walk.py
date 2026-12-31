@@ -650,7 +650,7 @@ def walk_log(
     office_day = 0
     law_places: set[str] = set()
     office_profitable = False
-    warehouse_rented = False
+    warehouse_rented = from_checkpoint == "cp_04_wh_retail"
     warehouse_h_series = False
     factory_diploma = False
     factory_rented = False
@@ -663,6 +663,12 @@ def walk_log(
     factory_staffed = False
     factory_short_cover = False
     factory_produced = False
+    factory_bound = False
+    factory_hub = False
+    factory_live = False
+    factory_live_hub = 0
+    factory_live_shelf = 0
+    factory_live_day = 0
     factory_zero_produced = False
     factory_raw_sized = False
     factory_raw_stocked = False
@@ -1287,6 +1293,52 @@ def walk_log(
                     "fail" if short else "pass",
                     day,
                     f"workers={workers} shifts={shifts} hours={hours} weekly={weekly} bound={bound} target={target}",
+                )
+            )
+            continue
+
+        if line.startswith("factory.bound "):
+            factory_bound = fields.get("isFactory", "") == "true" or "isFactory=true" in line
+            steps.append(
+                WalkStep(
+                    "factory_bound",
+                    "pass" if factory_bound else "fail",
+                    day,
+                    f"isFactory={fields.get('isFactory', '')}",
+                )
+            )
+            continue
+
+        if line.startswith("factory.hub "):
+            item = fields.get("item", "") or ""
+            factory_hub = item == "ba:itemname_expensivejewelry"
+            steps.append(
+                WalkStep(
+                    "factory_hub",
+                    "pass" if factory_hub else "fail",
+                    day,
+                    f"item={item} hub={fields.get('hub', '')}",
+                )
+            )
+            continue
+
+        if line.startswith("factory.live "):
+            try:
+                factory_live_hub = int(float(fields.get("hub", "0") or 0))
+            except (TypeError, ValueError):
+                factory_live_hub = 0
+            try:
+                factory_live_shelf = int(float(fields.get("shelf", "0") or 0))
+            except (TypeError, ValueError):
+                factory_live_shelf = 0
+            factory_live = factory_live_hub > 0 and factory_live_shelf > 0
+            factory_live_day = day or factory_live_day
+            steps.append(
+                WalkStep(
+                    "factory_live",
+                    "pass" if factory_live else "fail",
+                    day,
+                    f"hub={factory_live_hub} shelf={factory_live_shelf}",
                 )
             )
             continue
@@ -2002,6 +2054,39 @@ def walk_log(
             return finish("pass", "flagship_sales", flagship_sales_until)
         if judged.status == "pass":
             return finish("pending", "waiting_for_flagship_sales")
+    want_factory_live = until_reason == "factory_live"
+    if want_factory_live:
+        if factory_live_day and not factory_bound:
+            return finish("fail", "missing_factory_bound", factory_live_day)
+        if factory_live_day and factory_live_hub <= 0:
+            return finish("fail", "missing_factory_hub", factory_live_day)
+        if factory_live_day and factory_live_shelf <= 0:
+            return finish("fail", "missing_factory_shelf", factory_live_day)
+        if (
+            factory_diploma
+            and factory_rented
+            and factory_fitted
+            and jewelry_raw_bound
+            and factory_staffed
+            and factory_produced
+            and factory_bound
+            and factory_hub
+            and factory_live
+        ):
+            return finish("pass", "factory_live", factory_live_day or soak_day)
+        factory_live_until = until_day if until_day > 40 else 100
+        if soak_day > factory_live_until or finished_day >= factory_live_until:
+            if factory_produced and not factory_bound:
+                return finish("fail", "missing_factory_bound")
+            if factory_bound and not factory_hub:
+                return finish("fail", "missing_factory_hub")
+            if factory_hub and factory_live_hub <= 0:
+                return finish("fail", "missing_factory_hub")
+            if factory_hub and factory_live_shelf <= 0:
+                return finish("fail", "missing_factory_shelf")
+            return finish("fail", "missing_factory_live")
+        if judged.status == "pass":
+            return finish("pending", "waiting_for_factory_live")
     want_factory_raw = until_reason == "factory_raw" or want_raw_cap
     if want_factory_raw:
         if hold_fail and judged.status == "pass":

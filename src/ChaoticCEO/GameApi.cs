@@ -3,63 +3,6 @@ using System.Collections.Generic;
 
 namespace ChaoticCEO
 {
-    public sealed class ApiNote
-    {
-        public ApiNote(
-            string build,
-            string close,
-            string buy,
-            string price,
-            string delivery,
-            string clone = "",
-            Dictionary<string, string>? recorded = null)
-        {
-            Build = build ?? "";
-            Close = close ?? "";
-            Buy = buy ?? "";
-            Price = price ?? "";
-            Delivery = delivery ?? "";
-            Clone = clone ?? "";
-            this.recorded = recorded;
-        }
-
-        public string Build { get; }
-
-        public string Close { get; }
-
-        public string Buy { get; }
-
-        public string Price { get; }
-
-        public string Delivery { get; }
-
-        public string Clone { get; }
-
-        public string Call(string action)
-        {
-            if (action == null || recorded == null || !recorded.TryGetValue(action, out var call) || call == null)
-            {
-                return "";
-            }
-
-            if (!IsRecordedCall(call))
-            {
-                return "";
-            }
-
-            return call;
-        }
-
-        private static bool IsRecordedCall(string call)
-        {
-            return System.Text.RegularExpressions.Regex.IsMatch(
-                call,
-                "^(?:[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)+)(?:\\+(?:[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)+))*$");
-        }
-
-        private readonly Dictionary<string, string>? recorded;
-    }
-
     public static class GameApi
     {
         public static ApiNote Live()

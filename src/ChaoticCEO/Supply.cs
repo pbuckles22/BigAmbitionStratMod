@@ -5,45 +5,6 @@ using System.IO;
 
 namespace ChaoticCEO
 {
-    public sealed class GoodsNeed
-    {
-        public GoodsNeed(string store, string item)
-        {
-            Store = store ?? "";
-            Item = item ?? "";
-        }
-
-        public string Store { get; }
-
-        public string Item { get; }
-    }
-
-    public sealed class DailyUnits
-    {
-        public DailyUnits(string store, string item, int day, int units, bool open = true, DemandEstimate? estimate = null)
-        {
-            Estimate = estimate;
-            Store = store ?? "";
-            Item = item ?? "";
-            Day = day;
-            Units = units;
-            Open = open;
-        }
-
-        public string Store { get; }
-
-        public string Item { get; }
-
-        public int Day { get; }
-
-        public int Units { get; }
-
-        public bool Open { get; }
-
-        // Set when DemandProjection raised Units above the raw sales day.
-        public DemandEstimate? Estimate { get; }
-    }
-
     public sealed class SaleTick
     {
         public SaleTick(string item, int day, int units)
@@ -384,6 +345,17 @@ namespace ChaoticCEO
             if (businessType == BusinessTypes.ClothingStore)
             {
                 foreach (var item in Wholesaler.Catalog(BusinessTypes.ClothingStore))
+                {
+                    if (!string.IsNullOrEmpty(item) && !sold.Contains(item))
+                    {
+                        sold.Add(item);
+                    }
+                }
+            }
+
+            if (businessType == BusinessTypes.JewelryStore)
+            {
+                foreach (var item in Wholesaler.Catalog(BusinessTypes.JewelryStore))
                 {
                     if (!string.IsNullOrEmpty(item) && !sold.Contains(item))
                     {

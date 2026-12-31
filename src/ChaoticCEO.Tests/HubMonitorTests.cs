@@ -82,8 +82,10 @@ public class HubMonitorTests
     {
         var jewelry = new WarehouseHold("Jewelrystore Hub 3 1st Street, Midtown", "ba:street_firststreet", 3, Soda, 50);
         var lines = new HubMonitor().Observe(68, 3, "load", new[] { jewelry });
-        Assert.Contains("role=typed family=ba:businesstype_jewelrystore catalogSrc=unwired catalog=unwired ", Assert.Single(Named(lines, "hub.node")));
-        Assert.Empty(Named(lines, "hub.orphan"));
+        Assert.Contains("role=typed family=ba:businesstype_jewelrystore catalogSrc=feed ", Assert.Single(Named(lines, "hub.node")));
+        Assert.Contains("ba:itemname_expensivejewelry", Assert.Single(Named(lines, "hub.node")));
+        Assert.DoesNotContain("catalogSrc=unwired", Assert.Single(Named(lines, "hub.node")));
+        Assert.Single(Named(lines, "hub.orphan"));
     }
 
     [Fact]

@@ -28,28 +28,6 @@ namespace ChaoticCEO
         public string Truck { get; }
     }
 
-    public sealed class WarehouseHold
-    {
-        public WarehouseHold(string warehouse, string street, int number, string item, int amount)
-        {
-            Warehouse = warehouse ?? "";
-            Street = street ?? "";
-            Number = number;
-            Item = item ?? "";
-            Amount = amount;
-        }
-
-        public string Warehouse { get; }
-
-        public string Street { get; }
-
-        public int Number { get; }
-
-        public string Item { get; }
-
-        public int Amount { get; }
-    }
-
     public static class RouteDump
     {
         public static string RoutesPath(string localAppData)

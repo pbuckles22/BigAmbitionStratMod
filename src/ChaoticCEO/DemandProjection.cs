@@ -71,37 +71,6 @@ namespace ChaoticCEO
         public bool Censored => StockedOut || (Setup.Hours > 0 && ServedHours < Setup.Hours);
     }
 
-    public sealed class DemandEstimate
-    {
-        public DemandEstimate(
-            int rawBurn,
-            int uncensoredBurn,
-            int projectedBurn,
-            decimal capacityFactor,
-            decimal marketingLift,
-            string scaleReason)
-        {
-            RawBurn = rawBurn;
-            UncensoredBurn = uncensoredBurn;
-            ProjectedBurn = projectedBurn;
-            CapacityFactor = capacityFactor;
-            MarketingLift = marketingLift;
-            ScaleReason = scaleReason ?? "";
-        }
-
-        public int RawBurn { get; }
-
-        public int UncensoredBurn { get; }
-
-        public int ProjectedBurn { get; }
-
-        public decimal CapacityFactor { get; }
-
-        public decimal MarketingLift { get; }
-
-        public string ScaleReason { get; }
-    }
-
     public sealed class RunwayStock
     {
         public RunwayStock(string item, int storeOnHand, int hubOnHand, IReadOnlyList<DemandDay>? days)

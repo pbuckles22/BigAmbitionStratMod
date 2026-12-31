@@ -157,7 +157,8 @@ namespace ChaoticCEO
             decimal pendingImports = 0m,
             bool higherRoiQueued = false,
             CapitalItem? pendingTop = null,
-            decimal existingDailyPayments = 0m)
+            decimal existingDailyPayments = 0m,
+            decimal continuitySpend = 0m)
         {
             var growth = GrowthEligible(pendingTop);
             if (loan != null && loan.Remaining > 0m)
@@ -187,7 +188,7 @@ namespace ChaoticCEO
                 return MoneyPick.None();
             }
 
-            var available = Available(cash, dailyCost, pendingImports);
+            var available = LoanAvailable(cash, dailyCost, pendingImports, continuitySpend);
             var target = LoanTarget(pendingTop, fullCapexNeed, ownedStores);
             if (available >= target)
             {
@@ -256,7 +257,8 @@ namespace ChaoticCEO
             int ownedStores,
             decimal pendingImports,
             CapitalItem? pendingTop,
-            decimal existingDailyPayments)
+            decimal existingDailyPayments,
+            decimal continuitySpend = 0m)
         {
             var growth = GrowthEligible(pendingTop);
             if (!growth && (stage != 1 || (loan != null && loan.Remaining > 0m)))
@@ -264,7 +266,8 @@ namespace ChaoticCEO
                 return "";
             }
 
-            var shortfall = LoanTarget(pendingTop, fullCapexNeed, ownedStores) - Available(cash, dailyCost, pendingImports);
+            var shortfall = LoanTarget(pendingTop, fullCapexNeed, ownedStores)
+                - LoanAvailable(cash, dailyCost, pendingImports, continuitySpend);
             if (shortfall <= 0m)
             {
                 return "";
@@ -287,6 +290,21 @@ namespace ChaoticCEO
             }
 
             return offers == null || offers.Count == 0 ? "no_offer" : "no_offer_fits";
+        }
+
+        internal static decimal LoanAvailable(
+            decimal cash,
+            decimal dailyCost,
+            decimal pendingImports,
+            decimal continuitySpend)
+        {
+            var available = Available(cash, dailyCost, pendingImports);
+            if (continuitySpend <= 0m)
+            {
+                return available;
+            }
+
+            return JewelryFlagship.DurableAvailable(available, continuitySpend);
         }
 
         internal static decimal LoanTarget(CapitalItem? pendingTop, decimal fullCapexNeed, int ownedStores)

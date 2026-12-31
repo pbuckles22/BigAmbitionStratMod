@@ -144,6 +144,12 @@ namespace ChaoticCEO
                 return BusinessTypes.ClothingStore;
             }
 
+            if (name.StartsWith("Jewelrystore Hub", StringComparison.Ordinal)
+                || name.StartsWith("Jewelry Store Hub", StringComparison.Ordinal))
+            {
+                return BusinessTypes.JewelryStore;
+            }
+
             if (name.StartsWith("ba:businesstype_", StringComparison.OrdinalIgnoreCase))
             {
                 return name;

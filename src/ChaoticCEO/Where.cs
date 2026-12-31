@@ -52,37 +52,6 @@ namespace ChaoticCEO
         public decimal FullCapexNeed { get; }
     }
 
-    public sealed class OwnedLot
-    {
-        public OwnedLot(
-            string street,
-            int number,
-            string neighborhood,
-            string businessType,
-            bool trading,
-            int capacity = 0)
-        {
-            Street = street ?? "";
-            Number = number;
-            Neighborhood = neighborhood ?? "";
-            BusinessType = businessType ?? "";
-            Trading = trading;
-            Capacity = capacity > 0 ? capacity : 0;
-        }
-
-        public string Street { get; }
-
-        public int Number { get; }
-
-        public string Neighborhood { get; }
-
-        public string BusinessType { get; }
-
-        public bool Trading { get; }
-
-        public int Capacity { get; }
-    }
-
     public sealed class SitePick
     {
         public SitePick(string street, int number, bool chosen, string reason = "", string rejected = "")

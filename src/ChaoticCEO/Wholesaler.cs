@@ -703,6 +703,11 @@ namespace ChaoticCEO
                 return SkuScope.Order(ClothingStoreStock());
             }
 
+            if (businessType == BusinessTypes.JewelryStore)
+            {
+                return SkuScope.Order(FactoryConnect.JewelryCatalog());
+            }
+
             return Array.Empty<string>();
         }
 

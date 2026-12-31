@@ -219,7 +219,32 @@ namespace ChaoticCEO
                 }
             }
 
+            var factory = FindOwnedFactory(current) as Warehouse;
+            if (factory != null && FillOneFactory(localAppData, current, factory))
+            {
+                filledAny = true;
+            }
+
             return filledAny;
+        }
+
+        private static bool FillOneFactory(
+            string localAppData,
+            GameInstance current,
+            Warehouse factory)
+        {
+            var fitted = FactoryFitBridge.Fitted(factory);
+            var slotFilled = factory.vehicleSlots != null
+                && factory.vehicleSlots.Count > 0
+                && factory.vehicleSlots[0] != null
+                && !string.IsNullOrEmpty(factory.vehicleSlots[0].vehicleInstanceId);
+            if (!FactoryConnect.ShouldFillTruck(fitted, slotFilled)
+                && !fitted)
+            {
+                return false;
+            }
+
+            return FillOneWarehouse(localAppData, current, factory, fitted);
         }
 
         private static bool FillOneWarehouse(
@@ -229,7 +254,19 @@ namespace ChaoticCEO
         {
             var size = WarehouseFitBridge.SizeOf(warehouse);
             var pallets = WarehouseFitBridge.CountPallets(warehouse);
-            var fitted = WarehouseFit.Fitted(size, pallets);
+            return FillOneWarehouse(
+                localAppData,
+                current,
+                warehouse,
+                WarehouseFit.Fitted(size, pallets));
+        }
+
+        private static bool FillOneWarehouse(
+            string localAppData,
+            GameInstance current,
+            Warehouse warehouse,
+            bool fitted)
+        {
             var cash = ToMoney(current.Money);
             var reserve = Money.Reserve(Operating(current), RestockBridge.PendingDue(current));
             VehicleTierBridge.Hire(localAppData, warehouse, fitted);
@@ -301,6 +338,7 @@ namespace ChaoticCEO
             // Story 10.5f.4. Live AddDestination, Smart Delivery targets, and RefillDays wholesaler drop.
             var fridges = ReadFridges(current);
             var links = StoreConnect.Connect(GameApi.Live(), plans, holds, needs, sales, profits, fridges);
+            links = MergeJewelryRetail(current, links, holds, needs, sales);
             EdgeDiff.Memory.ClearGates();
             links = RebalanceTypedHubs(current, links, holds, sales, plans, fridges);
             RefreshSpokes(localAppData, current, needs, sales, links);
@@ -348,6 +386,78 @@ namespace ChaoticCEO
             // Story 10.5f.2. Live plan create and assign. Destinations write on ConnectStores.
             _ = watch;
             LogisticsStaffBridge.AssignLive(localAppData, current);
+            FactoryConnectBridge.AssignLive(localAppData, current);
+        }
+
+        private static IReadOnlyList<StoreLink> MergeJewelryRetail(
+            GameInstance current,
+            IReadOnlyList<StoreLink> links,
+            IReadOnlyList<WarehouseHold> holds,
+            IReadOnlyList<GoodsNeed> needs,
+            IReadOnlyList<DailyUnits> sales)
+        {
+            var jewelryStores = new List<string>();
+            if (current.BuildingRegistrations != null)
+            {
+                foreach (var building in current.BuildingRegistrations)
+                {
+                    var registration = building as BuildingRegistration;
+                    if (registration == null
+                        || !registration.RentedByPlayer
+                        || registration.businessTypeName != BusinessTypes.JewelryStore
+                        || string.IsNullOrEmpty(registration.StreetName)
+                        || registration.StreetNumber <= 0)
+                    {
+                        continue;
+                    }
+
+                    jewelryStores.Add(
+                        registration.StreetName + " " + registration.StreetNumber.ToString(CultureInfo.InvariantCulture));
+                }
+            }
+
+            var extra = FactoryConnect.RetailLinks(GameApi.Live(), holds, needs, sales, jewelryStores);
+            if (extra.Count == 0)
+            {
+                return links;
+            }
+
+            var merged = new List<StoreLink>();
+            if (links != null)
+            {
+                foreach (var link in links)
+                {
+                    if (link != null)
+                    {
+                        merged.Add(link);
+                    }
+                }
+            }
+
+            foreach (var link in extra)
+            {
+                if (link == null)
+                {
+                    continue;
+                }
+
+                var seen = false;
+                foreach (var have in merged)
+                {
+                    if (have.Store == link.Store && have.Item == link.Item)
+                    {
+                        seen = true;
+                        break;
+                    }
+                }
+
+                if (!seen)
+                {
+                    merged.Add(link);
+                }
+            }
+
+            return merged;
         }
 
         private static bool PricingPlan(GameInstance current)
@@ -823,7 +933,9 @@ namespace ChaoticCEO
                 && FactoryFitBridge.Fitted(factory))
             {
                 FactoryFitBridge.EnsureRaw(localAppData, current, factory);
-                return FactoryStaffBridge.Live(localAppData, current, factory);
+                var producedLine = FactoryStaffBridge.Live(localAppData, current, factory);
+                var hubLine = TryAdvanceFactoryConnect(localAppData, current);
+                return hubLine ?? producedLine;
             }
 
             if (!FactoryFit.ShouldFit(factoryOwned: true, size, pallets, jewelry, expensive))
@@ -847,7 +959,175 @@ namespace ChaoticCEO
                 size,
                 pallets,
                 jewelry);
-            return FactoryStaffBridge.Live(localAppData, current, factory) ?? fitted;
+            var staffLine = FactoryStaffBridge.Live(localAppData, current, factory);
+            var connectLine = TryAdvanceFactoryConnect(localAppData, current);
+            return connectLine ?? staffLine ?? fitted;
+        }
+
+        private static string? TryAdvanceFactoryConnect(string localAppData, GameInstance current)
+        {
+            if (!FactoryConnectBridge.FactoryProduced(current))
+            {
+                return null;
+            }
+
+            var hub = FactoryConnectBridge.FindJewelryHub(current);
+            if (hub == null)
+            {
+                return null;
+            }
+
+            var flagship = TryAdvanceJewelryFlagship(localAppData, current);
+            FactoryConnectBridge.AssignLive(localAppData, current);
+            return flagship;
+        }
+
+        private static string? TryAdvanceJewelryFlagship(string localAppData, GameInstance current)
+        {
+            var hubOwned = FactoryConnectBridge.FindJewelryHub(current) != null;
+            var ownedStore = FactoryConnectBridge.FindJewelryFlagship(current);
+            var count = ownedStore == null ? 0 : 1;
+            if (!JewelryFlagship.ShouldRent(hubOwned, count))
+            {
+                return FitOwnedJewelryFlagship(localAppData, current);
+            }
+
+            var fitted = FitOwnedJewelryFlagship(localAppData, current);
+            if (fitted != null)
+            {
+                return fitted;
+            }
+
+            var cash = ToMoney(current.Money);
+            var reserve = Money.Reserve(Operating(current), RestockBridge.PendingDue(current));
+            var stampDue = JewelryFlagshipBridge.CompetitivePrice();
+            var finishDue = JewelryFlagshipBridge.FinishPrice();
+            var lots = JewelryLots(current);
+            var owned = OwnedLots(current);
+            var pick = JewelryFlagship.Pick(lots, owned, cash, reserve, stampDue, finishDue);
+            if (!pick.Chosen)
+            {
+                var need = JewelryFlagship.Need(
+                    JewelryFlagship.CheapestLegalLotCost(lots, owned),
+                    stampDue,
+                    finishDue);
+                if (pick.Reason == "cash")
+                {
+                    CapitalQueueBridge.NoteHold(localAppData, current, cash, reserve);
+                }
+
+                return RetailFlagship.MissEvidence(
+                    localAppData,
+                    current.Day,
+                    pick.Reason,
+                    need,
+                    stampDue,
+                    cash - reserve);
+            }
+
+            var rent = new BuildingRent(pick.Street, pick.Number, true, "BuildingHelper.RentBuilding");
+            if (!RentBridge.Live(rent))
+            {
+                return RetailFlagship.Miss(localAppData, current.Day, "rent");
+            }
+
+            var reg = FindRented(current, pick.Street, pick.Number);
+            if (reg != null)
+            {
+                reg.businessTypeName = JewelryFlagship.Type;
+                reg.temporarilyClosed = true;
+                ApplyWantedName(localAppData, current.Day, reg);
+            }
+
+            var rented = JewelryFlagshipBridge.RecordRent(
+                localAppData,
+                current.Day,
+                pick.Street,
+                pick.Number,
+                pick.Size,
+                pick.Neighborhood);
+            var stamp = FitOwnedJewelryFlagship(localAppData, current);
+            return stamp ?? rented;
+        }
+
+        private static string? FitOwnedJewelryFlagship(string localAppData, GameInstance current)
+        {
+            var store = FactoryConnectBridge.FindJewelryFlagship(current);
+            if (store == null)
+            {
+                return null;
+            }
+
+            var size = RetailFlagshipBridge.SizeOf(store);
+            var storage = RetailFlagshipBridge.CountStorage(store);
+            var interior = RetailFlagshipBridge.Score(store);
+            if (!RetailFlagship.ShouldFit(owned: true, size, storage, interior))
+            {
+                store.temporarilyClosed = false;
+                SeedJewelryPrices(localAppData, current, store);
+                return null;
+            }
+
+            var cash = ToMoney(current.Money);
+            var reserve = Money.Reserve(Operating(current), RestockBridge.PendingDue(current));
+            if (!JewelryFlagshipBridge.Live(store, cash, reserve, out storage, out interior, out var reason))
+            {
+                CapitalQueueBridge.NoteHold(localAppData, current, cash, reserve);
+                var stampDue = JewelryFlagshipBridge.CompetitivePrice();
+                var finishDue = JewelryFlagshipBridge.FinishPrice();
+                return RetailFlagship.MissEvidence(
+                    localAppData,
+                    current.Day,
+                    reason,
+                    JewelryFlagship.Need(0m, stampDue, finishDue),
+                    stampDue,
+                    cash - reserve);
+            }
+
+            store.temporarilyClosed = false;
+            SeedJewelryPrices(localAppData, current, store);
+            return RetailFlagship.RecordFit(
+                localAppData,
+                current.Day,
+                store.StreetName ?? "",
+                store.StreetNumber,
+                size,
+                JewelryFlagship.Design,
+                storage,
+                interior);
+        }
+
+        private static void SeedJewelryPrices(
+            string localAppData,
+            GameInstance current,
+            BuildingRegistration store)
+        {
+            foreach (var item in FactoryConnect.JewelryCatalog())
+            {
+                var currentPrice = CoverPrice(store, item);
+                if (!FactoryConnect.ShouldSeedPrice(item, currentPrice))
+                {
+                    continue;
+                }
+
+                var market = MarketPriceBridge.District(item, store.Neighborhood);
+                if (market <= 0m)
+                {
+                    continue;
+                }
+
+                var quote = new PricePick(
+                    item,
+                    decimal.Round(market * FluidPricing.SeedFactor, 2, MidpointRounding.AwayFromZero),
+                    true);
+                if (!quote.Chosen || quote.Price <= 0m)
+                {
+                    continue;
+                }
+
+                BillBridge.Live(store, quote);
+                Modes.Record(localAppData, quote, current.Day);
+            }
         }
 
         public static string? TryProductManufacturing(string localAppData)
@@ -1371,7 +1651,22 @@ namespace ChaoticCEO
             return rows;
         }
 
+        private static IReadOnlyList<RetailLot> JewelryLots(GameInstance current)
+        {
+            return RetailLots(current, JewelryFlagship.Type);
+        }
+
+        internal static decimal JewelryCheapestLotCost(GameInstance current)
+        {
+            return JewelryFlagship.CheapestLegalLotCost(JewelryLots(current), OwnedLots(current));
+        }
+
         private static IReadOnlyList<RetailLot> RetailLots(GameInstance current)
+        {
+            return RetailLots(current, RetailFlagship.Type);
+        }
+
+        private static IReadOnlyList<RetailLot> RetailLots(GameInstance current, string businessType)
         {
             var rows = new List<RetailLot>();
             if (current.BuildingRegistrations == null)
@@ -1379,7 +1674,7 @@ namespace ChaoticCEO
                 return rows;
             }
 
-            var wanted = Helpers.BusinessTypeHelper.GetSuitableBuildingType(RetailFlagship.Type);
+            var wanted = Helpers.BusinessTypeHelper.GetSuitableBuildingType(businessType);
             var rivalsEnabled = BigAmbitions.Rivals.RivalsHelper.IsFeatureEnabled;
             var owned = OwnedLots(current);
             foreach (var building in current.BuildingRegistrations)
@@ -1565,9 +1860,11 @@ namespace ChaoticCEO
             var shortfall = FullCapexShortfall(current, cash, cost, profit);
             var reserve = Money.Reserve(cost, RestockBridge.PendingDue(current));
             var pendingTop = CapitalQueueBridge.Top(current);
-            if (Money.GrowthEligible(pendingTop) && pendingTop!.Cost > cash - reserve)
+            var continuity = JewelryContinuitySpend(current, pendingTop);
+            var availableForLoan = JewelryLoanAvailable(cash - reserve, continuity);
+            if (Money.GrowthEligible(pendingTop) && pendingTop!.Cost > availableForLoan)
             {
-                var growthShortfall = pendingTop.Cost - (cash - reserve);
+                var growthShortfall = pendingTop.Cost - availableForLoan;
                 if (growthShortfall > shortfall)
                 {
                     shortfall = growthShortfall;
@@ -2437,6 +2734,7 @@ namespace ChaoticCEO
                     HrStaffBridge.GrowDesks(localAppData, current, registration);
                     PurchasingStaffBridge.Advance(localAppData, current, registration);
                     LogisticsStaffBridge.Advance(localAppData, current, registration);
+                    FactoryConnectBridge.Advance(localAppData, current, registration);
                     HrPlanWriteBridge.Apply(localAppData, current, registration);
                     InsuranceBridge.Advance(localAppData, current);
                 }
@@ -2963,12 +3261,18 @@ namespace ChaoticCEO
 
                 var flagship = building as BuildingRegistration;
                 if (flagship != null
-                    && RetailFlagship.SkipStarterFitOut(
+                    && (RetailFlagship.SkipStarterFitOut(
                         flagship.businessTypeName,
                         RetailFlagshipBridge.SizeOf(flagship),
                         flagship.customerCapacity > 0
                             ? flagship.customerCapacity
-                            : RetailFlagship.Capacity))
+                            : RetailFlagship.Capacity)
+                        || JewelryFlagship.SkipStarterFitOut(
+                            flagship.businessTypeName,
+                            RetailFlagshipBridge.SizeOf(flagship),
+                            flagship.customerCapacity > 0
+                                ? flagship.customerCapacity
+                                : JewelryFlagship.Capacity)))
                 {
                     continue;
                 }
@@ -5972,9 +6276,10 @@ namespace ChaoticCEO
                 fullCapexNeed = NeedForPick(sites, scored);
             }
 
-            var availableForLoan = cash - reserveForLoan;
-            var shortfall = fullCapexNeed > availableForLoan ? fullCapexNeed - availableForLoan : 0m;
             var pendingTop = CapitalQueueBridge.Top(current);
+            var continuity = JewelryContinuitySpend(current, pendingTop);
+            var availableForLoan = JewelryLoanAvailable(cash - reserveForLoan, continuity);
+            var shortfall = fullCapexNeed > availableForLoan ? fullCapexNeed - availableForLoan : 0m;
             if (Money.GrowthEligible(pendingTop) && pendingTop!.Cost > availableForLoan)
             {
                 var growthShortfall = pendingTop.Cost - availableForLoan;
@@ -6003,7 +6308,8 @@ namespace ChaoticCEO
                 higherRoiQueued: HigherRoiQueued(current, cash, cost, pendingForLoan, fullCapexNeed, ownedCount),
                 pendingTop: pendingTop,
                 existingDailyPayments: existingDaily,
-                pick: out var money);
+                pick: out var money,
+                continuitySpend: continuity);
             var run = Run.Decide(LiveRunFacts(current, localAppData, health));
             var cargos = ReadGarageCargo(current);
             var due = TaxBillBridge.Due();
@@ -6058,6 +6364,26 @@ namespace ChaoticCEO
                 ownedLots,
                 loanRoom,
                 officeLeap);
+        }
+
+        private static decimal JewelryContinuitySpend(GameInstance current, CapitalItem? pendingTop)
+        {
+            if (pendingTop == null || !JewelryFlagship.IsQueuedTarget(pendingTop.Target))
+            {
+                return 0m;
+            }
+
+            return FactoryFitBridge.ContinuityRawDue(current);
+        }
+
+        private static decimal JewelryLoanAvailable(decimal available, decimal continuitySpend)
+        {
+            if (continuitySpend <= 0m)
+            {
+                return available;
+            }
+
+            return JewelryFlagship.DurableAvailable(available, continuitySpend);
         }
 
         private static decimal MaxLoanRoom(IReadOnlyList<LoanOffer>? offers)
@@ -7406,6 +7732,14 @@ namespace ChaoticCEO
                 types.Add(registration.businessTypeName);
             }
 
+            if (FactoryConnect.ShouldRentJewelryHub(
+                    FactoryConnectBridge.FactoryProduced(current),
+                    FactoryConnectBridge.FindJewelryHub(current) != null)
+                && !types.Contains(BusinessTypes.JewelryStore))
+            {
+                types.Add(BusinessTypes.JewelryStore);
+            }
+
             return types;
         }
 
@@ -7683,7 +8017,7 @@ namespace ChaoticCEO
                 var typedPlace = Place(typed);
                 foreach (var item in Wholesaler.Catalog(type))
                 {
-                    if (!TypedHub.ShouldFeed(type, item))
+                    if (!TypedHub.ShouldFeed(type, item) || !FactoryConnect.ImportHubFeeds(item))
                     {
                         continue;
                     }

@@ -128,6 +128,91 @@ public class FactoryFitTests
     }
 
     [Fact]
+    public void FactoryFit_cash_hold_skips_a_fresh_layout_load()
+    {
+        Assert.False(FactoryFit.NeedsLayoutLoad(
+            factoryOwned: true,
+            size: "I1",
+            palletCount: 0,
+            jewelryCount: 0,
+            expensiveCount: 0,
+            cash: 700_000m,
+            reserve: 200_000m,
+            stampDue: FactoryFit.StampDue("I1"),
+            sold: 0m));
+        Assert.True(FactoryFit.NeedsLayoutLoad(
+            factoryOwned: true,
+            size: "I1",
+            palletCount: 0,
+            jewelryCount: 0,
+            expensiveCount: 0,
+            cash: 5_000_000m,
+            reserve: 200_000m,
+            stampDue: FactoryFit.StampDue("I1"),
+            sold: 0m));
+        Assert.False(FactoryFit.NeedsLayoutLoad(
+            factoryOwned: true,
+            size: "I1",
+            palletCount: 24,
+            jewelryCount: 1,
+            expensiveCount: 1,
+            cash: 5_000_000m,
+            reserve: 200_000m,
+            stampDue: FactoryFit.StampDue("I1"),
+            sold: 0m));
+    }
+
+    [Fact]
+    public void FactoryFit_zero_stamp_due_still_loads_the_layout()
+    {
+        Assert.True(FactoryFit.NeedsLayoutLoad(
+            factoryOwned: true,
+            size: "I1",
+            palletCount: 0,
+            jewelryCount: 0,
+            expensiveCount: 0,
+            cash: 700_000m,
+            reserve: 200_000m,
+            stampDue: 0m,
+            sold: 0m));
+        Assert.False(FactoryFit.NeedsLayoutLoad(
+            factoryOwned: false,
+            size: "I1",
+            palletCount: 0,
+            jewelryCount: 0,
+            expensiveCount: 0,
+            cash: 5_000_000m,
+            reserve: 200_000m,
+            stampDue: 0m,
+            sold: 0m));
+    }
+
+    [Fact]
+    public void FactoryFit_cash_equal_to_stamp_due_loads_the_layout()
+    {
+        Assert.True(FactoryFit.NeedsLayoutLoad(
+            factoryOwned: true,
+            size: "I1",
+            palletCount: 0,
+            jewelryCount: 0,
+            expensiveCount: 0,
+            cash: 770_000m,
+            reserve: 200_000m,
+            stampDue: FactoryFit.StampDue("I1"),
+            sold: 0m));
+        Assert.True(FactoryFit.NeedsLayoutLoad(
+            factoryOwned: true,
+            size: "I1",
+            palletCount: 0,
+            jewelryCount: 0,
+            expensiveCount: 0,
+            cash: 700_000m,
+            reserve: 200_000m,
+            stampDue: FactoryFit.StampDue("I1"),
+            sold: 80_000m));
+    }
+
+    [Fact]
     public void FactoryFit_raw_inputs_are_pier_7_expensive_gems_and_metal_band()
     {
         Assert.Equal(7, FactoryFit.RawPier);
@@ -518,9 +603,63 @@ public class FactoryFitTests
             reserve: 200_000m,
             layoutPrice: FactoryFit.StampDue("I1"),
             sold: 0m));
+        Assert.False(FactoryFit.NeedsLayoutLoad(
+            factoryOwned: true,
+            size: "I1",
+            palletCount: 0,
+            jewelryCount: 0,
+            expensiveCount: 0,
+            cash: 700_000m,
+            reserve: 200_000m,
+            stampDue: FactoryFit.StampDue("I1"),
+            sold: 0m));
         Assert.Contains("reason=cash", FactoryFit.MissLine(77, "cash"));
         Assert.False(FactoryFit.ShouldBindRaw(factoryFitted: false, pier7Bound: false));
         Assert.True(CapitalQueue.QueueFactoryStamp(factoryOwned: true, fitted: false, stampDue: FactoryFit.StampDue("I1")));
+    }
+
+    [Fact]
+    public void Chain_cached_stamp_due_then_cash_ready_loads_the_jewelry_layout()
+    {
+        // Chain: Phase D gate → Factory diploma → rent Factory → cached stamp due → cash hold skips layout load → stamp Jewelry blueprint
+        // Winner when cash minus reserve covers the cached stamp due: load the layout.
+        Assert.True(FactoryRent.ShouldRent(phaseDReady: true, diplomaDone: true, factoryOwned: false));
+        Assert.True(FactoryFit.ShouldFit(
+            factoryOwned: true,
+            size: "I1",
+            palletCount: 0,
+            jewelryCount: 0,
+            expensiveCount: 0));
+        Assert.False(FactoryFit.NeedsLayoutLoad(
+            factoryOwned: true,
+            size: "I1",
+            palletCount: 0,
+            jewelryCount: 0,
+            expensiveCount: 0,
+            cash: 700_000m,
+            reserve: 200_000m,
+            stampDue: FactoryFit.StampDue("I1"),
+            sold: 0m));
+        Assert.True(FactoryFit.NeedsLayoutLoad(
+            factoryOwned: true,
+            size: "I1",
+            palletCount: 0,
+            jewelryCount: 0,
+            expensiveCount: 0,
+            cash: 5_000_000m,
+            reserve: 200_000m,
+            stampDue: FactoryFit.StampDue("I1"),
+            sold: 0m));
+        Assert.True(FactoryFit.ShouldStamp(
+            factoryOwned: true,
+            size: "I1",
+            palletCount: 0,
+            jewelryCount: 0,
+            expensiveCount: 0,
+            cash: 5_000_000m,
+            reserve: 200_000m,
+            layoutPrice: FactoryFit.StampDue("I1"),
+            sold: 0m));
     }
 
     [Fact]
