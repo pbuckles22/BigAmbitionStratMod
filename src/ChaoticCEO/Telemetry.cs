@@ -225,6 +225,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
+            LinkWriter.Ready();
             var lines = new List<string>();
             if (File.Exists(path))
             {
@@ -252,7 +253,7 @@ namespace ChaoticCEO
                 var next = row + (extra ?? Blank(lines));
                 if (CanAppend(path, lines, day))
                 {
-                    File.AppendAllText(path, next + "\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                    LinkWriter.Append(path, next + "\n");
                     HistoryWork.NoteCsvAppend();
                     WorkBudget.NoteFileWrite();
                     appended = true;
@@ -268,7 +269,7 @@ namespace ChaoticCEO
             {
                 Sort(lines);
                 HistoryWork.NoteCsvRewrite();
-                File.WriteAllText(path, string.Join("\n", lines) + "\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                LinkWriter.WriteAllText(path, string.Join("\n", lines) + "\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
                 WorkBudget.NoteFileWrite();
             }
 
@@ -317,6 +318,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
+            LinkWriter.Ready();
             var lines = new List<string>();
             if (File.Exists(path))
             {
@@ -364,7 +366,7 @@ namespace ChaoticCEO
                 var next = string.Join(",", cells) + (extra ?? Blank(lines));
                 if (CanAppend(path, lines, key))
                 {
-                    File.AppendAllText(path, next + "\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                    LinkWriter.Append(path, next + "\n");
                     HistoryWork.NoteCsvAppend();
                     WorkBudget.NoteFileWrite();
                     return;
@@ -375,12 +377,13 @@ namespace ChaoticCEO
 
             Sort(lines);
             HistoryWork.NoteCsvRewrite();
-            File.WriteAllText(path, string.Join("\n", lines) + "\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            LinkWriter.WriteAllText(path, string.Join("\n", lines) + "\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
             WorkBudget.NoteFileWrite();
         }
 
         private static bool CanAppend(string path, List<string> lines, string day)
         {
+            LinkWriter.Ready();
             if (!File.Exists(path) || lines.Count == 0)
             {
                 return false;

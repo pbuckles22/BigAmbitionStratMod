@@ -47,6 +47,7 @@ namespace ChaoticCEO
                 }
             }
 
+            LinkWriter.Ready();
             return line;
         }
 

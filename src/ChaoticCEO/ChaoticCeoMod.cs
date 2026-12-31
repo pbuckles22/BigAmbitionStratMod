@@ -70,6 +70,7 @@ namespace ChaoticCEO
             HrStaff.Reset();
             PricingStaff.Reset();
             RetailFlagshipBridge.Reset();
+            LinkWriter.Start();
             LoadLog.StartSession(localAppData);
             CrashTrace.Bind(localAppData);
             StartShadowBrain(localAppData);
@@ -137,6 +138,7 @@ namespace ChaoticCEO
             }
 
             PanelView.Release();
+            LinkWriter.Stop();
             BrainHost.StopCurrent();
             return Task.CompletedTask;
         }

@@ -34,7 +34,7 @@ judge_cli = _load("judge_soak_cli_side", "Judge-Soak.py")
 walk_cli = _load("walk_soak_cli_side", "Walk-Soak.py")
 bugs_cli = _load("report_hub_bugs_cli_side", "Report-HubBugs.py")
 
-V = "1.28.1"
+V = "1.28.2"
 RUN = "20261229T120000Z-abcd1234"
 KEYS = {"schema": 1, "run_id": RUN, "ts_utc": "2026-12-29T12:00:00Z"}
 GYM, GYM_ID = "Gym Hub 51 2nd Street, Garment District", "ba:street_secondstreet 51"

@@ -215,7 +215,8 @@ namespace ChaoticCEO
             }
 
             Directory.CreateDirectory(gameDirectory);
-            File.Copy(source, Path.Combine(gameDirectory, "delivery-kept.txt"), true);
+            LinkWriter.Copy(source, Path.Combine(gameDirectory, "delivery-kept.txt"), true);
+            LinkWriter.Ready();
         }
 
         public static void Forget(string? path)
@@ -231,9 +232,11 @@ namespace ChaoticCEO
                 ByPath.Remove(pad);
             }
 
+            LinkWriter.Ready();
             if (File.Exists(pad))
             {
-                File.Delete(pad);
+                LinkWriter.Delete(pad);
+                LinkWriter.Ready();
             }
         }
 
@@ -287,6 +290,7 @@ namespace ChaoticCEO
                 return known;
             }
 
+            LinkWriter.Ready();
             var read = File.Exists(pad) ? ReadKeys(pad) : Seed(localAppData, pad);
             ByPath[pad] = read;
             return read;
@@ -314,7 +318,8 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.WriteAllLines(pad, kept);
+            LinkWriter.WriteAllLines(pad, kept);
+            LinkWriter.Ready();
             return read;
         }
 

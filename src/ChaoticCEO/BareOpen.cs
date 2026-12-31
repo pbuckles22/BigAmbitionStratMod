@@ -220,6 +220,7 @@ namespace ChaoticCEO
             }
 
             var path = SeenPath(localAppData);
+            LinkWriter.Ready();
             if (!File.Exists(path))
             {
                 return;
@@ -283,7 +284,7 @@ namespace ChaoticCEO
                     .Append('\n');
             }
 
-            File.WriteAllText(path, text.ToString());
+            LinkWriter.WriteAllText(path, text.ToString());
         }
 
         private static string SeenPath(string localAppData)

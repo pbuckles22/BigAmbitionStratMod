@@ -49,13 +49,14 @@ namespace ChaoticCEO
             var path = LoadLog.CeoLogPath(localAppData ?? "");
             lock (Gate)
             {
-                if (!File.Exists(path))
+                var cached = LoadLog.ReadAllText(path);
+                if (cached.Length == 0 && !File.Exists(path))
                 {
                     ClearScan();
                     return Section(null, null);
                 }
 
-                var length = new FileInfo(path).Length;
+                var length = cached.Length;
                 if (!string.Equals(path, _scanPath, StringComparison.OrdinalIgnoreCase) || length < _scanned)
                 {
                     ClearScan();
@@ -67,7 +68,7 @@ namespace ChaoticCEO
                     return _section;
                 }
 
-                var chunk = ReadFrom(path, _scanned);
+                var chunk = _scanned < cached.Length ? cached.Substring((int)_scanned) : "";
                 var text = _partial + chunk;
                 var split = text.Split('\n');
                 var finished = text.EndsWith("\n", StringComparison.Ordinal);

@@ -264,6 +264,7 @@ namespace ChaoticCEO
                 }
 
                 LoadLog.AppendRaw(path, line + Environment.NewLine);
+                LinkWriter.Ready();
             }
             catch (Exception)
             {

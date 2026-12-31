@@ -238,6 +238,7 @@ namespace ChaoticCEO
             }
 
             var path = TimelinePath(localAppData);
+            LinkWriter.Ready();
             if (!File.Exists(path))
             {
                 return 0;
@@ -260,7 +261,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.WriteAllText(path, day.ToString(CultureInfo.InvariantCulture));
+            LinkWriter.WriteAllText(path, day.ToString(CultureInfo.InvariantCulture));
         }
 
         private static string TimelinePath(string localAppData)

@@ -624,7 +624,8 @@ namespace ChaoticCEO
                         Directory.CreateDirectory(directory);
                     }
 
-                    File.WriteAllText(path, DefaultGapText());
+                    LinkWriter.WriteAllText(path, DefaultGapText());
+                    LinkWriter.Ready();
                 }
 
                 return ApplyGap(ParseGap(LoadLog.ReadAllText(path)));

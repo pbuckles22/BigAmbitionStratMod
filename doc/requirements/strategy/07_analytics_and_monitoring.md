@@ -16,7 +16,7 @@ Every autonomous decision is explainable from `%LocalAppData%\ChaoticCEO\ceo.log
 
 **Writer lock (21.0.2).** Link is the sole writer of `%LocalAppData%\ChaoticCEO\` (`ceo.log`, `trace/`, `analytics/`, `telemetry.csv`, and `crash/`). Brain owns telemetry, analytics, and DREAM compute in memory and returns pre-formatted rows over HTTP. Brain does not write `%LocalAppData%` or `%Temp%`. Optional daemon diagnostics stay beside `Brain.exe` and are not soak evidence.
 
-Steady-state AppData flushes move onto a background writer thread inside Link (`IsBackground = true`, draining a `ConcurrentQueue` of pre-formatted lines and sidecar rows, touching no Unity APIs). The drain is bounded on `day.rolled`, `crash.caught`, and `OnUnloadAsync`. The Unity main thread does not do those disk writes once that runtime story lands. This docs lock names the rule. The thread itself ships later.
+Steady-state AppData flushes move onto a background writer thread inside Link (`IsBackground = true`, draining a `ConcurrentQueue` of pre-formatted lines and sidecar rows, touching no Unity APIs). The drain is bounded on `day.rolled`, `crash.caught`, and `OnUnloadAsync`. The Unity main thread does not do those disk writes. **21.1.2** shipped that writer on **1.28.2**.
 
 This lock is not a speed proof. Post-split day time and `modMs` stay unmeasured. Schemas above stay the same.
 

@@ -33,6 +33,7 @@ namespace ChaoticCEO
             IReadOnlyList<DailyUnits>? sales,
             bool dryRun)
         {
+            LinkWriter.Ready();
             var routesPath = RouteDump.RoutesPath(localAppData);
             var holdsPath = RouteDump.WarehousesPath(localAppData);
             var forecast = Supply.FromDump(routesPath, holdsPath, needs, sales);

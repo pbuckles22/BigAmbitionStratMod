@@ -76,6 +76,7 @@ namespace ChaoticCEO
         public static string Keep(string localAppData)
         {
             var current = LoadLog.CeoLogPath(localAppData ?? "");
+            LinkWriter.Ready();
             if (!File.Exists(current))
             {
                 return "";
@@ -94,7 +95,8 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.WriteAllText(archive, text);
+            LinkWriter.WriteAllText(archive, text);
+            LinkWriter.Ready();
             WorkBudget.NoteFileWrite();
             DeliveryPad.Archive(localAppData, directory);
             LogRouter.Archive(localAppData, directory);

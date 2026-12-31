@@ -145,10 +145,11 @@ namespace ChaoticCEO
                     Stash(run.Root, Path.Combine(run.Root, "orphan-sidecars", run.Id));
                     Directory.CreateDirectory(run.Trace);
                     Directory.CreateDirectory(Path.Combine(run.Root, AnalyticsDir));
-                    File.WriteAllText(run.Daily, DailyHeader + "\n", Utf8);
+                    LinkWriter.WriteAllText(run.Daily, DailyHeader + "\n", Utf8);
                     WorkBudget.NoteFileWrite();
-                    File.WriteAllText(run.Decisions, "", Utf8);
+                    LinkWriter.WriteAllText(run.Decisions, "", Utf8);
                     WorkBudget.NoteFileWrite();
+                    LinkWriter.Ready();
                     Runs[log] = run;
                     _armed = true;
                 }
@@ -215,6 +216,8 @@ namespace ChaoticCEO
                 if (Directory.Exists(from))
                 {
                     Directory.CreateDirectory(folder);
+                    LinkWriter.Ready();
+                    LinkWriter.CloseUnder(from);
                     Directory.Move(from, Path.Combine(folder, name));
                 }
             }
@@ -824,7 +827,8 @@ namespace ChaoticCEO
             run.Pins.IntersectWith(keep);
             foreach (var old in DaysIn(run.Pinned).Where(d => !keep.Contains(d)))
             {
-                File.Delete(DayFile(run.Pinned, old));
+                LinkWriter.Close(DayFile(run.Pinned, old));
+                LinkWriter.Delete(DayFile(run.Pinned, old));
             }
 
             var purged = 0;
@@ -834,15 +838,18 @@ namespace ChaoticCEO
                 if (keep.Contains(old))
                 {
                     Directory.CreateDirectory(run.Pinned);
-                    File.Move(DayFile(run.Trace, old), DayFile(run.Pinned, old));
+                    LinkWriter.Close(DayFile(run.Trace, old));
+                    LinkWriter.Move(DayFile(run.Trace, old), DayFile(run.Pinned, old));
                 }
                 else
                 {
-                    File.Delete(DayFile(run.Trace, old));
+                    LinkWriter.Close(DayFile(run.Trace, old));
+                    LinkWriter.Delete(DayFile(run.Trace, old));
                     purged++;
                 }
             }
 
+            LinkWriter.Ready();
             return (live.Count(d => d < day), purged, DaysIn(run.Pinned).Count);
         }
 
@@ -911,9 +918,7 @@ namespace ChaoticCEO
                 return;
             }
 
-            using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
-            var bytes = Utf8.GetBytes(text);
-            stream.Write(bytes, 0, bytes.Length);
+            LinkWriter.Append(path, text);
             WorkBudget.NoteFileWrite();
         }
 

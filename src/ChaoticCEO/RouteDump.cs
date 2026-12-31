@@ -147,9 +147,9 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.WriteAllText(routesPath, RoutesCsv(plans));
+            LinkWriter.WriteAllText(routesPath, RoutesCsv(plans));
             WorkBudget.NoteFileWrite();
-            File.WriteAllText(WarehousesPath(localAppData), HoldsCsv(stock));
+            LinkWriter.WriteAllText(WarehousesPath(localAppData), HoldsCsv(stock));
             WorkBudget.NoteFileWrite();
             var line = Line(plans, stock);
             LoadLog.AppendRaw(LoadLog.CeoLogPath(localAppData), line + Environment.NewLine);
@@ -166,7 +166,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.WriteAllText(routesPath, RoutesCsv(plans));
+            LinkWriter.WriteAllText(routesPath, RoutesCsv(plans));
             WorkBudget.NoteFileWrite();
         }
 

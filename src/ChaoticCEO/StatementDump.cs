@@ -94,7 +94,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.WriteAllText(csvPath, Csv(yesterday, rows));
+            LinkWriter.WriteAllText(csvPath, Csv(yesterday, rows));
             WorkBudget.NoteFileWrite();
             var line = Line(yesterday, rows);
             LoadLog.AppendRaw(LoadLog.CeoLogPath(localAppData), line + Environment.NewLine);

@@ -125,7 +125,8 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.WriteAllText(outputPath, json, Encoding.UTF8);
+            LinkWriter.WriteAllText(outputPath, json, Encoding.UTF8);
+            LinkWriter.Ready();
 
             var line = "runtime.dumped version=" + snapshot.Version
                 + " businessTypes=" + snapshot.BusinessTypes.Count

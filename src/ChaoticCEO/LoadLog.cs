@@ -7,7 +7,7 @@ namespace ChaoticCEO
 {
     public static class LoadLog
     {
-        public const string Version = "1.28.1";
+        public const string Version = "1.28.2";
         public const string PinnedBuild = "3682";
         public const string ModId = "ChaoticCEO";
         public const int HistoryLimit = 200;
@@ -16,8 +16,6 @@ namespace ChaoticCEO
         private static readonly Dictionary<string, HashSet<string>> Notes =
             new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         private static readonly object WriteGate = new object();
-        private static readonly Dictionary<string, StreamWriter> Writers =
-            new Dictionary<string, StreamWriter>(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<string, string> Texts =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<string, StringBuilder> Builders =
@@ -67,22 +65,29 @@ namespace ChaoticCEO
                 return;
             }
 
-            var directory = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(directory))
+            HistoryWork.NoteLogAppend();
+            WorkBudget.NoteFileWrite();
+            if (LinkWriter.Running)
             {
-                Directory.CreateDirectory(directory);
-            }
-
-            lock (WriteGate)
-            {
-                var writer = Writer(path);
-                writer.Write(text);
-                writer.Flush();
-                HistoryWork.NoteLogAppend();
-                WorkBudget.NoteFileWrite();
                 if (CachePath(path))
                 {
-                    RememberText(path, text, append: true);
+                    lock (WriteGate)
+                    {
+                        RememberText(path, text, append: true, alreadyOnDisk: false);
+                    }
+                }
+
+                LinkWriter.Append(path, text);
+            }
+            else
+            {
+                LinkWriter.Append(path, text);
+                if (CachePath(path))
+                {
+                    lock (WriteGate)
+                    {
+                        RememberText(path, text, append: true, alreadyOnDisk: true);
+                    }
                 }
             }
 
@@ -92,13 +97,13 @@ namespace ChaoticCEO
         public static void WriteAllText(string path, string contents)
         {
             Close(path);
-            File.WriteAllText(path, contents);
+            LinkWriter.WriteAllText(path, contents);
             WorkBudget.NoteFileWrite();
             if (CachePath(path))
             {
                 lock (WriteGate)
                 {
-                    RememberText(path, contents ?? "", append: false);
+                    RememberText(path, contents ?? "", append: false, alreadyOnDisk: true);
                 }
             }
 
@@ -113,10 +118,7 @@ namespace ChaoticCEO
                 return;
             }
 
-            lock (WriteGate)
-            {
-                CloseUnlocked(path);
-            }
+            LinkWriter.Close(path);
         }
 
         public static string ReadAllText(string path)
@@ -137,6 +139,22 @@ namespace ChaoticCEO
                         Texts[key] = snapshot;
                         return snapshot;
                     }
+                }
+
+                LinkWriter.Ready();
+                lock (WriteGate)
+                {
+                    if (Texts.TryGetValue(key, out var cachedAgain) && cachedAgain != null)
+                    {
+                        return cachedAgain;
+                    }
+
+                    if (Builders.TryGetValue(key, out var builderAgain) && builderAgain != null)
+                    {
+                        var snapshot = builderAgain.ToString();
+                        Texts[key] = snapshot;
+                        return snapshot;
+                    }
 
                     var loaded = File.Exists(path) ? ReadDisk(path) : "";
                     Builders[key] = new StringBuilder(loaded);
@@ -145,6 +163,7 @@ namespace ChaoticCEO
                 }
             }
 
+            LinkWriter.Ready();
             return File.Exists(path) ? ReadDisk(path) : "";
         }
 
@@ -239,23 +258,7 @@ namespace ChaoticCEO
             }
 
             var prefix = Path.GetFullPath(root);
-            lock (WriteGate)
-            {
-                var stale = new List<string>();
-                foreach (var pair in Writers)
-                {
-                    var full = Path.GetFullPath(pair.Key);
-                    if (full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                    {
-                        stale.Add(pair.Key);
-                    }
-                }
-
-                foreach (var path in stale)
-                {
-                    CloseUnlocked(path);
-                }
-            }
+            LinkWriter.CloseUnder(prefix);
         }
 
         public static string CeoLogPath(string localAppData)
@@ -286,14 +289,16 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
+            LinkWriter.Ready();
             Close(current);
-            File.WriteAllText(current, line + Environment.NewLine);
+            LinkWriter.WriteAllText(current, line + Environment.NewLine);
+            LinkWriter.Ready();
             WorkBudget.NoteFileWrite();
             if (CachePath(current))
             {
                 lock (WriteGate)
                 {
-                    RememberText(current, line + Environment.NewLine, append: false);
+                    RememberText(current, line + Environment.NewLine, append: false, alreadyOnDisk: true);
                 }
             }
 
@@ -497,7 +502,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            File.WriteAllText(path, string.Join(Environment.NewLine, lines) + Environment.NewLine);
+            LinkWriter.WriteAllText(path, string.Join(Environment.NewLine, lines) + Environment.NewLine);
             WorkBudget.NoteFileWrite();
         }
 
@@ -550,7 +555,7 @@ namespace ChaoticCEO
                 && path.EndsWith("ceo.log", StringComparison.OrdinalIgnoreCase);
         }
 
-        private static void RememberText(string path, string text, bool append)
+        private static void RememberText(string path, string text, bool append, bool alreadyOnDisk)
         {
             var key = TextKey(path);
             Lines.Remove(key);
@@ -559,8 +564,19 @@ namespace ChaoticCEO
             {
                 if (!Builders.TryGetValue(key, out var builder) || builder == null)
                 {
-                    var loaded = File.Exists(path) ? ReadDisk(path) : (text ?? "");
-                    Builders[key] = new StringBuilder(loaded);
+                    if (alreadyOnDisk)
+                    {
+                        var loaded = File.Exists(path) ? ReadDisk(path) : (text ?? "");
+                        Builders[key] = new StringBuilder(loaded);
+                    }
+                    else
+                    {
+                        var loaded = File.Exists(path) ? ReadDisk(path) : "";
+                        var created = new StringBuilder(loaded);
+                        created.Append(text ?? "");
+                        Builders[key] = created;
+                    }
+
                     HistoryWork.NoteCacheAppend();
                     return;
                 }
@@ -573,38 +589,6 @@ namespace ChaoticCEO
             var replaced = text ?? "";
             Builders[key] = new StringBuilder(replaced);
             Texts[key] = replaced;
-        }
-
-        private static StreamWriter Writer(string path)
-        {
-            if (Writers.TryGetValue(path, out var held) && held != null)
-            {
-                return held;
-            }
-
-            var stream = new FileStream(
-                path,
-                FileMode.Append,
-                FileAccess.Write,
-                FileShare.ReadWrite | FileShare.Delete);
-            var writer = new StreamWriter(stream, new UTF8Encoding(false))
-            {
-                AutoFlush = true,
-            };
-            Writers[path] = writer;
-            return writer;
-        }
-
-        private static void CloseUnlocked(string path)
-        {
-            if (!Writers.TryGetValue(path, out var writer) || writer == null)
-            {
-                return;
-            }
-
-            Writers.Remove(path);
-            writer.Flush();
-            writer.Dispose();
         }
     }
 }

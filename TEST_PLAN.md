@@ -2799,6 +2799,30 @@ Tier 1: `FactoryConnectTests` (`FactoryConnect_holds_until_the_factory_has_produ
 
 **Human + Judge PASS 2026-12-31 (CMPH)** on **1.27.2**. `Load Game → Wanda Tocco → cp_04_wh_retail`. `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.27.2`. `soak.walk status=pass reason=factory_live day=90 sales=36990.0 version=1.27.2`. `Check-SoakWall --from-checkpoint` `status=pass reason=wall n=24 mean=12.57 meanMod=2738.50`. Day 88 `store.named` `Jewelry Store 9 8th Street, Lower Manhattan`. Day 90 `factory.live hub=233 shelf=9`. Day 93 `factory.live hub=242 shelf=191`. Human PASS: Jewelry Store 9 8th Street Inventory shows Jewelry (Expensive) stock **191**, sold last 7 days **100**. Post-load ticks stayed under **1011.41**. Load day 68 `topMaxMs=1850.83` was the checkpoint hitch with `skipHeld=97.11`. After the human opened BizMan, `time.stopped reason=esc` and `time.idle reason=slow` are stop artifacts; score the pre-ESC watch window. **Harvest:** live `factory.live` day 90 `hub=233 shelf=9` and day 93 `hub=242 shelf=191`. **special case:** live factory truck dispatch and shelf fill need the running game. **Stop at: factory_live.**
 
+## Story 21.1.2 - Async Link-writer
+
+Public **1.28.2**. Doctrine [00](doc/requirements/strategy/00_northstar.md), [06](doc/requirements/strategy/06_soak_milestones_and_copilot.md), and [07](doc/requirements/strategy/07_analytics_and_monitoring.md). Chain: `day roll → writer → flush`. Zero gameplay change. Snapshot push stays **21.1.3**. Planner move stays later. Parked **15.7** retired on this story.
+
+- Link starts a background writer (`IsBackground = true`) and queues pre-formatted `ceo.log` lines and sidecar rows.
+- The Unity thread does not do those AppData disk writes. The in-memory `ceo.log` cache still updates on the caller so later reads see the new lines.
+- Drain is bounded on `day.rolled`, `crash.caught`, and unload (`<= 1000 ms`).
+- Game decisions stay the same. Handshake and Brain stay as on **1.28.1**.
+
+Tier 1: `LinkWriterTests` (`Writer_thread_is_background`, `Append_while_the_writer_runs_does_not_write_on_the_caller_thread`, `Flush_makes_queued_ceo_log_lines_readable_on_disk`, `Crash_caught_drains_the_writer_before_returning`, `Stop_drains_queued_writes_inside_the_unload_budget`, `Sidecar_rows_drain_through_the_same_writer`, `Day_roll_flush_puts_day_rolled_and_csv_views_on_disk`, `Health_latest_sees_audit_lines_before_the_disk_flush`, `Chain_crash_caught_then_writer_then_flush`, `Chain_day_roll_then_writer_then_flush`). special case: live BAModAPI load, day roll, and unload need the running game.
+
+1. **Where you are:** Load Game screen, after watchers are waiting. `Load Game → Wanda Tocco → cp_04_wh_retail`.
+2. **What you should see:** The city runs as before. Jewelry factory, hub, and flagship stay as they were. `ceo.log` still gains `day.rolled` lines. After quit, Brain does not stay behind.
+3. **Steps:**
+   1. Confirm the watchers are already waiting.
+   2. Restart the game so it loads **1.28.2**, then `Load Game → Wanda Tocco → cp_04_wh_retail`.
+   3. Leave skip running through six days after the load day.
+4. **PASS if** Judge-Soak prints `status=pass reason=sales` and Check-SoakWall exits 0. **FAIL if** the mod does not load, `ceo.log` lacks `mod.loaded version=1.28.2`, `day.rolled` stops appearing, Brain stays behind after quit, or the city decisions change.
+5. Evidence: `mod.loaded version=1.28.2 build=3682`; `day.rolled`; `brain.handshake protocol=1`; `brain.stopped`. Secondary.
+6. Version marker: `mod.loaded version=1.28.2`.
+7. **Stop at: load day + 6.** This slice is the async writer only. Snapshot push stays **21.1.3**.
+
+**Human + Judge PASS 2026-12-31 (CMPH)** on **1.28.2**. `Load Game → Wanda Tocco → cp_04_wh_retail`. Watch `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.28.2`. `Check-SoakWall --from-checkpoint` `status=pass reason=wall n=6 mean=12.99 meanMod=3041.08`. `brain.handshake protocol=1`; `brain.stopped ms=57 exited=true`. `day.rolled` days 69–75. After ESC, `time.stopped reason=esc` and `time.idle reason=slow` are stop artifacts; score the pre-ESC watch window. Day 70 `topMaxMs=1124.81`. Human waived the visual city check. **special case:** live BAModAPI load, day roll, and unload need the running game. **Stop at: load day + 6.**
+
 ## Story 21.1.1 - Authenticated loopback HTTP and session handshake
 
 Public **1.28.1**. Doctrine [00](doc/requirements/strategy/00_northstar.md), [06](doc/requirements/strategy/06_soak_milestones_and_copilot.md), and [07](doc/requirements/strategy/07_analytics_and_monitoring.md). Chain: `Link boot → token → Brain handshake → /health`. Zero gameplay change. Async writer stays **21.1.2**. Planner move stays later.
