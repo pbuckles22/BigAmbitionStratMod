@@ -5242,6 +5242,12 @@ namespace ChaoticCEO
                     LoadLog.CeoLogPath(localAppData),
                     current.Day,
                     ToMoney(wealth.CurrentWealth));
+                SnapshotPush.Run(
+                    localAppData,
+                    current.Day,
+                    hud,
+                    Health.Latest(localAppData),
+                    Controls.Row(Autopilot.Enabled, Autopilot.DryRun));
             }
         }
 

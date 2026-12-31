@@ -127,6 +127,39 @@ namespace ChaoticCEO
             return Send("GET", "http://" + Packaging.Loopback + ":" + session.Port + "/health", session.Token, "");
         }
 
+        public static bool PushSnapshot(string snapshot)
+        {
+            var session = Current;
+            if (session == null || !session.Started || !Packaging.PortAllowed(session.Port))
+            {
+                return false;
+            }
+
+            var reply = Send(
+                "POST",
+                "http://" + Packaging.Loopback + ":" + session.Port + ChaoticCEO.Core.BrainProtocol.SnapshotPath,
+                session.Token,
+                snapshot ?? "",
+                1000);
+            return reply == ChaoticCEO.Core.BrainProtocol.SnapshotBody;
+        }
+
+        public static string ReadAnalytics()
+        {
+            var session = Current;
+            if (session == null || !session.Started || !Packaging.PortAllowed(session.Port))
+            {
+                return "";
+            }
+
+            return Send(
+                "GET",
+                "http://" + Packaging.Loopback + ":" + session.Port + ChaoticCEO.Core.BrainProtocol.AnalyticsPath,
+                session.Token,
+                "",
+                1000);
+        }
+
         public static BrainStop Stop(BrainSession? session)
         {
             var watch = Stopwatch.StartNew();
@@ -269,20 +302,26 @@ namespace ChaoticCEO
 
         private static string Send(string method, string url, string token, string body)
         {
+            return Send(method, url, token, body, 500);
+        }
+
+        private static string Send(string method, string url, string token, string body, int timeoutMs)
+        {
             try
             {
                 var uri = new Uri(url);
                 using var client = new TcpClient();
                 var connect = client.ConnectAsync(uri.Host, uri.Port);
-                if (!connect.Wait(500) || !client.Connected)
+                if (!connect.Wait(timeoutMs) || !client.Connected)
                 {
                     return "";
                 }
 
                 using var stream = client.GetStream();
-                stream.ReadTimeout = 500;
-                stream.WriteTimeout = 500;
+                stream.ReadTimeout = timeoutMs;
+                stream.WriteTimeout = timeoutMs;
                 var payload = body ?? "";
+                var payloadBytes = Encoding.UTF8.GetBytes(payload);
                 var request = method + " " + uri.AbsolutePath + " HTTP/1.1\r\nHost: "
                     + uri.Host + ":" + uri.Port + "\r\nConnection: close\r\n";
                 if (!string.IsNullOrEmpty(token))
@@ -290,14 +329,18 @@ namespace ChaoticCEO
                     request += "Authorization: Bearer " + token + "\r\n";
                 }
 
-                if (payload.Length > 0)
+                if (payloadBytes.Length > 0)
                 {
-                    request += "Content-Length: " + Encoding.ASCII.GetByteCount(payload) + "\r\n";
+                    request += "Content-Length: " + payloadBytes.Length + "\r\n";
                 }
 
-                request += "\r\n" + payload;
-                var bytes = Encoding.ASCII.GetBytes(request);
-                stream.Write(bytes, 0, bytes.Length);
+                request += "\r\n";
+                var head = Encoding.ASCII.GetBytes(request);
+                stream.Write(head, 0, head.Length);
+                if (payloadBytes.Length > 0)
+                {
+                    stream.Write(payloadBytes, 0, payloadBytes.Length);
+                }
                 stream.Flush();
                 using var reader = new StreamReader(stream, Encoding.UTF8);
                 var text = reader.ReadToEnd();

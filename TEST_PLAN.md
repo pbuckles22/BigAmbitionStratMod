@@ -2799,7 +2799,33 @@ Tier 1: `FactoryConnectTests` (`FactoryConnect_holds_until_the_factory_has_produ
 
 **Human + Judge PASS 2026-12-31 (CMPH)** on **1.27.2**. `Load Game → Wanda Tocco → cp_04_wh_retail`. `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.27.2`. `soak.walk status=pass reason=factory_live day=90 sales=36990.0 version=1.27.2`. `Check-SoakWall --from-checkpoint` `status=pass reason=wall n=24 mean=12.57 meanMod=2738.50`. Day 88 `store.named` `Jewelry Store 9 8th Street, Lower Manhattan`. Day 90 `factory.live hub=233 shelf=9`. Day 93 `factory.live hub=242 shelf=191`. Human PASS: Jewelry Store 9 8th Street Inventory shows Jewelry (Expensive) stock **191**, sold last 7 days **100**. Post-load ticks stayed under **1011.41**. Load day 68 `topMaxMs=1850.83` was the checkpoint hitch with `skipHeld=97.11`. After the human opened BizMan, `time.stopped reason=esc` and `time.idle reason=slow` are stop artifacts; score the pre-ESC watch window. **Harvest:** live `factory.live` day 90 `hub=233 shelf=9` and day 93 `hub=242 shelf=191`. **special case:** live factory truck dispatch and shelf fill need the running game. **Stop at: factory_live.**
 
+## Story 21.1.3 - Read-only snapshot push and Brain telemetry/DREAM
+
+Public **1.28.3**. Doctrine [00](doc/requirements/strategy/00_northstar.md), [06](doc/requirements/strategy/06_soak_milestones_and_copilot.md), and [07](doc/requirements/strategy/07_analytics_and_monitoring.md). Chain: `Link boot → token → Brain handshake → snapshot → Brain analytics → Link writer`. Zero gameplay change. Planner cutover stays **21.1.5**. Link stays the sole AppData writer.
+
+- After handshake, Link POSTs a read-only facts snapshot. `/save` and `.hsg` payloads are rejected.
+- Brain computes telemetry, `store_daily`, and DREAM decision rows in memory and returns them over HTTP. Brain does not write AppData.
+- LinkWriter persists those rows when the files are still missing. Existing Link telemetry and LogRouter files stay in place.
+- `ceo.log` writes `brain.snapshot` with `bytes=` and `ms=`, then `brain.analytics`.
+- Game decisions stay the same. Handshake and the async writer stay as on **1.28.2**.
+
+Tier 1: `SnapshotTests` (`Snapshot_paths_are_loopback_analytics_routes`, `Snapshot_body_is_read_only_facts_without_save_bytes`, `Brain_analytics_builds_a_telemetry_row_from_the_snapshot`, `Brain_analytics_builds_store_daily_from_spend_store`, `Brain_analytics_builds_a_dream_decision_from_a_raw_clip`, `Unauthenticated_snapshot_is_rejected`, `Snapshot_before_handshake_is_rejected_even_with_the_boot_token`, `Analytics_before_snapshot_is_rejected`, `Handshake_then_snapshot_returns_analytics_rows`, `Snapshot_push_keeps_brain_off_appdata`, `Link_writer_persists_brain_analytics_rows`, `Missing_brain_leaves_existing_telemetry_unchanged`, `Save_bytes_are_rejected_as_a_snapshot`, `Unauthenticated_analytics_is_rejected`, `Brain_telemetry_row_matches_the_link_record`, `Foreign_host_cannot_push_a_snapshot`, `Chain_handshake_then_snapshot_then_brain_analytics_then_link_writer`, `Chain_day_roll_then_snapshot_then_brain_analytics_then_link_writer`, `Chain_telemetry_record_then_snapshot_keeps_the_link_row`, `Chain_unauthenticated_snapshot_loses_to_the_handshake`). special case: live BAModAPI snapshot push, day roll, and unload need the running game.
+
+1. **Where you are:** Load Game screen, after watchers are waiting. `Load Game → Wanda Tocco → cp_04_wh_retail`.
+2. **What you should see:** The city runs as before. Jewelry factory, hub, and flagship stay as they were. `ceo.log` still gains `day.rolled` lines, plus `brain.snapshot` and `brain.analytics`. After quit, Brain does not stay behind.
+3. **Steps:**
+   1. Confirm the watchers are already waiting.
+   2. Restart the game so it loads **1.28.3**, then `Load Game → Wanda Tocco → cp_04_wh_retail`.
+   3. Leave skip running through six days after the load day.
+4. **PASS if** Judge-Soak prints `status=pass reason=sales` and Check-SoakWall exits 0. **FAIL if** the mod does not load, `ceo.log` lacks `mod.loaded version=1.28.3`, `brain.snapshot` is missing, `day.rolled` stops appearing, Brain stays behind after quit, or the city decisions change.
+5. Evidence: `mod.loaded version=1.28.3 build=3682`; `brain.handshake protocol=1`; `brain.snapshot` `bytes=` `ms=`; `brain.analytics`; `day.rolled`; `brain.stopped`. Secondary.
+6. Version marker: `mod.loaded version=1.28.3`.
+7. **Stop at: load day + 6.** This slice is snapshot push and Brain analytics only. Planner parity stays **21.1.4**.
+
+**Human + Judge PASS 2026-12-31 (CMPH)** on **1.28.3**. `Load Game → Wanda Tocco → cp_04_wh_retail`. Watch `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.28.3`. `Check-SoakWall --from-checkpoint` `status=pass reason=wall n=6 mean=12.79 meanMod=2896.58`. `brain.handshake protocol=1`; `brain.snapshot` day 69 `bytes=4077 ms=33`; `brain.analytics`; `brain.stopped ms=22 exited=true`. After ESC, `time.stopped reason=esc` and `time.idle reason=slow` are stop artifacts; score the pre-ESC watch window. Post-load ticks stayed under **1011.41**. **special case:** live BAModAPI snapshot push, day roll, and unload need the running game. **Stop at: load day + 6.**
+
 ## Story 21.1.2 - Async Link-writer
+
 
 Public **1.28.2**. Doctrine [00](doc/requirements/strategy/00_northstar.md), [06](doc/requirements/strategy/06_soak_milestones_and_copilot.md), and [07](doc/requirements/strategy/07_analytics_and_monitoring.md). Chain: `day roll → writer → flush`. Zero gameplay change. Snapshot push stays **21.1.3**. Planner move stays later. Parked **15.7** retired on this story.
 

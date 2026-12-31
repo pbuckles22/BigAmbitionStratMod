@@ -10,6 +10,9 @@ namespace ChaoticCEO.Core
         public const int TokenBytes = 32;
         public const string HandshakePath = "/handshake";
         public const string HandshakeBody = "handshake-ok";
+        public const string SnapshotPath = "/snapshot";
+        public const string SnapshotBody = "snapshot-ok";
+        public const string AnalyticsPath = "/analytics";
 
         public static bool HostAllowed(string? host, int port)
         {

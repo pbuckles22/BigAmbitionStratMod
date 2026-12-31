@@ -39,6 +39,7 @@ namespace ChaoticCEO.Brain
             listener.Start();
             var ready = false;
             var stop = false;
+            var analytics = "";
             while (!stop)
             {
                 using var client = listener.AcceptTcpClient();
@@ -84,6 +85,44 @@ namespace ChaoticCEO.Brain
                         }
 
                         Write(stream, 200, HealthBody);
+                        continue;
+                    }
+
+                    if (string.Equals(request.Path, BrainProtocol.SnapshotPath, StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(request.Method, "POST", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!ready)
+                        {
+                            Write(stream, 401, "denied");
+                            continue;
+                        }
+
+                        if (!ChaoticCEO.EmpireSnapshot.IsReadOnly(request.Body))
+                        {
+                            Write(stream, 400, "snapshot");
+                            continue;
+                        }
+
+                        analytics = ChaoticCEO.BrainAnalytics.Compute(request.Body);
+                        Write(stream, 200, BrainProtocol.SnapshotBody);
+                        continue;
+                    }
+
+                    if (string.Equals(request.Path, BrainProtocol.AnalyticsPath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!ready)
+                        {
+                            Write(stream, 401, "denied");
+                            continue;
+                        }
+
+                        if (string.IsNullOrEmpty(analytics))
+                        {
+                            Write(stream, 409, "snapshot");
+                            continue;
+                        }
+
+                        Write(stream, 200, analytics);
                         continue;
                     }
 
@@ -234,7 +273,7 @@ namespace ChaoticCEO.Brain
                 body.Write(chunk, 0, read);
             }
 
-            request.Body = Encoding.ASCII.GetString(body.ToArray(), 0, (int)Math.Min(body.Length, need > 0 ? need : body.Length));
+            request.Body = Encoding.UTF8.GetString(body.ToArray(), 0, (int)Math.Min(body.Length, need > 0 ? need : body.Length));
             return request;
         }
 
@@ -273,6 +312,7 @@ namespace ChaoticCEO.Brain
             var reason = status == 200 ? "OK"
                 : status == 401 ? "Unauthorized"
                 : status == 403 ? "Forbidden"
+                : status == 400 ? "Bad Request"
                 : status == 409 ? "Conflict"
                 : "Not Found";
             var header = "HTTP/1.1 " + status + " " + reason

@@ -85,7 +85,7 @@ def test_perf_trend_skips_the_checkpoint_load_day():
 
 def test_perf_trend_empty_log_is_empty(tmp_path: Path):
     log = tmp_path / "ceo.log"
-    log.write_text("mod.loaded version=1.28.2 build=3682\n", encoding="utf-8")
+    log.write_text("mod.loaded version=1.28.3 build=3682\n", encoding="utf-8")
     text = cli.main(["--log", str(log)])
     assert "perf.trend status=empty" in text
     assert "days=0" in text
@@ -95,10 +95,10 @@ def test_chain_day_change_sample_mod_attribution_trend_report(tmp_path: Path):
     # Chain: day change → day sample → mod attribution → trend report
     log = tmp_path / "ceo.log"
     log.write_text(
-        "day.rolled version=1.28.2 day=69\n"
+        "day.rolled version=1.28.3 day=69\n"
         + _summary(68, 12.4, 1600.0, buildings=10)
         + "\n"
-        + "day.rolled version=1.28.2 day=70\n"
+        + "day.rolled version=1.28.3 day=70\n"
         + _summary(69, 12.1, 1700.0, buildings=10)
         + "\n",
         encoding="utf-8",
