@@ -24,33 +24,6 @@ namespace ChaoticCEO
         public decimal DailyRent { get; }
     }
 
-    public sealed class EstatePick
-    {
-        public EstatePick(string street, int number, string kind, decimal days, bool chosen)
-        {
-            Street = street ?? "";
-            Number = number;
-            Kind = kind ?? "";
-            Days = days;
-            Chosen = chosen;
-        }
-
-        public string Street { get; }
-
-        public int Number { get; }
-
-        public string Kind { get; }
-
-        public decimal Days { get; }
-
-        public bool Chosen { get; }
-
-        public static EstatePick None()
-        {
-            return new EstatePick("", 0, "", 0m, false);
-        }
-    }
-
     public static class RealEstate
     {
         public const int PaybackMax = 365;

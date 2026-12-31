@@ -40,6 +40,7 @@ namespace ChaoticCEO.Brain
             var ready = false;
             var stop = false;
             var analytics = "";
+            var snapshot = "";
             while (!stop)
             {
                 using var client = listener.AcceptTcpClient();
@@ -103,6 +104,7 @@ namespace ChaoticCEO.Brain
                             continue;
                         }
 
+                        snapshot = request.Body;
                         analytics = ChaoticCEO.BrainAnalytics.Compute(request.Body);
                         Write(stream, 200, BrainProtocol.SnapshotBody);
                         continue;
@@ -123,6 +125,25 @@ namespace ChaoticCEO.Brain
                         }
 
                         Write(stream, 200, analytics);
+                        continue;
+                    }
+
+                    if (string.Equals(request.Path, BrainProtocol.DecidePath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!ready)
+                        {
+                            Write(stream, 401, "denied");
+                            continue;
+                        }
+
+                        if (string.IsNullOrEmpty(snapshot))
+                        {
+                            Write(stream, 409, "snapshot");
+                            continue;
+                        }
+
+                        var pick = ChaoticCEO.ShadowPlanner.Decide(snapshot);
+                        Write(stream, 200, ChaoticCEO.ShadowPlanner.Line(ReadDay(snapshot), pick));
                         continue;
                     }
 
@@ -177,6 +198,22 @@ namespace ChaoticCEO.Brain
             }
 
             return "";
+        }
+
+        private static int ReadDay(string snapshot)
+        {
+            const string token = " day=";
+            var at = snapshot.IndexOf(token, StringComparison.Ordinal);
+            if (at < 0)
+            {
+                return 0;
+            }
+
+            var start = at + token.Length;
+            var end = snapshot.IndexOf('\n', start);
+            var text = end < 0 ? snapshot.Substring(start) : snapshot.Substring(start, end - start);
+            int.TryParse(text.Trim(), out var day);
+            return day;
         }
 
         private static int ReadProtocolBody(string body)

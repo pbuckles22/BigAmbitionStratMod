@@ -308,7 +308,7 @@ namespace ChaoticCEO
                 return "";
             }
 
-            var line = "schedule.applied version=" + LoadLog.Version
+            var line = "schedule.applied version=" + CeoNote.Version
                 + " day=" + day.ToString(CultureInfo.InvariantCulture)
                 + " street=" + rent.Street
                 + " number=" + rent.Number.ToString(CultureInfo.InvariantCulture)
@@ -318,8 +318,8 @@ namespace ChaoticCEO
                 + "-" + template.CloseHour.ToString(CultureInfo.InvariantCulture)
                 + " days=" + template.OpenDayMask.ToString(CultureInfo.InvariantCulture)
                 + " shifts=" + template.StationShifts.Count.ToString(CultureInfo.InvariantCulture);
-            var path = LoadLog.CeoLogPath(localAppData ?? "");
-            LoadLog.NoteOnce(path, line);
+            var path = CeoNote.CeoLogPath(localAppData ?? "");
+            CeoNote.NoteOnce(path, line);
             CeoLedger.Ingest(line);
             return line;
         }

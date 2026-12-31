@@ -87,30 +87,6 @@ namespace ChaoticCEO
         public IReadOnlyList<SupplyGap> Unsupplied { get; }
     }
 
-    public sealed class SupplyPick
-    {
-        public SupplyPick(string source, string warehouse, bool dropContract, bool chosen)
-        {
-            Source = source ?? "";
-            Warehouse = warehouse ?? "";
-            DropContract = dropContract;
-            Chosen = chosen;
-        }
-
-        public string Source { get; }
-
-        public string Warehouse { get; }
-
-        public bool DropContract { get; }
-
-        public bool Chosen { get; }
-
-        public static SupplyPick None()
-        {
-            return new SupplyPick("", "", false, false);
-        }
-    }
-
     public static class Supply
     {
         public const int RefillDays = 7;

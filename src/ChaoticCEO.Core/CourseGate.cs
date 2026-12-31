@@ -115,7 +115,7 @@ namespace ChaoticCEO
                 return NamedBlock.Line(day, "fitout", gate, street, number);
             }
 
-            return "course.needed version=" + LoadLog.Version
+            return "course.needed version=" + CeoNote.Version
                 + " day=" + day.ToString(CultureInfo.InvariantCulture)
                 + " course=" + gate
                 + " street=" + (street ?? "")
@@ -130,8 +130,8 @@ namespace ChaoticCEO
                 return line;
             }
 
-            var path = LoadLog.CeoLogPath(localAppData);
-            if (LoadLog.NoteOnce(path, line))
+            var path = CeoNote.CeoLogPath(localAppData);
+            if (CeoNote.NoteOnce(path, line))
             {
                 var where = gate == ExpansionSlug ? "block.fitout" : "course.needed";
                 CrashTrace.Note(where, gate ?? "");

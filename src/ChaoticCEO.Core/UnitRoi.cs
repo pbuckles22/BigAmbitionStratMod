@@ -275,7 +275,7 @@ namespace ChaoticCEO
             }
 
             var line = (pick.Unlock ? "roi.unlocked version=" : "roi.held version=")
-                + LoadLog.Version
+                + CeoNote.Version
                 + " day=" + day.ToString(CultureInfo.InvariantCulture)
                 + " street=" + street
                 + " number=" + number.ToString(CultureInfo.InvariantCulture);
@@ -284,7 +284,7 @@ namespace ChaoticCEO
                 line += " reason=" + pick.Reason;
             }
 
-            var path = LoadLog.CeoLogPath(localAppData);
+            var path = CeoNote.CeoLogPath(localAppData);
             var key = path + "\n" + line;
             if (_lastKey == key)
             {
@@ -292,7 +292,7 @@ namespace ChaoticCEO
             }
 
             _lastKey = key;
-            LoadLog.NoteOnce(path, line);
+            CeoNote.NoteOnce(path, line);
             return line;
         }
 

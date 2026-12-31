@@ -65,7 +65,7 @@ namespace ChaoticCEO
 
         public static decimal SeedStock(string? businessType)
         {
-            return (businessType ?? "") == BusinessTypes.LawFirm ? 0m : GymDrinks.CashBuffer;
+            return (businessType ?? "") == BusinessTypes.LawFirm ? 0m : 2500m;
         }
 
         public static bool IsLawFirm(string? businessType)

@@ -15,6 +15,17 @@ namespace ChaoticCEO
             string? controls,
             IReadOnlyList<string>? lines)
         {
+            return Build(day, bar, health, controls, lines, null);
+        }
+
+        public static string Build(
+            int day,
+            string? bar,
+            string? health,
+            string? controls,
+            IReadOnlyList<string>? lines,
+            PlannerFacts? facts)
+        {
             var text = new StringBuilder();
             text.Append("snapshot version=").Append(LoadVersion())
                 .Append(" day=").Append(day.ToString(CultureInfo.InvariantCulture))
@@ -33,6 +44,11 @@ namespace ChaoticCEO
 
                     text.Append("log ").Append(line.Trim()).Append('\n');
                 }
+            }
+
+            if (facts != null)
+            {
+                text.Append(PlannerFacts.Format(facts));
             }
 
             return text.ToString();
@@ -84,7 +100,7 @@ namespace ChaoticCEO
 
         private static string LoadVersion()
         {
-            return "1.28.3";
+            return "1.28.4";
         }
     }
 }

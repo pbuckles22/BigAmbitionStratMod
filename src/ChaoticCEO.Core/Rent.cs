@@ -136,32 +136,32 @@ namespace ChaoticCEO
                 return "";
             }
 
-            var line = "building.rented version=" + LoadLog.Version
+            var line = "building.rented version=" + CeoNote.Version
                 + " day=" + day.ToString(CultureInfo.InvariantCulture)
                 + " street=" + rent.Street
                 + " number=" + rent.Number.ToString(CultureInfo.InvariantCulture)
                 + " call=" + rent.Call;
-            var path = LoadLog.CeoLogPath(localAppData ?? "");
-            LoadLog.NoteOnce(path, line);
+            var path = CeoNote.CeoLogPath(localAppData ?? "");
+            CeoNote.NoteOnce(path, line);
             CeoLedger.Ingest(line);
             return line;
         }
 
         public static string Miss(string localAppData, BuildingRent rent, int day)
         {
-            var line = "building.missed version=" + LoadLog.Version
+            var line = "building.missed version=" + CeoNote.Version
                 + " day=" + day.ToString(CultureInfo.InvariantCulture)
                 + " street=" + rent.Street
                 + " number=" + rent.Number.ToString(CultureInfo.InvariantCulture)
                 + " call=" + rent.Call;
-            var path = LoadLog.CeoLogPath(localAppData ?? "");
+            var path = CeoNote.CeoLogPath(localAppData ?? "");
             var directory = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(directory))
             {
                 Directory.CreateDirectory(directory);
             }
 
-            LoadLog.AppendRaw(path, line + System.Environment.NewLine);
+            CeoNote.AppendRaw(path, line + System.Environment.NewLine);
             return line;
         }
 

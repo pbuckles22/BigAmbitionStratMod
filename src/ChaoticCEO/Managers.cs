@@ -19,30 +19,6 @@ namespace ChaoticCEO
         public bool Assigned { get; }
     }
 
-    public sealed class ManagerPick
-    {
-        public ManagerPick(string role, string action, string warehouse, bool chosen)
-        {
-            Role = role ?? "";
-            Action = action ?? "";
-            Warehouse = warehouse ?? "";
-            Chosen = chosen;
-        }
-
-        public string Role { get; }
-
-        public string Action { get; }
-
-        public string Warehouse { get; }
-
-        public bool Chosen { get; }
-
-        public static ManagerPick None()
-        {
-            return new ManagerPick("", "", "", false);
-        }
-    }
-
     public static class Managers
     {
         public const int HrSpan = 25;

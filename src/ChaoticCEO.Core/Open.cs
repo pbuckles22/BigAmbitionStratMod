@@ -5,59 +5,6 @@ using System.IO;
 
 namespace ChaoticCEO
 {
-    public sealed class OpenCandidate
-    {
-        public OpenCandidate(
-            string type,
-            string kind,
-            decimal dailyProfit,
-            bool wholesalerSells,
-            string family,
-            int ownedOfFamily,
-            bool familyHasWarehouse)
-        {
-            Type = type ?? "";
-            Kind = kind ?? "";
-            DailyProfit = dailyProfit;
-            WholesalerSells = wholesalerSells;
-            Family = family ?? "";
-            OwnedOfFamily = ownedOfFamily;
-            FamilyHasWarehouse = familyHasWarehouse;
-        }
-
-        public string Type { get; }
-
-        public string Kind { get; }
-
-        public decimal DailyProfit { get; }
-
-        public bool WholesalerSells { get; }
-
-        public string Family { get; }
-
-        public int OwnedOfFamily { get; }
-
-        public bool FamilyHasWarehouse { get; }
-    }
-
-    public sealed class OpenPick
-    {
-        public OpenPick(string type, bool chosen)
-        {
-            Type = type ?? "";
-            Chosen = chosen;
-        }
-
-        public string Type { get; }
-
-        public bool Chosen { get; }
-
-        public static OpenPick None()
-        {
-            return new OpenPick("", false);
-        }
-    }
-
     public static class Open
     {
         public const decimal TruckBusy = 0.85m;
@@ -227,13 +174,13 @@ namespace ChaoticCEO
                 return "";
             }
 
-            var line = "open.decided version=" + LoadLog.Version
+            var line = "open.decided version=" + CeoNote.Version
                 + " day=" + day.ToString(CultureInfo.InvariantCulture)
                 + " type=" + (type ?? "")
                 + " where=" + where.Replace(" ", "_")
                 + " why=" + (string.IsNullOrWhiteSpace(why) ? "stage1_gym" : why.Replace(" ", "_"));
-            var path = LoadLog.CeoLogPath(localAppData);
-            LoadLog.NoteOnce(path, line);
+            var path = CeoNote.CeoLogPath(localAppData);
+            CeoNote.NoteOnce(path, line);
             CeoLedger.Ingest(line);
             return line;
         }

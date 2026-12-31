@@ -63,24 +63,6 @@ namespace ChaoticCEO
         public decimal TakeoverDailyProfit { get; }
     }
 
-    public sealed class RunPick
-    {
-        public RunPick(string action, bool chosen)
-        {
-            Action = action ?? "";
-            Chosen = chosen;
-        }
-
-        public string Action { get; }
-
-        public bool Chosen { get; }
-
-        public static RunPick None()
-        {
-            return new RunPick("", false);
-        }
-    }
-
     public static class Run
     {
         public const float NeedFloor = TimeAdvance.NeedFloor;

@@ -2,32 +2,6 @@ using System.Collections.Generic;
 
 namespace ChaoticCEO
 {
-    public sealed class WarehousePick
-    {
-        public WarehousePick(string family, string warehouse, string action, string reason, bool chosen)
-        {
-            Family = family ?? "";
-            Warehouse = warehouse ?? "";
-            Action = action ?? "";
-            Reason = reason ?? "";
-            Chosen = chosen;
-        }
-
-        public string Family { get; }
-
-        public string Warehouse { get; }
-
-        public string Action { get; }
-
-        public string Reason { get; }
-
-        public bool Chosen { get; }
-
-        public static WarehousePick None()
-        {
-            return new WarehousePick("", "", "", "", false);
-        }
-    }
 
     public static class Warehouses
     {

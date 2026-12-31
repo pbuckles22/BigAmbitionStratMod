@@ -2799,6 +2799,31 @@ Tier 1: `FactoryConnectTests` (`FactoryConnect_holds_until_the_factory_has_produ
 
 **Human + Judge PASS 2026-12-31 (CMPH)** on **1.27.2**. `Load Game → Wanda Tocco → cp_04_wh_retail`. `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.27.2`. `soak.walk status=pass reason=factory_live day=90 sales=36990.0 version=1.27.2`. `Check-SoakWall --from-checkpoint` `status=pass reason=wall n=24 mean=12.57 meanMod=2738.50`. Day 88 `store.named` `Jewelry Store 9 8th Street, Lower Manhattan`. Day 90 `factory.live hub=233 shelf=9`. Day 93 `factory.live hub=242 shelf=191`. Human PASS: Jewelry Store 9 8th Street Inventory shows Jewelry (Expensive) stock **191**, sold last 7 days **100**. Post-load ticks stayed under **1011.41**. Load day 68 `topMaxMs=1850.83` was the checkpoint hitch with `skipHeld=97.11`. After the human opened BizMan, `time.stopped reason=esc` and `time.idle reason=slow` are stop artifacts; score the pre-ESC watch window. **Harvest:** live `factory.live` day 90 `hub=233 shelf=9` and day 93 `hub=242 shelf=191`. **special case:** live factory truck dispatch and shelf fill need the running game. **Stop at: factory_live.**
 
+## Story 21.1.4 - Shadow planner parity
+
+Public **1.28.4**. Doctrine [00](doc/requirements/strategy/00_northstar.md), [06](doc/requirements/strategy/06_soak_milestones_and_copilot.md), and [07](doc/requirements/strategy/07_analytics_and_monitoring.md). Chain: `snapshot → Brain decide → Link decide → diffs=0`. Zero gameplay change. Planner cutover stays **21.1.5**. Link still executes the Link pick.
+
+- Snapshot carries planner facts. Brain `/decide` runs the same Core playbook Link runs.
+- Link writes `brain.parity` with `diffs=0` when the two picks match. A mismatch logs `diffs=1` and still executes the Link pick.
+- Missing Brain leaves the Link decide unchanged and writes no `brain.parity` line.
+- Unauthenticated `/decide` is 401. `/decide` before handshake is 401. `/decide` before snapshot is 409.
+- Brain stays off AppData. Handshake, snapshot, and analytics stay as on **1.28.3**.
+
+Tier 1: `ParityTests` (`Decide_path_is_the_loopback_planner_route`, `Planner_facts_round_trip_keeps_the_open_candidate`, `Shadow_planner_picks_gym_open_on_a_new_save`, `Shadow_planner_matches_link_winrun_next`, `Parity_diffs_are_zero_when_picks_match`, `Parity_diffs_are_one_when_picks_differ`, `Pending_open_picks_the_same_site_on_both_planners`, `Sleep_run_beats_open_on_both_planners`, `Unauthenticated_decide_is_rejected`, `Decide_before_snapshot_is_rejected`, `Decide_before_handshake_is_rejected_even_with_the_boot_token`, `Handshake_then_snapshot_returns_the_brain_decide`, `Missing_brain_leaves_the_link_decide_unchanged`, `Save_bytes_are_rejected_as_a_planner_snapshot`, `Planner_shadow_keeps_brain_off_appdata`, `Chain_handshake_then_snapshot_then_brain_decide_then_link_decide_then_diffs_zero`, `Chain_day_roll_then_snapshot_then_brain_decide_then_link_decide`, `Chain_unauthenticated_decide_loses_to_the_handshake`, `Chain_snapshot_push_then_brain_decide_then_link_decide`, `Chain_brain_mismatch_does_not_change_the_link_pick`). special case: live BAModAPI planner facts, day roll, and unload need the running game.
+
+1. **Where you are:** Load Game screen, after watchers are waiting. `Load Game → Wanda Tocco → cp_04_wh_retail`.
+2. **What you should see:** The city runs as before. Jewelry factory, hub, and flagship stay as they were. `ceo.log` still gains `day.rolled` lines, plus `brain.parity` with `diffs=0`. After quit, Brain does not stay behind.
+3. **Steps:**
+   1. Confirm the watchers are already waiting.
+   2. Restart the game so it loads **1.28.4**, then `Load Game → Wanda Tocco → cp_04_wh_retail`.
+   3. Leave skip running through six days after the load day.
+4. **PASS if** Judge-Soak prints `status=pass reason=sales`, Check-SoakWall exits 0, and `ceo.log` has `brain.parity` `diffs=0` on the first day roll after load and the later days in that window. **FAIL if** the mod does not load, `ceo.log` lacks `mod.loaded version=1.28.4`, `brain.parity` is missing or `diffs=` is not 0, `day.rolled` stops appearing, Brain stays behind after quit, or the city decisions change.
+5. Evidence: `mod.loaded version=1.28.4 build=3682`; `brain.handshake protocol=1`; `brain.snapshot`; `brain.parity` `diffs=0`; `day.rolled`; `brain.stopped`. Secondary.
+6. Version marker: `mod.loaded version=1.28.4`.
+7. **Stop at: load day + 6.** This slice is shadow planner parity only. Planner cutover stays **21.1.5**.
+
+**Human + Judge PASS 2026-12-31 (CMPH)** on **1.28.4**. `Load Game → Wanda Tocco → cp_04_wh_retail`. Watch `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.28.4`. `Check-SoakWall --from-checkpoint` `status=pass reason=wall n=6 mean=13.05 meanMod=3030.29`. `brain.handshake protocol=1`; first `brain.snapshot` and `brain.parity` on day 69 `diffs=0`; days 70–75 `diffs=0`; `brain.stopped ms=32 exited=true`. Load day 68 has no `brain.parity` because snapshot and parity write on the day-roll telemetry pulse, the same cadence as **1.28.3** `brain.snapshot` day 69. After ESC, `time.stopped reason=esc` and `time.idle reason=slow` are stop artifacts; score the pre-ESC watch window. Post-load ticks stayed under **1011.41**. **special case:** live BAModAPI planner facts, day roll, and unload need the running game. **Stop at: load day + 6.**
+
 ## Story 21.1.3 - Read-only snapshot push and Brain telemetry/DREAM
 
 Public **1.28.3**. Doctrine [00](doc/requirements/strategy/00_northstar.md), [06](doc/requirements/strategy/06_soak_milestones_and_copilot.md), and [07](doc/requirements/strategy/07_analytics_and_monitoring.md). Chain: `Link boot → token → Brain handshake → snapshot → Brain analytics → Link writer`. Zero gameplay change. Planner cutover stays **21.1.5**. Link stays the sole AppData writer.

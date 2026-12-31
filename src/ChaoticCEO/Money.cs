@@ -2,33 +2,6 @@ using System.Collections.Generic;
 
 namespace ChaoticCEO
 {
-    public sealed class MoneyPick
-    {
-        public MoneyPick(string action, decimal amount, int dailyPayment, bool chosen, string bank = "")
-        {
-            Action = action ?? "";
-            Amount = amount;
-            DailyPayment = dailyPayment;
-            Chosen = chosen;
-            Bank = bank ?? "";
-        }
-
-        public string Action { get; }
-
-        public decimal Amount { get; }
-
-        public int DailyPayment { get; }
-
-        public bool Chosen { get; }
-
-        public string Bank { get; }
-
-        public static MoneyPick None()
-        {
-            return new MoneyPick("", 0m, 0, false);
-        }
-    }
-
     public static class Money
     {
         public const int ReserveDays = 7;

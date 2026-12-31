@@ -27,7 +27,7 @@ namespace ChaoticCEO
 
         public static string Line(int day, string where, string slug, string street, int number)
         {
-            return "block.named version=" + LoadLog.Version
+            return "block.named version=" + CeoNote.Version
                 + " day=" + day.ToString(CultureInfo.InvariantCulture)
                 + " where=" + Token(where)
                 + " slug=" + Token(slug)
@@ -47,7 +47,7 @@ namespace ChaoticCEO
                 return line;
             }
 
-            var path = LoadLog.CeoLogPath(localAppData);
+            var path = CeoNote.CeoLogPath(localAppData);
             var key = path + "\n" + line;
             lock (Gate)
             {
@@ -63,7 +63,7 @@ namespace ChaoticCEO
                 Directory.CreateDirectory(directory);
             }
 
-            LoadLog.AppendRaw(path, line + Environment.NewLine);
+            CeoNote.AppendRaw(path, line + Environment.NewLine);
             CrashTrace.Note("block." + Token(where), Token(slug));
             return line;
         }

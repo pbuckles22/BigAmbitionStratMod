@@ -32,27 +32,6 @@ namespace ChaoticCEO
         public float Price { get; }
     }
 
-    public sealed class PricePick
-    {
-        public PricePick(string item, decimal price, bool chosen)
-        {
-            Item = item ?? "";
-            Price = price;
-            Chosen = chosen;
-        }
-
-        public string Item { get; }
-
-        public decimal Price { get; }
-
-        public bool Chosen { get; }
-
-        public static PricePick None()
-        {
-            return new PricePick("", 0m, false);
-        }
-    }
-
     public static class Prices
     {
         public const decimal PriceStep = 0.05m;

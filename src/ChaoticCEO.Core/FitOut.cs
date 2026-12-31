@@ -174,11 +174,11 @@ namespace ChaoticCEO
             // cannot see that building's station, so the schedule stays the answer.
             if (shiftStaffed || !SceneCache.NeedSceneFind(playerInside))
             {
-                return new LiveProbe(Cleaner.OnStation(shiftStaffed, false), false);
+                return new LiveProbe(shiftStaffed, false);
             }
 
             var live = liveRead != null && liveRead();
-            return new LiveProbe(Cleaner.OnStation(false, live), true);
+            return new LiveProbe(live, true);
         }
 
         public static bool ReadsCashRegister(string? businessType)
@@ -462,12 +462,12 @@ namespace ChaoticCEO
         {
             if (pick == null || !pick.Chosen)
             {
-                return "store.fitout version=" + LoadLog.Version
+                return "store.fitout version=" + CeoNote.Version
                     + " day=" + day.ToString(CultureInfo.InvariantCulture)
                     + " place= step= chosen=false";
             }
 
-            return "store.fitout version=" + LoadLog.Version
+            return "store.fitout version=" + CeoNote.Version
                 + " day=" + day.ToString(CultureInfo.InvariantCulture)
                 + " place=" + pick.Place
                 + " step=" + pick.Step
@@ -482,14 +482,14 @@ namespace ChaoticCEO
                 return line;
             }
 
-            var path = LoadLog.CeoLogPath(localAppData ?? "");
+            var path = CeoNote.CeoLogPath(localAppData ?? "");
             var directory = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(directory))
             {
                 Directory.CreateDirectory(directory);
             }
 
-            LoadLog.AppendRaw(path, line + System.Environment.NewLine);
+            CeoNote.AppendRaw(path, line + System.Environment.NewLine);
             return line;
         }
     }

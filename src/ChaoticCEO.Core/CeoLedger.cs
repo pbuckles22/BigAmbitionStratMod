@@ -188,7 +188,7 @@ namespace ChaoticCEO
 
         public static void Ensure(string localAppData)
         {
-            var path = LoadLog.CeoLogPath(localAppData ?? "");
+            var path = CeoNote.CeoLogPath(localAppData ?? "");
             if (_hydrated && string.Equals(_path, path, StringComparison.Ordinal))
             {
                 return;
@@ -207,7 +207,7 @@ namespace ChaoticCEO
                 return;
             }
 
-            foreach (var line in LoadLog.ReadAllLines(path))
+            foreach (var line in CeoNote.ReadAllLines(path))
             {
                 Ingest(line);
             }

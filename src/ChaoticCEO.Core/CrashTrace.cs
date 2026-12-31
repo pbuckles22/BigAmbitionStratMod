@@ -33,7 +33,7 @@ namespace ChaoticCEO
         {
             lock (Gate)
             {
-                _path = string.IsNullOrEmpty(localAppData) ? "" : LoadLog.CeoLogPath(localAppData);
+                _path = string.IsNullOrEmpty(localAppData) ? "" : CeoNote.CeoLogPath(localAppData);
             }
         }
 
@@ -43,7 +43,7 @@ namespace ChaoticCEO
             {
                 if (!string.IsNullOrEmpty(localAppData))
                 {
-                    _path = LoadLog.CeoLogPath(localAppData);
+                    _path = CeoNote.CeoLogPath(localAppData);
                 }
 
                 if (_armed || string.IsNullOrEmpty(_path))
@@ -52,7 +52,7 @@ namespace ChaoticCEO
                 }
 
                 _armed = true;
-                var line = "trace.armed version=" + LoadLog.Version;
+                var line = "trace.armed version=" + CeoNote.Version;
                 Append(_path, line);
                 return line;
             }
@@ -149,7 +149,7 @@ namespace ChaoticCEO
         {
             lock (Gate)
             {
-                return "win.trail version=" + LoadLog.Version
+                return "win.trail version=" + CeoNote.Version
                     + " day=" + day.ToString(CultureInfo.InvariantCulture)
                     + " netWorth=" + netWorth.ToString(CultureInfo.InvariantCulture)
                     + " trail=" + TrailUnlocked();
@@ -169,7 +169,7 @@ namespace ChaoticCEO
                 NoteUnlocked(where, payload);
             }
 
-            var line = "crash.caught version=" + LoadLog.Version
+            var line = "crash.caught version=" + CeoNote.Version
                 + " where=" + Flatten(where)
                 + " type=" + ex.GetType().Name
                 + " slug=UNHANDLED"
@@ -263,8 +263,8 @@ namespace ChaoticCEO
                     Directory.CreateDirectory(directory);
                 }
 
-                LoadLog.AppendRaw(path, line + Environment.NewLine);
-                LinkWriter.Ready();
+                CeoNote.AppendRaw(path, line + Environment.NewLine);
+                CeoNote.Ready();
             }
             catch (Exception)
             {

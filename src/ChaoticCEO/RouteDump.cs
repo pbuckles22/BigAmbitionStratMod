@@ -6,28 +6,6 @@ using System.Text;
 
 namespace ChaoticCEO
 {
-    public sealed class DeliveryStop
-    {
-        public DeliveryStop(string warehouse, string destination, string item, int? day, string truck)
-        {
-            Warehouse = warehouse ?? "";
-            Destination = destination ?? "";
-            Item = item ?? "";
-            Day = day;
-            Truck = truck ?? "";
-        }
-
-        public string Warehouse { get; }
-
-        public string Destination { get; }
-
-        public string Item { get; }
-
-        public int? Day { get; }
-
-        public string Truck { get; }
-    }
-
     public static class RouteDump
     {
         public static string RoutesPath(string localAppData)

@@ -4,27 +4,6 @@ using System.IO;
 
 namespace ChaoticCEO
 {
-    public sealed class PlaybookStep
-    {
-        public PlaybookStep(string kind, string detail, bool chosen)
-        {
-            Kind = kind ?? "";
-            Detail = detail ?? "";
-            Chosen = chosen;
-        }
-
-        public string Kind { get; }
-
-        public string Detail { get; }
-
-        public bool Chosen { get; }
-
-        public static PlaybookStep None()
-        {
-            return new PlaybookStep("", "", false);
-        }
-    }
-
     public static class Playbook
     {
         private static string _seen = "";
@@ -185,7 +164,7 @@ namespace ChaoticCEO
         {
             var kind = step == null || !step.Chosen ? "" : step.Kind;
             var detail = step == null || !step.Chosen ? "" : step.Detail;
-            var shown = "playbook.shown version=" + LoadLog.Version
+            var shown = "playbook.shown version=" + CeoNote.Version
                 + " kind=" + kind
                 + " detail=" + detail;
             var key = (localAppData ?? "") + "\n" + shown;
@@ -195,14 +174,14 @@ namespace ChaoticCEO
             }
 
             _seen = key;
-            var path = LoadLog.CeoLogPath(localAppData ?? "");
+            var path = CeoNote.CeoLogPath(localAppData ?? "");
             var directory = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(directory))
             {
                 Directory.CreateDirectory(directory);
             }
 
-            LoadLog.AppendRaw(path, shown + Environment.NewLine);
+            CeoNote.AppendRaw(path, shown + Environment.NewLine);
             return shown;
         }
 

@@ -7,7 +7,7 @@ namespace ChaoticCEO
 {
     public static class LoadLog
     {
-        public const string Version = "1.28.3";
+        public const string Version = "1.28.4";
         public const string PinnedBuild = "3682";
         public const string ModId = "ChaoticCEO";
         public const int HistoryLimit = 200;
@@ -22,6 +22,12 @@ namespace ChaoticCEO
             new Dictionary<string, StringBuilder>(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<string, string[]> Lines =
             new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+
+        static LoadLog()
+        {
+            CeoNote.Bind(Version, CeoLogPath, NoteOnce, AppendRaw, ReadAllLines, LinkWriter.Ready);
+            TickWork.SceneScan = WorkBudget.NoteSceneScan;
+        }
 
         public static string Line(string build)
         {

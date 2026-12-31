@@ -3,27 +3,6 @@ using System.Globalization;
 
 namespace ChaoticCEO
 {
-    public sealed class TaxPaymentPick
-    {
-        public TaxPaymentPick(string kind, decimal amount, bool chosen)
-        {
-            Kind = kind ?? "";
-            Amount = amount;
-            Chosen = chosen;
-        }
-
-        public string Kind { get; }
-
-        public decimal Amount { get; }
-
-        public bool Chosen { get; }
-
-        public static TaxPaymentPick None()
-        {
-            return new TaxPaymentPick("", 0m, false);
-        }
-    }
-
     public static class TaxPolicy
     {
         public const decimal EstimatedTaxRate = 0.25m;

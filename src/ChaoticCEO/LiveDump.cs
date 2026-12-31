@@ -5248,6 +5248,12 @@ namespace ChaoticCEO
                     hud,
                     Health.Latest(localAppData),
                     Controls.Row(Autopilot.Enabled, Autopilot.DryRun));
+                if (PlannerCapture.Last == null)
+                {
+                    NextPlaybook(localAppData);
+                }
+
+                PlannerShadow.Run(localAppData, current.Day, PlannerCapture.Last);
             }
         }
 
@@ -6352,6 +6358,25 @@ namespace ChaoticCEO
                     current.Day);
             }
 
+            PlannerCapture.Last = new PlannerFacts(
+                current.Day,
+                stage,
+                opens,
+                pendingOpen,
+                sites,
+                cash,
+                reserve,
+                money,
+                run,
+                health,
+                tax,
+                TruckLoad.Fraction(cargos),
+                requiredCourse,
+                roiStores,
+                hard,
+                ownedLots,
+                loanRoom,
+                officeLeap);
             return WinRun.Next(
                 stage,
                 opens,

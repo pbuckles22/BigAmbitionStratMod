@@ -103,7 +103,7 @@ namespace ChaoticCEO
         public static string FitOut(string? businessType)
         {
             var type = businessType ?? "";
-            foreach (var offer in Starter.StageOne())
+            foreach (var offer in StarterCatalog.StageOne())
             {
                 if (offer != null && offer.BusinessType == type && offer.Layout.Length > 0)
                 {
@@ -297,12 +297,12 @@ namespace ChaoticCEO
                 return "";
             }
 
-            var line = "bill.quoted version=" + LoadLog.Version
+            var line = "bill.quoted version=" + CeoNote.Version
                 + " day=" + day.ToString(CultureInfo.InvariantCulture)
                 + " item=" + quote.Item
                 + " price=" + quote.Price.ToString("0.00", CultureInfo.InvariantCulture);
-            var path = LoadLog.CeoLogPath(localAppData ?? "");
-            LoadLog.NoteOnce(path, line);
+            var path = CeoNote.CeoLogPath(localAppData ?? "");
+            CeoNote.NoteOnce(path, line);
             return line;
         }
     }

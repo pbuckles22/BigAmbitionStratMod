@@ -1,3 +1,5 @@
+using System;
+
 namespace ChaoticCEO
 {
     public static class TickWork
@@ -13,20 +15,22 @@ namespace ChaoticCEO
             SceneFinds = 0;
         }
 
-        internal static void NoteLogWalk()
+        public static Action? SceneScan;
+
+        public static void NoteLogWalk()
         {
             LogWalks++;
         }
 
-        internal static void NoteCfgRead()
+        public static void NoteCfgRead()
         {
             CfgReads++;
         }
 
-        internal static void NoteSceneFind()
+        public static void NoteSceneFind()
         {
             SceneFinds++;
-            WorkBudget.NoteSceneScan();
+            SceneScan?.Invoke();
         }
     }
 }

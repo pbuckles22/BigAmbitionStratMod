@@ -5,25 +5,6 @@ using System.IO;
 
 namespace ChaoticCEO
 {
-    public sealed class GarageSlot
-    {
-        public GarageSlot(string warehouse, int index, bool filled, string driver = "")
-        {
-            Warehouse = warehouse ?? "";
-            Index = index;
-            Filled = filled;
-            Driver = driver ?? "";
-        }
-
-        public string Warehouse { get; }
-
-        public int Index { get; }
-
-        public bool Filled { get; }
-
-        public string Driver { get; }
-    }
-
     public sealed class SlotFill
     {
         public SlotFill(string warehouse, int index, string order, string assign, string driver)

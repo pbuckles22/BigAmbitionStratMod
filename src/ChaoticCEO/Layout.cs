@@ -69,24 +69,6 @@ namespace ChaoticCEO
         public int Score { get; }
     }
 
-    public sealed class LayoutPick
-    {
-        public LayoutPick(string blueprint, bool chosen)
-        {
-            Blueprint = blueprint ?? "";
-            Chosen = chosen;
-        }
-
-        public string Blueprint { get; }
-
-        public bool Chosen { get; }
-
-        public static LayoutPick None()
-        {
-            return new LayoutPick("", false);
-        }
-    }
-
     public static class Layout
     {
         public const int CloneClusterMin = 3;

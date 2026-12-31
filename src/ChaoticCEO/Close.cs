@@ -43,24 +43,6 @@ namespace ChaoticCEO
         public bool Closed { get; }
     }
 
-    public sealed class ClosePick
-    {
-        public ClosePick(string action, bool chosen)
-        {
-            Action = action ?? "";
-            Chosen = chosen;
-        }
-
-        public string Action { get; }
-
-        public bool Chosen { get; }
-
-        public static ClosePick None()
-        {
-            return new ClosePick("", false);
-        }
-    }
-
     public static class Close
     {
         public const int FixDays = 7;

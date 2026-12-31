@@ -5,80 +5,6 @@ using System.IO;
 
 namespace ChaoticCEO
 {
-    public sealed class SiteCandidate
-    {
-        public SiteCandidate(
-            string street,
-            int number,
-            int familyOnStreet,
-            decimal traffic,
-            decimal dailyRent,
-            decimal cost,
-            string neighborhood = "",
-            int businessesInNeighborhood = 0,
-            int capacity = 0,
-            decimal fullCapexNeed = 0m)
-        {
-            Street = street ?? "";
-            Number = number;
-            FamilyOnStreet = familyOnStreet;
-            Traffic = traffic;
-            DailyRent = dailyRent;
-            Cost = cost;
-            Neighborhood = neighborhood ?? "";
-            BusinessesInNeighborhood = businessesInNeighborhood;
-            Capacity = capacity > 0 ? capacity : 0;
-            FullCapexNeed = fullCapexNeed > 0m ? fullCapexNeed : cost;
-        }
-
-        public string Street { get; }
-
-        public int Number { get; }
-
-        public int FamilyOnStreet { get; }
-
-        public decimal Traffic { get; }
-
-        public decimal DailyRent { get; }
-
-        public decimal Cost { get; }
-
-        public string Neighborhood { get; }
-
-        public int BusinessesInNeighborhood { get; }
-
-        public int Capacity { get; }
-
-        public decimal FullCapexNeed { get; }
-    }
-
-    public sealed class SitePick
-    {
-        public SitePick(string street, int number, bool chosen, string reason = "", string rejected = "")
-        {
-            Street = street ?? "";
-            Number = number;
-            Chosen = chosen;
-            Reason = reason ?? "";
-            Rejected = rejected ?? "";
-        }
-
-        public string Street { get; }
-
-        public int Number { get; }
-
-        public bool Chosen { get; }
-
-        public string Reason { get; }
-
-        public string Rejected { get; }
-
-        public static SitePick None(string reason = "", string rejected = "")
-        {
-            return new SitePick("", 0, false, reason, rejected);
-        }
-    }
-
     public static class Where
     {
         public const int SiteClusterMin = 2;
@@ -596,7 +522,7 @@ namespace ChaoticCEO
             string line;
             if (pick.Chosen)
             {
-                line = "site.scored version=" + LoadLog.Version
+                line = "site.scored version=" + CeoNote.Version
                     + " day=" + day.ToString(CultureInfo.InvariantCulture)
                     + " street=" + pick.Street
                     + " number=" + pick.Number.ToString(CultureInfo.InvariantCulture)
@@ -609,7 +535,7 @@ namespace ChaoticCEO
             else if (pick.Reason.Length > 0 || pick.Rejected.Length > 0)
             {
                 var hold = pick.Reason.Length > 0 ? pick.Reason : pick.Rejected;
-                line = "site.held version=" + LoadLog.Version
+                line = "site.held version=" + CeoNote.Version
                     + " day=" + day.ToString(CultureInfo.InvariantCulture)
                     + " reason=" + hold;
             }
@@ -618,8 +544,8 @@ namespace ChaoticCEO
                 return "";
             }
 
-            var path = LoadLog.CeoLogPath(localAppData);
-            LoadLog.NoteOnce(path, line);
+            var path = CeoNote.CeoLogPath(localAppData);
+            CeoNote.NoteOnce(path, line);
             return line;
         }
 

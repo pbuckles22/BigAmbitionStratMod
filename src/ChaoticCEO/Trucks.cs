@@ -2,27 +2,6 @@ using System.Collections.Generic;
 
 namespace ChaoticCEO
 {
-    public sealed class TruckPick
-    {
-        public TruckPick(string warehouse, int slot, bool chosen)
-        {
-            Warehouse = warehouse ?? "";
-            Slot = slot;
-            Chosen = chosen;
-        }
-
-        public string Warehouse { get; }
-
-        public int Slot { get; }
-
-        public bool Chosen { get; }
-
-        public static TruckPick None()
-        {
-            return new TruckPick("", 0, false);
-        }
-    }
-
     public static class Trucks
     {
         public const int GarageSlots = 2;

@@ -5,79 +5,17 @@ using System.IO;
 
 namespace ChaoticCEO
 {
-    public sealed class StarterOffer
-    {
-        public StarterOffer(string businessType, string layout, decimal dailyProfit)
-        {
-            BusinessType = businessType ?? "";
-            Layout = layout ?? "";
-            DailyProfit = dailyProfit;
-        }
-
-        public string BusinessType { get; }
-
-        public string Layout { get; }
-
-        public decimal DailyProfit { get; }
-    }
-
-    public sealed class StarterPick
-    {
-        public StarterPick(
-            string businessType,
-            string layout,
-            string name,
-            bool loaded,
-            string call,
-            int openFrom,
-            int openTo)
-        {
-            BusinessType = businessType ?? "";
-            Layout = layout ?? "";
-            Name = name ?? "";
-            Loaded = loaded;
-            Call = call ?? "";
-            OpenFrom = openFrom;
-            OpenTo = openTo;
-        }
-
-        public string BusinessType { get; }
-
-        public string Layout { get; }
-
-        public string Name { get; }
-
-        public bool Loaded { get; }
-
-        public string Call { get; }
-
-        public int OpenFrom { get; }
-
-        public int OpenTo { get; }
-    }
-
     public static class Starter
     {
         public static IReadOnlyList<StarterOffer> StageOne()
         {
-            return new[]
-            {
-                new StarterOffer(BusinessTypes.GiftShop, "GiftShopWholesalers", 40m),
-                new StarterOffer(BusinessTypes.Florist, "FloristWholesalers", 25m),
-                new StarterOffer(BusinessTypes.FastFoodRestaurant, "FastFoodKabob", 30m),
-            };
+            return StarterCatalog.StageOne();
         }
 
         /// <summary>Store #1. Gym wins. Goods stay available for a later explicit open.</summary>
         public static IReadOnlyList<StarterOffer> Catalog()
         {
-            return new[]
-            {
-                new StarterOffer(BusinessTypes.Gym, "GymWholesalers", 80m),
-                new StarterOffer(BusinessTypes.GiftShop, "GiftShopWholesalers", 40m),
-                new StarterOffer(BusinessTypes.Florist, "FloristWholesalers", 25m),
-                new StarterOffer(BusinessTypes.FastFoodRestaurant, "FastFoodKabob", 30m),
-            };
+            return StarterCatalog.Catalog();
         }
 
         public static StarterPick Choose(

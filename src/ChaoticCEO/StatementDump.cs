@@ -6,62 +6,6 @@ using System.Text;
 
 namespace ChaoticCEO
 {
-    public sealed class StatementRow
-    {
-        public StatementRow(
-            string street,
-            int number,
-            float sales,
-            float goods,
-            float wages,
-            float rent,
-            float marketing,
-            float theft,
-            float profit)
-        {
-            Street = street ?? "";
-            Number = number;
-            Sales = sales;
-            Goods = goods;
-            Wages = wages;
-            Rent = rent;
-            Marketing = marketing;
-            Theft = theft;
-            Profit = profit;
-        }
-
-        public string Street { get; }
-
-        public int Number { get; }
-
-        public float Sales { get; }
-
-        public float Goods { get; }
-
-        public float Wages { get; }
-
-        public float Rent { get; }
-
-        public float Marketing { get; }
-
-        public float Theft { get; }
-
-        public float Profit { get; }
-    }
-
-    public sealed class FinancialDay
-    {
-        public FinancialDay(int day, IReadOnlyList<StatementRow> rows)
-        {
-            Day = day;
-            Rows = rows ?? Array.Empty<StatementRow>();
-        }
-
-        public int Day { get; }
-
-        public IReadOnlyList<StatementRow> Rows { get; }
-    }
-
     public static class StatementDump
     {
         public const string Hotkey = "F8";

@@ -216,7 +216,7 @@ namespace ChaoticCEO
                     "1",
                     "brain",
                     stamp,
-                    parsed.Version.Length > 0 ? parsed.Version : "1.28.3",
+                    parsed.Version.Length > 0 ? parsed.Version : "1.28.4",
                     day,
                     node.Trim(),
                     kind,
@@ -299,7 +299,7 @@ namespace ChaoticCEO
 
                 var json = new StringBuilder();
                 json.Append("{\"schema\":1,\"run_id\":\"brain\",\"ts_utc\":\"").Append(stamp)
-                    .Append("\",\"version\":\"").Append(parsed.Version.Length > 0 ? parsed.Version : "1.28.3")
+                    .Append("\",\"version\":\"").Append(parsed.Version.Length > 0 ? parsed.Version : "1.28.4")
                     .Append("\",\"day\":").Append(day.ToString(CultureInfo.InvariantCulture))
                     .Append(",\"domain\":\"").Append(decided.Domain)
                     .Append("\",\"action\":\"").Append(decided.Action)

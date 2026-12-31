@@ -18,7 +18,8 @@ namespace ChaoticCEO
             }
 
             var lines = ReadLines(localAppData);
-            var snapshot = EmpireSnapshot.Build(day, bar, health, controls, lines);
+            var facts = PlannerCapture.Last ?? PlannerFacts.NewSave(day);
+            var snapshot = EmpireSnapshot.Build(day, bar, health, controls, lines, facts);
             if (!EmpireSnapshot.IsReadOnly(snapshot))
             {
                 return "";

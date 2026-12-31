@@ -147,109 +147,34 @@ namespace ChaoticCEO
             decimal loanRoom = 0m,
             bool officeLeap = false)
         {
-            var pending = pendingOpen ?? "";
-            var roi = ownedHealth != null && ownedHealth.Count > 0
-                ? (roiStores != null ? UnitRoi.ForStores(roiStores, hard) : UnitRoi.ForHealth(ownedHealth, hard))
-                : UnitRoiPick.Proven();
-            OpenPick open;
-            SitePick where;
-            if (pending.Length > 0)
-            {
-                if (ownedHealth != null && ownedHealth.Count > 0)
-                {
-                    var lots = ownedLots ?? Where.LotsFromHealth(ownedHealth);
-                    where = Where.ScoreLaterStore(sites, lots, cash, reserve, pending, loanRoom);
-                }
-                else
-                {
-                    where = stage <= 1
-                        ? Where.DecideStageOne(sites, cash, reserve)
-                        : Where.Decide(sites, cash, reserve);
-                }
-                if (!where.Chosen)
-                {
-                    ClearPending();
-                }
-                else if (!roi.Unlock)
-                {
-                    where = SitePick.None();
-                }
-                else if (ownedHealth != null
-                    && ownedHealth.Count > 0
-                    && HoldsLaterRent(sites, where, cash, reserve, money))
-                {
-                    where = SitePick.None();
-                }
-
-                // Suppress open on this same tick even after clear, so money/run can run.
-                open = OpenPick.None();
-            }
-            else
-            {
-                open = Open.Decide(
+            var clearPending = false;
+            var step = WinDecide.Next(
+                new PlannerFacts(
+                    0,
                     stage,
                     opens,
-                    truckLoadFraction,
+                    pendingOpen,
+                    sites,
+                    cash,
+                    reserve,
+                    money,
+                    run,
                     ownedHealth,
-                    roiStores: roiStores,
-                    hard: hard,
-                    officeLeap: officeLeap);
-                if (open.Chosen && !roi.Unlock)
-                {
-                    open = OpenPick.None();
-                }
-
-                where = SitePick.None();
-            }
-
-            if (CourseGate.Slug(requiredCourse).Length > 0)
+                    tax,
+                    truckLoadFraction,
+                    requiredCourse,
+                    roiStores,
+                    hard,
+                    ownedLots,
+                    loanRoom,
+                    officeLeap),
+                ref clearPending);
+            if (clearPending)
             {
-                open = OpenPick.None();
-                where = SitePick.None();
+                ClearPending();
             }
 
-            return Playbook.Decide(
-                open,
-                where,
-                LayoutPick.None(),
-                PricePick.None(),
-                SupplyPick.None(),
-                TruckPick.None(),
-                WarehousePick.None(),
-                ManagerPick.None(),
-                money ?? MoneyPick.None(),
-                EstatePick.None(),
-                ClosePick.None(),
-                run ?? RunPick.None(),
-                tax);
-        }
-
-        private static bool HoldsLaterRent(
-            IReadOnlyList<SiteCandidate>? sites,
-            SitePick where,
-            decimal cash,
-            decimal reserve,
-            MoneyPick? money)
-        {
-            if (money != null && money.Chosen && money.Action == "loan")
-            {
-                return false;
-            }
-
-            var need = 0m;
-            if (sites != null)
-            {
-                foreach (var site in sites)
-                {
-                    if (site != null && site.Street == where.Street && site.Number == where.Number)
-                    {
-                        need = site.FullCapexNeed;
-                        break;
-                    }
-                }
-            }
-
-            return need > 0m && cash - reserve < need;
+            return step;
         }
 
         public static WinRunDay Day(

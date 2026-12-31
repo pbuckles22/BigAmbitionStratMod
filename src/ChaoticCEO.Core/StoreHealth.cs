@@ -296,7 +296,8 @@ namespace ChaoticCEO
                 facts.DailyCustomers,
                 facts.DailyRevenue,
                 facts.RecentOpenDayProfits,
-                heldClosed: RetailFlagship.HoldClosed(facts.BusinessType, facts.TemporarilyClosed),
+                heldClosed: facts.TemporarilyClosed
+                    && string.Equals(facts.BusinessType, BusinessTypes.ClothingStore, StringComparison.OrdinalIgnoreCase),
                 scheduledOpen: facts.ScheduledOpen);
         }
 
@@ -489,7 +490,7 @@ namespace ChaoticCEO
         {
             if (health == null)
             {
-                return "store.health version=" + LoadLog.Version
+                return "store.health version=" + CeoNote.Version
                     + " place= g1=false g2=false g3=false g4=false g5=false ready=false"
                     + " customers=0 revenue=0 profits=";
             }
@@ -499,7 +500,7 @@ namespace ChaoticCEO
             var doorOpen = health.Untyped
                 ? health.Open
                 : health.Open && health.ScheduledOpen;
-            return "store.health version=" + LoadLog.Version
+            return "store.health version=" + CeoNote.Version
                 + " place=" + health.Place
                 + " g1=" + Flag(doorOpen)
                 + " g2=" + Flag(health.Stocked)
@@ -521,7 +522,7 @@ namespace ChaoticCEO
             {
                 return line;
             }
-            var path = LoadLog.CeoLogPath(localAppData ?? "");
+            var path = CeoNote.CeoLogPath(localAppData ?? "");
             var directory = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(directory))
             {
@@ -529,7 +530,7 @@ namespace ChaoticCEO
             }
 
             Appends++;
-            LoadLog.AppendRaw(path, line + Environment.NewLine);
+            CeoNote.AppendRaw(path, line + Environment.NewLine);
             return line;
         }
 
@@ -663,7 +664,7 @@ namespace ChaoticCEO
                 return fresh;
             }
 
-            var path = LoadLog.CeoLogPath(localAppData ?? "");
+            var path = CeoNote.CeoLogPath(localAppData ?? "");
             var directory = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(directory))
             {
@@ -671,7 +672,7 @@ namespace ChaoticCEO
             }
 
             Appends++;
-            LoadLog.AppendRaw(path, block.ToString());
+            CeoNote.AppendRaw(path, block.ToString());
             return fresh;
         }
 

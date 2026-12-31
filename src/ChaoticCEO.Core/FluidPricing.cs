@@ -534,7 +534,7 @@ namespace ChaoticCEO
                 return "";
             }
 
-            var line = "price.set version=" + LoadLog.Version
+            var line = "price.set version=" + CeoNote.Version
                 + " day=" + day.ToString(CultureInfo.InvariantCulture)
                 + " district=" + (district ?? "")
                 + " item=" + pick.Item
@@ -549,14 +549,14 @@ namespace ChaoticCEO
                 + " mode=" + pick.Mode
                 + " override=" + (priceOverride ? "true" : "false")
                 + " cooldown=" + pick.CooldownRemaining.ToString(CultureInfo.InvariantCulture);
-            var path = LoadLog.CeoLogPath(localAppData ?? "");
+            var path = CeoNote.CeoLogPath(localAppData ?? "");
             var directory = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(directory))
             {
                 Directory.CreateDirectory(directory);
             }
 
-            LoadLog.AppendRaw(path, line + Environment.NewLine);
+            CeoNote.AppendRaw(path, line + Environment.NewLine);
             return line;
         }
 

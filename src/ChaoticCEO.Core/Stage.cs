@@ -37,7 +37,7 @@ namespace ChaoticCEO
                 warehouses,
                 emptySlots,
                 plans,
-                StageThresholds.Starting());
+                null);
         }
 
         public static int Decide(
@@ -52,23 +52,26 @@ namespace ChaoticCEO
         {
             _ = day;
             _ = warehouses;
-            var gates = thresholds ?? StageThresholds.Starting();
+            var stage4Cash = thresholds == null ? Stage4Cash : thresholds.Stage4Cash;
+            var stage3Supplied = thresholds == null ? Stage3Supplied : thresholds.Stage3Supplied;
+            var stage2Cash = thresholds == null ? Stage2Cash : thresholds.Stage2Cash;
+            var stage2Stores = thresholds == null ? Stage2Stores : thresholds.Stage2Stores;
             if (goodsStores < 1)
             {
                 return Starter;
             }
 
-            if (cash >= gates.Stage4Cash && suppliedStores == goodsStores && emptySlots == 0)
+            if (cash >= stage4Cash && suppliedStores == goodsStores && emptySlots == 0)
             {
                 return Endgame;
             }
 
-            if (plans > 0 && suppliedStores >= gates.Stage3Supplied)
+            if (plans > 0 && suppliedStores >= stage3Supplied)
             {
                 return Warehouse;
             }
 
-            if (cash >= gates.Stage2Cash && goodsStores >= gates.Stage2Stores)
+            if (cash >= stage2Cash && goodsStores >= stage2Stores)
             {
                 return Scale;
             }
@@ -137,7 +140,26 @@ namespace ChaoticCEO
                 }
             }
 
-            return Decide(day, cash, goods.Count, supplied, warehouses.Count, Audit.EmptySlots(slots), homes.Count);
+            return Decide(day, cash, goods.Count, supplied, warehouses.Count, EmptySlots(slots), homes.Count);
+        }
+
+        private static int EmptySlots(IReadOnlyList<GarageSlot>? slots)
+        {
+            var count = 0;
+            if (slots == null)
+            {
+                return count;
+            }
+
+            foreach (var slot in slots)
+            {
+                if (slot != null && !slot.Filled && slot.Warehouse.Length > 0 && slot.Index > 0)
+                {
+                    count++;
+                }
+            }
+
+            return count;
         }
     }
 }
