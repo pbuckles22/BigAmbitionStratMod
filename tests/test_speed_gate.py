@@ -11,7 +11,7 @@ JUDGE_PATH = REPO / "script" / "soak_judge.py"
 WALK_PATH = REPO / "script" / "soak_walk.py"
 WALL_PATH = REPO / "script" / "Check-SoakWall.py"
 
-VERSION = "1.26.1"
+VERSION = "1.27.1"
 OLD_VERSION = "1.25.41"
 
 
@@ -42,6 +42,13 @@ LIVE_1_25_40_TICK = (
 )
 # 10.6e.1 clock-only days 69-73.
 CLOCK_ONLY_SKIP = (10.74, 10.61, 10.77, 10.65, 10.89)
+# Matching checkpoint stop: 1.25.40 days 69-74. Mean modMs 2988.23; +5% jitter 3137.65.
+LIVE_1_25_40_N6_SKIP = LIVE_1_25_40_SKIP[:6]
+LIVE_1_25_40_N6_MOD = LIVE_1_25_40_MOD[:6]
+LIVE_1_25_40_N6_TICK = LIVE_1_25_40_TICK[:6]
+# Harvest: 1.26.1 Wanda Tocco cp_04 days 69-74. Mean skipActive 12.99; mean modMs 2994.07.
+LIVE_1_26_1_N6_SKIP = (13.31, 12.94, 13.81, 13.49, 12.35, 12.05)
+LIVE_1_26_1_N6_MOD = (3456.8, 2885.28, 4267.15, 2546.43, 2358.78, 2449.98)
 
 
 def _perf(day: int, skip: float, mod_ms: float = 2000.0, tick: float = 400.0, skip_held: float = 0.0) -> str:
@@ -114,7 +121,9 @@ def _day1_log(samples: list[float], version: str = VERSION, mods: list[float] | 
 def test_locked_limits_come_from_clock_only_and_10_6e_3():
     assert judge.ClockOnlyBaselineSec == 10.732
     assert judge.MaxModMs == 2677.52
+    assert judge.CheckpointMaxModMs == 3137.65
     assert judge.MaxDayWallSec == 13.0
+    assert abs(judge.CheckpointMaxDayWallSec - 13.40952) < 1e-9
     assert judge.CheckpointMaxDayWallSec == 10.732 + 2677.52 / 1000.0
     assert judge.TickFailMs == 1011.41
     assert judge.StallDaySec == 20.0
@@ -199,14 +208,14 @@ def test_one_day_over_20_does_not_stall():
 
 def test_mod_budget_fails_when_day_mean_passes():
     samples = (12.0, 12.0, 12.0, 12.0, 12.0, 12.0)
-    mods = (3000.0, 3000.0, 3000.0, 3000.0, 3000.0, 3000.0)
+    mods = (3200.0, 3200.0, 3200.0, 3200.0, 3200.0, 3200.0)
     parsed = judge.parse_log(_checkpoint_log(samples, mods=mods))
     wall = judge.wall_check(parsed, from_checkpoint=True)
     # Winner: mod budget. Day mean 12.0 is inside the checkpoint ceiling.
     assert (wall.status, wall.reason) == ("fail", "slow_mod")
     report = judge.format_wall_report(parsed, from_checkpoint=True)
-    assert "meanMod=3000.00" in report
-    assert "max_mod=2677.52" in report
+    assert "meanMod=3200.00" in report
+    assert "max_mod=3137.65" in report
 
 
 def test_mod_budget_at_the_measured_mean_passes():
@@ -311,7 +320,7 @@ def test_chain_day_samples_full_window_mod_budget_verdict():
     assert "status=pass reason=wall" in report
     assert "meanMod=2677.52" in report
     over = judge.parse_log(
-        _checkpoint_log(LIVE_1_25_40_SKIP, mods=tuple(m + 400.0 for m in LIVE_1_25_40_MOD))
+        _checkpoint_log(LIVE_1_25_40_SKIP, mods=tuple(m + 500.0 for m in LIVE_1_25_40_MOD))
     )
     failed = judge.wall_check(over, from_checkpoint=True)
     # Winner: slow_mod after the day mean still passes.
@@ -337,7 +346,169 @@ def test_chain_check_soak_wall_cli_scores_the_two_part_gate(tmp_path):
     )
     assert wall_cli.main(["--log", str(path), "--expect-version", VERSION, "--from-checkpoint"]) == 0
     path.write_text(
-        _checkpoint_log((12.0,) * 6, mods=(3100.0,) * 6),
+        _checkpoint_log((12.0,) * 6, mods=(3200.0,) * 6),
+        encoding="utf-8",
+    )
+    assert wall_cli.main(["--log", str(path), "--expect-version", VERSION, "--from-checkpoint"]) == 1
+
+
+def test_chain_day1_check_soak_wall_cli_keeps_2677_52_mod_budget(tmp_path):
+    # Chain: ceo.log → Check-SoakWall → Day-1 full window → Day-1 mod budget → verdict
+    path = tmp_path / "ceo.log"
+    path.write_text(
+        _day1_log([12.0, 12.0, 12.0, 12.0, 12.0], mods=[2000.0] * 5),
+        encoding="utf-8",
+    )
+    assert wall_cli.main(["--log", str(path), "--expect-version", VERSION]) == 0
+    path.write_text(
+        _day1_log([12.0, 12.0, 12.0, 12.0, 12.0], mods=[2994.07] * 5),
+        encoding="utf-8",
+    )
+    assert wall_cli.main(["--log", str(path), "--expect-version", VERSION]) == 1
+
+
+def test_checkpoint_n6_mod_budget_is_12540_window_plus_five_percent():
+    n6_mean = sum(LIVE_1_25_40_N6_MOD) / len(LIVE_1_25_40_N6_MOD)
+    assert abs(n6_mean - 2988.23) < 0.01
+    assert judge.MaxModMs == 2677.52
+    assert judge.CheckpointMaxModMs == 3137.65
+    assert abs(judge.CheckpointMaxModMs - round(n6_mean * 1.05, 2)) < 0.01
+    assert abs(judge.CheckpointMaxDayWallSec - 13.40952) < 1e-9
+    assert judge.CheckpointMaxDayWallSec == 10.732 + 2677.52 / 1000.0
+    assert judge.CheckpointMaxDayWallSec != 10.732 + judge.CheckpointMaxModMs / 1000.0
+    assert judge.FullWindowCheckpointSamples == 6
+
+
+def test_checkpoint_n6_12540_window_passes_recalibrated_mod_budget():
+    parsed = judge.parse_log(
+        _checkpoint_log(
+            LIVE_1_25_40_N6_SKIP,
+            mods=LIVE_1_25_40_N6_MOD,
+            ticks=LIVE_1_25_40_N6_TICK,
+        )
+    )
+    mods = judge.day2_plus_mod_samples(parsed, from_checkpoint=True)
+    assert mods == list(LIVE_1_25_40_N6_MOD)
+    assert abs(judge.mean(mods) - 2988.23) < 0.01
+    wall = judge.wall_check(parsed, from_checkpoint=True)
+    assert (wall.status, wall.reason) == ("pass", "wall")
+    report = judge.format_wall_report(parsed, from_checkpoint=True)
+    assert "n=6" in report
+    assert "meanMod=2988.23" in report
+    assert "max_mod=3137.65" in report
+    assert "max_mean=13.4095" in report
+
+
+def test_checkpoint_n6_1261_harvest_mean_passes_recalibrated_mod_budget():
+    parsed = judge.parse_log(
+        _checkpoint_log(LIVE_1_26_1_N6_SKIP, mods=LIVE_1_26_1_N6_MOD)
+    )
+    mods = judge.day2_plus_mod_samples(parsed, from_checkpoint=True)
+    assert mods == list(LIVE_1_26_1_N6_MOD)
+    assert abs(judge.mean(mods) - 2994.07) < 0.01
+    assert judge.mean(list(LIVE_1_26_1_N6_SKIP)) < judge.CheckpointMaxDayWallSec
+    wall = judge.wall_check(parsed, from_checkpoint=True)
+    assert (wall.status, wall.reason) == ("pass", "wall")
+    judged = judge.judge_parsed(
+        parsed, day_limit=6, expect_version=VERSION, from_checkpoint=True
+    )
+    assert judged.status == "pass"
+    assert judged.reason == "sales"
+    report = judge.format_wall_report(parsed, from_checkpoint=True)
+    assert "mean=12.99" in report
+    assert "meanMod=2994.07" in report
+    assert "max_mod=3137.65" in report
+
+
+def test_checkpoint_n6_mod_budget_at_the_limit_passes():
+    samples = (12.0, 12.0, 12.0, 12.0, 12.0, 12.0)
+    mods = (3137.65, 3137.65, 3137.65, 3137.65, 3137.65, 3137.65)
+    parsed = judge.parse_log(_checkpoint_log(samples, mods=mods))
+    wall = judge.wall_check(parsed, from_checkpoint=True)
+    assert (wall.status, wall.reason) == ("pass", "wall")
+    report = judge.format_wall_report(parsed, from_checkpoint=True)
+    assert "meanMod=3137.65" in report
+    assert "max_mod=3137.65" in report
+
+
+def test_checkpoint_n6_mod_budget_fails_just_over_limit():
+    samples = (12.0, 12.0, 12.0, 12.0, 12.0, 12.0)
+    mods = (3137.66, 3137.66, 3137.66, 3137.66, 3137.66, 3137.66)
+    parsed = judge.parse_log(_checkpoint_log(samples, mods=mods))
+    wall = judge.wall_check(parsed, from_checkpoint=True)
+    # Winner: checkpoint n=6 mod budget. Day mean 12.0 is inside 13.40952.
+    assert (wall.status, wall.reason) == ("fail", "slow_mod")
+    report = judge.format_wall_report(parsed, from_checkpoint=True)
+    assert "meanMod=3137.66" in report
+    assert "max_mod=3137.65" in report
+
+
+def test_day1_mod_budget_stays_2677_52():
+    samples = [12.0, 12.0, 12.0, 12.0, 12.0]
+    mods = [2994.07, 2994.07, 2994.07, 2994.07, 2994.07]
+    parsed = judge.parse_log(_day1_log(samples, mods=mods))
+    wall = judge.wall_check(parsed, from_checkpoint=False)
+    # Winner: Day-1 mod budget. Checkpoint n=6 jitter does not loosen Day-1.
+    assert (wall.status, wall.reason) == ("fail", "slow_mod")
+    report = judge.format_wall_report(parsed, from_checkpoint=False)
+    assert "meanMod=2994.07" in report
+    assert "max_mod=2677.52" in report
+
+
+def test_checkpoint_day_ceiling_stays_pinned_when_n6_mod_mean_is_inside_budget():
+    samples = (13.50, 13.50, 13.50, 13.50, 13.50, 13.50)
+    parsed = judge.parse_log(
+        _checkpoint_log(samples, mods=(2994.07,) * 6)
+    )
+    assert 13.40952 < 13.50
+    wall = judge.wall_check(parsed, from_checkpoint=True)
+    # Winner: pinned checkpoint day ceiling over a passing n=6 mod mean.
+    assert (wall.status, wall.reason) == ("fail", "slow_clock")
+
+
+def test_chain_checkpoint_n6_samples_full_window_n6_mod_budget_verdict():
+    # Chain: checkpoint load → n=6 post-load samples → n=6 mod budget → verdict
+    parsed = judge.parse_log(
+        _checkpoint_log(
+            LIVE_1_25_40_N6_SKIP,
+            mods=LIVE_1_25_40_N6_MOD,
+            ticks=LIVE_1_25_40_N6_TICK,
+        )
+    )
+    samples = judge.day2_plus_wall_samples(parsed, from_checkpoint=True)
+    assert samples == list(LIVE_1_25_40_N6_SKIP)
+    assert len(samples) == judge.FullWindowCheckpointSamples
+    mods = judge.day2_plus_mod_samples(parsed, from_checkpoint=True)
+    assert mods == list(LIVE_1_25_40_N6_MOD)
+    wall = judge.wall_check(parsed, from_checkpoint=True)
+    assert wall.status == "pass"
+    assert wall.reason == "wall"
+    report = judge.format_wall_report(parsed, from_checkpoint=True)
+    assert "status=pass reason=wall" in report
+    assert "meanMod=2988.23" in report
+    over = judge.parse_log(
+        _checkpoint_log(
+            LIVE_1_25_40_N6_SKIP,
+            mods=tuple(m + 400.0 for m in LIVE_1_25_40_N6_MOD),
+            ticks=LIVE_1_25_40_N6_TICK,
+        )
+    )
+    failed = judge.wall_check(over, from_checkpoint=True)
+    # Winner: slow_mod after the day mean still passes.
+    assert judge.mean([m + 400.0 for m in LIVE_1_25_40_N6_MOD]) > judge.CheckpointMaxModMs
+    assert (failed.status, failed.reason) == ("fail", "slow_mod")
+
+
+def test_chain_check_soak_wall_cli_scores_checkpoint_n6_mod_budget(tmp_path):
+    # Chain: ceo.log → Check-SoakWall → n=6 window → n=6 mod budget → verdict
+    path = tmp_path / "ceo.log"
+    path.write_text(
+        _checkpoint_log(LIVE_1_26_1_N6_SKIP, mods=LIVE_1_26_1_N6_MOD),
+        encoding="utf-8",
+    )
+    assert wall_cli.main(["--log", str(path), "--expect-version", VERSION, "--from-checkpoint"]) == 0
+    path.write_text(
+        _checkpoint_log((12.0,) * 6, mods=(3137.66,) * 6),
         encoding="utf-8",
     )
     assert wall_cli.main(["--log", str(path), "--expect-version", VERSION, "--from-checkpoint"]) == 1

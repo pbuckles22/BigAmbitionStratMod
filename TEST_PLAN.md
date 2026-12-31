@@ -72,7 +72,7 @@ It prints `ignore_bytes=…` and stays `pending` (`missing_log` / `waiting_for_b
 
 3. **Then** start a **new game** in Big Ambitions. The mod should auto-press CONTINUE (`intro.continued`) and START GAME after a random name (`intro.started`). Click only if a panel still sticks.
 4. **Go outside** the starter store (street or apartment). Stay outside. **Default stop = `soak.regress status=pass reason=regress`**, or fail / day-40 ceiling. Do not AFK inside the shop. Do not quit after day-6 sales.
-5. **Clock:** confirm SkipTime is boosted (watcher fails `slow_clock` on `time.idle reason=slow`, a long `time.advanced` with `rate` below 60, or the Day 2+ **mean** wall from `perf.summary skipActive=`). From **1.25.42** that mean is judged once over the full window: Day-1 days 2–6 at **13.0 s**, checkpoint six post-load samples at **13.40952 s**. Mean `modMs` over **2677.52** fails `slow_mod`. Two days in a row over **20 s** fail as a stall. Older logs keep ≥3 samples and **13.0 s**. One spike is OK; watch poll-span mean is fallback.
+5. **Clock:** confirm SkipTime is boosted (watcher fails `slow_clock` on `time.idle reason=slow`, a long `time.advanced` with `rate` below 60, or the Day 2+ **mean** wall from `perf.summary skipActive=`). From **1.25.42** that mean is judged once over the full window: Day-1 days 2–6 at **13.0 s**, checkpoint six post-load samples at **13.40952 s**. Checkpoint mean `modMs` over **3137.65** fails `slow_mod`. Day-1 and phase-close mean `modMs` over **2677.52** fails `slow_mod`. Two days in a row over **20 s** fail as a stall. Older logs keep ≥3 samples and **13.0 s**. One spike is OK; watch poll-span mean is fallback.
 6. **PASS if** the runner prints `soak.regress status=pass reason=regress` and `version=` matches the ship (exit `0`). Sales may print on **day 2**; that is a checkpoint. **FAIL if** `status=fail` (exit `1`), including `slow_clock`, `intro_continue`, `intro_closed`, or `intro_start`. **Pending** (`waiting_for_*` / `missing_log`) means keep running until the matrix through HR #2 lands or day 40.
 7. **Post-run wall (foundational — no checked-in log):** after the soak has Day 2+ `perf.summary` lines, run:
 
@@ -80,7 +80,7 @@ It prints `ignore_bytes=…` and stays `pending` (`missing_log` / `waiting_for_b
 python script/Check-SoakWall.py --expect-version <public-version>
 ```
 
-That reads the live `%LocalAppData%\ChaoticCEO\ceo.log`, prints `soak.wall … mean=… samples=…`, and fails if the full-window Day 2+ mean drifts over the locked ceiling, mean `modMs` drifts over **2677.52**, a stall hits, or rate &lt; 60. Day-1 and phase-close keep **13.0 s**. Checkpoint mini-wins use **13.40952 s**. Older logs keep n=3 and **13.0 s**. Tier 1 locks this with **temp** `.log` files (never commit a soak log).
+That reads the live `%LocalAppData%\ChaoticCEO\ceo.log`, prints `soak.wall … mean=… samples=…`, and fails if the full-window Day 2+ mean drifts over the locked ceiling, mean `modMs` drifts over the matching budget, a stall hits, or rate &lt; 60. Day-1 and phase-close keep **13.0 s** and **2677.52 ms**. Checkpoint mini-wins use **13.40952 s** and **3137.65 ms**. Older logs keep n=3 and **13.0 s**. Tier 1 locks this with **temp** `.log` files (never commit a soak log).
 8. Evidence: `soak.regress` line + `soak.wall` line. Secondary: `spend.store` / `perf.summary` in `ceo.log`.
 9. Version marker: the public version under test.
 
@@ -2777,6 +2777,31 @@ Tier 1: `PackagingTests` (`Install_root_holds_exactly_one_dll_named_Link`, `Inst
 **Human waiver 2026-12-31 (Option A):** The human accepted a documented one-time `slow_mod` waiver for **21.0.3** / **1.26.1** only. Packaging proof stands: split layout, shadow Brain health, unload inside **1000 ms**, and unchanged `cp_04` city decisions through load day + 6. Do not claim a speed win. Do not recast `soak_judge.py` or **2677.52** inside this packaging ship. Score `Judge-Soak` from the pre-ESC window; the post-ESC `time.idle reason=slow` line is a stop artifact. Gate calibration for the checkpoint `n=6` mod budget stays a separate change before **10.6a.5**.
 
 **CMPH 2026-12-31:** **21.0.3** landed **1.26.1**. Gate: `dotnet test` 2966/2966; pytest 763 passed / 12 skipped; Release `1.26.1+1765`, 0 warnings. Installed `ChaoticCEO.Link.dll` SHA-256 matches Release.
+
+## Story checkpoint n=6 mod-budget recalibration
+
+Public **1.27.1**. Doctrine [00](doc/requirements/strategy/00_northstar.md) course lock 4, [06](doc/requirements/strategy/06_soak_milestones_and_copilot.md) ALARM_TICK, and [07](doc/requirements/strategy/07_analytics_and_monitoring.md) Law 12. Chain: `checkpoint load → n=6 post-load samples → n=6 mod budget → verdict`.
+
+- Checkpoint mini-wins keep six post-load samples and the pinned day ceiling **13.40952 s**.
+- Checkpoint mean `modMs` over **3137.65** fails `slow_mod`. That lock is the **1.25.40** days 69–74 mean **2988.23** plus 5% jitter.
+- Day-1 and phase-close keep **13.0 s** and mean `modMs` **2677.52**.
+- The harvested **1.26.1** `cp_04` window `n=6 mean=12.99 meanMod=2994.07` now scores inside the checkpoint budget.
+- Game decisions stay the same. Planner move stays later. **10.6e.6** stays parked.
+
+Tier 1: `test_checkpoint_n6_mod_budget_is_12540_window_plus_five_percent`, `test_checkpoint_n6_12540_window_passes_recalibrated_mod_budget`, `test_checkpoint_n6_1261_harvest_mean_passes_recalibrated_mod_budget`, `test_checkpoint_n6_mod_budget_at_the_limit_passes`, `test_checkpoint_n6_mod_budget_fails_just_over_limit`, `test_day1_mod_budget_stays_2677_52`, `test_checkpoint_day_ceiling_stays_pinned_when_n6_mod_mean_is_inside_budget`, `test_chain_checkpoint_n6_samples_full_window_n6_mod_budget_verdict`, `test_chain_check_soak_wall_cli_scores_checkpoint_n6_mod_budget`, `test_chain_day1_check_soak_wall_cli_keeps_2677_52_mod_budget`. Harvest: `test_harvest_live_1_26_1_cp04_n6_mod_mean_fails_slow_mod` keeps the live samples and now scores `pass`.
+
+1. **Where you are:** Repo root. Do not start the game. This slice is the headless checkpoint `n=6` mod-budget lock.
+2. **What you should see:** The merge-ready commands finish green. The harvested **1.26.1** `n=6` window scores `pass`. Day-1 still fails mean `modMs` **2994.07** against **2677.52**. The checkpoint day ceiling stays **13.40952 s**.
+3. **Steps:**
+   1. Stay out of the game.
+   2. Confirm `dotnet test` and `python -m pytest -q` are green on this branch.
+   3. Confirm the installed DLL informational version is `1.27.1`.
+4. **PASS if** the C# suite and pytest are green, including the `n=6` budget tests and the chain tests, and a reconstructed **1.26.1** `meanMod=2994.07` checkpoint window passes. **FAIL if** that harvest still fails `slow_mod`, Day-1 accepts **2994.07**, or the checkpoint day ceiling moves off **13.40952 s**.
+5. Evidence: `dotnet test` count; pytest count; reconstructed `soak.wall` lines. Secondary.
+6. Version marker: `1.27.1`.
+7. **Stop at: 0 days.** No soak; do not start the game. This slice is partial: **10.6a.5** stays next.
+
+**Headless PASS 2026-12-31 (CMPH):** `dotnet test` 2966/2966; pytest 773 passed / 12 skipped; Release `1.27.1+1767`, 0 warnings. Harvested **1.26.1** `n=6 mean=12.99 meanMod=2994.07` scores `pass` against **3137.65**. Day-1 still fails **2994.07** against **2677.52**. Checkpoint day ceiling stays **13.40952 s**. Live `ceo.log` stayed on prior **1.26.1**; this ship did not start the game. **Stop at: 0 days.**
 
 ## Story 10.6e.5 - Two-part speed gate
 

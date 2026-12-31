@@ -6,7 +6,7 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>ChaoticCEO.Core</RootNamespace>
     <AssemblyName>ChaoticCEO.Core</AssemblyName>
-    <Version>1.26.1</Version>
+    <Version>1.27.1</Version>
   </PropertyGroup>
 
 </Project>

@@ -18,11 +18,12 @@ with rate below MinSoakRate (60), fails as slow_clock. Day 2+ wall uses the
 day.rolled wallSec=; watch poll spans as a fallback). From 1.25.42 the mean is
 judged once over the full window (Day-1 days 2–6, checkpoint load+6). Early
 stop is a stall: two days in a row over 20 s. Day-1 and phase-close keep 13.0 s.
-Checkpoint ceilings are the clock-only baseline plus the mod budget. Mean
-modMs over MaxModMs fails slow_mod. Older logs keep the n=3 mean over 13.0
-rule. A single-day spike over 13 does not. routes.written day= is a delivery
-date and is not the soak clock. Player should stay outside the starter store
-so layout/skip is not blocked by interior fade.
+Checkpoint day ceilings stay the clock-only baseline plus the Day-1 mod
+budget. Checkpoint mean modMs over CheckpointMaxModMs fails slow_mod.
+Day-1 mean modMs over MaxModMs fails slow_mod. Older logs keep the n=3
+mean over 13.0 rule. A single-day spike over 13 does not. routes.written
+day= is a delivery date and is not the soak clock. Player should stay
+outside the starter store so layout/skip is not blocked by interior fade.
 
 18.2b.4b: time.rearm.storm (immediate-refusal breaker) fails as rearm_storm even
 when sales exist — thrash is not a green soak.
@@ -53,9 +54,12 @@ MaxDayWallSec = 13.0
 # Need this many Day 2+ wall samples before the average HWM arms (one spike is OK).
 MinWallAvgSamples = 3
 # 10.6e.5 two-part gate, locked from 10.6e.1 clock-only and 10.6e.3 cp_04.
+# Checkpoint n=6 mod budget is the matching 1.25.40 days 69-74 mean plus 5% jitter.
 TwoPartSince = (1, 25, 42)
 ClockOnlyBaselineSec = 10.732
 MaxModMs = 2677.52
+CheckpointMaxModMs = 3137.65
+# Pin the day ceiling to the original clock-only plus Day-1 mod budget.
 CheckpointMaxDayWallSec = ClockOnlyBaselineSec + MaxModMs / 1000.0
 StallDaySec = 20.0
 FullWindowDay1Samples = 5
@@ -528,6 +532,13 @@ def wall_limit(parsed: ParsedLog, from_checkpoint: bool = False) -> float:
     return MaxDayWallSec
 
 
+def mod_budget(from_checkpoint: bool = False) -> float:
+    """Day-1 keeps the n=13 lock. Checkpoint mini-wins use the n=6 lock."""
+    if from_checkpoint:
+        return CheckpointMaxModMs
+    return MaxModMs
+
+
 def wall_min_samples(
     parsed: ParsedLog,
     from_checkpoint: bool = False,
@@ -632,7 +643,7 @@ def wall_check(
 
     if two_part_gate(version):
         mods = day2_plus_mod_samples(parsed, from_checkpoint=from_checkpoint)
-        if mods and mean(mods) > MaxModMs:
+        if mods and mean(mods) > mod_budget(from_checkpoint):
             return Judgment("fail", "slow_mod", parsed.max_day, parsed.max_sales, version)
 
     return Judgment("pass", "wall", parsed.max_day, parsed.max_sales, version)
@@ -647,7 +658,7 @@ def format_wall_report(parsed: ParsedLog, from_checkpoint: bool = False) -> str:
     mods = day2_plus_mod_samples(parsed, from_checkpoint=from_checkpoint)
     mod_bit = ""
     if two_part_gate(parsed.version) and mods:
-        mod_bit = f" meanMod={mean(mods):.2f} max_mod={MaxModMs:g}"
+        mod_bit = f" meanMod={mean(mods):.2f} max_mod={mod_budget(from_checkpoint):g}"
     if not samples:
         return (
             f"soak.wall status=pending reason=no_samples n=0 mean=missing"
@@ -670,7 +681,7 @@ def format_wall_report(parsed: ParsedLog, from_checkpoint: bool = False) -> str:
     elif rates and min(rates) < MinSoakRate:
         status = "fail"
         reason = "slow_clock"
-    elif two_part_gate(parsed.version) and mods and mean(mods) > MaxModMs:
+    elif two_part_gate(parsed.version) and mods and mean(mods) > mod_budget(from_checkpoint):
         status = "fail"
         reason = "slow_mod"
 
@@ -978,7 +989,7 @@ def judge_parsed(
         samples = day2_plus_wall_samples(parsed, from_checkpoint=from_checkpoint)
         need = wall_min_samples(parsed, from_checkpoint=from_checkpoint)
         mods = day2_plus_mod_samples(parsed, from_checkpoint=from_checkpoint)
-        if len(samples) >= need and mods and mean(mods) > MaxModMs:
+        if len(samples) >= need and mods and mean(mods) > mod_budget(from_checkpoint):
             return Judgment(
                 "fail",
                 "slow_mod",

@@ -52,7 +52,7 @@ Through Phase D, StockTrace grain stays on `ceo.log`. After **10.6a.4h**, the up
 9. **Post-settlement snapshots.** End-of-phase state and CSV views run after mutations and prunes settle.
 10. **Leading runways.** Availability gates have a paired leading indicator (runway days vs lead time) before open hits `0`.
 11. **Domain-agnostic names.** Do not invent flagship-only or paper-bag-only log families. New stores, hubs, factories, and contracts reuse the same grain.
-12. **Bounded overhead.** Capture at discrete phase boundaries and mutations. No per-frame polling. Stay green on `Check-SoakWall` (Day 2+ mean `<= 13.0s`, no `time.idle reason=slow`). From **1.25.42** that mean is judged once over the full window: Day-1 and phase-close keep days 2–6 at `<= 13.0s`; checkpoint mini-wins use six post-load samples at `<= 13.40952s`. Mean `modMs` stays at or under **2677.52**. Two days in a row over **20 s** fail as a stall. Older logs keep the n=3 mean over **13.0 s** rule.
+12. **Bounded overhead.** Capture at discrete phase boundaries and mutations. No per-frame polling. Stay green on `Check-SoakWall` (Day 2+ mean `<= 13.0s`, no `time.idle reason=slow`). From **1.25.42** that mean is judged once over the full window: Day-1 and phase-close keep days 2–6 at `<= 13.0s`; checkpoint mini-wins use six post-load samples at `<= 13.40952s`. Day-1 and phase-close mean `modMs` stays at or under **2677.52**. Checkpoint mean `modMs` stays at or under **3137.65**. Two days in a row over **20 s** fail as a stall. Older logs keep the n=3 mean over **13.0 s** rule.
 
 ---
 
