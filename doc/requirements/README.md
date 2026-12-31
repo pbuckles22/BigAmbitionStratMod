@@ -11,6 +11,7 @@
 | [game-api.md](game-api.md) | Recorded vs unverified game calls |
 | [game-build.md](game-build.md) | Managed DLL pin |
 | [checkpoint_autosave_spec.md](checkpoint_autosave_spec.md) | Phase 0 milestone checkpoint saves. Save write API recorded on **10.5-cp.1**; live writer is **10.5-cp.2**. |
-| [external-brain-audit.md](external-brain-audit.md) | Docs-only local audit. Not sacred doctrine until the human locks architecture. |
+| [external-brain-audit.md](external-brain-audit.md) | Docs-only local audit. Historical inspection before the **21.0.2** lock. |
+| [external-brain-lock-review.md](external-brain-lock-review.md) | Scratch result and Option C lock. Canon lives in strategy **00 / 06 / 07**. |
 
 Skills and rules reference `doc/requirements/` when present.

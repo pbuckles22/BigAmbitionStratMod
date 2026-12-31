@@ -2,7 +2,7 @@
 
 **Canon:** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) outrank this file. Day-6 sales PASS doctrine stays in [TEST_PLAN.md](../../../TEST_PLAN.md) and [testing-gates.mdc](../../../.cursor/rules/testing-gates.mdc). Index: [INDEX.md](INDEX.md).
 
-**Stories:** **10.5-cash.12**, **10.5-cash.14–.15**. **10.5-judge** folds into **.14**. **10.5-backlog** is replaced by **10.7d.1**.
+**Stories:** **10.5-cash.12**, **10.5-cash.14–.15**, **21.0.2**. **10.5-judge** folds into **.14**. **10.5-backlog** is replaced by **10.7d.1**.
 
 ChaoticCEO does **not** depend on BigCopilot at runtime. BigCopilot is an optional independent audit oracle beside soaks.
 
@@ -70,7 +70,19 @@ Dropzone pacing windows (Easy/Normal, calibration only): Gym #1 Ready days 4–6
 
 ## BigCopilot as audit oracle (not a runtime dependency)
 
-[BigCopilot](https://bigcopilot.com/) / [PeterHartwieg/big-copilot](https://github.com/PeterHartwieg/big-copilot) is Build **3682**-checked, read-only save analytics (browser or `python ba_dashboard.py --watch`). Do **not** wire ChaoticCEO to its HTTP link at runtime — the mod already reads `SaveGameManager.Current` in-process.
+[BigCopilot](https://bigcopilot.com/) / [PeterHartwieg/big-copilot](https://github.com/PeterHartwieg/big-copilot) is Build **3682**-checked, read-only save analytics (browser or `python ba_dashboard.py --watch`). Do **not** wire ChaoticCEO to Big Copilot HTTP. Do **not** serialize a live `.hsg` `/save`. Big Copilot stays an optional oracle on ports **8322–8325**. The mod already reads `SaveGameManager.Current` in-process.
+
+## Link and its own Brain (21.0.2)
+
+**21.0.2** locks Option C. This is an architecture lock, not a speed proof. Post-split day time, `modMs`, snapshot cost, and `scanTop=` stay unmeasured until a later runtime story.
+
+Loopback HTTP is allowed only between `ChaoticCEO.Link.dll` and its own `ChaoticCEO.Brain.exe` on `127.0.0.1`, ports **8340–8349**. Authenticated HTTP (tokens and host/origin allowlists) ships on a later runtime story.
+
+`OnUnloadAsync` stays bounded: listener `Join(1000)` and Brain shutdown at or under **1000 ms**. The main-thread dispatcher budget is named here and implemented later: start near **2 ms** or **8** actions per frame, tunable up to **8 ms**.
+
+Packaging: one root `ChaoticCEO.Link.dll`. `ChaoticCEO.Core.dll` lives in `Dependencies/`, or Core sources compile into Link. Framework-dependent `ChaoticCEO.Brain.exe` lives in `Brain/`, outside root and `Dependencies/`. A Win32 job object uses `KILL_ON_JOB_CLOSE`. The ~67.5 MB single-file Brain is not the default (scratch `startMs=2522` versus framework-dependent `startMs=121`).
+
+Link cleanups stay on later runtime stories: `TimeAdvanceBridge.Beds()` and `CashierBridge.CachedRegisters()` `NeedSceneFind` gating, the ClockOnly stat cache, and the `PerfProbe` flush-order fix. **10.6e.6** stays parked.
 
 ### What to port into C# decisions
 

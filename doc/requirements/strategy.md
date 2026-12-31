@@ -22,6 +22,7 @@
 - **Stage sim:** run the four stages from day 1 over **SimHorizonDays**; report whether the Special-Rival win path is reachable at the median and worst (legacy WinNetWorth reporting is optional).
 - **Continuous:** After the fourth Special surrender the autopilot stays in Stage 4 until Autopilot is turned off or F10 is pressed.
 - **Boundary:** the mod acts through game-state and command calls only (rent, layout, contracts when needed, hire, train, plans, ops, loan, tax, buy, decline takeover, advance time). It does not walk, drive, or push a hand cart; FF uses Option C abstractions instead of walking.
+- **Runtime process:** **21.0.2** locks Link plus a loopback Brain. Link writes `%LocalAppData%\ChaoticCEO\`. Brain computes in memory and does not write AppData. Hire-gate Option C above is a different lock. Detail lives in strategy **00 / 06 / 07**.
 - **Calls:** a call the autopilot uses is listed in [game-api.md](game-api.md) as recorded. An unverified call is a discovery story, not code.
 - **Game updates:** a game build whose Managed DLL hashes differ from [game-build.md](game-build.md) halts the autopilot with `autopilot.halted reason=pin`.
 

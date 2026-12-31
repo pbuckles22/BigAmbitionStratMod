@@ -31,7 +31,7 @@
 
 **Harvest rule:** When a soak or human session finds a bad pattern, add a fixture to `tests/test_soak_judge.py` (or a C# Tier 1 for a pure decision) **before** the next long run. Default = **regression**. **Special case** only when it cannot be expressed headless, or is mutually exclusive / one-shot — say so in the checklist. When unsure after a life lesson: **over-test** (add the fixture). See [.cursor/rules/soak-outcome-gate.mdc](.cursor/rules/soak-outcome-gate.mdc) → *Regression vs special case*.
 
-**Strategy soak ladder:** Cash-first and later velocity milestones (M1–M11), Walk-Soak hard-invariant alarms, and the BigCopilot oracle loop (no runtime HTTP) live in [doc/requirements/strategy/06_soak_milestones_and_copilot.md](doc/requirements/strategy/06_soak_milestones_and_copilot.md). Observability laws, the `ceo.log` prose/soak sink, machine sidecars, StockTrace grain, and the four monitoring layers live in [doc/requirements/strategy/07_analytics_and_monitoring.md](doc/requirements/strategy/07_analytics_and_monitoring.md). Stories **10.5-cash.14–.15** and **10.5-judge** implement pieces of that ladder. Day-6 sales stays a **checkpoint**. After **10.5-regress-close**, the store-ship stop is `python script/Regress-Soak.py --expect-version <ship> --watch` until `soak.regress status=pass reason=regress`. **10.5-regress** itself lands the runner on known-RED **1.24.3.19**. **10.5-cash.12** and **10.5-cash.5a** use their own named stops until that close. After Phase 0, individual Phase C–E mini-wins **must** Walk-Soak from `cp_*` when that save exists; phase close and **10.7d.2** stay new-game Day-1.
+**Strategy soak ladder:** Cash-first and later velocity milestones (M1–M11), Walk-Soak hard-invariant alarms, and the BigCopilot oracle loop live in [doc/requirements/strategy/06_soak_milestones_and_copilot.md](doc/requirements/strategy/06_soak_milestones_and_copilot.md). ChaoticCEO does not wire to Big Copilot HTTP. From **21.0.2**, loopback HTTP is allowed only between Link and its own Brain. Observability laws, the `ceo.log` prose/soak sink, machine sidecars, StockTrace grain, the four monitoring layers, and the Link AppData writer lock live in [doc/requirements/strategy/07_analytics_and_monitoring.md](doc/requirements/strategy/07_analytics_and_monitoring.md). Stories **10.5-cash.14–.15** and **10.5-judge** implement pieces of that ladder. Day-6 sales stays a **checkpoint**. After **10.5-regress-close**, the store-ship stop is `python script/Regress-Soak.py --expect-version <ship> --watch` until `soak.regress status=pass reason=regress`. **10.5-regress** itself lands the runner on known-RED **1.24.3.19**. **10.5-cash.12** and **10.5-cash.5a** use their own named stops until that close. After Phase 0, individual Phase C–E mini-wins **must** Walk-Soak from `cp_*` when that save exists; phase close and **10.7d.2** stay new-game Day-1.
 
 **How long to let skip run (required in every human ask):** Put a **Stop at:** line. The human counts days **or** waits for a watcher exit — never “keep playing until it feels mature.” Extra days past that stop on the same `ceo.log` are a **continue reading** ([soak-outcome-gate.mdc](.cursor/rules/soak-outcome-gate.mdc) → *Continue log*), not the ship gate.
 
@@ -2727,6 +2727,29 @@ Tier 1: `LogRouterTests` (`LogRouter_sends_stock_rows_to_trace_with_zeroes`, `Lo
 **Human waiver 2026-12-29 (CMPH):** `Load Game → Wanda Tocco → cp_04_wh_retail`. `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.25.37`; `soak.walk status=fail reason=slow_clock day=78 sales=38360.0 version=1.25.37` (actual day 72); `Check-SoakWall` `status=fail reason=slow_clock n=8 mean=13.06 max=15.98`. The human explicitly waived the soak speed gate (Walk-Soak and `Check-SoakWall`) for **1.25.37** only. Days 69–75 averaged 12.95 s, the sidecar hold met its pass conditions on day 76, and `soak.evidence` passed. `dream.lookback status=scored runs=2 decisions=316 scored=304 pending=12`. Gate: `dotnet test` 2885/2885; pytest 734 passed / 12 skipped; Release `1.25.37+1721`, 0 warnings. Follow-up work is **10.6e**.
 
 Known limits: `ceo.log` is expected near 45 KB per day, so the 5 KB budget warns. Marketing columns fill only on days that logged a marketing line for that store. After seven days the hub report shows only runtime flags for purged days. DREAM shows what followed a decision and does not prove cause.
+
+## Story 21.0.2 - Lock Option C in canon
+
+Docs only. Public **1.25.42** (no bump). Doctrine [00](doc/requirements/strategy/00_northstar.md), [06](doc/requirements/strategy/06_soak_milestones_and_copilot.md), and [07](doc/requirements/strategy/07_analytics_and_monitoring.md).
+
+- Human lock: **Lock C with the async Link-writer refinement.**
+- Architecture lock only. Not a speed proof. Post-split day time, `modMs`, and `scanTop=` stay unmeasured.
+- Link is the sole `%LocalAppData%\ChaoticCEO\` writer. Brain computes in memory and does not write AppData or Temp.
+- Authenticated HTTP and Link cleanups stay on later runtime stories.
+- **10.6e.6** stays parked. No `src/`, tests, scripts, or `.csproj` edits.
+
+1. **Where you are:** Repo root. Do not start the game. This slice locks architecture in canon.
+2. **What you should see:** Strategy **00** names Option C and the async Link writer. **06** keeps Big Copilot off runtime HTTP and allows Link-to-Brain loopback. **07** keeps `ceo.log` as the sole prose/soak sink and names Link as the AppData writer. Public tip stays **1.25.42**.
+3. **Steps:**
+   1. Stay out of the game.
+   2. Read strategy **00**, **06**, and **07**, plus [external-brain-lock-review.md](doc/requirements/external-brain-lock-review.md).
+   3. Confirm `PM_PLAN.md` registers Epic 21 and parks **10.6e.6**.
+4. **PASS if** those files lock Option C with the async Link-writer refinement, keep the four caveats above, and leave public tip **1.25.42**. **FAIL if** the lock claims a speed proof, ships authenticated HTTP or Link cleanups, unparks **10.6e.6**, or edits `src/` or `.csproj`.
+5. Evidence: the canon paragraphs named above. Secondary: merge-ready counts.
+6. Version marker: public **1.25.42**.
+7. **Stop at: 0 days.** No soak; do not start the game. This slice is partial: packaging stays **21.0.3**, and **10.6e.6** stays parked.
+
+**Docs PASS 2026-12-30** on **1.25.42**. Strategy **00 / 06 / 07** lock Option C with the async Link-writer refinement. Architecture lock only, not a speed proof. Authenticated HTTP and Link cleanups stay later. **10.6e.6** stays parked. Gate: `dotnet test` 2947/2947; pytest 760 passed / 12 skipped; Release `1.25.42+1757`, 0 warnings. **Stop at: 0 days.**
 
 ## Story 10.6e.5 - Two-part speed gate
 

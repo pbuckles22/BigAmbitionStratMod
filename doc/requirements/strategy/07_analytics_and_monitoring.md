@@ -2,7 +2,7 @@
 
 **Canon:** [START_TO_WIN.md](../START_TO_WIN.md) + [MOD_PLAN_AUDIT.md](../MOD_PLAN_AUDIT.md) outrank this file on conflict. Index: [INDEX.md](INDEX.md). Logistics clocks and cover live in [04_logistics_and_factories.md](04_logistics_and_factories.md). Marketing gates live in [01_cash_first_and_finance.md](01_cash_first_and_finance.md). Soak PASS doctrine stays in [TEST_PLAN.md](../../../TEST_PLAN.md) and [06_soak_milestones_and_copilot.md](06_soak_milestones_and_copilot.md).
 
-**Stories:** **10.6a.4g** (clock, `openHour` latch, StockTrace grain), **10.6a.4i** (marketing peak + evidence), **10.6a.4d** (factory raw Available cap + clip evidence), **10.6a.4h** (hub monitor), **10.6d.1–.3** (DREAM audit, cleanup, upgrade), **10.7d.1** (offline M1–M11 view). Later stories inherit this file.
+**Stories:** **10.6a.4g** (clock, `openHour` latch, StockTrace grain), **10.6a.4i** (marketing peak + evidence), **10.6a.4d** (factory raw Available cap + clip evidence), **10.6a.4h** (hub monitor), **10.6d.1–.3** (DREAM audit, cleanup, upgrade), **21.0.2** (writer lock), **10.7d.1** (offline M1–M11 view). Later stories inherit this file.
 
 **Accepted 2026-12-28** from the dropzone analytics pack, then updated the same day from the DREAM logging answers. **Accepted 2026-12-29** loan / working-capital telemetry answers add `*.capped` evidence. Production `manual_clear` and an extra 28-hour cover multiplier stay rejected. A second prose runtime log stays rejected. Sacred **07** stays this file.
 
@@ -13,6 +13,12 @@ Every autonomous decision is explainable from `%LocalAppData%\ChaoticCEO\ceo.log
 ## Prose sink and machine sidecars
 
 `ceo.log` is the only prose / human-readable runtime event log and the live soak path for `Judge-Soak.py`, `Walk-Soak.py`, and `Report-Progress.py`. Named lines on that file are the narrative audit trail. `routes.csv`, `warehouses.csv`, `statements.csv`, and `telemetry.csv` stay disposable views.
+
+**Writer lock (21.0.2).** Link is the sole writer of `%LocalAppData%\ChaoticCEO\` (`ceo.log`, `trace/`, `analytics/`, `telemetry.csv`, and `crash/`). Brain owns telemetry, analytics, and DREAM compute in memory and returns pre-formatted rows over HTTP. Brain does not write `%LocalAppData%` or `%Temp%`. Optional daemon diagnostics stay beside `Brain.exe` and are not soak evidence.
+
+Steady-state AppData flushes move onto a background writer thread inside Link (`IsBackground = true`, draining a `ConcurrentQueue` of pre-formatted lines and sidecar rows, touching no Unity APIs). The drain is bounded on `day.rolled`, `crash.caught`, and `OnUnloadAsync`. The Unity main thread does not do those disk writes once that runtime story lands. This docs lock names the rule. The thread itself ships later.
+
+This lock is not a speed proof. Post-split day time and `modMs` stay unmeasured. Schemas above stay the same.
 
 C# may write **machine-readable sidecars only**:
 

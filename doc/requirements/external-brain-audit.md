@@ -1,6 +1,6 @@
 # External Brain local audit
 
-**Status:** Docs-only findings. Not sacred doctrine. Live source and numbered strategy win until a later human lock.
+**Status:** Docs-only findings. Historical inspection. **21.0.2** locks Option C in strategy **00 / 06 / 07**. This file does not restate that lock.
 
 **Date:** 2026-12-30  
 **Branch:** `feature/docs-external-brain-audit`  
@@ -8,7 +8,7 @@
 **Game pin:** Build **3682**  
 **Stop at:** 0 days. No soak. No version bump.
 
-This report records a local inspection. It does **not** amend [strategy/00_northstar.md](strategy/00_northstar.md), [strategy/06_soak_milestones_and_copilot.md](strategy/06_soak_milestones_and_copilot.md), [strategy/07_analytics_and_monitoring.md](strategy/07_analytics_and_monitoring.md), `PM_PLAN.md`, or `ChaoticCEO.csproj`.
+This report records a local inspection. It did **not** amend strategy at audit time. **21.0.2** later locked Option C in [strategy/00_northstar.md](strategy/00_northstar.md), [strategy/06_soak_milestones_and_copilot.md](strategy/06_soak_milestones_and_copilot.md), and [strategy/07_analytics_and_monitoring.md](strategy/07_analytics_and_monitoring.md). Scratch results and the lock live in [external-brain-lock-review.md](external-brain-lock-review.md). `ChaoticCEO.csproj` stays unchanged on **21.0.2**.
 
 ---
 
