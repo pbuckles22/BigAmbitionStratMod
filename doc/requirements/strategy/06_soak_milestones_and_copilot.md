@@ -76,7 +76,7 @@ Dropzone pacing windows (Easy/Normal, calibration only): Gym #1 Ready days 4–6
 
 **21.0.2** locks Option C. This is an architecture lock, not a speed proof. Post-split day time, `modMs`, snapshot cost, and `scanTop=` stay unmeasured until a later runtime story.
 
-Loopback HTTP is allowed only between `ChaoticCEO.Link.dll` and its own `ChaoticCEO.Brain.exe` on `127.0.0.1`, ports **8340–8349**. Authenticated HTTP (tokens and host/origin allowlists) ships on a later runtime story.
+Loopback HTTP is allowed only between `ChaoticCEO.Link.dll` and its own `ChaoticCEO.Brain.exe` on `127.0.0.1`, ports **8340–8349**. **21.1.1** shipped authenticated HTTP: a per-boot token, protocol match, and host/origin allowlists.
 
 `OnUnloadAsync` stays bounded: listener `Join(1000)` and Brain shutdown at or under **1000 ms**. The main-thread dispatcher budget is named here and implemented later: start near **2 ms** or **8** actions per frame, tunable up to **8 ms**.
 

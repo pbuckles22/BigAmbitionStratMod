@@ -16,6 +16,9 @@ namespace ChaoticCEO
         public int Port { get; set; }
         public int Pid { get; set; }
         public string Health { get; set; } = "";
+        public string Token { get; set; } = "";
+        public bool Handshake { get; set; }
+        public int Protocol { get; set; }
         internal Process? Process { get; set; }
         internal IntPtr Job { get; set; }
         internal string LocalAppData { get; set; } = "";
@@ -48,10 +51,14 @@ namespace ChaoticCEO
                 return session;
             }
 
+            session.Token = ChaoticCEO.Core.BrainProtocol.NewToken();
+            session.Protocol = ChaoticCEO.Core.BrainProtocol.Version;
             var start = new ProcessStartInfo
             {
                 FileName = brainExe,
-                Arguments = "--port " + port,
+                Arguments = "--port " + port
+                    + " --token " + session.Token
+                    + " --protocol " + session.Protocol,
                 WorkingDirectory = Path.GetDirectoryName(brainExe) ?? "",
                 UseShellExecute = false,
                 CreateNoWindow = true,
@@ -70,8 +77,6 @@ namespace ChaoticCEO
             session.Job = CreateKillJob();
             session.JobAssigned = session.Job != IntPtr.Zero
                 && AssignProcessToJobObject(session.Job, process.Handle);
-            session.Health = WaitHealth(port, Packaging.UnloadBudgetMs);
-            session.Started = session.Health == Packaging.HealthBody;
             Current = session;
             Note(
                 session,
@@ -79,6 +84,23 @@ namespace ChaoticCEO
                     + " port=" + port
                     + " pid=" + session.Pid
                     + " job=" + (session.JobAssigned ? "true" : "false"));
+            Note(
+                session,
+                "brain.token version=" + LoadLog.Version
+                    + " bytes=" + ChaoticCEO.Core.BrainProtocol.TokenBytes);
+            session.Handshake = WaitHandshake(session, Packaging.UnloadBudgetMs);
+            if (!session.Handshake)
+            {
+                Note(session, "brain.failed version=" + LoadLog.Version + " reason=handshake");
+                return session;
+            }
+
+            Note(
+                session,
+                "brain.handshake version=" + LoadLog.Version
+                    + " protocol=" + session.Protocol);
+            session.Health = WaitHealth(session, Packaging.UnloadBudgetMs);
+            session.Started = session.Health == Packaging.HealthBody;
             if (session.Started)
             {
                 Note(
@@ -102,7 +124,7 @@ namespace ChaoticCEO
                 return "";
             }
 
-            return Get("http://" + Packaging.Loopback + ":" + session.Port + "/health");
+            return Send("GET", "http://" + Packaging.Loopback + ":" + session.Port + "/health", session.Token, "");
         }
 
         public static BrainStop Stop(BrainSession? session)
@@ -119,7 +141,11 @@ namespace ChaoticCEO
             {
                 if (session.Process != null && !session.Process.HasExited && Packaging.PortAllowed(session.Port))
                 {
-                    Get("http://" + Packaging.Loopback + ":" + session.Port + "/shutdown");
+                    Send(
+                        "GET",
+                        "http://" + Packaging.Loopback + ":" + session.Port + "/shutdown",
+                        session.Token,
+                        "");
                 }
             }
             catch (Exception)
@@ -202,12 +228,34 @@ namespace ChaoticCEO
             return -1;
         }
 
-        private static string WaitHealth(int port, int budgetMs)
+        private static bool WaitHandshake(BrainSession session, int budgetMs)
+        {
+            var until = DateTime.UtcNow.AddMilliseconds(budgetMs);
+            var body = "protocol=" + session.Protocol;
+            while (DateTime.UtcNow < until)
+            {
+                var reply = Send(
+                    "POST",
+                    "http://" + Packaging.Loopback + ":" + session.Port + ChaoticCEO.Core.BrainProtocol.HandshakePath,
+                    session.Token,
+                    body);
+                if (reply == ChaoticCEO.Core.BrainProtocol.HandshakeBody)
+                {
+                    return true;
+                }
+
+                Thread.Sleep(20);
+            }
+
+            return false;
+        }
+
+        private static string WaitHealth(BrainSession session, int budgetMs)
         {
             var until = DateTime.UtcNow.AddMilliseconds(budgetMs);
             while (DateTime.UtcNow < until)
             {
-                var body = Get("http://" + Packaging.Loopback + ":" + port + "/health");
+                var body = ReadHealth(session);
                 if (body == Packaging.HealthBody)
                 {
                     return body;
@@ -219,7 +267,7 @@ namespace ChaoticCEO
             return "";
         }
 
-        private static string Get(string url)
+        private static string Send(string method, string url, string token, string body)
         {
             try
             {
@@ -234,9 +282,22 @@ namespace ChaoticCEO
                 using var stream = client.GetStream();
                 stream.ReadTimeout = 500;
                 stream.WriteTimeout = 500;
-                var request = Encoding.ASCII.GetBytes(
-                    "GET " + uri.AbsolutePath + " HTTP/1.1\r\nHost: " + uri.Host + "\r\nConnection: close\r\n\r\n");
-                stream.Write(request, 0, request.Length);
+                var payload = body ?? "";
+                var request = method + " " + uri.AbsolutePath + " HTTP/1.1\r\nHost: "
+                    + uri.Host + ":" + uri.Port + "\r\nConnection: close\r\n";
+                if (!string.IsNullOrEmpty(token))
+                {
+                    request += "Authorization: Bearer " + token + "\r\n";
+                }
+
+                if (payload.Length > 0)
+                {
+                    request += "Content-Length: " + Encoding.ASCII.GetByteCount(payload) + "\r\n";
+                }
+
+                request += "\r\n" + payload;
+                var bytes = Encoding.ASCII.GetBytes(request);
+                stream.Write(bytes, 0, bytes.Length);
                 stream.Flush();
                 using var reader = new StreamReader(stream, Encoding.UTF8);
                 var text = reader.ReadToEnd();

@@ -2799,6 +2799,30 @@ Tier 1: `FactoryConnectTests` (`FactoryConnect_holds_until_the_factory_has_produ
 
 **Human + Judge PASS 2026-12-31 (CMPH)** on **1.27.2**. `Load Game → Wanda Tocco → cp_04_wh_retail`. `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.27.2`. `soak.walk status=pass reason=factory_live day=90 sales=36990.0 version=1.27.2`. `Check-SoakWall --from-checkpoint` `status=pass reason=wall n=24 mean=12.57 meanMod=2738.50`. Day 88 `store.named` `Jewelry Store 9 8th Street, Lower Manhattan`. Day 90 `factory.live hub=233 shelf=9`. Day 93 `factory.live hub=242 shelf=191`. Human PASS: Jewelry Store 9 8th Street Inventory shows Jewelry (Expensive) stock **191**, sold last 7 days **100**. Post-load ticks stayed under **1011.41**. Load day 68 `topMaxMs=1850.83` was the checkpoint hitch with `skipHeld=97.11`. After the human opened BizMan, `time.stopped reason=esc` and `time.idle reason=slow` are stop artifacts; score the pre-ESC watch window. **Harvest:** live `factory.live` day 90 `hub=233 shelf=9` and day 93 `hub=242 shelf=191`. **special case:** live factory truck dispatch and shelf fill need the running game. **Stop at: factory_live.**
 
+## Story 21.1.1 - Authenticated loopback HTTP and session handshake
+
+Public **1.28.1**. Doctrine [00](doc/requirements/strategy/00_northstar.md), [06](doc/requirements/strategy/06_soak_milestones_and_copilot.md), and [07](doc/requirements/strategy/07_analytics_and_monitoring.md). Chain: `Link boot → token → Brain handshake → /health`. Zero gameplay change. Async writer stays **21.1.2**. Planner move stays later.
+
+- Link issues a 32-byte per-boot token and starts Brain with that token plus protocol **1**.
+- Brain accepts loopback Host `127.0.0.1:<port>` or `localhost:<port>`. Missing Origin is served when Host matches. Foreign Host or Origin is rejected.
+- `/handshake` must match protocol **1** before `/health` returns `brain-ok`. Unauthenticated `/health` and `/shutdown` return 401.
+- `ceo.log` writes `brain.token bytes=32` and `brain.handshake protocol=1`. The token itself stays off the log. Brain still does not write AppData.
+
+Tier 1: `HandshakeTests` (`Protocol_version_is_one`, `Host_allowlist_accepts_loopback_with_port`, `Origin_allowlist_accepts_missing_or_loopback_origin`, `Protocol_match_requires_the_same_version`, `New_token_is_32_bytes_of_hex`, `Link_boot_issues_a_per_boot_token`, `Ceo_log_records_token_issue_without_the_secret`, `Unauthenticated_health_is_rejected_after_boot`, `Wrong_bearer_cannot_read_health`, `Health_before_handshake_is_rejected_even_with_the_boot_token`, `Protocol_mismatch_blocks_handshake_and_health`, `Foreign_host_is_rejected`, `Foreign_origin_is_rejected`, `Missing_origin_is_served_when_host_matches`, `Loopback_origin_is_served_when_host_matches`, `Unauthenticated_shutdown_does_not_stop_brain`, `Brain_without_a_boot_token_does_not_listen`, `Handshake_keeps_brain_off_appdata`, `Link_boot_token_handshake_health`, `Chain_unauthenticated_health_loses_to_the_handshake`). special case: live BAModAPI Brain spawn and unload need the running game.
+
+1. **Where you are:** Load Game screen, after watchers are waiting. `Load Game → Wanda Tocco → cp_04_wh_retail`.
+2. **What you should see:** The city runs as before. Jewelry factory, hub, and flagship stay as they were. After quit, Brain does not stay behind.
+3. **Steps:**
+   1. Confirm the watchers are already waiting.
+   2. Restart the game so it loads **1.28.1**, then `Load Game → Wanda Tocco → cp_04_wh_retail`.
+   3. Leave skip running through six days after the load day.
+4. **PASS if** Judge-Soak prints `status=pass reason=sales` and Check-SoakWall exits 0. **FAIL if** the mod does not load, `ceo.log` lacks `mod.loaded version=1.28.1`, `brain.handshake` is missing, Brain stays behind after quit, or the city decisions change.
+5. Evidence: `mod.loaded version=1.28.1 build=3682`; `brain.started`; `brain.token bytes=32`; `brain.handshake protocol=1`; `brain.health`; `brain.stopped`. Secondary.
+6. Version marker: `mod.loaded version=1.28.1`.
+7. **Stop at: load day + 6.** This slice is handshake only. Async writer stays **21.1.2**.
+
+**Human + Judge PASS 2026-12-31 (CMPH)** on **1.28.1**. `Load Game → Wanda Tocco → cp_04_wh_retail`. Watch `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.28.1`. `Check-SoakWall --from-checkpoint` `status=pass reason=wall n=6 mean=12.69 meanMod=2943.73`. `brain.token bytes=32`; `brain.handshake protocol=1`; `brain.health body=brain-ok`; `brain.stopped ms=27 exited=true`. After ESC, `time.stopped reason=esc` and `time.idle reason=slow` are stop artifacts; score the pre-ESC watch window. Human note: a full logic regression is still owed, because six checkpoint days cannot prove every prior decision. **special case:** live BAModAPI Brain spawn and unload need the running game. **Stop at: load day + 6.**
+
 ## Story checkpoint n=6 mod-budget recalibration
 
 Public **1.27.1**. Doctrine [00](doc/requirements/strategy/00_northstar.md) course lock 4, [06](doc/requirements/strategy/06_soak_milestones_and_copilot.md) ALARM_TICK, and [07](doc/requirements/strategy/07_analytics_and_monitoring.md) Law 12. Chain: `checkpoint load → n=6 post-load samples → n=6 mod budget → verdict`.
