@@ -2663,6 +2663,55 @@ namespace ChaoticCEO
             NightHealth.Record(localAppData, current.Day, emptySlots, drinkDry, salesZero, miss.Floor, miss.Cap);
         }
 
+        // Night miss uses yesterday sales plus yesterday staffed proof. Live
+        // SenseStaff is only the fallback for stores with no registers.
+        internal static void MarketingNightFacts(
+            BuildingRegistration building,
+            int yesterday,
+            out bool open,
+            out bool staffed,
+            out bool selling)
+        {
+            open = false;
+            staffed = false;
+            selling = false;
+            if (building == null)
+            {
+                return;
+            }
+
+            var scheduled = StoreHealth.ScheduledOpenToday(false, ScheduleOpenToday(building));
+            open = Marketing.DoorOpen(!building.temporarilyClosed, scheduled);
+            var type = building.businessTypeName ?? "";
+            var staff = SenseStaff(building);
+            var liveStaffed = StoreHealth.StaffedProof(
+                new StoreFacts(
+                    (building.StreetName ?? "") + " " + building.StreetNumber,
+                    building.temporarilyClosed,
+                    Array.Empty<string>(),
+                    new Dictionary<string, int>(),
+                    staff.RegisterStaffed,
+                    staff.CleanerStaffed,
+                    staff.Satisfaction,
+                    scheduled,
+                    0,
+                    0m,
+                    Array.Empty<decimal>(),
+                    type,
+                    stationRequired: StationRequired(building, type)));
+            var hasRegisters = MarketingBridge.HasRegisters(building);
+            var place = (building.StreetName ?? "") + " " + building.StreetNumber;
+            var servedCap = hasRegisters
+                ? MarketingMiss.ServedCap(
+                    place,
+                    yesterday,
+                    MarketingBridge.StaffedRegisterCap(building, yesterday))
+                : 0;
+            staffed = MarketingMiss.NightStaffed(hasRegisters, servedCap, liveStaffed);
+            var sales = OrderDaySales(building, yesterday);
+            selling = sales.Customers > 0 && sales.Revenue > 0m;
+        }
+
         public static void RenameBuildings(string localAppData)
         {
             if (string.IsNullOrEmpty(localAppData) || !InCity())
@@ -4008,10 +4057,12 @@ namespace ChaoticCEO
 
         private static List<MarketingStoreFacts> OwnedMarketingFacts(GameInstance current)
         {
-            return OwnedMarketingFacts(OwnedStoreHealth(current));
+            return OwnedMarketingFacts(current, OwnedStoreHealth(current));
         }
 
-        private static List<MarketingStoreFacts> OwnedMarketingFacts(IReadOnlyList<StoreHealth>? health)
+        private static List<MarketingStoreFacts> OwnedMarketingFacts(
+            GameInstance current,
+            IReadOnlyList<StoreHealth>? health)
         {
             var facts = new List<MarketingStoreFacts>();
             if (health == null)
@@ -4026,11 +4077,21 @@ namespace ChaoticCEO
                     continue;
                 }
 
+                var staffed = row.Staffed;
+                var building = FindRented(current, street, number);
+                if (building != null && MarketingBridge.HasRegisters(building))
+                {
+                    staffed = MarketingMiss.DayStaffed(
+                        true,
+                        MarketingBridge.StaffedRegisterCap(building, current.Day),
+                        row.Staffed);
+                }
+
                 var store = MarketingBridge.FactsLive(
                         street,
                         number,
                         Marketing.DoorOpen(row.Open, row.ScheduledOpen),
-                        row.Staffed,
+                        staffed,
                         MarketingBridge.HasCampaign(street, number),
                         row.Customers,
                         row.Revenue);
@@ -6650,7 +6711,7 @@ namespace ChaoticCEO
             var marketingGain = 0m;
             if (!string.IsNullOrEmpty(localAppData))
             {
-                var owned = OwnedMarketingFacts(health);
+                var owned = OwnedMarketingFacts(current, health);
                 var next = Marketing.Next(owned, hasLoan: false, GameApi.Live());
                 if (next.Started)
                 {

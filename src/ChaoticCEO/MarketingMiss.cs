@@ -48,7 +48,10 @@ namespace ChaoticCEO
             int staffedRegisters = 0,
             string street = "",
             int number = 0,
-            string closed = "")
+            string closed = "",
+            bool selling = true,
+            bool staffed = true,
+            bool open = true)
         {
             Closed = closed ?? "";
             BusinessType = businessType ?? "";
@@ -60,6 +63,9 @@ namespace ChaoticCEO
             StaffedRegisters = staffedRegisters;
             Street = street ?? "";
             Number = number;
+            Selling = selling;
+            Staffed = staffed;
+            Open = open;
         }
 
         public string BusinessType { get; }
@@ -81,6 +87,12 @@ namespace ChaoticCEO
         public int Number { get; }
 
         public string Closed { get; }
+
+        public bool Selling { get; }
+
+        public bool Staffed { get; }
+
+        public bool Open { get; }
 
         public int Usable
         {
@@ -133,6 +145,57 @@ namespace ChaoticCEO
             }
 
             return queuedPromo > 0 && day < untilDay ? DemandProjection.SupplyRunwayReason : "";
+        }
+
+        // Doctrine 01: never launch on a closed, unstaffed, or zero-sales store-day.
+        // A selling yesterday already proved the door opened and served customers.
+        public static string EligibleSkip(string? prior, bool open, bool staffed, bool selling)
+        {
+            if (!string.IsNullOrEmpty(prior))
+            {
+                return prior!;
+            }
+
+            if (selling)
+            {
+                return "";
+            }
+
+            if (!open)
+            {
+                return "g1";
+            }
+
+            if (!staffed)
+            {
+                return "g3";
+            }
+
+            return "zero_sales";
+        }
+
+        // Night miss scores yesterday. Register stores use the served-register
+        // snapshot, not whether a cashier is on duty at this hour.
+        public static bool NightStaffed(bool hasRegisters, int servedCap, bool liveStaffed)
+        {
+            return hasRegisters ? servedCap > 0 : liveStaffed;
+        }
+
+        // Campaign G3 for a register store is today's posted register cover, not
+        // the live hour after a single shift ends.
+        public static bool DayStaffed(bool hasRegisters, int todayRegisterCap, bool liveStaffed)
+        {
+            return hasRegisters ? todayRegisterCap > 0 : liveStaffed;
+        }
+
+        public static string SkipReason(MarketingMissStore? store)
+        {
+            if (store == null)
+            {
+                return "";
+            }
+
+            return EligibleSkip(store.Closed, store.Open, store.Staffed, store.Selling);
         }
 
         // The weekly schedule is rewritten before the night check reads it, so
@@ -244,7 +307,7 @@ namespace ChaoticCEO
 
             foreach (var store in stores)
             {
-                if (!Counted(store) || store.Closed.Length > 0)
+                if (!Counted(store) || SkipReason(store).Length > 0)
                 {
                     continue;
                 }
@@ -279,7 +342,8 @@ namespace ChaoticCEO
                 return "";
             }
 
-            var skipped = store.Closed.Length > 0;
+            var skip = SkipReason(store);
+            var skipped = skip.Length > 0;
             miss = miss && !skipped;
 
             var line = "marketing.usable version=" + LoadLog.Version
@@ -293,7 +357,7 @@ namespace ChaoticCEO
                 + " staffed=" + Text(store.StaffedRegisters)
                 + " fitted=" + Text(store.Fitted)
                 + " miss=" + (miss ? "true" : "false")
-                + (skipped ? " skip=" + store.Closed : "");
+                + (skipped ? " skip=" + skip : "");
             if (!string.IsNullOrEmpty(localAppData))
             {
                 LoadLog.NoteOnce(LoadLog.CeoLogPath(localAppData), line);

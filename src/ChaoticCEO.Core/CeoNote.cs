@@ -7,7 +7,7 @@ namespace ChaoticCEO
     // Core Record methods write through this facade. Link binds it to LoadLog.
     public static class CeoNote
     {
-        public static string Version = "1.28.5";
+        public static string Version = "1.28.5.2";
 
         public static Func<string, string> PathFor = DefaultPath;
 

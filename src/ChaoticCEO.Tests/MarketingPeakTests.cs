@@ -300,6 +300,119 @@ public class MarketingPeakTests
         Assert.True(MarketingMiss.CustomerStore(BusinessTypes.ClothingStore));
         Assert.True(MarketingMiss.CustomerStore(BusinessTypes.Gym));
         Assert.True(MarketingMiss.CustomerStore(BusinessTypes.LawFirm));
+        Assert.True(MarketingMiss.CustomerStore(BusinessTypes.JewelryStore));
+    }
+
+    [Fact]
+    public void MarketingMiss_zero_sales_day_does_not_count_as_a_floor_miss()
+    {
+        var peak = MarketingPeak.Read(
+            hasCompletedDay: true,
+            hourReports: Array.Empty<HourVisit>(),
+            spawnPeak: 75);
+        Assert.Equal(0, peak.Peak);
+        Assert.Equal(MarketingPeak.Actual, peak.PeakSrc);
+
+        var store = JewelryMiss(peak.Peak, staffedRegisters: 20, selling: false);
+        var count = MarketingMiss.Count(new[] { store });
+
+        Assert.Equal(0, count.Floor);
+        Assert.EndsWith(" miss=false skip=zero_sales", MarketingMiss.Record("", store, 90));
+        Assert.EndsWith(" status=pass reason=ok", NightHealth.Line(90, 0, 0, 0, count.Floor, count.Cap));
+    }
+
+    [Fact]
+    public void MarketingMiss_unstaffed_day_does_not_count_as_a_floor_miss()
+    {
+        var store = JewelryMiss(peak: 0, staffedRegisters: 0, selling: false, staffed: false);
+        var count = MarketingMiss.Count(new[] { store });
+
+        Assert.Equal(0, count.Floor);
+        Assert.EndsWith(" miss=false skip=g3", MarketingMiss.Record("", store, 90));
+    }
+
+    [Fact]
+    public void MarketingMiss_selling_day_never_skips_g3_or_g1()
+    {
+        var unstaffedPulse = JewelryMiss(peak: 1, staffedRegisters: 20, selling: true, staffed: false);
+        var closedPulse = JewelryMiss(peak: 1, staffedRegisters: 20, selling: true, staffed: true, open: false);
+
+        Assert.Equal("", MarketingMiss.SkipReason(unstaffedPulse));
+        Assert.Equal("", MarketingMiss.SkipReason(closedPulse));
+        Assert.Equal(1, MarketingMiss.Count(new[] { unstaffedPulse }).Floor);
+        Assert.Contains(" miss=true", MarketingMiss.Record("", unstaffedPulse, 86));
+        Assert.DoesNotContain(" skip=", MarketingMiss.Record("", unstaffedPulse, 86));
+    }
+
+    [Fact]
+    public void MarketingMiss_register_night_staffed_uses_yesterday_served_cap()
+    {
+        Assert.True(MarketingMiss.NightStaffed(hasRegisters: true, servedCap: 20, liveStaffed: false));
+        Assert.False(MarketingMiss.NightStaffed(hasRegisters: true, servedCap: 0, liveStaffed: true));
+        Assert.False(MarketingMiss.NightStaffed(hasRegisters: false, servedCap: 0, liveStaffed: false));
+        Assert.True(MarketingMiss.NightStaffed(hasRegisters: false, servedCap: 0, liveStaffed: true));
+    }
+
+    [Fact]
+    public void MarketingMiss_register_day_staffed_ignores_live_off_duty()
+    {
+        Assert.True(MarketingMiss.DayStaffed(hasRegisters: true, todayRegisterCap: 20, liveStaffed: false));
+        Assert.False(MarketingMiss.DayStaffed(hasRegisters: true, todayRegisterCap: 0, liveStaffed: true));
+        Assert.Equal("allowed", Marketing.Gate(open: true, staffed: MarketingMiss.DayStaffed(true, 20, false)));
+        Assert.Equal("g3", Marketing.Gate(open: true, staffed: false));
+    }
+
+    [Fact]
+    public void MarketingMiss_served_yesterday_zero_sales_stays_zero_sales_skip()
+    {
+        var store = JewelryMiss(
+            peak: 0,
+            staffedRegisters: 20,
+            selling: false,
+            staffed: MarketingMiss.NightStaffed(hasRegisters: true, servedCap: 20, liveStaffed: false));
+        var count = MarketingMiss.Count(new[] { store });
+
+        Assert.Equal(0, count.Floor);
+        Assert.EndsWith(" miss=false skip=zero_sales", MarketingMiss.Record("", store, 83));
+    }
+
+    [Fact]
+    public void MarketingMiss_closed_door_does_not_count_as_a_floor_miss()
+    {
+        var store = new MarketingMissStore(
+            BusinessTypes.JewelryStore, 37, 0, 75, 75, MarketingPeak.Actual,
+            0, "ba:street_eighthstreet", 9, "", selling: false, staffed: false, open: false);
+        var count = MarketingMiss.Count(new[] { store });
+
+        Assert.Equal("g1", MarketingMiss.EligibleSkip("", open: false, staffed: false, selling: false));
+        Assert.Equal(0, count.Floor);
+        Assert.EndsWith(" miss=false skip=g1", MarketingMiss.Record("", store, 89));
+    }
+
+    [Fact]
+    public void MarketingMiss_selling_jewelry_peak_under_staffed_floor_still_fails()
+    {
+        var miss = MarketingMiss.Count(new[] { JewelryMiss(peak: 5, staffedRegisters: 20) });
+
+        Assert.Equal(1, miss.Floor);
+        Assert.EndsWith(" status=fail reason=marketing_miss", NightHealth.Line(92, 0, 0, 0, miss.Floor, miss.Cap));
+    }
+
+    [Fact]
+    public void MarketingMiss_jewelry_keeps_the_capacity_that_served_yesterday()
+    {
+        MarketingMiss.Reset();
+        try
+        {
+            MarketingMiss.RememberServed("ba:street_eighthstreet 9", 89, 0);
+            MarketingMiss.RememberServed("ba:street_eighthstreet 9", 89, 20);
+            Assert.Equal(0, MarketingMiss.ServedCap("ba:street_eighthstreet 9", 89, 20));
+            Assert.Equal(20, MarketingMiss.ServedCap("ba:street_eighthstreet 9", 90, 20));
+        }
+        finally
+        {
+            MarketingMiss.Reset();
+        }
     }
 
     [Fact]
@@ -512,6 +625,137 @@ public class MarketingPeakTests
         }
     }
 
+    [Fact]
+    public void Chain_jewelry_open_zero_sales_then_first_selling_day_miss()
+    {
+        // Chain: jewelry rented → empty hourReports → zero-sales skip → first selling day peak under staffed floor → live mktMissFloor
+        // Winner on the rent/open days: skip=zero_sales. Winner on the first $16,917.57 day: mktMissFloor=1.
+        // Harvest: 1.28.6 cp_04 day 90-92, 8th Street 9, peak=0 then peak=5.
+        MarketingMiss.Reset();
+        StoreHealth.Reset();
+        var dir = TempDir();
+        try
+        {
+            var rentPeak = MarketingPeak.Read(true, Array.Empty<HourVisit>(), spawnPeak: 75);
+            Assert.Equal(0, rentPeak.Peak);
+            Assert.Equal(MarketingPeak.Actual, rentPeak.PeakSrc);
+
+            MarketingMiss.RememberServed("ba:street_eighthstreet 9", 89, 0);
+            var rentCap = MarketingMiss.ServedCap("ba:street_eighthstreet 9", 89, 20);
+            Assert.Equal(0, rentCap);
+
+            var rentNight = JewelryMiss(rentPeak.Peak, rentCap, selling: false, staffed: false);
+            var rentCount = MarketingMiss.Count(new[] { rentNight });
+            Assert.Equal(0, rentCount.Floor);
+            Assert.Contains(" skip=g3", MarketingMiss.Record(dir.FullName, rentNight, 90));
+            Assert.EndsWith(
+                " status=pass reason=ok",
+                NightHealth.Record(dir.FullName, 90, 0, 0, 0, rentCount.Floor, rentCount.Cap));
+
+            var openPeak = MarketingPeak.Read(true, Array.Empty<HourVisit>(), spawnPeak: 75);
+            var openNight = JewelryMiss(openPeak.Peak, staffedRegisters: 20, selling: false);
+            var openCount = MarketingMiss.Count(new[] { openNight });
+            Assert.Equal(0, openCount.Floor);
+            Assert.Contains(" skip=zero_sales", MarketingMiss.Record(dir.FullName, openNight, 91));
+            Assert.EndsWith(
+                " status=pass reason=ok",
+                NightHealth.Record(dir.FullName, 91, 0, 0, 0, openCount.Floor, openCount.Cap));
+
+            var soldPeak = MarketingPeak.Read(true, Hours(12, 5), spawnPeak: 70);
+            Assert.Equal(5, soldPeak.Peak);
+            var soldNight = JewelryMiss(soldPeak.Peak, staffedRegisters: 20);
+            var soldCount = MarketingMiss.Count(new[] { soldNight });
+            Assert.Equal(1, soldCount.Floor);
+            Assert.Contains(" peak=5 floor90=18 usable=20 staffed=20 fitted=75 miss=true", MarketingMiss.Record(dir.FullName, soldNight, 92));
+            Assert.EndsWith(
+                " status=fail reason=marketing_miss",
+                NightHealth.Record(dir.FullName, 92, 0, 0, 0, soldCount.Floor, soldCount.Cap));
+        }
+        finally
+        {
+            MarketingMiss.Reset();
+            StoreHealth.Reset();
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
+    [Fact]
+    public void Chain_jewelry_first_selling_day_keeps_cover_hold_and_miss_through_off_duty_pulse()
+    {
+        // Chain: jewelry rented → empty hourReports → zero-sales skip → first selling day peak under staffed floor → live mktMissFloor → off-duty pulse keeps miss and cover hold
+        // Winner on the first selling day: cover hold stays; mktMissFloor=1. A later off-duty pulse must not skip=g3 or hold g3.
+        // Harvest: 1.28.5.1 cp_04 day 85-86, 8th Street 9, sales=1879.73 peak=1 staffed=20.
+        MarketingMiss.Reset();
+        StoreHealth.Reset();
+        var dir = TempDir();
+        try
+        {
+            MarketingMiss.RememberServed("ba:street_eighthstreet 9", 84, 20);
+            var served = MarketingMiss.ServedCap("ba:street_eighthstreet 9", 84, 20);
+            Assert.Equal(20, served);
+
+            var soldPeak = MarketingPeak.Read(true, Hours(12, 1), spawnPeak: 70);
+            Assert.Equal(1, soldPeak.Peak);
+
+            var morningStaffed = MarketingMiss.NightStaffed(hasRegisters: true, servedCap: served, liveStaffed: true);
+            var soldNight = JewelryMiss(soldPeak.Peak, served, selling: true, staffed: morningStaffed);
+            var soldCount = MarketingMiss.Count(new[] { soldNight });
+            Assert.Equal(1, soldCount.Floor);
+            Assert.Contains(
+                " peak=1 floor90=18 usable=20 staffed=20 fitted=75 miss=true",
+                MarketingMiss.Record(dir.FullName, soldNight, 86));
+            Assert.EndsWith(
+                " status=fail reason=marketing_miss",
+                NightHealth.Record(dir.FullName, 86, 0, 0, 0, soldCount.Floor, soldCount.Cap));
+
+            var watch = new MarketingWatch();
+            var save = new object();
+            var dayStaffed = MarketingMiss.DayStaffed(hasRegisters: true, todayRegisterCap: 20, liveStaffed: true);
+            var held = Marketing.NextUnheld(
+                new[] { JewelryFacts(peak: 1, customers: 1, revenue: 1879.73m, staffed: dayStaffed) },
+                hasLoan: false,
+                GameApi.Live(),
+                (place, reason) => watch.HoldDue(save, place, reason));
+            Assert.False(held.Started);
+            Assert.Equal("cover", held.Reason);
+            Assert.Equal(6000m, held.HeldCost);
+            watch.MarkHeld(save, "ba:street_eighthstreet 9", held.Reason);
+            Assert.Contains("reason=cover", Marketing.RecordHeld(dir.FullName, held, 86));
+            Assert.Contains("gain=", Marketing.RecordHeld(dir.FullName, held, 86));
+
+            var offDutyNightStaffed = MarketingMiss.NightStaffed(hasRegisters: true, servedCap: served, liveStaffed: false);
+            var offDutyDayStaffed = MarketingMiss.DayStaffed(hasRegisters: true, todayRegisterCap: 20, liveStaffed: false);
+            Assert.True(offDutyNightStaffed);
+            Assert.True(offDutyDayStaffed);
+
+            var laterNight = JewelryMiss(soldPeak.Peak, served, selling: true, staffed: offDutyNightStaffed);
+            var laterCount = MarketingMiss.Count(new[] { laterNight });
+            Assert.Equal("", MarketingMiss.SkipReason(laterNight));
+            Assert.Equal(1, laterCount.Floor);
+            Assert.Contains(" miss=true", MarketingMiss.Record(dir.FullName, laterNight, 86));
+            Assert.DoesNotContain(" skip=g3", MarketingMiss.Record(dir.FullName, laterNight, 86));
+            Assert.EndsWith(
+                " status=fail reason=marketing_miss",
+                NightHealth.Record(dir.FullName, 86, 0, 0, 0, laterCount.Floor, laterCount.Cap));
+
+            var laterHold = Marketing.NextUnheld(
+                new[] { JewelryFacts(peak: 1, customers: 1, revenue: 1879.73m, staffed: offDutyDayStaffed) },
+                hasLoan: false,
+                GameApi.Live(),
+                (place, reason) => watch.HoldDue(save, place, reason));
+            Assert.False(laterHold.Started);
+            Assert.NotEqual("g3", laterHold.Reason);
+            Assert.False(watch.HoldDue(save, "ba:street_eighthstreet 9", "cover"));
+            Assert.True(watch.HoldDue(save, "ba:street_eighthstreet 9", "g3"));
+        }
+        finally
+        {
+            MarketingMiss.Reset();
+            StoreHealth.Reset();
+            Directory.Delete(dir.FullName, true);
+        }
+    }
+
     private static DirectoryInfo TempDir()
     {
         return Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ceo-mkt-peak-" + Guid.NewGuid().ToString("N")));
@@ -610,6 +854,46 @@ public class MarketingPeakTests
         return new MarketingMissStore(
             BusinessTypes.ClothingStore, 43, peak, 75, 75, MarketingPeak.Actual,
             staffedRegisters, "ba:street_fifthavenue", 57);
+    }
+
+    // Harvest: 1.28.6 8th Street 9 jewelry flagship, promo 37, fitted 75, one staffed register.
+    private static MarketingMissStore JewelryMiss(
+        int peak,
+        int staffedRegisters,
+        bool selling = true,
+        bool staffed = true,
+        bool open = true)
+    {
+        return new MarketingMissStore(
+            BusinessTypes.JewelryStore, 37, peak, 75, 75, MarketingPeak.Actual,
+            staffedRegisters, "ba:street_eighthstreet", 9, "", selling, staffed, open);
+    }
+
+    private static MarketingStoreFacts JewelryFacts(
+        int peak,
+        int customers,
+        decimal revenue,
+        bool open = true,
+        bool staffed = true)
+    {
+        return new MarketingStoreFacts(
+            "ba:street_eighthstreet",
+            9,
+            open,
+            staffed,
+            alreadyActive: false,
+            squareMeters: 1000,
+            traffic: 43,
+            reachMultiplier: 1m,
+            strength: 1m,
+            peak,
+            usableCap: 75,
+            customers,
+            revenue,
+            promotionBase: 0.75m,
+            peakSrc: MarketingPeak.Actual,
+            spawnPeak: 70,
+            promo: 37);
     }
 
     private static StoreFacts FifthAvenue57Facts(int customers, decimal revenue)

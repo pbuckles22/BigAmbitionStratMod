@@ -13,8 +13,8 @@ namespace ChaoticCEO
         private static int _servedDay = -1;
         private static GameInstance? _servedSave;
 
-        // Headcount runs before the flagship planner, so capture yesterday's
-        // served capacity first.
+        // Headcount runs before the weekly rewrite, so capture yesterday's
+        // served register capacity first for every customer store.
         internal static void RememberServed(GameInstance current)
         {
             if (current?.BuildingRegistrations == null || (ReferenceEquals(_servedSave, current) && _servedDay == current.Day))
@@ -26,9 +26,17 @@ namespace ChaoticCEO
             _servedDay = current.Day;
             foreach (var store in current.BuildingRegistrations)
             {
-                if (store != null && IsFlagship(store))
+                if (store == null
+                    || !store.RentedByPlayer
+                    || !MarketingMiss.CustomerStore(store.businessTypeName)
+                    || !MarketingBridge.HasRegisters(store))
                 {
-                    MarketingBridge.RememberServed(store, current.Day - 1);
+                    continue;
+                }
+
+                MarketingBridge.RememberServed(store, current.Day - 1);
+                if (IsFlagship(store))
+                {
                     LiveDump.ObserveDemand(store);
                 }
             }

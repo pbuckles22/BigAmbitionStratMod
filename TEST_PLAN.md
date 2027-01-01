@@ -2825,6 +2825,30 @@ Tier 1: `CutoverTests` (`Intent_path_is_the_loopback_planner_route`, `Brain_inte
 
 **Human + Judge PASS 2026-12-31 (CMPH)** on **1.28.5**. `Load Game → Wanda Tocco → cp_04_wh_retail`. Watch `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.28.5`. `Check-SoakWall --from-checkpoint` `status=pass reason=wall n=6 mean=12.93 meanMod=2954.22`. `brain.handshake protocol=1`; first `brain.intent` day 69 `kind=run detail=demand source=brain thin=true`; days 70–75 the same pick as **1.28.4** `brain.parity` `run:demand`; no `brain.failsafe`; `brain.stopped ms=22 exited=true`. Load day 68 has no `brain.intent` because intent writes on the day-roll telemetry pulse, the same cadence as **1.28.4** first parity day 69. After ESC, `time.stopped reason=esc` and `time.idle reason=slow` are stop artifacts; score the pre-ESC watch window. Post-load ticks stayed under **1011.41**. Log compare vs archived **1.28.4** `games/499/ceo.log`: same `course.taken` day 70, `factory.rented` day 71 `4th Street 46`, `factory.fitted` day 74 `jewelry=1`, flagship `5th Avenue 57` `retail.open` `cashier=true` and `retail.guarded` days 70–75, day 74 flagship sales `65844` vs prior `65316`, day 75 `importer.bound` Pier 7 and `factory.raw.ordered` `target=0`. Human waived the visual city check; logs are the city gate. **special case:** live BAModAPI planner facts, day roll, and unload need the running game. **Stop at: load day + 6.**
 
+## Bug jewelry marketing_miss on zero-sales open
+
+Public **1.28.5.2**. Doctrine [01](doc/requirements/strategy/01_cash_first_and_finance.md) and [07](doc/requirements/strategy/07_analytics_and_monitoring.md). Chain: `jewelry rented → empty hourReports → zero-sales skip → first selling day peak under staffed floor → live mktMissFloor → off-duty pulse keeps miss and cover hold`. **21.1.6** stays parked.
+
+- A closed, unstaffed, or zero-sales jewelry night logs `marketing.usable ... miss=false skip=g1|g3|zero_sales` and does not fail `health.check`.
+- Jewelry and other register stores snapshot yesterday served capacity before the weekly rewrite. Night skip and campaign G3 use that day-level staffed proof, not the live hour after a shift ends.
+- A selling jewelry day never logs `skip=g3`. A later off-duty pulse must not overwrite a `cover` hold with `reason=g3`.
+- A selling staffed jewelry store with promo under **97** and peak under the staffed floor still fails `marketing_miss`.
+
+Tier 1: `MarketingPeakTests` (`MarketingMiss_zero_sales_day_does_not_count_as_a_floor_miss`, `MarketingMiss_unstaffed_day_does_not_count_as_a_floor_miss`, `MarketingMiss_closed_door_does_not_count_as_a_floor_miss`, `MarketingMiss_selling_jewelry_peak_under_staffed_floor_still_fails`, `MarketingMiss_jewelry_keeps_the_capacity_that_served_yesterday`, `MarketingMiss_selling_day_never_skips_g3_or_g1`, `MarketingMiss_register_night_staffed_uses_yesterday_served_cap`, `MarketingMiss_register_day_staffed_ignores_live_off_duty`, `MarketingMiss_served_yesterday_zero_sales_stays_zero_sales_skip`, `Chain_jewelry_open_zero_sales_then_first_selling_day_miss`, `Chain_jewelry_first_selling_day_keeps_cover_hold_and_miss_through_off_duty_pulse`). Walk: `test_harvest_live_1_28_5_1_jewelry_g3_overwrite_alarms_selling_no_mkt`, `test_walk_jewelry_cover_hold_after_first_sale_does_not_alarm_selling_no_mkt`, `test_chain_jewelry_zero_sales_skip_then_cover_hold_stays_off_selling_no_mkt`. **special case:** live jewelry rent, cashier rewrite, and night check need the running game.
+
+1. **Where you are:** Load Game screen, after watchers are waiting. `Load Game → Wanda Tocco → cp_04_wh_retail`.
+2. **What you should see:** 8th Street 9 rents and opens. Zero-sales jewelry nights keep `health.check` at `pass`, with `skip=g3` or `skip=zero_sales`. After the first sale, a later pulse does not print `skip=g3` or `marketing.held reason=g3` while `staffed=20`.
+3. **Steps:**
+   1. Confirm Judge-Soak, Walk-Soak, and the wall check are already waiting.
+   2. Restart the game so it loads **1.28.5.2**, then `Load Game → Wanda Tocco → cp_04_wh_retail`.
+   3. Leave skip running until 8th Street 9 has opened and two night checks have printed, or a fail.
+4. **PASS if** zero-sales jewelry nights print `health.check status=pass` or `marketing.usable ... miss=false skip=`, and a selling jewelry day with `staffed=20` does not print `skip=g3`, and version is **1.28.5.2**. **FAIL if** a `peak=0` jewelry night prints `health.check status=fail reason=marketing_miss`, or a selling jewelry day prints `staffed=20` with `skip=g3`, or Walk-Soak prints `alarm_selling_no_mkt` after a jewelry `cover` hold.
+5. Evidence: `mod.loaded version=1.28.5.2 build=3682`; `retail.rented` `ba:street_eighthstreet` `9`; `marketing.usable` `skip=`; `marketing.held reason=cover`; `health.check`. Secondary.
+6. Version marker: `mod.loaded version=1.28.5.2`.
+7. **Stop at: first jewelry selling night after open.** This slice is partial: a selling jewelry night with peak under the staffed floor can still fail `marketing_miss` until promo hits **97**, and Walk-Soak may then print `alarm_health`. Day 87 `stuck gate=g2` stays out of this slice.
+
+Measured: Judge PASS 2026-12-31 — `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.28.5.2`. Wall `status=pass reason=wall n=27 mean=12.88 meanMod=2876.13`. Day 90 `skip=g3` `staffed=0`; day 91 `skip=zero_sales` `staffed=20`; both `health.check status=pass`. Day 92 selling `staffed=20` with no `skip=g3`. Walk `status=fail reason=stuck day=95` is `gate=g2` and stays out of this slice.
+
 ## Story 21.1.4 - Shadow planner parity
 
 Public **1.28.4**. Doctrine [00](doc/requirements/strategy/00_northstar.md), [06](doc/requirements/strategy/06_soak_milestones_and_copilot.md), and [07](doc/requirements/strategy/07_analytics_and_monitoring.md). Chain: `snapshot → Brain decide → Link decide → diffs=0`. Zero gameplay change. Planner cutover stays **21.1.5**. Link still executes the Link pick.

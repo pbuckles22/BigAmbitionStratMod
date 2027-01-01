@@ -249,6 +249,12 @@ namespace ChaoticCEO
                     fitted = buildingCap;
                 }
 
+                LiveDump.MarketingNightFacts(
+                    registration,
+                    current.Day - 1,
+                    out var open,
+                    out var staffed,
+                    out var selling);
                 var store = new MarketingMissStore(
                     registration.businessTypeName ?? "",
                     Promotion(registration),
@@ -264,7 +270,10 @@ namespace ChaoticCEO
                         : 0,
                     registration.StreetName ?? "",
                     registration.StreetNumber,
-                    LiveDump.RunwaySkip(registration, ClosedSkip(registration, current.Day), current.Day));
+                    LiveDump.RunwaySkip(registration, ClosedSkip(registration, current.Day), current.Day),
+                    selling,
+                    staffed,
+                    open);
                 stores.Add(store);
                 MarketingMiss.Record(localAppData, store, current.Day);
             }
@@ -533,7 +542,7 @@ namespace ChaoticCEO
         // GetItemsSortedByCapacity(requireEmployee) only reads the current hour of
         // today, so read the shifts posted for the day the visits came from.
         // Availability today is ignored: those shifts already served yesterday.
-        private static int StaffedRegisterCap(BuildingRegistration registration, int day)
+        internal static int StaffedRegisterCap(BuildingRegistration registration, int day)
         {
             try
             {

@@ -11,7 +11,7 @@ JUDGE_PATH = REPO / "script" / "soak_judge.py"
 WALK_PATH = REPO / "script" / "soak_walk.py"
 WALL_PATH = REPO / "script" / "Check-SoakWall.py"
 
-VERSION = "1.28.5"
+VERSION = "1.28.5.2"
 OLD_VERSION = "1.25.41"
 
 

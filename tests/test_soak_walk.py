@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.28.5"
+VERSION = "1.28.5.2"
 
 
 def _intro() -> str:
@@ -7896,3 +7896,107 @@ def test_chain_checkpoint_load_then_factory_output_then_hub_then_retail_shelf():
         until_day=100,
     )
     assert empty.reason == "missing_factory_shelf"
+
+
+def test_harvest_live_1_28_5_1_jewelry_g3_overwrite_alarms_selling_no_mkt():
+    """Harvest: 1.28.5.2 cp_04 day 85-86. 8th Street 9 sold 1879.73 with a cover
+    hold, then a later pulse wrote marketing.held reason=g3.
+
+    Winner: alarm_selling_no_mkt. g3 is not a MarketingHolds reason.
+    """
+    log = "\n".join(
+        [
+            _alarm_base(),
+            (
+                f"marketing.held version={VERSION} day=86 street=ba:street_eighthstreet "
+                f"number=9 reason=cover"
+            ),
+            (
+                f"store.health version={VERSION} place=ba:street_eighthstreet 9 "
+                f"g1=true g2=false g3=true g4=true g5=true ready=false "
+                f"customers=1 revenue=1879.73 profits=1232.992"
+            ),
+            (
+                f"spend.store version={VERSION} day=85 street=ba:street_eighthstreet "
+                f"number=9 kind=retail sales=1879.73 goods=0.084 wages=230.2337 rent=416 "
+                f"marketing=0 theft=0.42 license=0 ongoing=646.6537 profit=1232.992 "
+                f"check=1232.9923 gap=-0.0003"
+            ),
+            (
+                f"marketing.held version={VERSION} day=86 street=ba:street_eighthstreet "
+                f"number=9 reason=g3"
+            ),
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.status == "fail"
+    assert result.reason == "alarm_selling_no_mkt"
+
+
+def test_walk_jewelry_cover_hold_after_first_sale_does_not_alarm_selling_no_mkt():
+    """After the first jewelry sale, a cover hold that stays cover is legal.
+
+    Winner: not alarm_selling_no_mkt. Doctrine 07 marketing_miss may still fail
+    health; that is alarm_health, not a missing campaign hold.
+    """
+    log = "\n".join(
+        [
+            _alarm_base(),
+            (
+                f"marketing.held version={VERSION} day=86 street=ba:street_eighthstreet "
+                f"number=9 reason=cover"
+            ),
+            (
+                f"store.health version={VERSION} place=ba:street_eighthstreet 9 "
+                f"g1=true g2=false g3=true g4=true g5=true ready=false "
+                f"customers=1 revenue=1879.73 profits=1232.992"
+            ),
+            (
+                f"spend.store version={VERSION} day=85 street=ba:street_eighthstreet "
+                f"number=9 kind=retail sales=1879.73 goods=0.084 wages=230.2337 rent=416 "
+                f"marketing=0 theft=0.42 license=0 ongoing=646.6537 profit=1232.992 "
+                f"check=1232.9923 gap=-0.0003"
+            ),
+        ]
+    )
+    result = walk.walk_log(log, expect_version=VERSION)
+    assert result.reason != "alarm_selling_no_mkt"
+
+
+def test_chain_jewelry_zero_sales_skip_then_cover_hold_stays_off_selling_no_mkt():
+    """Chain: jewelry rented → zero-sales skip → first selling day cover hold → walker keeps cover, not g3."""
+    log = "\n".join(
+        [
+            _alarm_base(),
+            (
+                f"retail.rented version={VERSION} day=81 street=ba:street_eighthstreet "
+                f"number=9 size=M1 type=ba:businesstype_jewelrystore"
+            ),
+            (
+                f"marketing.usable version={VERSION} day=83 street=ba:street_eighthstreet "
+                f"number=9 promo=37 peak=0 floor90=18 usable=20 staffed=20 fitted=75 "
+                f"miss=false skip=zero_sales"
+            ),
+            (
+                f"health.check version={VERSION} day=83 emptySlots=0 drinkDry=0 salesZero=0 "
+                f"marketingMiss=0 mktMissFloor=0 mktMissCap=0 status=pass reason=ok"
+            ),
+            (
+                f"marketing.held version={VERSION} day=86 street=ba:street_eighthstreet "
+                f"number=9 reason=cover"
+            ),
+            (
+                f"store.health version={VERSION} place=ba:street_eighthstreet 9 "
+                f"g1=true g2=false g3=true g4=true g5=true ready=false "
+                f"customers=1 revenue=1879.73 profits=1232.992"
+            ),
+            (
+                f"spend.store version={VERSION} day=85 street=ba:street_eighthstreet "
+                f"number=9 kind=retail sales=1879.73 goods=0.084 wages=230.2337 rent=416 "
+                f"marketing=0 theft=0.42 license=0 ongoing=646.6537 profit=1232.992 "
+                f"check=1232.9923 gap=-0.0003"
+            ),
+        ]
+    )
+    walked = walk.walk_log(log, expect_version=VERSION)
+    assert walked.reason != "alarm_selling_no_mkt"

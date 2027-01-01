@@ -9,7 +9,7 @@ namespace ChaoticCEO
     // feed the jewelry flagship shelf. Factories cannot deliver to stores.
     public static class FactoryConnect
     {
-        public const string Version = "1.28.5";
+        public const string Version = "1.28.5.2";
 
         public const string JewelryItem = "ba:itemname_expensivejewelry";
 
