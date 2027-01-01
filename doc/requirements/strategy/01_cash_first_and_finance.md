@@ -8,6 +8,8 @@
 
 **Accepted 2026-12-29** from the transient dropzone notes `loans_working_capital_reserve_roi_strategy.md` and `loan_capital_roi_answers.md`. Those files stay transient. A1-c and B3-a are accepted.
 
+**Accepted 2026-12-31** docs-only fold of dropzone items 4, 6, and 7. Those files stay transient. Lump-sum payoff uses `Available`. The M1 40% cliff row matches the locked 87% formula. Expansion unlocks without waiting on `G5`.
+
 ---
 
 ## Why capital velocity beats cramped top-line
@@ -55,10 +57,12 @@ Promotion efficiency uses live building area and traffic. Prefer lease-hunting (
 | C1/C2 | 50% | Small Internet + Small BB | $600 | Same | $600 | — |
 | D2 285 m² 40-cap | 40% | Sm + Lrg Internet + Small BB | $1,100 | Same | $1,100 | — |
 | D2 | 50% | Sm + Med Internet + Small BB | $850 | Med Internet + Small BB (99.1%) | $750 | $100/d |
-| K1 Office 660 m² | 50% | Small BB + Med BB | $3,000 | Same | $3,000 | — |
-| M1 1,000 m² 75-cap | 40% | Large Billboard | $6,000 | All 3 Internet + Sm/Med BB (97%) | $3,850 | $2,150/d |
-| M1 | 50% | Large Billboard | $6,000 | (same cliff family) | — | — |
+| K1 Office 660 m² | 50% | Small BB + Med BB | $3,000 | Sm + Med Internet + Med BB (97%) | $2,850 | $150/d |
+| M1 1,000 m² 75-cap | 40% | Large Billboard | $6,000 | Same | $6,000 | — |
+| M1 | 50% | Large Billboard | $6,000 | All 3 Internet + Sm/Med BB (97%) | $3,850 | $2,150/d |
 | M1 | 60% | Sm+Med Int + Sm+Med BB | $3,350 | Sm Int + Sm+Med BB (97%) | $3,100 | $250/d |
+
+Locked Build 3682 math: 470 reach on a 1,000 m² M1 at 40% traffic is **87%**, not 97%. The cheapest 97%+ mix there is the **$6,000** Large Billboard. The **$3,850** mix reaches **97%** only at **50%** traffic.
 
 ### Marketing ROI gates (all required)
 
@@ -85,6 +89,8 @@ Unlock expansion when Store N has:
 
 Then site-score the next lot ([03_expansion_squatting_rivals.md](03_expansion_squatting_rivals.md)).
 
+`roi.unlocked` (G1–G4 plus 2 consecutive profitable open days, 3 on Hard) unlocks Store N+1 immediately without waiting on `StoreHealth` `G5` (`ProfitProofDays = 3`), matching `06` `ALARM_G5_HOLD`.
+
 ---
 
 ## Loans (flat interest)
@@ -103,7 +109,7 @@ Build 3682 charges daily interest on the **original** `loan.totalAmount` until t
 - Never borrow to fund an unstaffed store, a severely underpriced SKU (for example `$8.00` gym cover), or a dead billboard.
 - A freshly borrowed Full-CAPEX target spend is exempt from **DaySpend** = 25%.
 - Keep minimum payments while expansion ROIC beats idle cash. A later optional check of whether live notes already sit at the Build 3682 50% minimum-principal floor stays off **10.6a.4i** and **10.6a.4d**.
-- Call `PayOffLoan` only as a **100% lump sum** when Available − Reserve ≥ remaining principal and no higher-ROI store/HQ/warehouse is queued. After Rules T1–T3, that queue is Tiers 1–3 with no pending item. Pending import invoices live inside Reserve once; do not subtract them beside Reserve. Partial extra repayments stay off.
+- Call `PayOffLoan` only as a **100% lump sum** when `Available` ≥ remaining principal and no higher-ROI store/HQ/warehouse is queued. `Available` is already cash minus the 7-day reserve minus pending imports; do not subtract Reserve a second time. After Rules T1–T3, that queue is Tiers 1–3 with no pending item. Partial extra repayments stay off.
 - Refinance a Jensen note once Vantander opens when that is cheaper. **Deferred:** no open story owns this. Do not reopen **10.5-cash.10** or **10.5-cash.11** for it.
 
 `cost.read` must include live loan daily payments (`loan=` must not stay 0 while payments hit cash). `loan.skipped` with `reason=`, live payments, and reserve lands when the loan path is next touched. Until then keep `loan.taken` / `capex.held`.

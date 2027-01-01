@@ -6,6 +6,8 @@
 
 **Accepted 2026-12-29** from the loan / working-capital answers. Dropzone files stay transient.
 
+**Accepted 2026-12-31** docs-only fold of dropzone items 5 and 8. Those files stay transient. Law 4 matches Rules 3 and 7.4. Rule 4 records the shipped hour-8 `g2` stall latch.
+
 ---
 
 ## Supply-chain evolution
@@ -60,7 +62,7 @@ Order T1 from General US Trucks (1 7th Ave) with $5,000 warehouse delivery (~2h)
 1. **Smart Delivery:** recurring 7-day burn × **1.15** top-ups; order Target − WarehouseOnHand. Do not stack a 28-hour multiplier on top of `7 × 1.15` or Import Hub **8.25**.
 2. **Monday 08:00 cash & shelf lock:** Importers charge 100% of invoice and verify free pallet slots at 08:00 on arrival — $1 short cancels the week. That cancel clock is **08:00**, not **02:00**. Pending import invoices due within 48h live inside `Money.Reserve` once; do not subtract them a second time beside Reserve. Factory raw buys and those Monday imports clip on `Money.Available`, not `Money.SpendRoom`. **DaySpend** = 25% stays a CapEx haircut. Tier 0 never borrows for that continuity spend.
 3. **Rank destinations highest-profit first:** LM delivers Stop 1→8; Midtown / Hamptons / Lower Manhattan flagships first.
-4. **Split high-volume SKUs across importers;** suppress bullwhip — do not rewrite targets every morning during 2–3 day hub-fill lag.
+4. **Split high-volume SKUs across importers;** suppress bullwhip via uncensored `DemandProjection` (Rule 7) so dry or hub-lag days never shrink targets, while upward `stockTarget` refreshes still run every cycle per Rule 3.
 5. **Zero-downtime handover:** never remove a store’s Wholesaler line until its hub holds ≥ **RefillDays** (**7**) of physical stock on an active truck route. A temporary vanilla wholesaler bridge may re-attach only while every eligible hub has `< 1` day usable stock before the next `02:00` truck and the shelf will hit `0` before the next post-import `02:00` cycle. Drop that bridge again when the assigned hub holds `DropReady` / `RefillDays`.
 
 ### Build 3682 clock and hub laws (2026-12-28)
@@ -73,7 +75,7 @@ Vanilla clocks stay in engine code. `GetNextDeliveryDay()` returns next Monday. 
 
 **Rule 3 — Recovery before `02:00`.** When a live spoke is `reason=short`, still refresh `stockTarget` and re-run `RankPlans`. Then apply Rule 2. Then attach the temporary wholesaler bridge from law 5. No new hub topology.
 
-**Rule 4 — Observation timing.** `retail.open` latches only at actual store open (`hour == openHour`, e.g. `08:00` for flagship retail), after `02:00` deliveries settle. A pre-truck midnight `totalBags=0` read is not the day's open.
+**Rule 4 — Observation timing.** `retail.open`, post-truck `store.health` (`g2` stock proof), and `g2` `Stall` scoring latch at actual store open (`hour == openHour`, e.g. `08:00` for flagship retail) after `02:00` deliveries settle. A pre-truck midnight `0` read is never the day's open or a `g2` stall strike. Midnight `StoreHealth.DumpDue` still writes morning health before marketing; only the `g2` stall and unstocked refreshes wait for hour 8.
 
 **Rule 5 — Collection gaps.** Emit explicit `0` rows in `hub.stock`. Capture `import.sku.delivered` on the `08:00` arrival hook. Capture `truck.load` / `truck.stock` inside `02:00` dispatch. Stamp `hour` + `phase` on every snapshot. Split `restock.ordered` into start / refresh / zeroed / held. Refresh `routes.csv` after `DropFeeds`. Grain detail: [07](07_analytics_and_monitoring.md).
 

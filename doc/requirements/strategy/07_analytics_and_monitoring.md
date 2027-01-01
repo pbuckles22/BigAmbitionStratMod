@@ -6,6 +6,8 @@
 
 **Accepted 2026-12-28** from the dropzone analytics pack, then updated the same day from the DREAM logging answers. **Accepted 2026-12-29** loan / working-capital telemetry answers add `*.capped` evidence. Production `manual_clear` and an extra 28-hour cover multiplier stay rejected. A second prose runtime log stays rejected. Sacred **07** stays this file.
 
+**Accepted 2026-12-31** docs-only fold of dropzone items 8 and 9. Those files stay transient. Plane 5 records the shipped hour-8 `g2` stall latch. Staged rollout lists landed stories through **21.1.5**. Legal `cover` holds still fail `mktMissFloor` until a later `skip=cover` story.
+
 Every autonomous decision is explainable from `%LocalAppData%\ChaoticCEO\ceo.log`. After **10.6d.3**, atomic SKU rows may live in `trace/` while decision lines stay on `ceo.log`. Units and cash stay conserved. Failures are visible before a store opens dry. Capture stays inside the `Check-SoakWall` budget.
 
 ---
@@ -108,7 +110,7 @@ Clothing Store 57 completed visits only in hours 08–14 while `retail.open` rep
 | 2 State | `load`, `02:00` truck settled, `openHour` open, `22:00` close, `post_roll` | `hub.stock`, `store.stock`, `store.register` with `hour` + `phase` |
 | 3 Intent | Plan write, hold, cap skip, prune | `route.plan`, `restock.ordered` split into start / refresh / zeroed / held |
 | 4 Flow | Exact hook preferred | `import.sku.delivered` at `08:00` arrival; `truck.load` / `truck.stock` inside `02:00` `DoAllWarehouseDeliveries` |
-| 5 Unmet | Dry open, missed drop, held gate | `retail.open` only at `hour == openHour` (e.g. `08:00` for flagship retail); foreign-SKU alerts after load |
+| 5 Unmet | Dry open, missed drop, held gate | `retail.open` only at `hour == openHour` (e.g. `08:00` for flagship retail); post-truck `store.health` (`g2` stock proof) and `g2` `Stall` scoring also latch at that hour; a pre-truck midnight `0` is never a `g2` stall strike; foreign-SKU alerts after load |
 
 `basis=hook_exact` beats `inferred_delta`. Judges never treat an estimate as an exact hook.
 
@@ -190,9 +192,10 @@ Audit order after the upgrade: T3 summaries, then T1 `ceo.log`, then T2 trace, t
 
 ## Staged rollout
 
-1. **10.6a.4g:** `openHour` latch, hour/zero rows, exact `02:00`/`08:00` hooks, `restock.ordered` split, post-`DropFeeds` `routes.csv` refresh, asymmetric failover, temporary vanilla wholesaler bridge.
-2. **10.6a.4e** re-soak and **10.6a.4i** marketing peak + evidence landed. Next is **10.6a.4j** flagship cashier staffing and register scaling, then **10.6a.4d** factory raw Available cap plus T1 clip evidence, then **10.6a.4h** hub monitor. **4h** writes the foreign-SKU bug file offline from `ceo.log` and rebalances only if the data proves a move. StockTrace stays on `ceo.log` through **4h**.
-3. After **10.6a.4h**: **10.6d.1** audit live logs against this file; **10.6d.2** archive / compact / clean legacy logs; **10.6d.3** LogRouter, 7-day T2 purge, `store_daily.csv`, additive `telemetry.csv` debt / reserve columns, `money.eval`, Judge-Soak evidence gates, offline DREAM loader. Then **10.6a.5**.
-4. Later: `decision_id`, offline mass-balance residual, five-state judge, `Check-SupplyTrace.py` as a gate.
+1. **10.6a.4g** landed: `openHour` latch, hour/zero rows, exact `02:00`/`08:00` hooks, `restock.ordered` split, post-`DropFeeds` `routes.csv` refresh, asymmetric failover, temporary vanilla wholesaler bridge.
+2. **10.6a.4e**, **10.6a.4i**, **10.6a.4j**, **10.6a.4d**, and **10.6a.4h** landed. **4h** writes the foreign-SKU bug file offline from `ceo.log` and rebalances only if the data proves a move.
+3. **10.6d.1**, **10.6d.2**, and **10.6d.3** landed: live-log audit, archive / compact / clean, LogRouter, 7-day T2 purge, `store_daily.csv`, additive `telemetry.csv` debt / reserve columns, `money.eval`, Judge-Soak evidence gates, and the offline DREAM loader.
+4. **10.6a.5** and Epic **21** through **21.1.5** landed. Next is **21.1.6** post-split speed proof. **10.6a.6** stays after that proof.
+5. Later: `decision_id`, offline mass-balance residual, five-state judge, `Check-SupplyTrace.py` as a gate.
 
 Do not log per-frame. Do not hardcode flagship paper-bag stream names. Do not remint `cp_04` for the inherited Gym Hub pile. Docs-only cement of this file does not bump the public version.

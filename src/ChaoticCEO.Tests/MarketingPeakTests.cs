@@ -182,8 +182,8 @@ public class MarketingPeakTests
     [Fact]
     public void Marketing_m1_3850_mix_reaches_87_not_the_97_in_the_strategy_table()
     {
-        // Doctrine 01 calibration row M1 / 40% claims 97% for all three Internet
-        // plus Small and Medium Billboard ($3,850, 470 reach). Tracked in TECH_DEBT.md.
+        // Doctrine 01 M1 / 40% cliff is the $6,000 Large Billboard. The $3,850
+        // mix (470 reach) reaches 87% at 40% traffic, and 97% only at 50% traffic.
         Assert.Equal(87, Marketing.PromotionTotal(1000, 40, 1m, 1m, 470));
         Assert.Equal(90, Marketing.PromotionTotal(1000, 43, 1m, 1m, 470));
         Assert.Equal(6000m, Marketing.Cheapest(1000, 40, 1m, 1m).DailyCost);
