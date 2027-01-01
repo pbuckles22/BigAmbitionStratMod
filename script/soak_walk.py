@@ -714,6 +714,10 @@ def walk_log(
     retail_connected = False
     retail_connected_day = 0
     retail_g2 = False
+    jewelry_street = ""
+    jewelry_number = ""
+    jewelry_g2 = False
+    jewelry_g2_day = 0
     retail_short = False
     retail_stamp_cash = False
     retail_inside_load = False
@@ -991,6 +995,9 @@ def walk_log(
                                 )
                             )
                             break
+            elif store_type == "ba:businesstype_jewelrystore":
+                jewelry_street = fields.get("street", "") or ""
+                jewelry_number = fields.get("number", "") or ""
             else:
                 retail_short = True
             steps.append(
@@ -1780,6 +1787,10 @@ def walk_log(
             flagship = f"{retail_street} {retail_number}".strip()
             if retail_street and retail_number and place == flagship and fields.get("g2") == "true":
                 retail_g2 = True
+            jewelry_place = f"{jewelry_street} {jewelry_number}".strip()
+            if jewelry_street and jewelry_number and place == jewelry_place and fields.get("g2") == "true":
+                jewelry_g2 = True
+                jewelry_g2_day = day or jewelry_g2_day
             continue
 
         if line.startswith("desk.met "):
@@ -2087,6 +2098,15 @@ def walk_log(
             return finish("fail", "missing_factory_live")
         if judged.status == "pass":
             return finish("pending", "waiting_for_factory_live")
+    want_jewelry_g2 = until_reason == "jewelry_g2"
+    if want_jewelry_g2:
+        if jewelry_g2:
+            return finish("pass", "jewelry_g2", jewelry_g2_day or soak_day)
+        jewelry_g2_until = until_day if until_day > 40 else 100
+        if soak_day > jewelry_g2_until or finished_day >= jewelry_g2_until:
+            return finish("fail", "missing_jewelry_g2")
+        if judged.status == "pass":
+            return finish("pending", "waiting_for_jewelry_g2")
     want_factory_raw = until_reason == "factory_raw" or want_raw_cap
     if want_factory_raw:
         if hold_fail and judged.status == "pass":

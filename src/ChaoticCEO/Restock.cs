@@ -565,7 +565,7 @@ namespace ChaoticCEO
                 return rows;
             }
 
-            var clothing = NeedsClothing(needs);
+            var opening = NeedsClothing(needs) || NeedsJewelry(needs);
             foreach (var level in levels)
             {
                 if (level == null)
@@ -574,13 +574,19 @@ namespace ChaoticCEO
                 }
 
                 var daily = level.Daily;
-                if (clothing
+                if (opening
                     && level.Family == "durables"
                     && level.OnHand <= 0
                     && level.Daily <= 0
                     && !level.Ordered)
                 {
                     daily = Wholesaler.OpeningDailyGuess;
+                    if (NeedsJewelry(needs)
+                        && !NeedsClothing(needs)
+                        && FactoryConnect.JewelryOpeningDaily > daily)
+                    {
+                        daily = FactoryConnect.JewelryOpeningDaily;
+                    }
                 }
 
                 rows.Add(new WarehouseLevel(
@@ -604,15 +610,17 @@ namespace ChaoticCEO
         {
             var sold = StoreSkus(family ?? "", sales);
             var picked = SoldOnCatalog(sold, catalog);
-            var clothing = ClothingOnCatalog(catalog, needs);
+            var opening = UnionSkus(
+                ClothingOnCatalog(catalog, needs),
+                JewelryOnCatalog(catalog, needs));
             if (picked.Count > 0)
             {
-                return UnionSkus(picked, clothing);
+                return UnionSkus(picked, opening);
             }
 
-            if (clothing.Count > 0)
+            if (opening.Count > 0)
             {
-                return clothing;
+                return opening;
             }
 
             return Array.Empty<string>();
@@ -639,7 +647,34 @@ namespace ChaoticCEO
                 }
             }
 
+            if (name == FactoryConnect.CheapJewelry)
+            {
+                return Cover(FactoryConnect.JewelryOpeningDaily);
+            }
+
             return Cover(daily);
+        }
+
+        public static IReadOnlyList<string> JewelryOnCatalog(
+            IReadOnlyList<string>? catalog,
+            IReadOnlyList<GoodsNeed>? needs)
+        {
+            var rows = new List<string>();
+            if (catalog == null || !NeedsJewelry(needs))
+            {
+                return rows;
+            }
+
+            foreach (var offer in catalog)
+            {
+                if (offer == FactoryConnect.CheapJewelry && !rows.Contains(offer))
+                {
+                    rows.Add(offer);
+                    break;
+                }
+            }
+
+            return rows;
         }
 
         public static IReadOnlyList<string> ClothingOnCatalog(
@@ -735,6 +770,42 @@ namespace ChaoticCEO
             return -1;
         }
 
+        public static bool SellsCheapJewelry(IReadOnlyList<string>? catalog)
+        {
+            if (catalog == null)
+            {
+                return false;
+            }
+
+            foreach (var offer in catalog)
+            {
+                if (offer == FactoryConnect.CheapJewelry)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public static int JewelryImporter(IReadOnlyList<IReadOnlyList<string>>? catalogs)
+        {
+            if (catalogs == null)
+            {
+                return -1;
+            }
+
+            for (var i = 0; i < catalogs.Count; i++)
+            {
+                if (SellsCheapJewelry(catalogs[i]))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
         public static bool ShouldStartClothingDelivery(bool isActive)
         {
             return !isActive;
@@ -761,6 +832,30 @@ namespace ChaoticCEO
                     {
                         return true;
                     }
+                }
+            }
+
+            return false;
+        }
+
+        public static bool NeedsJewelry(IReadOnlyList<GoodsNeed>? needs)
+        {
+            if (needs == null)
+            {
+                return false;
+            }
+
+            foreach (var need in needs)
+            {
+                if (need == null || string.IsNullOrEmpty(need.Item))
+                {
+                    continue;
+                }
+
+                if (need.Item == FactoryConnect.CheapJewelry
+                    || need.Item == FactoryConnect.JewelryItem)
+                {
+                    return true;
                 }
             }
 

@@ -30,6 +30,11 @@ public class ConnectLiveTests
         Assert.Equal(ChaoticCEO.Wholesaler.OpeningDailyGuess, StoreConnect.OpeningDaily("ba:itemname_classiccheapfemaleclothing", 0));
         Assert.Equal(ChaoticCEO.Wholesaler.OpeningDailyGuess, StoreConnect.OpeningDaily("ba:itemname_paperbag", 0));
         Assert.Equal(1, StoreConnect.OpeningDaily("ba:itemname_cheapgift", 0));
+        Assert.Equal(FactoryConnect.JewelryOpeningDaily, StoreConnect.OpeningDaily("ba:itemname_cheapjewelry", 0));
+        Assert.Equal(
+            StoreConnect.SmartTarget(FactoryConnect.JewelryOpeningDaily),
+            StoreConnect.SmartTarget(StoreConnect.OpeningDaily("ba:itemname_cheapjewelry", 0)));
+        Assert.True(StoreConnect.SmartTarget(StoreConnect.OpeningDaily("ba:itemname_cheapjewelry", 0)) > 9);
         Assert.Equal(4, StoreConnect.OpeningDaily("ba:itemname_classiccheapfemaleclothing", 4));
         Assert.NotEqual(Restock.Cover(daily: 6), StoreConnect.SmartTarget(daily: 6));
         Assert.NotEqual(Supply.RefillDays * 6, StoreConnect.SmartTarget(daily: 6));

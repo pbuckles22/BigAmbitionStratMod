@@ -100,7 +100,7 @@ namespace ChaoticCEO
 
         private static string LoadVersion()
         {
-            return "1.28.5.2";
+            return "1.28.5.3";
         }
     }
 }

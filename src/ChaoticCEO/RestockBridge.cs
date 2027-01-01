@@ -70,6 +70,7 @@ namespace ChaoticCEO
                 {
                     RefreshActive(localAppData, current, levels, sales, needs);
                     PlaceClothing(localAppData, current, levels, sales, needs);
+                    PlaceJewelry(localAppData, current, levels, sales, needs);
                     return;
                 }
 
@@ -85,6 +86,7 @@ namespace ChaoticCEO
                 }
 
                 PlaceClothing(localAppData, current, levels, sales, needs);
+                PlaceJewelry(localAppData, current, levels, sales, needs);
             }
             catch (Exception ex)
             {
@@ -452,6 +454,176 @@ namespace ChaoticCEO
             }
 
             return null;
+        }
+
+        private static void PlaceJewelry(
+            string localAppData,
+            GameInstance current,
+            IReadOnlyList<WarehouseLevel> levels,
+            IReadOnlyList<DailyUnits>? sales,
+            IReadOnlyList<GoodsNeed>? needs)
+        {
+            if (!Restock.NeedsJewelry(needs) || levels == null)
+            {
+                return;
+            }
+
+            WarehouseLevel? home = null;
+            foreach (var level in levels)
+            {
+                if (level != null && level.Warehouse.Length > 0)
+                {
+                    home = level;
+                    break;
+                }
+            }
+
+            if (home == null)
+            {
+                return;
+            }
+
+            var warehouse = FindWarehouse(current, home.Warehouse);
+            var partnership = FindJewelryPartnership(current);
+            if (warehouse == null || partnership == null)
+            {
+                Record(localAppData, Restock.HeldLine(current.Day, home.Warehouse, "importer"));
+                return;
+            }
+
+            if (!DeliveryHelper.CanModifyContract(partnership.nextDeliveryDay) && partnership.isActive)
+            {
+                LogHeldContract(localAppData, current.Day, home.Warehouse);
+                return;
+            }
+
+            partnership.AddMissingImportProducts();
+            var previousTarget = partnership.isTarget;
+            var previousRepeat = partnership.isRepeatingOrder;
+            var snapshot = Snapshot(partnership);
+            var assigned = AssignJewelry(partnership, warehouse, sales, needs);
+            if (assigned.Count == 0)
+            {
+                Record(localAppData, Restock.HeldLine(current.Day, home.Warehouse, "sku"));
+                return;
+            }
+
+            partnership.isTarget = true;
+            partnership.isRepeatingOrder = true;
+            if (Restock.ShouldStartClothingDelivery(partnership.isActive))
+            {
+                var invoice = (decimal)partnership.NextDeliveryTotal;
+                var needed = 0;
+                foreach (var product in assigned)
+                {
+                    needed += Restock.PalletsNeeded(product.amount, BoxSize(product.itemName));
+                }
+
+                var cash = (decimal)current.Money;
+                var gate = Restock.MondayLock(cash, invoice, FreePallets(warehouse), needed);
+                if (!Restock.CanStart(gate))
+                {
+                    Restore(partnership, snapshot);
+                    partnership.isTarget = previousTarget;
+                    partnership.isRepeatingOrder = previousRepeat;
+                    Record(localAppData, Restock.HeldLine(current.Day, home.Warehouse, gate.Reason));
+                    return;
+                }
+
+                partnership.isActive = true;
+                partnership.nextDeliveryDay = DeliveryHelper.GetNextDeliveryDay();
+            }
+
+            SaveGameManager.MarkChange();
+            if (OrderedOnce.Add(home.Warehouse + "\njewelry\n" + current.Day.ToString(CultureInfo.InvariantCulture)))
+            {
+                var amount = 0;
+                foreach (var product in assigned)
+                {
+                    amount += product.amount;
+                }
+
+                Record(
+                    localAppData,
+                    Restock.Line(
+                        current.Day,
+                        new RestockOrder(
+                            home.Warehouse,
+                            "durables",
+                            amount,
+                            GameApi.Live().Call("purchasing plan"),
+                            GameApi.Live().Call("importer order")))
+                        + DemandProjection.FamilyEvidence(sales, "durables"));
+            }
+        }
+
+        private static ImportPartnership? FindJewelryPartnership(GameInstance current)
+        {
+            if (current.importPartnerships == null)
+            {
+                return null;
+            }
+
+            foreach (var partnership in current.importPartnerships)
+            {
+                if (partnership == null || string.IsNullOrEmpty(partnership.employeeInstanceId))
+                {
+                    continue;
+                }
+
+                partnership.AddMissingImportProducts();
+                if (Restock.SellsCheapJewelry(Catalog(partnership)))
+                {
+                    return partnership;
+                }
+            }
+
+            return null;
+        }
+
+        private static List<ImportProduct> AssignJewelry(
+            ImportPartnership partnership,
+            BuildingRegistration warehouse,
+            IReadOnlyList<DailyUnits>? sales,
+            IReadOnlyList<GoodsNeed>? needs)
+        {
+            var assigned = new List<ImportProduct>();
+            var picked = Restock.JewelryOnCatalog(Catalog(partnership), needs);
+            if (picked.Count == 0 || partnership.products == null)
+            {
+                return assigned;
+            }
+
+            foreach (var product in partnership.products)
+            {
+                if (product == null || string.IsNullOrEmpty(product.itemName))
+                {
+                    continue;
+                }
+
+                var wanted = false;
+                foreach (var item in picked)
+                {
+                    if (item == product.itemName)
+                    {
+                        wanted = true;
+                        break;
+                    }
+                }
+
+                if (!wanted)
+                {
+                    continue;
+                }
+
+                var skuDaily = Restock.SkuDaily(product.itemName, sales);
+                var cover = Restock.OpeningCover(product.itemName, skuDaily);
+                product.amount = cover > 0 ? cover : Restock.Cover(Wholesaler.OpeningDailyGuess);
+                product.assignedWarehouse = warehouse.Address;
+                assigned.Add(product);
+            }
+
+            return assigned;
         }
 
         private static List<ImportProduct> AssignClothing(

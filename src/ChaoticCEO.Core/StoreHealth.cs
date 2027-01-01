@@ -228,6 +228,27 @@ namespace ChaoticCEO
             return day > 0 && day != lastDumpDay;
         }
 
+        // Doctrine 04 Rule 4. Store open is 08:00, after 02:00 trucks settle.
+        public const int OpenDumpHour = 8;
+
+        public static bool OpenDumpDue(int day, int hour, int lastOpenDumpDay, bool anyUnstocked)
+        {
+            return day > 0 && hour >= OpenDumpHour && day != lastOpenDumpDay && anyUnstocked;
+        }
+
+        public static bool AnyUnstocked()
+        {
+            foreach (var row in _latest.Values)
+            {
+                if (row != null && !row.Stocked)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         // 10.5-cash.5a. Unstaffed gym (no cashier, no station seats) is G3 on cleaner + satisfaction.
         // A staffed gym still needs specialists. Retail still needs a register.
         public static bool StationRequired(string? businessType, int openHour, int closeHour)

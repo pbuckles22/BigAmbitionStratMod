@@ -132,6 +132,11 @@ namespace ChaoticCEO
 
         public static StallPick Track(string localAppData, StoreHealth? health, int day)
         {
+            return Track(localAppData, health, day, StoreHealth.OpenDumpHour);
+        }
+
+        public static StallPick Track(string localAppData, StoreHealth? health, int day, int hour)
+        {
             if (health == null || string.IsNullOrEmpty(health.Place) || day <= 0)
             {
                 return StallPick.None();
@@ -141,6 +146,12 @@ namespace ChaoticCEO
             if (gate.Length == 0 || gate == "layout")
             {
                 States.Remove(health.Place);
+                return StallPick.None();
+            }
+
+            // Doctrine 04 Rule 4. A pre-truck midnight g2 miss is not the day's stock.
+            if (gate == "g2" && hour < StoreHealth.OpenDumpHour)
+            {
                 return StallPick.None();
             }
 

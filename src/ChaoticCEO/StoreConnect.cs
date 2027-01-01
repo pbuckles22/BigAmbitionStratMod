@@ -73,6 +73,11 @@ namespace ChaoticCEO
                 }
             }
 
+            if (name == FactoryConnect.CheapJewelry)
+            {
+                return FactoryConnect.JewelryOpeningDaily;
+            }
+
             return 1;
         }
 

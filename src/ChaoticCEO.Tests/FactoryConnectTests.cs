@@ -1,10 +1,12 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using ChaoticCEO;
 using Xunit;
 
 namespace ChaoticCEO.Tests;
 
+[Collection(nameof(CeoLedgerState))]
 public class FactoryConnectTests
 {
     private const string HqStreet = "ba:street_thirdavenue";
@@ -697,6 +699,273 @@ public class FactoryConnectTests
     }
 
     [Fact]
+    public void Chain_jewelry_need_then_cheap_import_then_hub_feed_then_g2()
+    {
+        // Chain: jewelry flagship rented → cheapjewelry need → skip garment importer → Bluestone cheapjewelry → jewelry hub feed → shelf cargo → g2 true
+        var needs = new List<GoodsNeed>();
+        var burn = new List<DailyUnits>();
+        Supply.FromStore(
+            needs,
+            burn,
+            BusinessTypes.JewelryStore,
+            "ba:street_eighthstreet 9",
+            System.Array.Empty<string>(),
+            System.Array.Empty<SaleTick>(),
+            FactoryConnect.JewelryCatalog());
+        Assert.Contains(needs, need => need.Item == CheapJewelry);
+
+        var unitedOcean = new[]
+        {
+            Clothing,
+            PaperBag,
+        };
+        var bluestone = new[]
+        {
+            PaperBag,
+            CheapJewelry,
+        };
+        var clothingAndJewelry = new List<GoodsNeed>(needs)
+        {
+            new GoodsNeed("ba:street_fifthavenue 57", Clothing),
+        };
+        Assert.Equal(-1, Restock.JewelryImporter(new IReadOnlyList<string>[] { unitedOcean }));
+        Assert.Equal(1, Restock.JewelryImporter(new IReadOnlyList<string>[] { unitedOcean, bluestone }));
+        var opening = Restock.OpeningSkus(
+            "durables",
+            System.Array.Empty<DailyUnits>(),
+            bluestone,
+            clothingAndJewelry);
+        Assert.Contains(CheapJewelry, opening);
+        Assert.DoesNotContain(Jewelry, opening);
+        Assert.DoesNotContain(Clothing, opening);
+        Assert.Equal(
+            Restock.Cover(FactoryConnect.JewelryOpeningDaily),
+            Restock.OpeningCover(CheapJewelry, 0));
+        Assert.Equal(
+            StoreConnect.SmartTarget(FactoryConnect.JewelryOpeningDaily),
+            StoreConnect.SmartTarget(StoreConnect.OpeningDaily(CheapJewelry, 0)));
+        Assert.True(TypedHub.ShouldFeed(BusinessTypes.JewelryStore, CheapJewelry));
+        Assert.True(FactoryConnect.ImportHubFeeds(CheapJewelry));
+
+        var stocked = StoreHealth.Assess(
+            new StoreFacts(
+                "ba:street_eighthstreet 9",
+                temporarilyClosed: false,
+                FactoryConnect.JewelryCatalog(),
+                new Dictionary<string, int>(StringComparer.Ordinal)
+                {
+                    [CheapJewelry] = 25,
+                    [Jewelry] = 355,
+                    [PaperBag] = 392,
+                },
+                registerStaffed: true,
+                cleanerStaffed: true,
+                staffSatisfaction: 80f,
+                scheduledOpen: true,
+                dailyCustomers: 43,
+                dailyRevenue: 86843.68m,
+                recentOpenDayProfits: new[] { 92196.76m, 90144.04m, 80191.85m },
+                businessType: BusinessTypes.JewelryStore));
+        // Winner: g2 true once cheap jewelry sits with expensive jewelry and bags.
+        Assert.True(stocked.Stocked);
+        Assert.NotEqual("g2", Stall.FailedGate(stocked));
+    }
+
+    [Fact]
+    public void Chain_missing_cheapjewelry_keeps_jewelry_g2_false_and_stalls()
+    {
+        // Chain: jewelry flagship rented → cheapjewelry need → import cheapjewelry → empty cheap shelf → g2 false → stuck
+        var needs = new List<GoodsNeed>();
+        Supply.FromStore(
+            needs,
+            new List<DailyUnits>(),
+            BusinessTypes.JewelryStore,
+            "ba:street_eighthstreet 9",
+            System.Array.Empty<string>(),
+            System.Array.Empty<SaleTick>(),
+            FactoryConnect.JewelryCatalog());
+        var opening = Restock.OpeningSkus(
+            "durables",
+            System.Array.Empty<DailyUnits>(),
+            new[] { PaperBag, CheapJewelry },
+            needs);
+        var emptyCheap = StoreHealth.Assess(
+            new StoreFacts(
+                "ba:street_eighthstreet 9",
+                temporarilyClosed: false,
+                FactoryConnect.JewelryCatalog(),
+                new Dictionary<string, int>(StringComparer.Ordinal)
+                {
+                    [CheapJewelry] = 0,
+                    [Jewelry] = 355,
+                    [PaperBag] = 392,
+                },
+                registerStaffed: true,
+                cleanerStaffed: true,
+                staffSatisfaction: 80f,
+                scheduledOpen: true,
+                dailyCustomers: 43,
+                dailyRevenue: 86843.68m,
+                recentOpenDayProfits: new[] { 92196.76m, 90144.04m, 80191.85m },
+                businessType: BusinessTypes.JewelryStore));
+        // Winner: missing cheap jewelry. Expensive jewelry sales do not clear g2.
+        Assert.Contains(CheapJewelry, opening);
+        Assert.False(emptyCheap.Stocked);
+        Assert.Equal("g2", Stall.FailedGate(emptyCheap));
+        var pause = Stall.Decide(emptyCheap, Stall.StuckDays, new[] { "restock" });
+        Assert.True(pause.Pause);
+    }
+
+    [Fact]
+    public void Chain_jewelry_midnight_zero_then_post_truck_73_clears_g2_and_avoids_stuck()
+    {
+        // Chain: jewelry flagship rented → cheapjewelry need → skip garment importer → Bluestone cheapjewelry → jewelry hub feed → midnight g2 false → hour 2 shelf 73 → hour 8 g2 true → stall clear
+        var tempDir = Path.Combine(Path.GetTempPath(), "ceo-jewelry-open-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            StoreHealth.Reset();
+            Stall.Clear();
+            var needs = new List<GoodsNeed>();
+            Supply.FromStore(
+                needs,
+                new List<DailyUnits>(),
+                BusinessTypes.JewelryStore,
+                "ba:street_eighthstreet 9",
+                System.Array.Empty<string>(),
+                System.Array.Empty<SaleTick>(),
+                FactoryConnect.JewelryCatalog());
+            Assert.Contains(needs, need => need.Item == CheapJewelry);
+
+            var midnight = JewelryShelf(cheap: 0);
+            StoreHealth.RecordMany(tempDir, new[] { midnight });
+            Assert.False(midnight.Stocked);
+            Assert.True(StoreHealth.AnyUnstocked());
+            Assert.False(StoreHealth.OpenDumpDue(day: 95, hour: 0, lastOpenDumpDay: 94, anyUnstocked: true));
+            Assert.False(Stall.Track(tempDir, midnight, day: 95, hour: 0).Pause);
+
+            var open = JewelryShelf(cheap: 73);
+            Assert.True(StoreHealth.OpenDumpDue(day: 95, hour: 8, lastOpenDumpDay: 94, anyUnstocked: StoreHealth.AnyUnstocked()));
+            StoreHealth.RecordMany(tempDir, new[] { open });
+            // Winner: hour 8 post-truck cargo. Midnight g2=false does not pause.
+            Assert.True(open.Stocked);
+            Assert.False(StoreHealth.AnyUnstocked());
+            Assert.False(Stall.Track(tempDir, open, day: 95, hour: 8).Pause);
+            Assert.NotEqual("g2", Stall.FailedGate(open));
+        }
+        finally
+        {
+            StoreHealth.Reset();
+            Stall.Clear();
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void Chain_jewelry_still_zero_after_post_truck_open_still_pauses_stuck()
+    {
+        // Chain: jewelry flagship rented → cheapjewelry need → import cheapjewelry → empty cheap shelf → hour 8 still g2 false → stuck
+        var tempDir = Path.Combine(Path.GetTempPath(), "ceo-jewelry-stuck-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            StoreHealth.Reset();
+            Stall.Clear();
+            var empty = JewelryShelf(cheap: 0);
+            Assert.True(StoreHealth.OpenDumpDue(day: 95, hour: 8, lastOpenDumpDay: 94, anyUnstocked: true));
+            StoreHealth.RecordMany(tempDir, new[] { empty });
+            Stall.Track(tempDir, empty, day: 93, hour: 8);
+            Stall.Track(tempDir, empty, day: 94, hour: 8);
+            var remedy = Stall.Track(tempDir, empty, day: 95, hour: 8);
+            Assert.Equal("restock", remedy.Action);
+            Stall.Track(tempDir, empty, day: 96, hour: 8);
+            Stall.Track(tempDir, empty, day: 97, hour: 8);
+            var pause = Stall.Track(tempDir, empty, day: 98, hour: 8);
+            // Winner: missing cheap jewelry after open still pauses. Hour 8 does not weaken the SKU lock.
+            Assert.True(pause.Pause);
+            Assert.Equal("g2", pause.Gate);
+        }
+        finally
+        {
+            StoreHealth.Reset();
+            Stall.Clear();
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void Chain_jewelry_opening_cover_holds_cheap_shelf_from_day_93_through_day_99()
+    {
+        // Chain: jewelry flagship rented → cheapjewelry need → skip garment importer → Bluestone cheapjewelry → Import Hub → jewelry hub feed → shelf cargo → g2 true → days 93-99 cheap shelf hold
+        const int liveBurn = 69;
+        var needs = new List<GoodsNeed>();
+        Supply.FromStore(
+            needs,
+            new List<DailyUnits>(),
+            BusinessTypes.JewelryStore,
+            "ba:street_eighthstreet 9",
+            System.Array.Empty<string>(),
+            System.Array.Empty<SaleTick>(),
+            FactoryConnect.JewelryCatalog());
+        Assert.Contains(needs, need => need.Item == CheapJewelry);
+        var unitedOcean = new[] { Clothing, PaperBag };
+        var bluestone = new[] { PaperBag, CheapJewelry };
+        Assert.Equal(-1, Restock.JewelryImporter(new IReadOnlyList<string>[] { unitedOcean }));
+        Assert.Equal(1, Restock.JewelryImporter(new IReadOnlyList<string>[] { unitedOcean, bluestone }));
+        var opening = Restock.OpeningSkus(
+            "durables",
+            System.Array.Empty<DailyUnits>(),
+            bluestone,
+            needs);
+        Assert.Contains(CheapJewelry, opening);
+        Assert.True(TypedHub.ShouldFeed(BusinessTypes.JewelryStore, CheapJewelry));
+        Assert.True(FactoryConnect.ImportHubFeeds(CheapJewelry));
+
+        var cover = Restock.OpeningCover(CheapJewelry, 0);
+        var spoke = StoreConnect.SmartTarget(StoreConnect.OpeningDaily(CheapJewelry, 0));
+        Assert.True(cover > Restock.Cover(Wholesaler.OpeningDailyGuess));
+        Assert.True(spoke > 9);
+        Assert.True(cover >= spoke);
+
+        var hub = cover;
+        var shelf = 0;
+        var daily = 0;
+        for (var day = 93; day <= 99; day++)
+        {
+            var target = StoreConnect.SmartTarget(StoreConnect.OpeningDaily(CheapJewelry, daily));
+            var need = target - shelf;
+            if (need > 0)
+            {
+                var moved = need < hub ? need : hub;
+                shelf += moved;
+                hub -= moved;
+            }
+
+            var open = JewelryShelf(cheap: shelf);
+            Assert.True(shelf > 0, "day " + day + " hour 8 shelf");
+            Assert.True(open.Stocked);
+            Assert.NotEqual("g2", Stall.FailedGate(open));
+            shelf -= liveBurn;
+            Assert.True(shelf >= 0, "day " + day + " close shelf");
+            daily = liveBurn;
+        }
+
+        // Winner: week cover. 207 with a 9-unit spoke stockouts on day 93.
+        Assert.True(cover > 207);
+        var thinHub = Restock.Cover(Wholesaler.OpeningDailyGuess);
+        var thinSpoke = StoreConnect.SmartTarget(1);
+        var thinShelf = thinSpoke < thinHub ? thinSpoke : thinHub;
+        Assert.Equal(9, thinSpoke);
+        thinShelf -= thinSpoke;
+        Assert.Equal(0, thinShelf);
+        Assert.False(JewelryShelf(cheap: thinShelf).Stocked);
+    }
+
+    [Fact]
     public void Chain_direct_factory_to_store_loses_to_the_jewelry_hub()
     {
         // Chain: Phase D gate → Factory diploma → rent Factory → stamp Jewelry blueprint → bind raw inputs → 24/7 shifts → units produced → weekly raw cover → Available cap → Factory LM → Jewelry hub → retail shelf
@@ -743,5 +1012,28 @@ public class FactoryConnectTests
     private static LogisticsWarehouse Warehouse(string street, int number)
     {
         return new LogisticsWarehouse(street, number, factory: true);
+    }
+
+    private static StoreHealth JewelryShelf(int cheap)
+    {
+        return StoreHealth.Assess(
+            new StoreFacts(
+                "ba:street_eighthstreet 9",
+                temporarilyClosed: false,
+                FactoryConnect.JewelryCatalog(),
+                new Dictionary<string, int>(StringComparer.Ordinal)
+                {
+                    [CheapJewelry] = cheap,
+                    [Jewelry] = 355,
+                    [PaperBag] = 392,
+                },
+                registerStaffed: true,
+                cleanerStaffed: true,
+                staffSatisfaction: 80f,
+                scheduledOpen: true,
+                dailyCustomers: 53,
+                dailyRevenue: 100493m,
+                recentOpenDayProfits: new[] { 14472.42m, 98117.14m, 93364.61m },
+                businessType: BusinessTypes.JewelryStore));
     }
 }

@@ -391,6 +391,68 @@ public class StoreHealthTests
     }
 
     [Fact]
+    public void StoreHealth_jewelry_g2_stays_false_when_cheapjewelry_is_missing()
+    {
+        // Harvest: 1.28.5.2 8th Street 9 held expensive jewelry and paper bags
+        // while cheapjewelry never landed. g2 stayed false and day 95 paused stuck.
+        var catalog = Wholesaler.Catalog(BusinessTypes.JewelryStore);
+        var cargo = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["ba:itemname_expensivejewelry"] = 355,
+            ["ba:itemname_paperbag"] = 392,
+            ["ba:itemname_cheapjewelry"] = 0,
+        };
+
+        var health = StoreHealth.Assess(
+            new StoreFacts(
+                "ba:street_eighthstreet 9",
+                temporarilyClosed: false,
+                catalog,
+                cargo,
+                registerStaffed: true,
+                cleanerStaffed: true,
+                staffSatisfaction: 80f,
+                scheduledOpen: true,
+                dailyCustomers: 43,
+                dailyRevenue: 86843.68m,
+                recentOpenDayProfits: new[] { 92196.76m, 90144.04m, 80191.85m },
+                businessType: BusinessTypes.JewelryStore));
+
+        Assert.False(health.Stocked);
+        Assert.Equal("g2", Stall.FailedGate(health));
+    }
+
+    [Fact]
+    public void StoreHealth_jewelry_g2_passes_when_cheap_expensive_and_bags_are_on_hand()
+    {
+        var catalog = Wholesaler.Catalog(BusinessTypes.JewelryStore);
+        var cargo = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["ba:itemname_cheapjewelry"] = 25,
+            ["ba:itemname_expensivejewelry"] = 355,
+            ["ba:itemname_paperbag"] = 392,
+        };
+
+        var health = StoreHealth.Assess(
+            new StoreFacts(
+                "ba:street_eighthstreet 9",
+                temporarilyClosed: false,
+                catalog,
+                cargo,
+                registerStaffed: true,
+                cleanerStaffed: true,
+                staffSatisfaction: 80f,
+                scheduledOpen: true,
+                dailyCustomers: 43,
+                dailyRevenue: 86843.68m,
+                recentOpenDayProfits: new[] { 92196.76m, 90144.04m, 80191.85m },
+                businessType: BusinessTypes.JewelryStore));
+
+        Assert.True(health.Stocked);
+        Assert.NotEqual("g2", Stall.FailedGate(health));
+    }
+
+    [Fact]
     public void StoreHealth_line_names_each_gate_for_the_evidence_sink()
     {
         var dir = Directory.CreateDirectory(
@@ -566,6 +628,84 @@ public class StoreHealthTests
     }
 
     [Fact]
+    public void StoreHealth_open_dump_waits_for_post_truck_open_hour_and_skips_when_stocked()
+    {
+        // Harvest: 1.28.5.3 8th Street 9. Midnight cargo was 0; hour 2 landed
+        // cheap jewelry. Rule 4 scores g2 at store open, after the truck.
+        Assert.Equal(8, StoreHealth.OpenDumpHour);
+        Assert.False(StoreHealth.OpenDumpDue(day: 95, hour: 0, lastOpenDumpDay: 94, anyUnstocked: true));
+        Assert.False(StoreHealth.OpenDumpDue(day: 95, hour: 7, lastOpenDumpDay: 94, anyUnstocked: true));
+        Assert.True(StoreHealth.OpenDumpDue(day: 95, hour: 8, lastOpenDumpDay: 94, anyUnstocked: true));
+        Assert.False(StoreHealth.OpenDumpDue(day: 95, hour: 9, lastOpenDumpDay: 95, anyUnstocked: true));
+        Assert.False(StoreHealth.OpenDumpDue(day: 95, hour: 8, lastOpenDumpDay: 94, anyUnstocked: false));
+        Assert.False(StoreHealth.OpenDumpDue(day: 0, hour: 8, lastOpenDumpDay: 0, anyUnstocked: true));
+    }
+
+    [Fact]
+    public void StoreHealth_any_unstocked_clears_after_post_truck_record_many()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "ceo-open-health-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            StoreHealth.Reset();
+            Stall.Clear();
+            var empty = JewelryHealth(cheap: 0);
+            Assert.False(empty.Stocked);
+            StoreHealth.RecordMany(tempDir, new[] { empty });
+            Assert.NotNull(StoreHealth.Latest("ba:street_eighthstreet 9"));
+            Assert.True(StoreHealth.AnyUnstocked());
+            Assert.False(StoreHealth.Latest("ba:street_eighthstreet 9")!.Stocked);
+
+            var filled = JewelryHealth(cheap: 73);
+            var fresh = StoreHealth.RecordMany(tempDir, new[] { filled });
+            Assert.Contains(fresh, line => line.Contains("g2=true"));
+            Assert.False(StoreHealth.AnyUnstocked());
+            Assert.True(StoreHealth.Latest("ba:street_eighthstreet 9")!.Stocked);
+        }
+        finally
+        {
+            StoreHealth.Reset();
+            Stall.Clear();
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void Stall_track_holds_g2_until_open_hour_then_resets_when_stocked()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "ceo-open-stall-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Stall.Clear();
+            var empty = JewelryHealth(cheap: 0);
+            var midnight93 = Stall.Track(tempDir, empty, day: 93, hour: 0);
+            var midnight94 = Stall.Track(tempDir, empty, day: 94, hour: 0);
+            var midnight95 = Stall.Track(tempDir, empty, day: 95, hour: 0);
+            Assert.False(midnight93.Pause);
+            Assert.False(midnight94.Pause);
+            Assert.False(midnight95.Pause);
+            Assert.False(midnight93.Chosen);
+            Assert.False(midnight94.Chosen);
+            Assert.False(midnight95.Chosen);
+
+            var filled = JewelryHealth(cheap: 73);
+            Assert.False(Stall.Track(tempDir, filled, day: 95, hour: 8).Pause);
+            Assert.NotEqual("g2", Stall.FailedGate(filled));
+        }
+        finally
+        {
+            Stall.Clear();
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public void StoreHealth_open_scheduled_day_with_no_sales_still_fails_selling()
     {
         // Lock: the schedule relief only applies on a closed day. An open day with no sales still fails g4.
@@ -723,6 +863,29 @@ public class StoreHealthTests
             customers,
             revenue,
             openDayProfits ?? new[] { 80m, 90m, 100m });
+    }
+
+    private static StoreHealth JewelryHealth(int cheap)
+    {
+        return StoreHealth.Assess(
+            new StoreFacts(
+                "ba:street_eighthstreet 9",
+                temporarilyClosed: false,
+                Wholesaler.Catalog(BusinessTypes.JewelryStore),
+                new Dictionary<string, int>(StringComparer.Ordinal)
+                {
+                    ["ba:itemname_cheapjewelry"] = cheap,
+                    ["ba:itemname_expensivejewelry"] = 355,
+                    ["ba:itemname_paperbag"] = 392,
+                },
+                registerStaffed: true,
+                cleanerStaffed: true,
+                staffSatisfaction: 80f,
+                scheduledOpen: true,
+                dailyCustomers: 53,
+                dailyRevenue: 100493m,
+                recentOpenDayProfits: new[] { 14472.42m, 98117.14m, 93364.61m },
+                businessType: BusinessTypes.JewelryStore));
     }
 
     private static IReadOnlyDictionary<string, int> FullCargo()

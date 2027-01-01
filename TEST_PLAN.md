@@ -2849,6 +2849,39 @@ Tier 1: `MarketingPeakTests` (`MarketingMiss_zero_sales_day_does_not_count_as_a_
 
 Measured: Judge PASS 2026-12-31 — `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.28.5.2`. Wall `status=pass reason=wall n=27 mean=12.88 meanMod=2876.13`. Day 90 `skip=g3` `staffed=0`; day 91 `skip=zero_sales` `staffed=20`; both `health.check status=pass`. Day 92 selling `staffed=20` with no `skip=g3`. Walk `status=fail reason=stuck day=95` is `gate=g2` and stays out of this slice.
 
+## Bug jewelry cheap-jewelry g2 stall
+
+Public **1.28.5.3**. Doctrine [04](doc/requirements/strategy/04_logistics_and_factories.md) Rules 4 and 7, and jewelry SKU lock `cheapjewelry`, `expensivejewelry`, `paperbag`. Chain: `jewelry flagship rented → cheapjewelry need → skip United Ocean → Bluestone cheapjewelry → Import Hub → jewelry hub feed → midnight g2 false → hour 8 g2 true → days 93-99 cheap shelf hold`. **21.1.6** stays parked.
+
+- Jewelry g2 stays false while `cheapjewelry` is missing, even if expensive jewelry and paper bags are on the shelf.
+- Opening durables restock unions `cheapjewelry` when the jewelry store needs it, and seeds that SKU before the first sale.
+- Cheap jewelry imports from Bluestone (pier 4). United Ocean (pier 3) stays the garment importer and does not sell `cheapjewelry`.
+- Factory expensive jewelry stays off the import order.
+- Midnight `g2=false` is a pre-truck read. Health and stall score jewelry g2 again at hour 8, after the 02:00 truck.
+- Opening cheap-jewelry spoke daily is **75**, so the first shelf target is above the day 93 **9**-unit stockout. Opening import cover is `Cover(75)` and stays above **207**, so the single cheap SKU can carry Monday-to-Monday through day 99.
+- Clothing opening seed stays **25** when jewelry also needs stock. Missing day 92 `import.sku.delivered` for cheap jewelry stays in `TECH_DEBT.md`.
+
+Tier 1: `RestockTests` (`Restock_opening_skus_include_cheap_jewelry_when_the_jewelry_store_needs_it`, `Restock_opening_cover_seeds_cheap_jewelry_before_the_first_sale`, `Restock_orders_opening_seed_for_empty_durables_hub_when_jewelry_needs_exist`, `Restock_clothing_opening_seed_stays_25_when_jewelry_also_needs_stock`, `Restock_opening_skus_are_cheap_jewelry_when_only_the_jewelry_store_needs_stock`, `Restock_garment_importer_is_not_a_cheap_jewelry_source`), `StoreHealthTests` (`StoreHealth_jewelry_g2_stays_false_when_cheapjewelry_is_missing`, `StoreHealth_jewelry_g2_passes_when_cheap_expensive_and_bags_are_on_hand`, `StoreHealth_open_dump_waits_for_post_truck_open_hour_and_skips_when_stocked`, `StoreHealth_any_unstocked_clears_after_post_truck_record_many`, `Stall_track_holds_g2_until_open_hour_then_resets_when_stocked`), `ConnectLiveTests` (`Connect_smart_delivery_target_is_seven_day_burn_times_1_15`), `FactoryConnectTests` (`Chain_jewelry_need_then_cheap_import_then_hub_feed_then_g2`, `Chain_missing_cheapjewelry_keeps_jewelry_g2_false_and_stalls`, `Chain_jewelry_midnight_zero_then_post_truck_73_clears_g2_and_avoids_stuck`, `Chain_jewelry_still_zero_after_post_truck_open_still_pauses_stuck`, `Chain_jewelry_opening_cover_holds_cheap_shelf_from_day_93_through_day_99`). Walk: `test_walk_jewelry_g2_passes_when_the_jewelry_store_is_stocked`, `test_walk_jewelry_g2_stays_pending_while_cheap_jewelry_is_missing`, `test_walk_jewelry_g2_passes_after_midnight_false_then_post_truck_true`, `test_harvest_live_1_28_5_2_jewelry_g2_stuck_fails_walk`, `test_harvest_live_1_28_5_3_cp04_day70_tick_over_1011_fails_jewelry_g2`, `test_harvest_live_1_28_5_3_jewelry_g2_stuck_after_cheap_shelf_fails_walk`, `test_harvest_live_1_28_5_3_jewelry_g2_passes_after_cheap_shelf`, `test_chain_factory_live_then_jewelry_g2`. **special case:** live Bluestone contract, Monday delivery, and jewelry shelf fill need the running game.
+
+Measured FAIL 2026-12-31: `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.28.5.3`. Walk `soak.walk status=fail reason=alarm_tick day=71 sales=36990.0 version=1.28.5.3`. Day 70 `top=BizTick topMaxMs=1216.05 scanN=4`. **1.28.5.2** `games/503` day 70 `topMaxMs=834.92 scanN=4`. Day 70 non-perf event kinds match except one extra **1.28.5.2** care pulse. Jewelry had not rented. Diagnosis: pre-existing midnight BizTick jitter; logged for **21.1.6**.
+
+Measured FAIL rerun 2026-12-31: `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.28.5.3`. Walk `soak.walk status=fail reason=stuck day=95 sales=36990.0 version=1.28.5.3`. Wall `status=pass reason=wall n=37 mean=12.71 meanMod=2749.06`. Day 70 rerun `top=FastTick topMaxMs=915.52`. Jewelry rented day 89. Cheap jewelry imported day 90 `amount=207`. Day 95 hour 0 shelf `cheapjewelry=0`; hour 2 shelf `73`; close `0`. Morning `store.health` stayed `g2=false`. `autopilot.paused reason=stuck gate=g2 place=ba:street_eighthstreet 9`. Day 99 Monday import `amount=534`; day 100 hour 2 shelf `572`; day 100 `g2=true` after the stuck pause. Harvest: `test_harvest_live_1_28_5_3_jewelry_g2_stuck_after_cheap_shelf_fails_walk`.
+
+1. **Where you are:** Load Game screen, after watchers are waiting. `Load Game → Wanda Tocco → cp_04_wh_retail`.
+2. **What you should see:** 8th Street 9 opens. Cheap jewelry lands on Import Hub, then the jewelry shelf in more than 9 units. Hour 8 `store.health` for 8th Street 9 prints `g2=true`. Skip keeps running past day 95 and through the day 97–99 dry spell with no `autopilot.paused reason=stuck`.
+3. **Steps:**
+   1. Start the watchers first:
+      `python script/Judge-Soak.py --expect-version 1.28.5.3 --day-limit 6 --from-checkpoint cp_04_wh_retail --watch`
+      `python script/Walk-Soak.py --expect-version 1.28.5.3 --strict-nocheats --from-checkpoint cp_04_wh_retail --until-reason jewelry_g2 --until-day 100 --watch`
+   2. Restart the game so it loads **1.28.5.3**, then `Load Game → Wanda Tocco → cp_04_wh_retail`.
+   3. Skip until Walk-Soak gives its verdict.
+4. **PASS if** Judge-Soak passes, Walk-Soak prints `status=pass reason=jewelry_g2`, Check-SoakWall exits 0, 8th Street 9 prints `g2=true`, and no `autopilot.paused reason=stuck`. **FAIL if** cheap jewelry stays `noplan`, 8th Street 9 stays `g2=false` after open, Walk-Soak prints `reason=stuck`, or Walk-Soak prints `reason=alarm_tick`.
+5. Evidence: `mod.loaded version=1.28.5.3 build=3682`; `restock.ordered` `family=durables`; `import.sku` `item=ba:itemname_cheapjewelry`; hour 8 `store.health` `place=ba:street_eighthstreet 9` `g2=true`. Secondary.
+6. Version marker: `mod.loaded version=1.28.5.3`.
+7. **Stop at: `reason=jewelry_g2`** or the Walk-Soak fail verdict (fail ceiling day 100). This slice is the cheap-jewelry stall only. Speed re-lock stays **21.1.6**.
+
+Measured: Human + Judge PASS 2026-12-31 — `soak.judge status=pass reason=sales day=68 sales=36990.0 version=1.28.5.3`. Walk `soak.walk status=pass reason=jewelry_g2 day=93 sales=36990.0 version=1.28.5.3`. Wall `status=pass reason=wall n=31 mean=12.90 meanMod=2929.65`. Day 93 hour 0 shelf `cheapjewelry=0`; hour 2 and hour 8 shelf `604`; hour 8 `store.health` `place=ba:street_eighthstreet 9` `g2=true`. No `autopilot.paused`. Day 70 `top=FastTick topMaxMs=970.52`. Harvest: `test_harvest_live_1_28_5_3_jewelry_g2_passes_after_cheap_shelf`.
+
 ## Story 21.1.4 - Shadow planner parity
 
 Public **1.28.4**. Doctrine [00](doc/requirements/strategy/00_northstar.md), [06](doc/requirements/strategy/06_soak_milestones_and_copilot.md), and [07](doc/requirements/strategy/07_analytics_and_monitoring.md). Chain: `snapshot → Brain decide → Link decide → diffs=0`. Zero gameplay change. Planner cutover stays **21.1.5**. Link still executes the Link pick.

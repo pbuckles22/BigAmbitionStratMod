@@ -9,7 +9,7 @@ namespace ChaoticCEO
     // feed the jewelry flagship shelf. Factories cannot deliver to stores.
     public static class FactoryConnect
     {
-        public const string Version = "1.28.5.2";
+        public const string Version = "1.28.5.3";
 
         public const string JewelryItem = "ba:itemname_expensivejewelry";
 
@@ -22,6 +22,10 @@ namespace ChaoticCEO
         public const string FlagshipType = "ba:businesstype_jewelrystore";
 
         public const string FlagshipSize = "M1";
+
+        // M1 jewelry flagship opening daily. 1.28.5.3 uncensored cheap jewelry
+        // burn was 69 then 71; OpeningDailyGuess 25 covers only about three days.
+        public const int JewelryOpeningDaily = 75;
 
         public const string FlagshipDesign = "Competitive";
 

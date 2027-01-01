@@ -25,7 +25,7 @@ walk = _load("soak_walk", WALK_PATH)
 cli = _load("walk_soak_cli", CLI_PATH)
 judge = _load("soak_judge_for_walk", JUDGE_PATH)
 
-VERSION = "1.28.5.2"
+VERSION = "1.28.5.3"
 
 
 def _intro() -> str:
@@ -8000,3 +8000,224 @@ def test_chain_jewelry_zero_sales_skip_then_cover_hold_stays_off_selling_no_mkt(
     )
     walked = walk.walk_log(log, expect_version=VERSION)
     assert walked.reason != "alarm_selling_no_mkt"
+
+
+def _jewelry_rented(day: int = 89) -> str:
+    return (
+        f"retail.rented version={VERSION} day={day} street=ba:street_eighthstreet "
+        f"number=9 size=M1 neighborhood=ba:neighborhood_lowermanhattan "
+        f"type=ba:businesstype_jewelrystore call=Helpers.BuildingHelper.RentBuilding"
+    )
+
+
+def _jewelry_health(*, g2: str, day: int = 95) -> str:
+    return (
+        f"store.health version={VERSION} day={day} place=ba:street_eighthstreet 9 "
+        f"g1=true g2={g2} g3=true g4=true g5=true ready=false "
+        f"customers=43 revenue=86843.68 profits=92196.76|90144.04|80191.85"
+    )
+
+
+def test_walk_jewelry_g2_passes_when_the_jewelry_store_is_stocked():
+    log = "\n".join(
+        [
+            _factory_live_log(),
+            _jewelry_rented(),
+            _jewelry_health(g2="true", day=96),
+            f"day.rolled version={VERSION} day=96",
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="jewelry_g2",
+        until_day=100,
+    )
+    assert result.status == "pass"
+    assert result.reason == "jewelry_g2"
+
+
+def test_walk_jewelry_g2_stays_pending_while_cheap_jewelry_is_missing():
+    log = "\n".join(
+        [
+            _factory_live_log(),
+            _jewelry_rented(),
+            _jewelry_health(g2="false", day=94),
+            f"day.rolled version={VERSION} day=94",
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="jewelry_g2",
+        until_day=100,
+    )
+    assert result.status == "pending"
+    assert result.reason == "waiting_for_jewelry_g2"
+
+
+def test_harvest_live_1_28_5_2_jewelry_g2_stuck_fails_walk():
+    """Harvest: 1.28.5.2 cp_04 day 95. 8th Street 9 g2=false, then stuck."""
+    log = "\n".join(
+        [
+            _factory_live_log(),
+            _jewelry_rented(),
+            _jewelry_health(g2="false", day=95),
+            (
+                f"autopilot.paused version={VERSION} reason=stuck gate=g2 "
+                f"place=ba:street_eighthstreet 9"
+            ),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="jewelry_g2",
+        until_day=100,
+    )
+    assert result.status == "fail"
+    assert result.reason == "stuck"
+
+
+def test_chain_factory_live_then_jewelry_g2():
+    # Chain: factory_live → jewelry rented → cheap jewelry on shelf → jewelry g2 true
+    live = walk.walk_log(
+        _factory_live_log(),
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="factory_live",
+        until_day=100,
+    )
+    assert live.status == "pass"
+    waiting = walk.walk_log(
+        "\n".join([_factory_live_log(), _jewelry_rented(), _jewelry_health(g2="false")]),
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="jewelry_g2",
+        until_day=100,
+    )
+    assert waiting.reason == "waiting_for_jewelry_g2"
+    stocked = walk.walk_log(
+        "\n".join(
+            [
+                _factory_live_log(),
+                _jewelry_rented(),
+                _jewelry_health(g2="true", day=96),
+            ]
+        ),
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="jewelry_g2",
+        until_day=100,
+    )
+    # Winner: jewelry g2 true after factory_live.
+    assert stocked.status == "pass"
+    assert stocked.reason == "jewelry_g2"
+
+
+def test_harvest_live_1_28_5_3_cp04_day70_tick_over_1011_fails_jewelry_g2():
+    """Harvest: 1.28.5.3 Wanda Tocco cp_04 day 70 BizTick topMaxMs=1216.05.
+
+    Winner: alarm_tick. Sales already passed; jewelry g2 had not opened yet.
+    Load-day 68 hitch is skipped. Day 70 RunAutopilot 630.88 Telemetry 526.79.
+    """
+    log = "\n".join(
+        [
+            _checkpoint_boot(day=68),
+            f"run.manifest version={VERSION} dirty=false checkpoint=cp_04_wh_retail loadDay=68",
+            _perf(68, "BizTick", 1896.35, 368),
+            _perf(70, "BizTick", 1216.05, 4),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="jewelry_g2",
+        until_day=100,
+    )
+    assert result.status == "fail"
+    assert result.reason == "alarm_tick"
+
+
+def test_walk_jewelry_g2_passes_after_midnight_false_then_post_truck_true():
+    """Harvest: 1.28.5.3 day 94 midnight g2=false, then hour 8 g2=true.
+
+    Winner: jewelry_g2. A pre-truck midnight read is not the day's open.
+    """
+    log = "\n".join(
+        [
+            _factory_live_log(),
+            _jewelry_rented(),
+            _jewelry_health(g2="false", day=94),
+            _jewelry_health(g2="true", day=94),
+            f"day.rolled version={VERSION} day=95",
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="jewelry_g2",
+        until_day=100,
+    )
+    assert result.status == "pass"
+    assert result.reason == "jewelry_g2"
+
+
+def test_harvest_live_1_28_5_3_jewelry_g2_stuck_after_cheap_shelf_fails_walk():
+    """Harvest: 1.28.5.3 Wanda Tocco cp_04 day 95.
+
+    Cheap jewelry imported on day 90 (amount=207) and the shelf held 73 at
+    hour 2 on day 95, then sold through to 0 by close. Morning store.health
+    stayed g2=false. Winner: stuck gate=g2.
+    """
+    log = "\n".join(
+        [
+            _factory_live_log(),
+            _jewelry_rented(),
+            _jewelry_health(g2="false", day=95),
+            (
+                f"autopilot.paused version={VERSION} reason=stuck gate=g2 "
+                f"place=ba:street_eighthstreet 9"
+            ),
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="jewelry_g2",
+        until_day=100,
+    )
+    assert result.status == "fail"
+    assert result.reason == "stuck"
+
+
+def test_harvest_live_1_28_5_3_jewelry_g2_passes_after_cheap_shelf():
+    """Harvest: 1.28.5.3 Wanda Tocco cp_04 day 93.
+
+    Midnight cheapjewelry=0, hour 2 shelf 604, hour 8 g2=true.
+    Winner: jewelry_g2. No stuck pause.
+    """
+    log = "\n".join(
+        [
+            _factory_live_log(),
+            _jewelry_rented(),
+            _jewelry_health(g2="false", day=93),
+            _jewelry_health(g2="true", day=93),
+            f"day.rolled version={VERSION} day=94",
+        ]
+    )
+    result = walk.walk_log(
+        log,
+        expect_version=VERSION,
+        from_checkpoint="cp_04_wh_retail",
+        until_reason="jewelry_g2",
+        until_day=100,
+    )
+    assert result.status == "pass"
+    assert result.reason == "jewelry_g2"

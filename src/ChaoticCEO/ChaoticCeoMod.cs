@@ -50,6 +50,7 @@ namespace ChaoticCEO
         private int _daytimeHqDay;
         private int _daytimeWarehouseDay;
         private int _healthDumpDay;
+        private int _openHealthDumpDay;
         private float _lastUnscaled;
         private float _lastF6At = -1f;
         private bool _clockNoted;
@@ -332,6 +333,13 @@ namespace ChaoticCEO
                     {
                         _healthDumpDay = day;
                         BizGuard("DumpOwnedHealth", pulse, () => LiveDump.DumpOwnedHealth(_localAppData));
+                    }
+
+                    var hour = CurrentHour();
+                    if (StoreHealth.OpenDumpDue(day, hour, _openHealthDumpDay, StoreHealth.AnyUnstocked()))
+                    {
+                        _openHealthDumpDay = day;
+                        BizGuard("DumpOpenHealth", pulse, () => LiveDump.DumpOpenHealth(_localAppData));
                     }
 
                     BizGuard("TryMarketing", pulse, () => LiveDump.TryMarketing(_marketing, _time, _localAppData));

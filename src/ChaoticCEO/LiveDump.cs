@@ -611,7 +611,7 @@ namespace ChaoticCEO
                     Saga.After(localAppData, StoreHealth.Line(row), current.Day);
                     if (Autopilot.Enabled)
                     {
-                        Stall.Track(localAppData, row, current.Day);
+                        Stall.Track(localAppData, row, current.Day, current.Hour);
                     }
                 }
 
@@ -1552,6 +1552,26 @@ namespace ChaoticCEO
             StoreHealth.ResetIfNewSave(current);
             var ownedHealth = OwnedStoreHealth(current);
             StoreHealth.RecordMany(localAppData, ownedHealth);
+        }
+
+        public static void DumpOpenHealth(string localAppData)
+        {
+            DumpOwnedHealth(localAppData);
+            if (!Autopilot.Enabled || string.IsNullOrEmpty(localAppData) || !InCity())
+            {
+                return;
+            }
+
+            var current = SaveGameManager.Current;
+            if (current == null)
+            {
+                return;
+            }
+
+            foreach (var row in OwnedStoreHealth(current))
+            {
+                Stall.Track(localAppData, row, current.Day, current.Hour);
+            }
         }
 
         private static string? FitOwnedFlagships(string localAppData, GameInstance current)

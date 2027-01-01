@@ -141,6 +141,165 @@ public class RestockTests
     }
 
     [Fact]
+    public void Restock_opening_skus_include_cheap_jewelry_when_the_jewelry_store_needs_it()
+    {
+        // Harvest: 1.28.5.2 cp_04 day 90-95. 8th Street 9 sold expensive jewelry
+        // while cheapjewelry stayed noplan and Import Hub held none.
+        var catalog = new[]
+        {
+            "ba:itemname_classiccheapfemaleclothing",
+            "ba:itemname_classiccheapmaleclothing",
+            "ba:itemname_moderncheapfemaleclothing",
+            "ba:itemname_moderncheapmaleclothing",
+            "ba:itemname_cheapjewelry",
+            "ba:itemname_expensivejewelry",
+            "ba:itemname_paperbag",
+        };
+        var needs = new[]
+        {
+            new GoodsNeed("ba:street_fifthavenue 57", "ba:itemname_classiccheapfemaleclothing"),
+            new GoodsNeed("ba:street_fifthavenue 57", "ba:itemname_paperbag"),
+            new GoodsNeed("ba:street_eighthstreet 9", "ba:itemname_cheapjewelry"),
+            new GoodsNeed("ba:street_eighthstreet 9", "ba:itemname_expensivejewelry"),
+            new GoodsNeed("ba:street_eighthstreet 9", "ba:itemname_paperbag"),
+        };
+
+        var opening = Restock.OpeningSkus("durables", Array.Empty<DailyUnits>(), catalog, needs);
+        var sold = Restock.OpeningSkus(
+            "durables",
+            new[] { new DailyUnits("ba:street_fifthavenue 57", "ba:itemname_classiccheapmaleclothing", 40, 3) },
+            catalog,
+            needs);
+
+        Assert.Contains("ba:itemname_cheapjewelry", opening);
+        Assert.Contains("ba:itemname_cheapjewelry", sold);
+        Assert.DoesNotContain("ba:itemname_expensivejewelry", opening);
+        Assert.DoesNotContain("ba:itemname_expensivejewelry", sold);
+        Assert.True(Restock.NeedsJewelry(needs));
+        Assert.False(Restock.NeedsJewelry(new[]
+        {
+            new GoodsNeed("ba:street_fifthavenue 57", "ba:itemname_classiccheapfemaleclothing"),
+        }));
+        Assert.DoesNotContain("ba:itemname_cheapjewelry", Restock.OpeningSkus(
+            "durables",
+            Array.Empty<DailyUnits>(),
+            catalog,
+            new[]
+            {
+                new GoodsNeed("ba:street_fifthavenue 57", "ba:itemname_classiccheapfemaleclothing"),
+                new GoodsNeed("ba:street_fifthavenue 57", "ba:itemname_paperbag"),
+            }));
+    }
+
+    [Fact]
+    public void Restock_opening_skus_are_cheap_jewelry_when_only_the_jewelry_store_needs_stock()
+    {
+        var catalog = new[]
+        {
+            "ba:itemname_classiccheapfemaleclothing",
+            "ba:itemname_cheapjewelry",
+            "ba:itemname_expensivejewelry",
+            "ba:itemname_paperbag",
+        };
+        var needs = new[]
+        {
+            new GoodsNeed("ba:street_eighthstreet 9", "ba:itemname_cheapjewelry"),
+            new GoodsNeed("ba:street_eighthstreet 9", "ba:itemname_expensivejewelry"),
+        };
+
+        var opening = Restock.OpeningSkus("durables", Array.Empty<DailyUnits>(), catalog, needs);
+
+        Assert.Contains("ba:itemname_cheapjewelry", opening);
+        Assert.DoesNotContain("ba:itemname_expensivejewelry", opening);
+        Assert.DoesNotContain("ba:itemname_classiccheapfemaleclothing", opening);
+    }
+
+    [Fact]
+    public void Restock_opening_cover_seeds_cheap_jewelry_before_the_first_sale()
+    {
+        Assert.Equal(RetailFlagship.Capacity, FactoryConnect.JewelryOpeningDaily);
+        Assert.True(Restock.OpeningCover("ba:itemname_cheapjewelry", 0) > Restock.Cover(Wholesaler.OpeningDailyGuess));
+        Assert.Equal(
+            Restock.Cover(FactoryConnect.JewelryOpeningDaily),
+            Restock.OpeningCover("ba:itemname_cheapjewelry", 0));
+        Assert.Equal(0, Restock.OpeningCover("ba:itemname_expensivejewelry", 0));
+    }
+
+    [Fact]
+    public void Restock_orders_opening_seed_for_empty_durables_hub_when_jewelry_needs_exist()
+    {
+        var needs = new[]
+        {
+            new GoodsNeed("ba:street_eighthstreet 9", "ba:itemname_cheapjewelry"),
+        };
+        var seeded = Restock.SeedOpening(
+            new[] { new WarehouseLevel("Import Hub", "durables", onHand: 0, daily: 0, ordered: false) },
+            needs);
+
+        Assert.Equal(FactoryConnect.JewelryOpeningDaily, Assert.Single(seeded).Daily);
+        var ordered = Assert.Single(Restock.Order(GameApi.Live(), seeded));
+        Assert.Equal(Restock.Cover(FactoryConnect.JewelryOpeningDaily), ordered.Amount);
+        Assert.True(ordered.Amount > Restock.Cover(Wholesaler.OpeningDailyGuess));
+    }
+
+    [Fact]
+    public void Restock_clothing_opening_seed_stays_25_when_jewelry_also_needs_stock()
+    {
+        var needs = new[]
+        {
+            new GoodsNeed("ba:street_fifthavenue 57", "ba:itemname_classiccheapfemaleclothing"),
+            new GoodsNeed("ba:street_fifthavenue 57", "ba:itemname_paperbag"),
+            new GoodsNeed("ba:street_eighthstreet 9", "ba:itemname_cheapjewelry"),
+        };
+        var seeded = Restock.SeedOpening(
+            new[] { new WarehouseLevel("Clothing Hub", "durables", onHand: 0, daily: 0, ordered: false) },
+            needs);
+
+        Assert.Equal(Wholesaler.OpeningDailyGuess, Assert.Single(seeded).Daily);
+        Assert.Equal(
+            Restock.Cover(Wholesaler.OpeningDailyGuess),
+            Assert.Single(Restock.Order(GameApi.Live(), seeded)).Amount);
+    }
+
+    [Fact]
+    public void Restock_garment_importer_is_not_a_cheap_jewelry_source()
+    {
+        // Harvest: 1.28.5.2 cp_04. United Ocean (pier 3) sold clothing.
+        // Cheap jewelry lives on Bluestone (pier 4). RefreshActive followed
+        // clothing sales onto United Ocean and never assigned cheapjewelry.
+        var unitedOcean = new[]
+        {
+            "ba:itemname_classiccheapfemaleclothing",
+            "ba:itemname_classiccheapmaleclothing",
+            "ba:itemname_moderncheapfemaleclothing",
+            "ba:itemname_moderncheapmaleclothing",
+            "ba:itemname_paperbag",
+            "ba:itemname_sodacan",
+        };
+        var bluestone = new[]
+        {
+            "ba:itemname_paperbag",
+            "ba:itemname_cheapgift",
+            "ba:itemname_cheapjewelry",
+            "ba:itemname_sodacan",
+        };
+        var needs = new[]
+        {
+            new GoodsNeed("ba:street_eighthstreet 9", "ba:itemname_cheapjewelry"),
+            new GoodsNeed("ba:street_eighthstreet 9", "ba:itemname_expensivejewelry"),
+            new GoodsNeed("ba:street_eighthstreet 9", "ba:itemname_paperbag"),
+        };
+
+        Assert.False(Restock.SellsCheapJewelry(unitedOcean));
+        Assert.True(Restock.SellsCheapJewelry(bluestone));
+        Assert.Empty(Restock.JewelryOnCatalog(unitedOcean, needs));
+        Assert.Equal(new[] { "ba:itemname_cheapjewelry" }, Restock.JewelryOnCatalog(bluestone, needs));
+        Assert.Equal(1, Restock.JewelryImporter(new IReadOnlyList<string>[] { unitedOcean, bluestone }));
+        Assert.Equal(-1, Restock.JewelryImporter(new IReadOnlyList<string>[] { unitedOcean }));
+        Assert.DoesNotContain("ba:itemname_expensivejewelry", Restock.JewelryOnCatalog(bluestone, needs));
+    }
+
+    [Fact]
     public void Restock_opening_skus_keep_cheap_clothing_when_the_import_hub_already_sells_drinks()
     {
         var unitedOcean = new[]
